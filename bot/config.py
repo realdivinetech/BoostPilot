@@ -8,6 +8,7 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")  # Use Service Role Key for Bot if bypassing RLS is needed for some ops
 HELEKET_API_KEY = os.getenv("HELEKET_API_KEY")
 ADMIN_TELEGRAM_ID = os.getenv("ADMIN_TELEGRAM_ID")
+BOT_INTERNAL_KEY = os.getenv("BOT_INTERNAL_KEY")
 
 if not TELEGRAM_TOKEN:
     raise ValueError("TELEGRAM_TOKEN is not set")

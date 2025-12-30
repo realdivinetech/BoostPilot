@@ -18,10 +18,10 @@ serve(async (req) => {
     )
 
     const authHeader = req.headers.get('authorization') || ''
+    const botKeyHeader = req.headers.get('x-bot-key') || ''
     const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7) : ''
-    if (!token) {
-      return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
-    }
+    const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
+    const usingBotKey = botKeyHeader && botInternalKey && botKeyHeader === botInternalKey
 
     const { user_id, service_id, link, quantity } = await req.json()
 
@@ -29,9 +29,14 @@ serve(async (req) => {
       throw new Error('Missing required fields')
     }
 
-    const { data: authUser, error: authErr } = await supabaseClient.auth.getUser(token as any)
-    if (authErr || !authUser?.user?.id || String(authUser.user.id) !== String(user_id)) {
-      return new Response(JSON.stringify({ success: false, error: 'Forbidden' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
+    if (!usingBotKey) {
+      if (!token) {
+        return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
+      }
+      const { data: authUser, error: authErr } = await supabaseClient.auth.getUser(token as any)
+      if (authErr || !authUser?.user?.id || String(authUser.user.id) !== String(user_id)) {
+        return new Response(JSON.stringify({ success: false, error: 'Forbidden' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
+      }
     }
 
     // 1. Fetch Service Details with Provider Info

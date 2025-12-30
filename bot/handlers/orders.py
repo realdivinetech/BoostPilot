@@ -2,6 +2,7 @@ import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase
+from config import BOT_INTERNAL_KEY
 import json
 
 logger = logging.getLogger(__name__)
@@ -493,21 +494,18 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.edit_message_text("⏳ **Placing order...**", parse_mode='Markdown')
     
     try:
-        # Invoke Edge Function
-        response = supabase.functions.invoke("place_order", invoke_options={'body': payload})
-        
-        # Parse response
-        resp_data = {}
-        if hasattr(response, 'read'): # If it's a stream
-            resp_data = json.loads(response.read())
-        elif isinstance(response, bytes):
-            resp_data = json.loads(response)
-        elif isinstance(response, str):
-            resp_data = json.loads(response)
-        elif isinstance(response, dict):
-            resp_data = response # Already dict
-        elif hasattr(response, 'data'):
-             resp_data = json.loads(response.data)
+        # Invoke Edge Function with bot key
+        response = supabase.functions.invoke(
+            "place_order",
+            body=payload,
+            headers={"x-bot-key": BOT_INTERNAL_KEY or ""}
+        )
+        resp_data = response.data if hasattr(response, 'data') else response
+        if isinstance(resp_data, (bytes, str)):
+            try:
+                resp_data = json.loads(resp_data)
+            except Exception:
+                resp_data = {}
 
         if not resp_data.get('success'):
             err = resp_data.get('error', 'Unknown error')
