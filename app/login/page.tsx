@@ -24,43 +24,45 @@ export default async function LoginPage() {
     'http://localhost:3000/';
 
   return (
-    <div className="container mx-auto py-10">
-      <h1 className="text-3xl font-bold mb-6">Admin Login</h1>
-      <p className="text-sm text-muted-foreground mb-6">
-        Sign in with your email and password. Only admin accounts have access.
-      </p>
-      <form action="/auth/signin" method="post" className="max-w-sm space-y-4">
-        <div className="flex flex-col gap-2">
-          <label htmlFor="email" className="text-sm font-medium">Email</label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            required
-            className="rounded-md border px-3 py-2"
-            placeholder="admin@example.com"
-            autoComplete="email"
-          />
+    <div className="min-h-screen w-full flex items-center justify-center bg-background px-4">
+      <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-sm">
+        <div className="mb-6 text-center">
+          <div className="text-2xl font-bold">BoostPilot Admin</div>
+          <div className="text-sm text-muted-foreground mt-1">Sign in to continue</div>
         </div>
-        <div className="flex flex-col gap-2">
-          <label htmlFor="password" className="text-sm font-medium">Password</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            required
-            className="rounded-md border px-3 py-2"
-            placeholder="Your password"
-            autoComplete="current-password"
-          />
-        </div>
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-md bg-secondary text-secondary-foreground hover:bg-secondary/80 w-full"
-        >
-          Sign In
-        </button>
-      </form>
+        <form action="/auth/signin" method="post" className="space-y-4">
+          <div className="space-y-2">
+            <label htmlFor="email" className="text-sm font-medium">Email</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              required
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="admin@example.com"
+              autoComplete="email"
+            />
+          </div>
+          <div className="space-y-2">
+            <label htmlFor="password" className="text-sm font-medium">Password</label>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              required
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="Your password"
+              autoComplete="current-password"
+            />
+          </div>
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 w-full"
+          >
+            Sign In
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
