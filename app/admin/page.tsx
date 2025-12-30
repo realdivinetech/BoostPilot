@@ -1,5 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
-import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon } from 'lucide-react';
 import Sparkline from '@/components/sparkline';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -85,8 +85,34 @@ export default async function Home() {
     .order('name', { ascending: true })
     .limit(6);
 
+  const { data: openTickets } = await supabase
+    .from('tickets')
+    .select('id, subject, status, created_at, users(username)')
+    .eq('status', 'open')
+    .order('created_at', { ascending: false })
+    .limit(5);
+
   return (
     <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-black uppercase tracking-tight">Dashboard</h1>
+          <p className="text-sm text-muted-foreground text-blue-500 font-bold">Welcome back, {user.email}</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link href="/admin/announcements">
+              <Megaphone className="h-4 w-4 mr-2" /> Announcements
+            </Link>
+          </Button>
+          <Button asChild size="sm">
+            <Link href="/admin/tickets">
+              <TicketIcon className="h-4 w-4 mr-2" /> Support {openTickets?.length ? `(${openTickets.length})` : ''}
+            </Link>
+          </Button>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="rounded-lg border p-4 bg-card">
           <div className="flex items-center justify-between">
@@ -184,6 +210,31 @@ export default async function Home() {
           </div>
         </div>
         )}
+
+        <div className="rounded-lg border bg-card">
+          <div className="px-4 py-3 border-b flex items-center justify-between">
+            <div className="font-semibold flex items-center gap-2"><TicketIcon className="h-4 w-4" /> Open Tickets</div>
+            <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
+              <Link href="/admin/tickets">View all</Link>
+            </Button>
+          </div>
+          <div className="p-4 space-y-4">
+            {(openTickets || []).map((t) => (
+              <Link key={t.id} href={`/admin/tickets/${t.id}`} className="block group">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-bold group-hover:text-blue-500 transition-colors">{t.subject}</div>
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">@{t.users?.username || 'unknown'} • {new Date(t.created_at).toLocaleDateString()}</div>
+                  </div>
+                  <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                </div>
+              </Link>
+            ))}
+            {(!openTickets || openTickets.length === 0) && (
+              <div className="text-center py-6 text-muted-foreground text-sm">No open tickets</div>
+            )}
+          </div>
+        </div>
 
         {canAccess(role, 'providers') && (
         <div className="rounded-lg border bg-card">

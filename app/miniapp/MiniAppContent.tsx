@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, History, ShoppingCart, Wallet, ChevronRight, X } from 'lucide-react';
+import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink } from 'lucide-react';
 
 interface User {
   id: string;
@@ -43,17 +43,45 @@ interface Order {
   services: { name: string };
 }
 
+interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  type: 'info' | 'warning' | 'success' | 'promotion';
+  created_at: string;
+}
+
+interface Ticket {
+  id: string;
+  subject: string;
+  status: string;
+  category: string;
+  created_at: string;
+  ticket_messages: {
+    id: string;
+    sender: 'user' | 'admin';
+    message: string;
+    created_at: string;
+  }[];
+}
+
 export default function MiniAppContent() {
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'services' | 'history'>('services');
+  const [activeTab, setActiveTab] = useState<'services' | 'history' | 'tickets' | 'account'>('services');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [orderFormData, setOrderFormData] = useState({ link: '', quantity: 0 });
   const [isOrdering, setIsOrdering] = useState(false);
+  const [isCreatingTicket, setIsCreatingTicket] = useState(false);
+  const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
+  const [showTicketModal, setShowTicketModal] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   useEffect(() => {
     // Dynamically import WebApp only on client side
@@ -72,15 +100,19 @@ export default function MiniAppContent() {
         try {
           const headers = { 'x-telegram-init-data': initData };
           
-          const [userRes, servicesRes, ordersRes] = await Promise.all([
+          const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes] = await Promise.all([
             fetch('/api/miniapp/user', { headers }),
             fetch('/api/miniapp/services', { headers }),
-            fetch('/api/miniapp/orders', { headers })
+            fetch('/api/miniapp/orders', { headers }),
+            fetch('/api/miniapp/announcements', { headers }),
+            fetch('/api/miniapp/tickets', { headers })
           ]);
 
           if (userRes.ok) setUser(await userRes.json());
           if (servicesRes.ok) setServices(await servicesRes.json());
           if (ordersRes.ok) setOrders(await ordersRes.json());
+          if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
+          if (ticketsRes.ok) setTickets(await ticketsRes.json());
         } catch (error) {
           console.error('Failed to fetch data:', error);
         } finally {
@@ -152,6 +184,42 @@ export default function MiniAppContent() {
     }
   };
 
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    
+    setIsCreatingTicket(true);
+    try {
+      const WebApp = (await import('@twa-dev/sdk')).default;
+      const res = await fetch('/api/miniapp/tickets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify(ticketFormData)
+      });
+
+      if (res.ok) {
+        WebApp.HapticFeedback.notificationOccurred('success');
+        setShowTicketModal(false);
+        setTicketFormData({ subject: '', message: '', category: 'general' });
+        // Refresh tickets
+        const headers = { 'x-telegram-init-data': WebApp.initData };
+        const ticketsRes = await fetch('/api/miniapp/tickets', { headers });
+        if (ticketsRes.ok) setTickets(await ticketsRes.json());
+      } else {
+        const err = await res.json();
+        WebApp.HapticFeedback.notificationOccurred('error');
+        alert(err.error || 'Failed to create ticket');
+      }
+    } catch (error) {
+      console.error('Ticket error:', error);
+    } finally {
+      setIsCreatingTicket(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-[#050505] flex items-center justify-center">
@@ -210,9 +278,37 @@ export default function MiniAppContent() {
           </div>
         </header>
 
-        <main className="px-4 sm:px-6 pt-6 sm:pt-8">
-          {activeTab === 'services' ? (
+        <main className="px-4 sm:px-6 pt-6 sm:pt-8 pb-32">
+          {activeTab === 'services' && (
             <div className="space-y-6 sm:space-y-8">
+              {/* Announcements */}
+              {announcements.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                    <Bell className="w-3 h-3" /> Latest Updates
+                  </h2>
+                  <div className="space-y-2">
+                    {announcements.map(ann => (
+                      <div key={ann.id} className={`p-4 rounded-2xl border ${
+                        ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
+                        ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
+                        'bg-white/5 border-white/10'
+                      }`}>
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className={`w-1.5 h-1.5 rounded-full ${
+                            ann.type === 'promotion' ? 'bg-blue-500' : 
+                            ann.type === 'warning' ? 'bg-amber-500' :
+                            'bg-white/40'
+                          }`} />
+                          <h3 className="text-xs font-black text-white uppercase tracking-tight">{ann.title}</h3>
+                        </div>
+                        <p className="text-[10px] text-white/40 leading-relaxed">{ann.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Search */}
               <div className="relative group">
                 <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-blue-500 transition-colors" />
@@ -284,40 +380,155 @@ export default function MiniAppContent() {
                 ))}
               </div>
             </div>
-          ) : (
+          )}
+
+          {activeTab === 'history' && (
             <div className="space-y-6">
               <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Order History</h2>
               <div className="grid grid-cols-1 gap-3 sm:gap-4">
-                {orders.map(order => (
-                  <div key={order.id} className="bg-white/5 border border-white/10 p-4 sm:p-5 rounded-2xl sm:rounded-[24px]">
-                    <div className="flex justify-between items-start mb-4">
-                      <div className="space-y-1">
-                        <h3 className="font-black text-white text-xs sm:text-sm line-clamp-1">{order.services.name}</h3>
-                        <span className="text-[9px] sm:text-[10px] font-bold text-white/20">{new Date(order.created_at).toLocaleString()}</span>
-                      </div>
-                      <Badge className={`
-                        uppercase text-[8px] sm:text-[10px] font-black tracking-widest px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg
-                        ${order.status === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                          order.status === 'pending' || order.status === 'processing' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
-                          'bg-red-500/10 text-red-500 border border-red-500/20'}
-                      `}>
-                        {order.status}
-                      </Badge>
-                    </div>
-                    <div className="flex items-center justify-between pt-3 sm:pt-4 border-t border-white/5">
-                      <div className="flex gap-4 sm:gap-6">
-                        <div className="flex flex-col">
-                          <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Quantity</span>
-                          <span className="text-[9px] sm:text-[10px] font-bold text-white/60">{order.quantity.toLocaleString()}</span>
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Total Cost</span>
-                          <span className="text-[9px] sm:text-[10px] font-bold text-white/60">{order.currency} {order.cost.toFixed(2)}</span>
-                        </div>
-                      </div>
-                    </div>
+                {orders.length === 0 ? (
+                  <div className="py-12 text-center bg-white/5 rounded-2xl border border-white/10">
+                    <History className="w-8 h-8 text-white/10 mx-auto mb-3" />
+                    <p className="text-xs text-white/20 font-bold uppercase tracking-widest">No orders yet</p>
                   </div>
-                ))}
+                ) : (
+                  orders.map(order => (
+                    <div key={order.id} className="bg-white/5 border border-white/10 p-4 sm:p-5 rounded-2xl sm:rounded-[24px]">
+                      <div className="flex justify-between items-start mb-4">
+                        <div className="space-y-1">
+                          <h3 className="font-black text-white text-xs sm:text-sm line-clamp-1">{order.services.name}</h3>
+                          <span className="text-[9px] sm:text-[10px] font-bold text-white/20">{new Date(order.created_at).toLocaleString()}</span>
+                        </div>
+                        <Badge className={`
+                          uppercase text-[8px] sm:text-[10px] font-black tracking-widest px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg
+                          ${order.status === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                            order.status === 'pending' || order.status === 'processing' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
+                            'bg-red-500/10 text-red-500 border border-red-500/20'}
+                        `}>
+                          {order.status}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between pt-3 sm:pt-4 border-t border-white/5">
+                        <div className="flex gap-4 sm:gap-6">
+                          <div className="flex flex-col">
+                            <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Quantity</span>
+                            <span className="text-[9px] sm:text-[10px] font-bold text-white/60">{order.quantity.toLocaleString()}</span>
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Total Cost</span>
+                            <span className="text-[9px] sm:text-[10px] font-bold text-white/60">{order.currency} {order.cost.toFixed(2)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'tickets' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Support Tickets</h2>
+                <button 
+                  onClick={() => setShowTicketModal(true)}
+                  className="flex items-center gap-2 bg-blue-600 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest text-white shadow-lg shadow-blue-600/20"
+                >
+                  <Plus className="w-3 h-3" /> New Ticket
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:gap-4">
+                {tickets.length === 0 ? (
+                  <div className="py-12 text-center bg-white/5 rounded-2xl border border-white/10">
+                    <MessageSquare className="w-8 h-8 text-white/10 mx-auto mb-3" />
+                    <p className="text-xs text-white/20 font-bold uppercase tracking-widest">No tickets yet</p>
+                  </div>
+                ) : (
+                  tickets.map(ticket => (
+                    <div 
+                      key={ticket.id} 
+                      onClick={() => setSelectedTicket(ticket)}
+                      className="bg-white/5 border border-white/10 p-4 sm:p-5 rounded-2xl sm:rounded-[24px] cursor-pointer hover:bg-white/10 transition-all"
+                    >
+                      <div className="flex justify-between items-start mb-4">
+                        <div className="space-y-1">
+                          <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest">{ticket.category}</span>
+                          <h3 className="font-black text-white text-xs sm:text-sm line-clamp-1">{ticket.subject}</h3>
+                        </div>
+                        <Badge className={`
+                          uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-lg
+                          ${ticket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                            ticket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
+                            'bg-white/10 text-white/40 border border-white/10'}
+                        `}>
+                          {ticket.status}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between pt-3 border-t border-white/5">
+                        <span className="text-[9px] font-bold text-white/20">{new Date(ticket.created_at).toLocaleDateString()}</span>
+                        <div className="flex items-center gap-1.5">
+                          <MessageSquare className="w-3 h-3 text-white/20" />
+                          <span className="text-[9px] font-bold text-white/20">{ticket.ticket_messages.length} replies</span>
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'account' && (
+            <div className="space-y-8">
+              <div className="bg-gradient-to-br from-blue-600 to-purple-600 rounded-[32px] p-8 text-center relative overflow-hidden shadow-2xl shadow-blue-600/20">
+                <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
+                <div className="relative z-10">
+                  <div className="w-20 h-20 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center mx-auto mb-4 border border-white/20">
+                    <UserIcon className="w-10 h-10 text-white" />
+                  </div>
+                  <h2 className="text-xl font-black text-white uppercase tracking-tight mb-1">@{user?.username || 'user'}</h2>
+                  <p className="text-white/60 text-[10px] font-black uppercase tracking-[0.2em]">Loyal Customer</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white/5 border border-white/10 p-5 rounded-3xl">
+                  <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Balance</span>
+                  <div className="text-lg font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</div>
+                </div>
+                <div className="bg-white/5 border border-white/10 p-5 rounded-3xl">
+                  <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Total Orders</span>
+                  <div className="text-lg font-black text-white">{orders.length}</div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <h3 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Quick Actions</h3>
+                <div className="grid grid-cols-1 gap-2">
+                  <button className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-4 rounded-2xl hover:bg-white/10 transition-all">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-blue-500/10 rounded-lg flex items-center justify-center">
+                        <Wallet className="w-4 h-4 text-blue-500" />
+                      </div>
+                      <span className="text-xs font-black text-white uppercase tracking-tight">Add Funds</span>
+                    </div>
+                    <ExternalLink className="w-4 h-4 text-white/20" />
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('tickets')}
+                    className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-4 rounded-2xl hover:bg-white/10 transition-all"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-purple-500/10 rounded-lg flex items-center justify-center">
+                        <MessageSquare className="w-4 h-4 text-purple-500" />
+                      </div>
+                      <span className="text-xs font-black text-white uppercase tracking-tight">Contact Support</span>
+                    </div>
+                    <ChevronRight className="w-4 h-4 text-white/20" />
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -328,13 +539,21 @@ export default function MiniAppContent() {
           <div className="bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-2xl sm:rounded-[32px] p-1.5 sm:p-2 flex items-center justify-between shadow-2xl shadow-black">
             <button 
               onClick={() => setActiveTab('services')}
-              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'services' ? 'text-blue-500' : 'text-white/20'}`}
+              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'services' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
             >
               <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
               <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Store</span>
             </button>
+
+            <button 
+              onClick={() => setActiveTab('history')}
+              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'history' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
+            >
+              <History className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Orders</span>
+            </button>
             
-            <div className="relative w-14 h-14 sm:w-16 sm:h-16 -mt-8 sm:-mt-10">
+            <div className="relative w-14 h-14 sm:w-16 sm:h-16 -mt-8 sm:-mt-10 mx-2">
               <button
                 onClick={() => {
                   setActiveTab('services');
@@ -342,19 +561,24 @@ export default function MiniAppContent() {
                 }}
                 className="w-full h-full bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-xl shadow-blue-600/30 active:scale-90 transition-transform border border-white/20"
               >
-                <ShoppingCart className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
-                <div className="absolute -top-8 sm:-top-10 left-1/2 -translate-x-1/2 whitespace-nowrap bg-blue-600 text-[8px] sm:text-[10px] font-black px-2 sm:px-3 py-1 rounded-lg border border-blue-400 animate-bounce">
-                  FAST ORDER
-                </div>
+                <Plus className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
               </button>
             </div>
 
             <button 
-              onClick={() => setActiveTab('history')}
-              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'history' ? 'text-blue-500' : 'text-white/20'}`}
+              onClick={() => setActiveTab('tickets')}
+              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'tickets' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
             >
-              <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">History</span>
+              <TicketIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Support</span>
+            </button>
+
+            <button 
+              onClick={() => setActiveTab('account')}
+              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'account' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
+            >
+              <UserIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Account</span>
             </button>
           </div>
         </nav>
@@ -439,8 +663,114 @@ export default function MiniAppContent() {
               </button>
             </form>
           </div>
-        </div>
-      )}
+        )}
+
+        {/* Create Ticket Modal */}
+        {showTicketModal && (
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+            <div className="bg-[#0A0A0A] w-full max-w-lg rounded-[32px] border border-white/10 p-6 sm:p-8 animate-in slide-in-from-bottom duration-300">
+              <div className="flex justify-between items-center mb-6">
+                <div className="space-y-1">
+                  <h3 className="text-lg font-black text-white uppercase tracking-tight">Create Ticket</h3>
+                  <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">We'll respond as soon as possible</p>
+                </div>
+                <button onClick={() => setShowTicketModal(false)} className="p-2 hover:bg-white/5 rounded-full transition-colors">
+                  <X className="w-5 h-5 text-white/40" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateTicket} className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-1">Subject</label>
+                  <input
+                    required
+                    type="text"
+                    value={ticketFormData.subject}
+                    onChange={(e) => setTicketFormData({ ...ticketFormData, subject: e.target.value })}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors"
+                    placeholder="Briefly describe your issue"
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-1">Category</label>
+                  <select
+                    value={ticketFormData.category}
+                    onChange={(e) => setTicketFormData({ ...ticketFormData, category: e.target.value })}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors appearance-none"
+                  >
+                    <option value="general" className="bg-[#0A0A0A]">General Inquiry</option>
+                    <option value="order" className="bg-[#0A0A0A]">Order Issue</option>
+                    <option value="payment" className="bg-[#0A0A0A]">Payment Problem</option>
+                    <option value="service" className="bg-[#0A0A0A]">Service Request</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-1">Message</label>
+                  <textarea
+                    required
+                    rows={4}
+                    value={ticketFormData.message}
+                    onChange={(e) => setTicketFormData({ ...ticketFormData, message: e.target.value })}
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors resize-none"
+                    placeholder="Provide more details..."
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isCreatingTicket}
+                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black uppercase tracking-widest py-4 rounded-2xl shadow-xl shadow-blue-600/20 transition-all active:scale-95"
+                >
+                  {isCreatingTicket ? 'Creating...' : 'Submit Ticket'}
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Ticket Detail Modal */}
+        {selectedTicket && (
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+            <div className="bg-[#0A0A0A] w-full max-w-lg h-[80vh] flex flex-col rounded-[32px] border border-white/10 animate-in slide-in-from-bottom duration-300">
+              <div className="p-6 border-b border-white/10 flex justify-between items-center">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest">{selectedTicket.category}</span>
+                    <Badge className="text-[8px] font-black px-1.5 py-0 rounded-md bg-white/5 text-white/40 border-white/10 uppercase">{selectedTicket.status}</Badge>
+                  </div>
+                  <h3 className="text-sm font-black text-white uppercase tracking-tight">{selectedTicket.subject}</h3>
+                </div>
+                <button onClick={() => setSelectedTicket(null)} className="p-2 hover:bg-white/5 rounded-full transition-colors">
+                  <X className="w-5 h-5 text-white/40" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-4">
+                {selectedTicket.ticket_messages.map(msg => (
+                  <div key={msg.id} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
+                    <div className={`max-w-[85%] p-4 rounded-2xl text-xs leading-relaxed ${
+                      msg.sender === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-white/5 text-white/60 border border-white/10 rounded-tl-none'
+                    }`}>
+                      {msg.message}
+                    </div>
+                    <span className="text-[8px] font-bold text-white/20 mt-1 uppercase tracking-widest px-1">
+                      {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="p-6 border-t border-white/10">
+                <p className="text-[9px] text-white/20 font-bold uppercase text-center tracking-widest">
+                  Reply via the Telegram bot for faster response
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
