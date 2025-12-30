@@ -422,7 +422,7 @@ export default function MiniAppPage() {
                 <div>
                   <span className="text-[10px] font-black text-white/30 uppercase tracking-widest block mb-0.5">Est. Total</span>
                   <span className="text-2xl font-black text-white">
-                    ${((selectedService.rate_per_1000_base * (1 + (service.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0)).toFixed(3)}
+                    ${((selectedService.rate_per_1000_base * (1 + (selectedService.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0)).toFixed(3)}
                   </span>
                 </div>
                 <div className="text-right">
@@ -433,10 +433,10 @@ export default function MiniAppPage() {
 
               <button
                 type="submit"
-                disabled={isOrdering || (user.balance < (selectedService.rate_per_1000_base * (1 + (service.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0))}
+                disabled={isOrdering || (user.balance < (selectedService.rate_per_1000_base * (1 + (selectedService.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0))}
                 className="w-full py-5 bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-[24px] font-black uppercase tracking-widest shadow-xl shadow-blue-600/20 active:scale-[0.98] transition-all disabled:opacity-30 disabled:grayscale disabled:active:scale-100"
               >
-                {isOrdering ? 'Processing Order...' : user.balance < (selectedService.rate_per_1000_base * (1 + (service.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0) ? 'Insufficient Balance' : 'Confirm & Boost'}
+                {isOrdering ? 'Processing Order...' : user.balance < (selectedService.rate_per_1000_base * (1 + (selectedService.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0) ? 'Insufficient Balance' : 'Confirm & Boost'}
               </button>
             </form>
           </div>
