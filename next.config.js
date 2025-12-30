@@ -1,9 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+	// Skip Next's built-in ESLint during build to avoid a runner/options mismatch.
 	eslint: {
-		// Skip ESLint during `next build` to avoid invalid-options from mismatched runners.
-		// Linting should be run separately (e.g. `npm run lint`).
-		ignoreDuringBuild: true,
+		ignoreDuringBuilds: true,
 	},
 };
 

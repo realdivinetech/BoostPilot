@@ -9,8 +9,5 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 });
 
-const eslintConfig = [
-  ...compat.extends("next/core-web-vitals"),
-];
-
-export default eslintConfig;
+// Temporarily disabled for Next build lint compatibility. Use `.eslintrc.json` instead.
+export default [];

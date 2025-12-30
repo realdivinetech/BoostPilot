@@ -5,8 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "prebuild": "npm run lint:ci",
     "start": "next start",
     "lint": "next lint",
+    "lint:ci": "eslint -c .eslintrc.json . --ext .ts,.tsx",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
