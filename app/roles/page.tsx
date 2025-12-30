@@ -51,6 +51,15 @@ export default async function RolesPage() {
               <option value="viewer">Viewer</option>
             </select>
           </div>
+          <div className="space-y-2">
+            <label className="text-sm font-medium">Initial Password (optional)</label>
+            <input
+              name="password"
+              type="text"
+              placeholder="Set a starting password"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </div>
           <div className="flex items-end">
             <button
               type="submit"
@@ -95,4 +104,3 @@ export default async function RolesPage() {
     </div>
   )
 }
-
