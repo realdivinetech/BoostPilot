@@ -33,7 +33,14 @@ __pycache__/
 
 # IDE
 .vscode/
+.vscode/settings.json
 .idea/
+
+# Deno
+.deno/
+
+# Python test cache
+.pytest_cache/
 
 # OS
 desktop.ini
