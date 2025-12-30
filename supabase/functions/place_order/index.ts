@@ -1,0 +1,200 @@
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.0.0"
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+serve(async (req) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  try {
+    const supabaseClient = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    )
+
+    const { user_id, service_id, link, quantity } = await req.json()
+
+    if (!user_id || !service_id || !link || !quantity) {
+      throw new Error('Missing required fields')
+    }
+
+    // 1. Fetch Service Details with Provider Info
+    const { data: service, error: serviceError } = await supabaseClient
+      .from('services')
+      .select('*, providers(*)')
+      .eq('id', service_id)
+      .single()
+
+    if (serviceError || !service) throw new Error('Service not found')
+
+    // 2. Validate Quantity
+    if (quantity < service.min_qty || quantity > service.max_qty) {
+      throw new Error(`Quantity must be between ${service.min_qty} and ${service.max_qty}`)
+    }
+
+    // 3. Fetch User (Balance & Currency)
+    const { data: user, error: userError } = await supabaseClient
+      .from('users')
+      .select('*')
+      .eq('id', user_id)
+      .single()
+
+    if (userError || !user) throw new Error('User not found')
+
+    // 4. Calculate Cost
+    let rate = service.rate_per_1000_base
+    // Apply markup
+    if (service.markup_pct) {
+        rate = rate * (1 + (service.markup_pct / 100))
+    }
+
+    // Convert to User Currency
+    let exchangeRate = 1.0
+    if (user.currency !== 'USD') {
+        const { data: fx } = await supabaseClient
+            .from('fx_rates')
+            .select('rate')
+            .eq('target_currency', user.currency)
+            .single()
+        if (fx) {
+            exchangeRate = fx.rate
+        }
+    }
+
+    const costUSD = (rate / 1000) * quantity
+    const finalCost = costUSD * exchangeRate
+    
+    // Rounding (e.g., to 2 decimals)
+    const finalCostRounded = Math.ceil(finalCost * 100) / 100
+
+    // 5. Check Balance
+    if (user.balance < finalCostRounded) {
+        throw new Error('Insufficient balance')
+    }
+
+    // 6. Deduct Balance (Transaction)
+    const { error: balanceError } = await supabaseClient
+        .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostRounded })
+
+    if (balanceError) throw new Error(balanceError.message)
+
+    // 7. Record Transaction
+    const { data: transaction, error: txError } = await supabaseClient.from('transactions').insert({
+        user_id,
+        type: 'order_charge',
+        amount: -finalCostRounded,
+        currency: user.currency,
+        status: 'success',
+        metadata: { service_id, quantity, link, cost_usd: costUSD }
+    }).select().single()
+
+    if (txError) {
+        // Critical error: Balance deducted but transaction failed to log. 
+        // In real app, we should refund or have consistency check.
+        console.error("Transaction Insert Error", txError)
+    }
+
+    // 8. Place Order with Provider
+    let providerOrderId = null;
+    let orderStatus = 'pending';
+    let providerResponse = null;
+
+    if (service.providers) {
+        try {
+            const provider = service.providers;
+            const apiUrl = provider.api_url; // e.g., https://provider.com/api/v2
+            const apiKey = provider.api_key;
+            
+            // Standard SMM Panel API Payload
+            const payload = new URLSearchParams();
+            payload.append('key', apiKey);
+            payload.append('action', 'add');
+            payload.append('service', service.provider_service_id);
+            payload.append('link', link);
+            payload.append('quantity', quantity.toString());
+
+            const res = await fetch(apiUrl, {
+                method: 'POST',
+                body: payload,
+            });
+
+            providerResponse = await res.json();
+            
+            // Log Provider Interaction
+            const loggedParams = Object.fromEntries(payload)
+            if ('key' in loggedParams) {
+              loggedParams['key'] = '***'
+            }
+            await supabaseClient.from('private.provider_logs').insert({
+                provider_id: provider.id,
+                request: { url: apiUrl, params: loggedParams },
+                response: providerResponse,
+                status_code: res.status
+            });
+
+            if (providerResponse.order) {
+                providerOrderId = providerResponse.order;
+                orderStatus = 'processing';
+            } else if (providerResponse.error) {
+                 throw new Error(providerResponse.error);
+            } else {
+                 // Fallback if structure is different
+                 providerOrderId = providerResponse.id || null;
+            }
+
+        } catch (e) {
+            console.error("Provider Error", e);
+            // Refund User?
+            // For now, set status to 'failed' or 'pending' (manual review).
+            // Let's set to 'failed' and auto-refund for better UX? 
+            // Or keep 'pending' for admin to retry? 
+            // Let's keep 'pending' but log error. Admin needs to fix.
+            orderStatus = 'failed'; // Actually, if we failed to place, we should probably refund immediately or flag.
+            
+            // Refund logic
+            await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: finalCostRounded });
+            await supabaseClient.from('transactions').insert({
+                user_id,
+                type: 'refund',
+                amount: finalCostRounded,
+                currency: user.currency,
+                status: 'success',
+                metadata: { reason: 'Provider API Error', error: e.message }
+            });
+            
+            throw new Error(`Provider Error: ${e.message}`);
+        }
+    }
+
+    // 9. Insert Order Record
+    const { data: order, error: orderError } = await supabaseClient.from('orders').insert({
+        user_id,
+        service_id,
+        link,
+        quantity,
+        status: orderStatus,
+        provider_order_id: providerOrderId,
+        cost: finalCostRounded,
+        currency: user.currency,
+        created_at: new Date().toISOString()
+    }).select().single()
+
+    if (orderError) throw orderError
+
+    return new Response(
+      JSON.stringify({ success: true, order }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+
+  } catch (error) {
+    return new Response(
+      JSON.stringify({ success: false, error: error.message }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
+    )
+  }
+})

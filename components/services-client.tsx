@@ -1,0 +1,339 @@
+'use client';
+
+import { useState } from 'react';
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { createService, updateService, deleteService } from '@/app/services/actions';
+import { Pencil, Trash2, Plus, X } from 'lucide-react';
+
+interface Service {
+  id: number;
+  name: string;
+  category: string;
+  rate_per_1000_base: number;
+  min_qty: number;
+  max_qty: number;
+  is_active: boolean;
+  provider_id: number | null;
+  provider_service_id: string;
+  markup_pct: number;
+  eta_hint: string | null;
+}
+
+interface Provider {
+  id: number;
+  name: string;
+}
+
+interface ServicesClientProps {
+  initialServices: Service[];
+  providers: Provider[];
+}
+
+export default function ServicesClient({ initialServices, providers }: ServicesClientProps) {
+  const [services, setServices] = useState<Service[]>(initialServices);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [currentService, setCurrentService] = useState<Service | null>(null);
+  const [formData, setFormData] = useState<Partial<Service>>({});
+  const [loading, setLoading] = useState(false);
+
+  // Update local state when props change (e.g. after revalidate)
+  // Actually, revalidatePath will refresh the server component, which passes new props.
+  // But we need to sync props to state if we want optimistic updates or just use props directly if we don't care about optimistic.
+  // Using props directly is safer for now, but we are in a client component.
+  // Next.js server actions revalidatePath will reload the page content.
+  // So we can just use `initialServices` as the source of truth if we trust the refresh.
+  // However, usually we might want to useEffect to update state if props change.
+  // For simplicity, let's just use `initialServices` directly for rendering, unless we implement optimistic updates.
+  // But wait, if I use `initialServices` directly, I don't need `useState` for services unless I'm filtering/sorting locally.
+  
+  // Let's use `initialServices` for rendering.
+
+  const handleOpenAdd = () => {
+    setCurrentService(null);
+    setFormData({
+      name: '',
+      category: '',
+      rate_per_1000_base: 0,
+      min_qty: 10,
+      max_qty: 10000,
+      is_active: true,
+      provider_id: providers.length > 0 ? providers[0].id : null,
+      provider_service_id: '',
+      markup_pct: 0,
+      eta_hint: ''
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (service: Service) => {
+    setCurrentService(service);
+    setFormData({ ...service });
+    setIsModalOpen(true);
+  };
+
+  const handleDelete = async (id: number) => {
+    if (confirm('Are you sure you want to delete this service?')) {
+      try {
+        await deleteService(id);
+      } catch (e) {
+        alert('Failed to delete service');
+        console.error(e);
+      }
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      if (currentService) {
+        await updateService(currentService.id, formData);
+      } else {
+        await createService(formData);
+      }
+      setIsModalOpen(false);
+    } catch (e) {
+      alert('Failed to save service');
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value, type } = e.target;
+    let val: any = value;
+    if (type === 'number') {
+      val = parseFloat(value);
+    } else if (type === 'checkbox') {
+        // Cast to HTMLInputElement to access checked property
+        val = (e.target as HTMLInputElement).checked;
+    }
+    
+    // Handle specific fields that might need parsing
+    if (name === 'provider_id') val = parseInt(value) || null;
+
+    setFormData(prev => ({ ...prev, [name]: val }));
+  };
+
+  const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+      setFormData(prev => ({ ...prev, [e.target.name]: e.target.checked }));
+  };
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-bold">Services</h1>
+        <button 
+          onClick={handleOpenAdd}
+          className="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2"
+        >
+          <Plus size={16} /> Add Service
+        </button>
+      </div>
+
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>ID</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>Rate ($)</TableHead>
+              <TableHead>Min/Max</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Provider</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {initialServices.map((svc) => (
+              <TableRow key={svc.id}>
+                <TableCell>{svc.id}</TableCell>
+                <TableCell className="font-medium">{svc.name}</TableCell>
+                <TableCell>{svc.category}</TableCell>
+                <TableCell>${svc.rate_per_1000_base}</TableCell>
+                <TableCell>{svc.min_qty} - {svc.max_qty}</TableCell>
+                <TableCell>
+                  {svc.is_active ? (
+                      <Badge variant="default" className="bg-green-600">Active</Badge>
+                  ) : (
+                      <Badge variant="secondary">Inactive</Badge>
+                  )}
+                </TableCell>
+                <TableCell>
+                    {providers.find(p => p.id === svc.provider_id)?.name || 'N/A'} 
+                    <span className="text-xs text-muted-foreground block">ID: {svc.provider_service_id}</span>
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-2">
+                    <button onClick={() => handleOpenEdit(svc)} className="p-2 hover:bg-accent rounded-full">
+                      <Pencil size={16} />
+                    </button>
+                    <button onClick={() => handleDelete(svc.id)} className="p-2 hover:bg-red-100 text-red-600 rounded-full">
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Modal */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="bg-background rounded-lg shadow-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-center p-6 border-b">
+              <h2 className="text-xl font-semibold">{currentService ? 'Edit Service' : 'Add Service'}</h2>
+              <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-accent rounded-full">
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Name</label>
+                  <input
+                    name="name"
+                    value={formData.name || ''}
+                    onChange={handleChange}
+                    required
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Category</label>
+                  <input
+                    name="category"
+                    value={formData.category || ''}
+                    onChange={handleChange}
+                    required
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Rate ($ per 1000)</label>
+                  <input
+                    type="number"
+                    step="0.0001"
+                    name="rate_per_1000_base"
+                    value={formData.rate_per_1000_base || 0}
+                    onChange={handleChange}
+                    required
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+                <div className="space-y-2">
+                    <label className="text-sm font-medium">Markup %</label>
+                    <input
+                        type="number"
+                        step="0.01"
+                        name="markup_pct"
+                        value={formData.markup_pct || 0}
+                        onChange={handleChange}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Min Quantity</label>
+                  <input
+                    type="number"
+                    name="min_qty"
+                    value={formData.min_qty || 0}
+                    onChange={handleChange}
+                    required
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Max Quantity</label>
+                  <input
+                    type="number"
+                    name="max_qty"
+                    value={formData.max_qty || 0}
+                    onChange={handleChange}
+                    required
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Provider</label>
+                  <select
+                    name="provider_id"
+                    value={formData.provider_id || ''}
+                    onChange={handleChange}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">Select Provider</option>
+                    {providers.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Provider Service ID</label>
+                  <input
+                    name="provider_service_id"
+                    value={formData.provider_service_id || ''}
+                    onChange={handleChange}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+                 <div className="space-y-2 col-span-2">
+                  <label className="text-sm font-medium">ETA Hint</label>
+                  <input
+                    name="eta_hint"
+                    value={formData.eta_hint || ''}
+                    onChange={handleChange}
+                    placeholder="e.g. Instant - 1 hour"
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                    type="checkbox"
+                    id="is_active"
+                    name="is_active"
+                    checked={formData.is_active || false}
+                    onChange={handleCheckboxChange}
+                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
+                />
+                <label htmlFor="is_active" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
+                    Active
+                </label>
+              </div>
+
+              <div className="flex justify-end pt-4">
+                <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="mr-2 px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="submit"
+                    disabled={loading}
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-md text-sm font-medium"
+                >
+                    {loading ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

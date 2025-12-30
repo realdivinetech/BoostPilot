@@ -1,0 +1,39 @@
+node_modules/
+.next/
+out/
+dist/
+build/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+
+# Env files
+.env
+.env.*
+!.env.local.example
+!.env.local
+.env.local
+bot/.env
+
+# Supabase
+.supabase/*
+!supabase/functions/**
+!supabase/migrations/**
+
+# TypeScript
+tsconfig.tsbuildinfo
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+desktop.ini

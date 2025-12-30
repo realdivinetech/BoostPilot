@@ -1,0 +1,141 @@
+import type { Metadata } from "next";
+import { Inter } from "next/font/google";
+import "./globals.css";
+import Link from "next/link";
+import { LayoutDashboard, Users, ShoppingCart, Package, Server, Ticket, Wallet, Percent, LineChart, FileDown } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { getAdminContext, canAccess } from "@/utils/auth";
+
+const inter = Inter({ subsets: ["latin"] });
+
+export const metadata: Metadata = {
+  title: "BoostPilot Admin",
+  description: "Admin Dashboard for BoostPilot",
+};
+
+export default async function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const { role } = await getAdminContext()
+  return (
+    <html lang="en">
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                try {
+                  var stored = localStorage.getItem('bp_theme');
+                  var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                  var theme = stored || (prefersDark ? 'dark' : 'light');
+                  if (theme === 'dark') document.documentElement.classList.add('dark');
+                } catch (e) {}
+              })();
+            `,
+          }}
+        />
+      </head>
+      <body className={inter.className}>
+        <div className="min-h-screen bg-background text-foreground flex">
+          <aside className="hidden md:flex md:w-64 border-r bg-card">
+            <div className="w-full p-4 flex flex-col gap-2">
+              <div className="flex items-center gap-2 px-2 py-3">
+                <LayoutDashboard className="h-5 w-5" />
+                <span className="font-semibold">BoostPilot Admin</span>
+              </div>
+              <nav className="mt-2 flex flex-col">
+                {canAccess(role, 'dashboard') && (
+                  <Link href="/" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <LayoutDashboard className="h-4 w-4" /> <span>Dashboard</span>
+                  </Link>
+                )}
+                {canAccess(role, 'users') && (
+                  <Link href="/users" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Users className="h-4 w-4" /> <span>Users</span>
+                  </Link>
+                )}
+                {canAccess(role, 'orders') && (
+                  <Link href="/orders" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <ShoppingCart className="h-4 w-4" /> <span>Orders</span>
+                  </Link>
+                )}
+                {canAccess(role, 'services') && (
+                  <Link href="/services" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Package className="h-4 w-4" /> <span>Services</span>
+                  </Link>
+                )}
+                {canAccess(role, 'providers') && (
+                  <Link href="/providers" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Server className="h-4 w-4" /> <span>Providers</span>
+                  </Link>
+                )}
+                <Link href="/tickets" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                  <Ticket className="h-4 w-4" /> <span>Tickets</span>
+                </Link>
+                {canAccess(role, 'deposits') && (
+                  <Link href="/deposits" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Wallet className="h-4 w-4" /> <span>Deposits</span>
+                  </Link>
+                )}
+                {canAccess(role, 'promotions') && (
+                  <Link href="/promotions" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Percent className="h-4 w-4" /> <span>Promotions</span>
+                  </Link>
+                )}
+                {canAccess(role, 'fx') && (
+                  <Link href="/fx" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <LineChart className="h-4 w-4" /> <span>FX</span>
+                  </Link>
+                )}
+                {canAccess(role, 'notifications') && (
+                  <Link href="/notifications" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Ticket className="h-4 w-4" /> <span>Notifications</span>
+                  </Link>
+                )}
+              </nav>
+              <div className="mt-auto">
+                {canAccess(role, 'deposits') && (
+                  <Link href="/api/export/transactions" className="flex items-center gap-2 px-3 py-2 rounded-md border hover:bg-accent hover:text-accent-foreground">
+                    <FileDown className="h-4 w-4" /> <span>Export CSV</span>
+                  </Link>
+                )}
+                <Button id="bp-theme-toggle" className="mt-2 w-full" variant="secondary" type="button">
+                  Toggle Theme
+                </Button>
+              </div>
+            </div>
+          </aside>
+          <div className="flex-1 flex flex-col">
+            <header className="md:hidden border-b px-4 py-3 flex items-center justify-between">
+              <span className="font-semibold">BoostPilot Admin</span>
+              <Button id="bp-theme-toggle" variant="secondary" size="sm" type="button">
+                Toggle Theme
+              </Button>
+            </header>
+            <main className="p-6">{children}</main>
+          </div>
+        </div>
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              (function() {
+                var btns = document.querySelectorAll('#bp-theme-toggle');
+                btns.forEach(function(btn){
+                  btn.addEventListener('click', function() {
+                    var html = document.documentElement;
+                    var isDark = html.classList.toggle('dark');
+                    try {
+                      localStorage.setItem('bp_theme', isDark ? 'dark' : 'light');
+                    } catch (e) {}
+                  });
+                })
+              })();
+            `,
+          }}
+        />
+      </body>
+    </html>
+  );
+}
