@@ -254,6 +254,24 @@ export default async function RootLayout({
                 if (openBtn) openBtn.addEventListener('click', openDrawer);
                 if (closeBtn) closeBtn.addEventListener('click', closeDrawer);
                 if (backdrop) backdrop.addEventListener('click', closeDrawer);
+                var toastRoot = document.querySelector('.bp-toast');
+                if (!toastRoot) {
+                  toastRoot = document.createElement('div');
+                  toastRoot.className = 'bp-toast';
+                  document.body.appendChild(toastRoot);
+                }
+                window.bpToast = {
+                  show: function(message, type) {
+                    try {
+                      var el = document.createElement('div');
+                      el.className = 'bp-toast-item ' + (type || 'info');
+                      el.innerHTML = '<span>' + String(message || '') + '</span>';
+                      toastRoot.appendChild(el);
+                      setTimeout(function(){ el.style.opacity = '0'; el.style.transform = 'translateY(6px)'; }, 2800);
+                      setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 3200);
+                    } catch (e) {}
+                  }
+                }
               })();
             `,
           }}
