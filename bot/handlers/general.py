@@ -68,13 +68,17 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     query = update.callback_query
     data = query.data
     user_id = update.effective_user.id
-    now_ts = update.effective_message.date.timestamp() if update.effective_message and update.effective_message.date else None
-    # Simple cooldown: 1.5 seconds between menu actions
-    last_ts = context.user_data.get("last_menu_ts")
-    if now_ts and last_ts and (now_ts - last_ts) < 1.5:
-        await query.answer("Please wait a moment before the next action.", show_alert=False)
+    # Lightweight debounce: ignore identical callback repeated within 700ms
+    last_key = context.user_data.get("last_menu_key")
+    last_time = context.user_data.get("last_menu_time", 0.0)
+    key = data
+    import time
+    now = time.time()
+    if last_key == key and (now - last_time) < 0.7:
+        await query.answer("Please wait a moment...", show_alert=False)
         return
-    context.user_data["last_menu_ts"] = now_ts
+    context.user_data["last_menu_key"] = key
+    context.user_data["last_menu_time"] = now
     
     if data == "menu_start":
         from handlers.onboarding import start_command

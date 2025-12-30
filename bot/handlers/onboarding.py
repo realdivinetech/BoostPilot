@@ -82,12 +82,22 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
         
-        if update.callback_query:
-            # If called from a back button
-             await update.callback_query.edit_message_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
-        else:
-            await update.message.reply_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
+        try:
+            if update.callback_query:
+                await update.callback_query.edit_message_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
+            elif update.message:
+                await update.message.reply_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
+            else:
+                # Fallback: send via context.bot
+                await context.bot.send_message(chat_id=update.effective_chat.id, text=welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
+        except Exception as e:
+            logger.error(f"Delivery error: {e}")
+            if update.message:
+                await update.message.reply_text("Welcome! Use the menu below to get started.")
 
     except Exception as e:
         logger.error(f"Error in start_command: {e}")
-        await update.message.reply_text("An error occurred while setting up your profile. Please try again later.")
+        try:
+            await update.message.reply_text("An error occurred while setting up your profile. Please try again later.")
+        except Exception:
+            pass

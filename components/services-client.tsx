@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createService, updateService, deleteService } from '@/app/services/actions';
-import { Pencil, Trash2, Plus, X } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, Download } from 'lucide-react';
 
 interface Service {
   id: number;
@@ -44,6 +44,9 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
   const [currentService, setCurrentService] = useState<Service | null>(null);
   const [formData, setFormData] = useState<Partial<Service>>({});
   const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<'manual' | 'automatic'>('manual');
+  const [providerServices, setProviderServices] = useState<any[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
 
   // Update local state when props change (e.g. after revalidate)
   // Actually, revalidatePath will refresh the server component, which passes new props.
@@ -72,6 +75,9 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
       eta_hint: ''
     });
     setIsModalOpen(true);
+    setMode('manual');
+    setProviderServices([]);
+    setSelectedProvider(providers.length > 0 ? providers[0].id : null);
   };
 
   const handleOpenEdit = (service: Service) => {
@@ -121,6 +127,7 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
     
     // Handle specific fields that might need parsing
     if (name === 'provider_id') val = parseInt(value) || null;
+    if (name === 'provider_id') setSelectedProvider(val);
 
     setFormData(prev => ({ ...prev, [name]: val }));
   };
@@ -131,6 +138,57 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
 
   const handleCheckboxChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       setFormData(prev => ({ ...prev, [e.target.name]: e.target.checked }));
+  };
+
+  const fetchProviderServices = async () => {
+    if (!selectedProvider) {
+      alert('Select a provider');
+      return;
+    }
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/providers/${selectedProvider}/services`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Failed to load services');
+      setProviderServices(data.services || []);
+    } catch (e: any) {
+      alert('Failed to load provider services');
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const prefillFromProviderId = async () => {
+    if (!selectedProvider || !formData.provider_service_id) {
+      alert('Select provider and enter provider service ID');
+      return;
+    }
+    try {
+      setLoading(true);
+      const res = await fetch(`/api/providers/${selectedProvider}/services`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider_service_id: formData.provider_service_id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Failed to fetch service');
+      const s = data.service;
+      setFormData(prev => ({
+        ...prev,
+        name: s.name,
+        category: s.category,
+        rate_per_1000_base: s.rate_per_1000_base,
+        min_qty: s.min_qty,
+        max_qty: s.max_qty,
+        description: s.description || '',
+      }));
+    } catch (e: any) {
+      alert('Failed to prefill service');
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -204,13 +262,74 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
                 <X size={20} />
               </button>
             </div>
+            {mode === 'automatic' && providerServices.length > 0 && (
+              <div className="mt-4">
+                <label className="text-sm font-medium">Provider Services</label>
+                <div className="mt-2 max-h-40 overflow-y-auto border rounded-md">
+                  {providerServices.map((s) => (
+                    <button
+                      key={`${s.provider_service_id}-${s.name}`}
+                      type="button"
+                      onClick={() =>
+                        setFormData(prev => ({
+                          ...prev,
+                          name: s.name,
+                          category: s.category,
+                          rate_per_1000_base: s.rate_per_1000_base,
+                          min_qty: s.min_qty,
+                          max_qty: s.max_qty,
+                          description: s.description || '',
+                          provider_service_id: s.provider_service_id,
+                        }))
+                      }
+                      className="w-full text-left px-3 py-2 hover:bg-accent text-sm"
+                    >
+                      {s.name} • {s.category} • ${s.rate_per_1000_base}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Name</label>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2 flex items-center gap-4">
+                <label className={`px-3 py-1 rounded-md border ${mode === 'manual' ? 'bg-accent' : ''}`}>
                   <input
-                    name="name"
-                    value={formData.name || ''}
+                    type="radio"
+                    name="mode"
+                    value="manual"
+                    checked={mode === 'manual'}
+                    onChange={() => setMode('manual')}
+                    className="mr-2"
+                  />
+                  Manual
+                </label>
+                <label className={`px-3 py-1 rounded-md border ${mode === 'automatic' ? 'bg-accent' : ''}`}>
+                  <input
+                    type="radio"
+                    name="mode"
+                    value="automatic"
+                    checked={mode === 'automatic'}
+                    onChange={() => setMode('automatic')}
+                    className="mr-2"
+                  />
+                  Automatic
+                </label>
+                {mode === 'automatic' && (
+                  <button
+                    type="button"
+                    onClick={fetchProviderServices}
+                    className="ml-auto px-3 py-2 rounded-md border flex items-center gap-2 text-sm"
+                  >
+                    <Download size={16} /> Load from Provider
+                  </button>
+                )}
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Name</label>
+                <input
+                  name="name"
+                  value={formData.name || ''}
                     onChange={handleChange}
                     required
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
@@ -271,33 +390,40 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Provider</label>
-                  <select
-                    name="provider_id"
-                    value={formData.provider_id || ''}
-                    onChange={handleChange}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <option value="">Select Provider</option>
-                    {providers.map(p => (
-                        <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Provider Service ID</label>
-                  <input
-                    name="provider_service_id"
-                    value={formData.provider_service_id || ''}
-                    onChange={handleChange}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                </div>
-                 <div className="space-y-2 col-span-2">
-                  <label className="text-sm font-medium">ETA Hint</label>
-                  <input
-                    name="eta_hint"
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Provider</label>
+                <select
+                  name="provider_id"
+                  value={formData.provider_id || ''}
+                  onChange={handleChange}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <option value="">Select Provider</option>
+                  {providers.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium">Provider Service ID</label>
+                <input
+                  name="provider_service_id"
+                  value={formData.provider_service_id || ''}
+                  onChange={handleChange}
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                />
+                <button
+                  type="button"
+                  onClick={prefillFromProviderId}
+                  className="mt-2 px-3 py-2 rounded-md border text-sm"
+                >
+                  Prefill from Provider
+                </button>
+              </div>
+              <div className="space-y-2 col-span-2">
+                <label className="text-sm font-medium">ETA Hint</label>
+                <input
+                  name="eta_hint"
                     value={formData.eta_hint || ''}
                     onChange={handleChange}
                     placeholder="e.g. Instant - 1 hour"

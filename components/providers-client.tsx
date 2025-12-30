@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createProvider, updateProvider, deleteProvider } from '@/app/providers/actions';
-import { Pencil, Trash2, Plus, X } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, RefreshCw } from 'lucide-react';
 
 interface Provider {
   id: number;
@@ -60,6 +60,18 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
         alert('Failed to delete provider');
         console.error(e);
       }
+    }
+  };
+
+  const handleSync = async (id: number) => {
+    try {
+      const res = await fetch(`/api/providers/${id}/services/sync`, { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Sync failed');
+      alert(`Synced services. Inserted: ${data.inserted}, Updated: ${data.updated}`);
+    } catch (e: any) {
+      alert('Failed to sync services');
+      console.error(e);
     }
   };
 
@@ -128,6 +140,9 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
                 <TableCell>{prov.latency_ms} ms</TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-2">
+                    <button onClick={() => handleSync(prov.id)} className="p-2 hover:bg-accent rounded-full" title="Sync Services">
+                      <RefreshCw size={16} />
+                    </button>
                     <button onClick={() => handleOpenEdit(prov)} className="p-2 hover:bg-accent rounded-full">
                       <Pencil size={16} />
                     </button>
