@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "prebuild": "npm run lint:ci",
+    "prebuild": "npm run typecheck",
     "start": "next start",
     "lint": "next lint",
     "lint:ci": "eslint -c .eslintrc.json . --ext .ts,.tsx",
