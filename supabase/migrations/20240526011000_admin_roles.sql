@@ -1,4 +1,9 @@
-create type if not exists public.admin_role as enum ('owner','admin','moderator','support','finance','analyst','viewer');
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'admin_role') then
+    create type public.admin_role as enum ('owner','admin','moderator','support','finance','analyst','viewer');
+  end if;
+end$$;
 
 create table if not exists public.admin_roles (
   email text primary key,

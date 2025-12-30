@@ -242,7 +242,7 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    service_id = query.data.split("_")[1]
+    service_id = int(query.data.split("_")[1])
     user = update.effective_user
     user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
     user_id = user_res.data['id'] if user_res.data else None
