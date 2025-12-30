@@ -122,7 +122,7 @@ export default async function RootLayout({
             </div>
           </aside>
           <div className="flex-1 flex flex-col">
-            <header className="md:hidden border-b px-4 py-3 flex items-center justify-between">
+            <header className="md:hidden border-b px-4 py-3 flex items-center justify-between bp-gradient-header">
               <button id="bp-mobile-menu" className="p-2 rounded-md border flex items-center gap-2" type="button">
                 <Menu className="h-4 w-4" /> <span className="text-sm">Menu</span>
               </button>

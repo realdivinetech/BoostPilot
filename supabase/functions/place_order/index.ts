@@ -17,10 +17,21 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
+    const authHeader = req.headers.get('authorization') || ''
+    const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7) : ''
+    if (!token) {
+      return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
+    }
+
     const { user_id, service_id, link, quantity } = await req.json()
 
     if (!user_id || !service_id || !link || !quantity) {
       throw new Error('Missing required fields')
+    }
+
+    const { data: authUser, error: authErr } = await supabaseClient.auth.getUser(token as any)
+    if (authErr || !authUser?.user?.id || String(authUser.user.id) !== String(user_id)) {
+      return new Response(JSON.stringify({ success: false, error: 'Forbidden' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
     }
 
     // 1. Fetch Service Details with Provider Info
