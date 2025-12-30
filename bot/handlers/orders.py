@@ -347,6 +347,7 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"💰 **Price:** {currency} {effective_rate_user:.4f} per 1000\n"
         f"📉 **Min:** {service['min_qty']} | 📈 **Max:** {service['max_qty']}\n\n"
         f"{('🛈 ' + service['eta_hint']) if service.get('eta_hint') else ''}\n"
+        f"{('📝 ' + service['description']) if service.get('description') else ''}\n"
         f"🔗 **Please enter the Link for this order:**"
     )
     

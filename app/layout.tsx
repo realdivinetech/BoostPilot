@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import Link from "next/link";
-import { LayoutDashboard, Users, ShoppingCart, Package, Server, Ticket, Wallet, Percent, LineChart, FileDown } from "lucide-react";
+import { LayoutDashboard, Users, ShoppingCart, Package, Server, Ticket, Wallet, Percent, LineChart, FileDown, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAdminContext, canAccess } from "@/utils/auth";
 
@@ -71,9 +71,11 @@ export default async function RootLayout({
                     <Server className="h-4 w-4" /> <span>Providers</span>
                   </Link>
                 )}
-                <Link href="/tickets" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
-                  <Ticket className="h-4 w-4" /> <span>Tickets</span>
-                </Link>
+                {canAccess(role, 'tickets') && (
+                  <Link href="/tickets" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Ticket className="h-4 w-4" /> <span>Tickets</span>
+                  </Link>
+                )}
                 {canAccess(role, 'deposits') && (
                   <Link href="/deposits" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
                     <Wallet className="h-4 w-4" /> <span>Deposits</span>
@@ -92,6 +94,11 @@ export default async function RootLayout({
                 {canAccess(role, 'notifications') && (
                   <Link href="/notifications" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
                     <Ticket className="h-4 w-4" /> <span>Notifications</span>
+                  </Link>
+                )}
+                {role === 'owner' && (
+                  <Link href="/roles" className="flex items-center gap-2 px-3 py-2 rounded-md hover:bg-accent hover:text-accent-foreground">
+                    <Shield className="h-4 w-4" /> <span>Roles</span>
                   </Link>
                 )}
               </nav>
