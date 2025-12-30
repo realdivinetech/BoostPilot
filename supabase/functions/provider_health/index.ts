@@ -13,6 +13,21 @@ serve(async (req: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
+    const authHeader = req.headers.get('authorization') || ''
+    const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7) : ''
+    if (!token) {
+      return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
+    }
+    const { data: userData, error: userErr } = await supabaseClient.auth.getUser(token as any)
+    if (userErr || !userData?.user?.email) {
+      return new Response(JSON.stringify({ success: false, error: 'Forbidden' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
+    }
+    const email = String(userData.user.email).toLowerCase()
+    const { data: roleRec } = await supabaseClient.from('admin_roles').select('role').eq('email', email).maybeSingle()
+    if (!roleRec?.role) {
+      return new Response(JSON.stringify({ success: false, error: 'Forbidden' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
+    }
+
     // Fetch Providers
     const { data: providers } = await supabaseClient.from('providers').select('*')
     

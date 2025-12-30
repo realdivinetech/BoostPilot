@@ -43,11 +43,24 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     )
 
+    const authHeader = req.headers.get("authorization") || ""
+    const token = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7) : ""
+    if (!token) {
+      return new Response(JSON.stringify({ success: false, error: "Unauthorized" }), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 401 })
+    }
+    const { data: userData, error: userErr } = await supabase.auth.getUser(token as any)
+    if (userErr || !userData?.user?.id) {
+      return new Response(JSON.stringify({ success: false, error: "Forbidden" }), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 403 })
+    }
+
     const body = (await req.json()) as ApplyPromoRequest
     const { user_id, code } = body
 
     if (!user_id || !code) {
       return jsonError("PROMO_INVALID", "Missing user_id or code")
+    }
+    if (String(userData.user.id) !== String(user_id)) {
+      return jsonError("PROMO_INVALID", "User mismatch")
     }
 
     const { data: promo } = await supabase
