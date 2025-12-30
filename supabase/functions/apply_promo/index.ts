@@ -118,7 +118,7 @@ serve(async (req) => {
       status: 200,
     })
   } catch (e) {
-    return jsonError("UNKNOWN", e.message || "Unknown error")
+    return jsonError("UNKNOWN", e instanceof Error ? e.message : String(e) || "Unknown error")
   }
 })
 
