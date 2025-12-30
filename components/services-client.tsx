@@ -108,8 +108,9 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
         await createService(formData);
       }
       setIsModalOpen(false);
-    } catch (e) {
-      alert('Failed to save service');
+    } catch (e: any) {
+      const msg = e.message || 'Failed to save service';
+      (window as any)?.bpToast?.show?.(msg, 'error');
       console.error(e);
     } finally {
       setLoading(false);
@@ -408,6 +409,7 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
                   name="provider_service_id"
                   value={formData.provider_service_id || ''}
                   onChange={handleChange}
+                  required
                   className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                 />
                 <button
