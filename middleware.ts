@@ -9,6 +9,7 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/login') ||
     pathname.startsWith('/auth') ||
     pathname.startsWith('/api') ||
+    pathname.startsWith('/miniapp') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon')
   ) {
