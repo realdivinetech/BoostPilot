@@ -111,6 +111,11 @@ export default async function RootLayout({
                 <Button id="bp-theme-toggle" className="mt-2 w-full" variant="secondary" type="button">
                   Toggle Theme
                 </Button>
+                <form action="/auth/signout" method="post" className="mt-2">
+                  <Button type="submit" className="w-full" variant="destructive">
+                    Sign Out
+                  </Button>
+                </form>
               </div>
             </div>
           </aside>

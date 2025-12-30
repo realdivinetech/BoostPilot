@@ -9,5 +9,9 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 });
 
-// Temporarily disabled for Next build lint compatibility. Use `.eslintrc.json` instead.
-export default [];
+export default [
+  ...compat.extends("next/core-web-vitals"),
+  {
+    ignores: [".next/**", "node_modules/**", "supabase/functions/**"],
+  },
+];

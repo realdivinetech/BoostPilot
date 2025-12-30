@@ -235,14 +235,14 @@ export default async function Home() {
         <div className="rounded-lg border bg-card lg:col-span-2">
           <div className="px-4 py-3 border-b font-semibold">Shortcuts</div>
           <div className="p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-            <Button variant="outline" asChild><Link href="/users">Manage Users</Link></Button>
-            <Button variant="outline" asChild><Link href="/orders">View Orders</Link></Button>
-            <Button variant="outline" asChild><Link href="/services">Edit Services</Link></Button>
-            <Button variant="outline" asChild><Link href="/providers">Providers</Link></Button>
-            <Button variant="outline" asChild><Link href="/promotions">Promotions</Link></Button>
-            <Button variant="outline" asChild><Link href="/deposits">Deposits</Link></Button>
-            <Button variant="outline" asChild><Link href="/fx">FX Rates</Link></Button>
-            <Button variant="outline" asChild><Link href="/notifications">Notifications</Link></Button>
+            {canAccess(role, 'users') && (<Button variant="outline" asChild><Link href="/users">Manage Users</Link></Button>)}
+            {canAccess(role, 'orders') && (<Button variant="outline" asChild><Link href="/orders">View Orders</Link></Button>)}
+            {canAccess(role, 'services') && (<Button variant="outline" asChild><Link href="/services">Edit Services</Link></Button>)}
+            {canAccess(role, 'providers') && (<Button variant="outline" asChild><Link href="/providers">Providers</Link></Button>)}
+            {canAccess(role, 'promotions') && (<Button variant="outline" asChild><Link href="/promotions">Promotions</Link></Button>)}
+            {canAccess(role, 'deposits') && (<Button variant="outline" asChild><Link href="/deposits">Deposits</Link></Button>)}
+            {canAccess(role, 'fx') && (<Button variant="outline" asChild><Link href="/fx">FX Rates</Link></Button>)}
+            {canAccess(role, 'notifications') && (<Button variant="outline" asChild><Link href="/notifications">Notifications</Link></Button>)}
           </div>
         </div>
       </div>
