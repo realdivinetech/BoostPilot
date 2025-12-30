@@ -6,7 +6,7 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
 }
 
-serve(async (req) => {
+serve(async (req: Request) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
@@ -20,7 +20,7 @@ serve(async (req) => {
     // 1. Fetch processing orders
     const { data: orders, error } = await supabaseClient
       .from('orders')
-      .select('id, provider_order_id, service_id, status, user_id, cost, quantity')
+      .select('id, provider_order_id, service_id, status, user_id, cost, quantity, currency')
       .eq('status', 'processing')
       .limit(50) // Batch size
 
