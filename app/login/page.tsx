@@ -30,7 +30,6 @@ export default async function LoginPage() {
         Sign in with your email and password. Only admin accounts have access.
       </p>
       <form action="/auth/signin" method="post" className="max-w-sm space-y-4">
-        <input type="hidden" name="redirect_to" value={redirectTo} />
         <div className="flex flex-col gap-2">
           <label htmlFor="email" className="text-sm font-medium">Email</label>
           <input

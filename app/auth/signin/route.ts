@@ -6,7 +6,6 @@ export async function POST(req: Request) {
   const form = await req.formData();
   const email = String(form.get('email') || '');
   const password = String(form.get('password') || '');
-  const redirectTo = String(form.get('redirect_to') || '/');
 
   if (!email || !password) {
     return NextResponse.json({ error: 'Email and password are required' }, { status: 400 });
@@ -21,5 +20,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
 
-  return NextResponse.redirect(redirectTo);
+  return NextResponse.redirect(new URL('/', req.url));
 }
