@@ -30,19 +30,29 @@ export default async function UsersPage() {
       <Table>
         <TableHeader>
           <TableRow>
+            <TableHead>User</TableHead>
             <TableHead>Telegram ID</TableHead>
-            <TableHead>Username</TableHead>
             <TableHead>Balance</TableHead>
             <TableHead>Tier</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead>Last Seen</TableHead>
             <TableHead>Joined</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {users?.map((user) => (
             <TableRow key={user.id}>
-              <TableCell className="font-medium">{user.telegram_id}</TableCell>
-              <TableCell>{user.username || 'N/A'}</TableCell>
+              <TableCell>
+                <div className="flex flex-col">
+                  <span className="font-bold">
+                    {user.first_name || user.last_name 
+                      ? `${user.first_name || ''} ${user.last_name || ''}`.trim() 
+                      : 'Anonymous'}
+                  </span>
+                  <span className="text-xs text-muted-foreground">@{user.username || 'N/A'}</span>
+                </div>
+              </TableCell>
+              <TableCell className="font-mono text-xs">{user.telegram_id}</TableCell>
               <TableCell>{user.currency} {user.balance}</TableCell>
               <TableCell><Badge variant="outline">{user.loyalty_tier}</Badge></TableCell>
               <TableCell>
@@ -52,7 +62,8 @@ export default async function UsersPage() {
                   <Badge variant="default">Active</Badge>
                 )}
               </TableCell>
-              <TableCell>{new Date(user.created_at).toLocaleDateString()}</TableCell>
+              <TableCell className="text-xs">{user.last_seen ? new Date(user.last_seen).toLocaleString() : 'N/A'}</TableCell>
+              <TableCell className="text-xs">{new Date(user.created_at).toLocaleDateString()}</TableCell>
             </TableRow>
           ))}
         </TableBody>

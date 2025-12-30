@@ -2,6 +2,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from database import supabase
 import logging
+from datetime import datetime, timezone
 
 logger = logging.getLogger(__name__)
 
@@ -18,23 +19,27 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     telegram_id = user.id
     username = user.username or ""
     first_name = user.first_name or ""
+    last_name = user.last_name or ""
     
     # Upsert user
     try:
         data = {
             "telegram_id": telegram_id,
             "username": username,
+            "first_name": first_name,
+            "last_name": last_name,
+            "last_seen": datetime.now(timezone.utc).isoformat(),
         }
         
-        # Check if user exists
-        existing_user = supabase.table("users").select("id, telegram_id").eq("telegram_id", telegram_id).execute()
-        
-        if not existing_user.data:
+        # Check if user exists to handle first-time welcome vs return
+        existing_user = supabase.table("users").select("id").eq("telegram_id", telegram_id).execute()
+        is_new_user = not existing_user.data
+
+        if is_new_user:
             # Check for referral
             referrer_id = None
             if context.args:
                 ref_code = context.args[0]
-                # Find user with this referral code
                 try:
                     ref_res = supabase.table("users").select("id").eq("referral_code", ref_code).execute()
                     if ref_res.data:
@@ -44,8 +49,10 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
             if referrer_id:
                 data["referred_by"] = referrer_id
-
-            supabase.table("users").insert(data).execute()
+            
+            # For new users, we also set created_at explicitly if needed, 
+            # but DB default handles it. Upsert will handle both cases.
+            supabase.table("users").upsert(data, on_conflict="telegram_id").execute()
             logger.info(f"New user created: {telegram_id} ({username})")
             
             welcome_text = (
@@ -58,11 +65,16 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "👇 **Get Started by adding funds or browsing services:**"
             )
         else:
+            # For returning users, just update their details and last_seen
+            supabase.table("users").upsert(data, on_conflict="telegram_id").execute()
             logger.info(f"User returned: {telegram_id} ({username})")
             welcome_text = f"👋 **Welcome back, {first_name}!** 🚀\n\nReady to boost your presence today?"
 
         # Main Menu Keyboard
         keyboard = [
+            [
+                InlineKeyboardButton("🛒 Browse Services", web_app={"url": "https://boost-pilot-three.vercel.app/miniapp"}), # type: ignore
+            ],
             [
                 InlineKeyboardButton("💰 Add Funds", callback_data="menu_add_funds"),
                 InlineKeyboardButton("🛍 Services", callback_data="menu_services"),
