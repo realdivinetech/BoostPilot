@@ -23,7 +23,7 @@ export default async function LoginPage({ searchParams }: { searchParams?: Recor
     <div className="min-h-screen w-full flex items-center justify-center bg-background px-4 bp-fade-in">
       <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-lg">
         <div className="mb-6 text-center">
-          <div className="text-2xl font-bold">BoostPilot Admin</div>
+          <div className="text-2xl font-bold">BoostPilot</div>
           <div className="text-sm text-muted-foreground mt-1">Sign in to continue</div>
         </div>
         {!!searchParams?.error && (

@@ -9,8 +9,8 @@ import { getAdminContext, canAccess } from "@/utils/auth";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "BoostPilot Admin",
-  description: "Admin Dashboard for BoostPilot",
+  title: "BoostPilot",
+  description: "Dashboard for BoostPilot",
 };
 
 export default async function RootLayout({
@@ -43,7 +43,7 @@ export default async function RootLayout({
             <div className="w-full p-4 flex flex-col gap-2">
               <div className="flex items-center gap-2 px-2 py-3">
                 <LayoutDashboard className="h-5 w-5" />
-                <span className="font-semibold">BoostPilot Admin</span>
+                <span className="font-semibold">BoostPilot</span>
               </div>
               <nav className="mt-2 flex flex-col">
                 {canAccess(role, 'dashboard') && (
@@ -126,7 +126,7 @@ export default async function RootLayout({
               <button id="bp-mobile-menu" className="p-2 rounded-md border flex items-center gap-2" type="button">
                 <Menu className="h-4 w-4" /> <span className="text-sm">Menu</span>
               </button>
-              <span className="font-semibold">BoostPilot Admin</span>
+              <span className="font-semibold">BoostPilot</span>
               <Button id="bp-theme-toggle" variant="secondary" size="sm" type="button">
                 Toggle Theme
               </Button>
