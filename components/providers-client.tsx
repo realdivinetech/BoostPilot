@@ -67,9 +67,27 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
   const handleSync = async (id: number) => {
     try {
       const data = await apiPost(`/api/providers/${id}/services/sync`);
-      alert(`Synced services. Inserted: ${data.inserted}, Updated: ${data.updated}`);
+      (window as any)?.bpToast?.show?.(`Synced: +${data.inserted} • ~${data.updated}`, 'success');
     } catch (e: any) {
-      alert(e.message || 'Failed to sync services');
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to sync services', 'error');
+    }
+  };
+
+  const handleSyncAll = async () => {
+    try {
+      const data = await apiPost(`/api/providers/sync-all`);
+      (window as any)?.bpToast?.show?.(`Synced ${data.providers} providers: +${data.inserted} • ~${data.updated}`, 'success');
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to sync all providers', 'error');
+    }
+  };
+
+  const handleFetchBalance = async (id: number) => {
+    try {
+      const data = await apiPost(`/api/providers/${id}/balance`, undefined);
+      (window as any)?.bpToast?.show?.(`Balance: ${data.balance} ${data.currency}`, 'success');
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to fetch balance', 'error');
     }
   };
 
@@ -111,6 +129,11 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
           <Plus size={16} /> Add Provider
         </button>
       </div>
+      <div className="mb-4">
+        <button onClick={handleSyncAll} className="px-4 py-2 rounded-md border text-sm">
+          Sync All Providers
+        </button>
+      </div>
 
       <div className="rounded-md border">
         <Table>
@@ -140,6 +163,9 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
                   <div className="flex justify-end gap-2">
                     <button onClick={() => handleSync(prov.id)} className="p-2 hover:bg-accent rounded-full" title="Sync Services">
                       <RefreshCw size={16} />
+                    </button>
+                    <button onClick={() => handleFetchBalance(prov.id)} className="p-2 hover:bg-accent rounded-full" title="Fetch Balance">
+                      <span className="text-xs font-semibold">$</span>
                     </button>
                     <button onClick={() => handleOpenEdit(prov)} className="p-2 hover:bg-accent rounded-full">
                       <Pencil size={16} />

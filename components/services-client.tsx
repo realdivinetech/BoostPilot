@@ -151,7 +151,7 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
       const data = await apiGet(`/api/providers/${selectedProvider}/services`);
       setProviderServices(data.services || []);
     } catch (e: any) {
-      alert(e.message || 'Failed to load provider services');
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to load provider services', 'error');
     } finally {
       setLoading(false);
     }
@@ -178,7 +178,7 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
         description: s.description || '',
       }));
     } catch (e: any) {
-      alert(e.message || 'Failed to prefill service');
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to prefill service', 'error');
     } finally {
       setLoading(false);
     }
@@ -275,12 +275,17 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
                           provider_service_id: s.provider_service_id,
                         }))
                       }
-                      className="w-full text-left px-3 py-2 hover:bg-accent text-sm"
+                      className="w-full text-left px-3 py-2 hover:bg-accent text-sm transition-colors"
                     >
                       {s.name} • {s.category} • ${s.rate_per_1000_base}
                     </button>
                   ))}
                 </div>
+              </div>
+            )}
+            {loading && (
+              <div className="fixed inset-0 bg-black/20 flex items-center justify-center">
+                <div className="bp-spinner"></div>
               </div>
             )}
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
