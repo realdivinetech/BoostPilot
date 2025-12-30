@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import { createProvider, updateProvider, deleteProvider } from '@/app/providers/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw } from 'lucide-react';
+import { apiPost } from '@/utils/api/client';
 
 interface Provider {
   id: number;
@@ -65,13 +66,10 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
 
   const handleSync = async (id: number) => {
     try {
-      const res = await fetch(`/api/providers/${id}/services/sync`, { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'Sync failed');
+      const data = await apiPost(`/api/providers/${id}/services/sync`);
       alert(`Synced services. Inserted: ${data.inserted}, Updated: ${data.updated}`);
     } catch (e: any) {
-      alert('Failed to sync services');
-      console.error(e);
+      alert(e.message || 'Failed to sync services');
     }
   };
 

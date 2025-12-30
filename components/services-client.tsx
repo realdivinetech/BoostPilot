@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table";
 import { createService, updateService, deleteService } from '@/app/services/actions';
 import { Pencil, Trash2, Plus, X, Download } from 'lucide-react';
+import { apiGet, apiPost } from '@/utils/api/client';
 
 interface Service {
   id: number;
@@ -147,13 +148,10 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
     }
     try {
       setLoading(true);
-      const res = await fetch(`/api/providers/${selectedProvider}/services`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'Failed to load services');
+      const data = await apiGet(`/api/providers/${selectedProvider}/services`);
       setProviderServices(data.services || []);
     } catch (e: any) {
-      alert('Failed to load provider services');
-      console.error(e);
+      alert(e.message || 'Failed to load provider services');
     } finally {
       setLoading(false);
     }
@@ -166,13 +164,9 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
     }
     try {
       setLoading(true);
-      const res = await fetch(`/api/providers/${selectedProvider}/services`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ provider_service_id: formData.provider_service_id }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || 'Failed to fetch service');
+      const data = await apiPost(`/api/providers/${selectedProvider}/services`, {
+        provider_service_id: formData.provider_service_id,
+      })
       const s = data.service;
       setFormData(prev => ({
         ...prev,
@@ -184,8 +178,7 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
         description: s.description || '',
       }));
     } catch (e: any) {
-      alert('Failed to prefill service');
-      console.error(e);
+      alert(e.message || 'Failed to prefill service');
     } finally {
       setLoading(false);
     }
