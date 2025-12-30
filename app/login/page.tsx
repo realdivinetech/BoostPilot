@@ -1,4 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
+import Link from 'next/link';
 
 export default async function LoginPage() {
   const supabase = createClient();
@@ -11,12 +12,9 @@ export default async function LoginPage() {
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Already Signed In</h1>
         <p className="mb-4">You are signed in as {user.email}</p>
-        <a
-          href="/"
-          className="px-4 py-2 rounded-md bg-primary text-primary-foreground"
-        >
+        <Link href="/" className="px-4 py-2 rounded-md bg-primary text-primary-foreground">
           Go to Dashboard
-        </a>
+        </Link>
       </div>
     );
   }
