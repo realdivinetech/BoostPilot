@@ -73,6 +73,7 @@ def main():
     application.add_handler(get_ticket_handler())
     # Search services conversation
     from handlers.orders import search_prompt, search_input, SEARCH_QUERY
+    from telegram.ext import ConversationHandler
     search_conv_handler = ConversationHandler(
         entry_points=[CallbackQueryHandler(search_prompt, pattern="^svc_search$")],
         states={SEARCH_QUERY: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_input)]},
@@ -95,7 +96,6 @@ def main():
     application.add_handler(CallbackQueryHandler(show_services_in_category, pattern="^cat_|^sub_"))
     from handlers.orders import toggle_favorite
     application.add_handler(CallbackQueryHandler(toggle_favorite, pattern="^fav_"))
-
     # Error Handler
     application.add_error_handler(error_handler)
 
