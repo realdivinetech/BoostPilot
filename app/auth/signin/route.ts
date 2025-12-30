@@ -17,7 +17,9 @@ export async function POST(req: Request) {
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    const url = new URL('/login', req.url)
+    url.searchParams.set('error', 'Invalid credentials, please try again')
+    return NextResponse.redirect(url)
   }
 
   return NextResponse.redirect(new URL('/', req.url));

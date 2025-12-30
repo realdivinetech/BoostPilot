@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
+import { requireAdminAuth } from '@/utils/api/auth';
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = await requireAdminAuth(req)
+  if (!auth.ok) return auth.response
   const supabase = createClient();
   const { data } = await supabase
     .from('transactions')
@@ -22,4 +25,3 @@ export async function GET() {
     },
   });
 }
-

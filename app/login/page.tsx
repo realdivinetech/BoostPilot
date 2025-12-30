@@ -1,7 +1,7 @@
 import { createClient } from '@/utils/supabase/server';
 import Link from 'next/link';
 
-export default async function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams?: Record<string, string> }) {
   const supabase = createClient();
   const {
     data: { user },
@@ -19,17 +19,18 @@ export default async function LoginPage() {
     );
   }
 
-  const redirectTo =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    'http://localhost:3000/';
-
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-background px-4">
-      <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-sm">
+    <div className="min-h-screen w-full flex items-center justify-center bg-background px-4 bp-fade-in">
+      <div className="w-full max-w-md rounded-lg border bg-card p-6 shadow-lg">
         <div className="mb-6 text-center">
           <div className="text-2xl font-bold">BoostPilot Admin</div>
           <div className="text-sm text-muted-foreground mt-1">Sign in to continue</div>
         </div>
+        {!!searchParams?.error && (
+          <div className="mb-4 rounded-md border border-red-300 bg-red-50 text-red-700 px-3 py-2 text-sm">
+            {searchParams.error}
+          </div>
+        )}
         <form action="/auth/signin" method="post" className="space-y-4">
           <div className="space-y-2">
             <label htmlFor="email" className="text-sm font-medium">Email</label>
@@ -57,7 +58,7 @@ export default async function LoginPage() {
           </div>
           <button
             type="submit"
-            className="px-4 py-2 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 w-full"
+            className="px-4 py-2 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 w-full transition-colors duration-200"
           >
             Sign In
           </button>
