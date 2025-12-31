@@ -102,14 +102,23 @@ app = FastAPI(lifespan=lifespan)
 
 @app.post("/webhook")
 async def webhook_handler(request: Request):
+    """
+    Exposes a /webhook endpoint that receives Telegram updates from the Bot API 
+    and passes them into the telegram.ext.Application instance.
+    """
     global ptb_application
     if not ptb_application:
-        return Response(status_code=500)
+        logger.error("PTB Application not initialized")
+        return {"status": "error", "message": "Application not initialized"}
     
-    data = await request.json()
-    update = Update.de_json(data, ptb_application.bot)
-    await ptb_application.process_update(update)
-    return Response(status_code=200)
+    try:
+        data = await request.json()
+        update = Update.de_json(data, ptb_application.bot)
+        await ptb_application.process_update(update)
+        return {"status": "ok"}
+    except Exception as e:
+        logger.error(f"Error processing webhook update: {e}")
+        return {"status": "error", "message": str(e)}
 
 @app.get("/health")
 async def health_check():
