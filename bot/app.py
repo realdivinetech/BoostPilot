@@ -8,7 +8,7 @@ from telegram import Bot, Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 from dotenv import dotenv_values
 from fastapi import FastAPI, Request
-from config import BOT_TOKEN, ADMIN_IDS
+from app_config import BOT_TOKEN, ADMIN_IDS, PORT
 import uvicorn
 import httpx
 
@@ -41,17 +41,17 @@ async def forward_to_boost(request: Request):
     """
     try:
         data = await request.json()
-        # Forward to the BoostPilot subprocess FastAPI on port 8080
-        # The BoostPilot main.py should be running on port 8080 as per our config
-        resp = await http_client.post("http://127.0.0.1:8080/webhook", json=data)
+        # Forward to the BoostPilot subprocess FastAPI using the PORT from config
+        target_url = f"http://127.0.0.1:{PORT}/webhook"
+        resp = await http_client.post(target_url, json=data)
         
         if resp.status_code != 200:
-            logger.error(f"Failed to forward update to BoostPilot: {resp.status_code} - {resp.text}")
+            logger.error(f"Failed to forward update to BoostPilot at {target_url}: {resp.status_code} - {resp.text}")
             return {"status": "error", "message": f"Forwarding failed with status {resp.status_code}"}
             
         return {"status": "forwarded", "boost_status": resp.json()}
     except Exception as e:
-        logger.error(f"Error forwarding to BoostPilot: {e}")
+        logger.error(f"Error forwarding to BoostPilot at http://127.0.0.1:{PORT}/webhook: {e}")
         return {"status": "error", "message": str(e)}
 
 # -----------------------------
@@ -61,13 +61,17 @@ async def forward_to_boost(request: Request):
 LAUNCHER_BOT_TOKEN = BOT_TOKEN
 notify_bot = Bot(token=LAUNCHER_BOT_TOKEN)
 
+# Detect base directory for relative bot paths
+BASE_DIR = Path(__file__).resolve().parent
+
 BOTS = [
     {"name": "DIT", "path": "/home/container/bots/dit"},
     {"name": "PUSH", "path": "/home/container/bots/push"},
     {"name": "TEST", "path": "/home/container/bots/test"},
     {"name": "ALPHA", "path": "/home/container/bots/alpha"},
     {"name": "NEW", "path": "/home/container/bots/new"},
-    {"name": "BOOST", "path": "/home/container/bots/boost"},
+    # Fallback to current directory for BOOST if the hardcoded path doesn't exist
+    {"name": "BOOST", "path": "/home/container/bots/boost" if os.path.exists("/home/container/bots/boost") else str(BASE_DIR)},
 ]
 
 RUNNING = {}
@@ -295,6 +299,10 @@ async def main():
     await launcher.initialize()
     await launcher.start()
     await launcher.updater.start_polling()
+
+    # Auto-start BOOST bot
+    print("[Launcher] Auto-starting BOOST bot...")
+    await start_named_bot("BOOST")
 
     try:
         await asyncio.Event().wait()
