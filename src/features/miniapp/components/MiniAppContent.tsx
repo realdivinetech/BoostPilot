@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Badge } from "@/components/ui/badge";
 import {
@@ -329,7 +330,13 @@ export default function MiniAppContent() {
         <div className="flex items-center justify-between max-w-2xl mx-auto">
           <div className="flex items-center gap-3">
             {user?.photo_url ? (
-              <img src={user.photo_url} alt="Profile" className="w-10 h-10 rounded-full border border-white/10 shadow-lg" />
+              <Image 
+                src={user.photo_url} 
+                alt="Profile" 
+                width={40} 
+                height={40} 
+                className="w-10 h-10 rounded-full border border-white/10 shadow-lg" 
+              />
             ) : (
               <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20">
                 <UserIcon className="w-5 h-5 text-white" />
@@ -919,7 +926,13 @@ export default function MiniAppContent() {
                 <div className="relative z-10 space-y-4">
                   <div className="relative inline-block">
                     {user?.photo_url ? (
-                      <img src={user.photo_url} alt="Profile" className="w-24 h-24 rounded-[32px] border-4 border-white/20 shadow-2xl mx-auto object-cover" />
+                      <Image 
+                        src={user.photo_url} 
+                        alt="Profile" 
+                        width={96} 
+                        height={96} 
+                        className="w-24 h-24 rounded-[32px] border-4 border-white/20 shadow-2xl mx-auto object-cover" 
+                      />
                     ) : (
                       <div className="w-24 h-24 bg-white/10 backdrop-blur-md rounded-[32px] flex items-center justify-center mx-auto border-4 border-white/20 shadow-2xl">
                         <UserIcon className="w-12 h-12 text-white" />
