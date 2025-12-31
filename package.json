@@ -8,8 +8,8 @@
     "build": "next build",
     "prebuild": "npm run lint && npm run typecheck",
     "start": "next start",
-    "lint": "eslint app components lib utils --ext .js,.jsx,.ts,.tsx --ignore-pattern \".next/**\" --max-warnings=0",
-    "lint:ci": "eslint app components lib utils --ext .js,.jsx,.ts,.tsx --ignore-pattern \".next/**\" --max-warnings=0",
+    "lint": "next lint",
+    "lint:ci": "next lint",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

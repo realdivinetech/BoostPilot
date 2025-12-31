@@ -5,7 +5,7 @@ import { Bell, Plus, Trash2, Edit, Megaphone, X, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/app/admin/announcements/actions';
-import AdminPageShell from './admin/AdminPageShell';
+import AdminPageShell from './AdminPageShell';
 
 interface Announcement {
   id: string;
@@ -223,7 +223,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
             </form>
           </div>
         </div>
-      )}</div>
+      )}
     </AdminPageShell>
   );
 }

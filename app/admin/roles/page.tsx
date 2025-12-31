@@ -1,14 +1,20 @@
 import { createClient } from '@/utils/supabase/server'
 import { getAdminContext } from '@/utils/auth'
 import { addRole, removeRole, updateSelfPassword, updatePasswordByEmail } from './actions'
+import AdminPageShell from '@/components/admin/AdminPageShell'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Shield, Key, UserPlus, Trash2 } from 'lucide-react'
 
 export default async function RolesPage() {
   const { role } = await getAdminContext()
   if (role !== 'owner') {
     return (
-      <div className="container mx-auto py-16">
+      <div className="container mx-auto py-16 text-center">
+        <Shield className="h-16 w-16 mx-auto mb-4 text-muted-foreground opacity-20" />
         <h1 className="text-3xl font-bold mb-2">Unauthorized</h1>
-        <p>Only the Owner can manage roles.</p>
+        <p className="text-muted-foreground">Only the Owner can manage roles.</p>
       </div>
     )
   }
@@ -20,148 +26,128 @@ export default async function RolesPage() {
     .order('created_at', { ascending: false })
 
   return (
-    <div className="container mx-auto py-12">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">Admin Roles</h1>
-        <p className="text-sm text-muted-foreground mt-1">Create, update, and manage admin accounts and permissions</p>
-      </div>
+    <AdminPageShell
+      title="Admin Roles"
+      subtitle="Manage team permissions and security settings."
+    >
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left Column: Management Forms */}
+        <div className="lg:col-span-1 space-y-6">
+          <div className="rounded-xl border bg-card p-6 shadow-sm">
+            <div className="flex items-center gap-2 mb-4">
+              <UserPlus className="h-4 w-4 text-blue-500" />
+              <h2 className="text-sm font-black uppercase tracking-widest">Add / Update Role</h2>
+            </div>
+            <form action={addRole} className="space-y-4">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Email</label>
+                <Input name="email" type="email" required placeholder="admin@example.com" className="rounded-xl" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Role</label>
+                <select
+                  name="role"
+                  required
+                  className="flex h-10 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="owner">Owner</option>
+                  <option value="admin">Admin</option>
+                  <option value="moderator">Moderator</option>
+                  <option value="support">Support</option>
+                  <option value="finance">Finance</option>
+                  <option value="analyst">Analyst</option>
+                  <option value="viewer">Viewer</option>
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Password (optional)</label>
+                <Input name="password" type="text" placeholder="Initial password" className="rounded-xl" />
+              </div>
+              <Button type="submit" className="w-full rounded-xl font-black uppercase tracking-widest">Save Role</Button>
+            </form>
+          </div>
 
-      <div className="rounded-lg border bg-card p-6 mb-8 shadow-sm">
-        <h2 className="text-xl font-semibold mb-1">Add or Update Role</h2>
-        <p className="text-sm text-muted-foreground mb-4">Assign a role to an admin email and optionally set an initial password</p>
-        <form action={addRole} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Email</label>
-            <input
-              name="email"
-              type="email"
-              required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Role</label>
-            <select
-              name="role"
-              required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="owner">Owner</option>
-              <option value="admin">Admin</option>
-              <option value="moderator">Moderator</option>
-              <option value="support">Support</option>
-              <option value="finance">Finance</option>
-              <option value="analyst">Analyst</option>
-              <option value="viewer">Viewer</option>
-            </select>
-          </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Initial Password (optional)</label>
-            <input
-              name="password"
-              type="text"
-              placeholder="Set a starting password"
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-          <div className="md:col-span-3 flex items-end justify-end">
-            <button
-              type="submit"
-              className="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-md text-sm font-medium"
-            >
-              Save Role
-            </button>
-          </div>
-        </form>
-      </div>
+          <div className="rounded-xl border bg-card p-6 shadow-sm">
+            <div className="flex items-center gap-2 mb-4">
+              <Key className="h-4 w-4 text-amber-500" />
+              <h2 className="text-sm font-black uppercase tracking-widest">Security</h2>
+            </div>
+            <div className="space-y-6">
+              <form action={updateSelfPassword} className="space-y-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Change My Password</label>
+                  <Input name="new_password" type="password" required placeholder="New password" className="rounded-xl" />
+                </div>
+                <Button type="submit" variant="outline" className="w-full rounded-xl font-black uppercase tracking-widest text-[10px]">Update My Pass</Button>
+              </form>
 
-      <div className="rounded-lg border bg-card p-6 mb-8 shadow-sm">
-        <h2 className="text-xl font-semibold mb-1">Change My Password</h2>
-        <p className="text-sm text-muted-foreground mb-4">Update your own admin password</p>
-        <form action={updateSelfPassword} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-2 md:col-span-2">
-            <label className="text-sm font-medium">New Password</label>
-            <input
-              name="new_password"
-              type="password"
-              required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+              <div className="border-t pt-6">
+                <form action={updatePasswordByEmail} className="space-y-4">
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Reset User Password</label>
+                    <Input name="email" type="email" required placeholder="User email" className="rounded-xl mb-2" />
+                    <Input name="new_password" type="text" required placeholder="New password" className="rounded-xl" />
+                  </div>
+                  <Button type="submit" variant="outline" className="w-full rounded-xl font-black uppercase tracking-widest text-[10px]">Reset User Pass</Button>
+                </form>
+              </div>
+            </div>
           </div>
-          <div className="flex items-end justify-end">
-            <button
-              type="submit"
-              className="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-md text-sm font-medium"
-            >
-              Update
-            </button>
-          </div>
-        </form>
-      </div>
+        </div>
 
-      <div className="rounded-lg border bg-card p-6 shadow-sm">
-        <h2 className="text-xl font-semibold mb-1">Change Admin Password</h2>
-        <p className="text-sm text-muted-foreground mb-4">Update another admin’s password by email</p>
-        <form action={updatePasswordByEmail} className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">Admin Email</label>
-            <input
-              name="email"
-              type="email"
-              required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+        {/* Right Column: Roles Table */}
+        <div className="lg:col-span-2">
+          <div className="rounded-xl border bg-card overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-muted/50">
+                  <TableRow>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest">Admin</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest">Role</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(roles || []).map((r) => (
+                    <TableRow key={r.email} className="group">
+                      <TableCell className="font-bold py-4">{r.email}</TableCell>
+                      <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                          r.role === 'owner' ? 'bg-blue-500/10 text-blue-500' :
+                          r.role === 'admin' ? 'bg-purple-500/10 text-purple-500' :
+                          'bg-muted text-muted-foreground'
+                        }`}>
+                          {r.role}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <form action={removeRole}>
+                          <input type="hidden" name="email" value={r.email} />
+                          <Button
+                            type="submit"
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-500/10 opacity-0 group-hover:opacity-100 transition-opacity"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </form>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                  {(!roles || roles.length === 0) && (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center py-20 text-muted-foreground text-[10px] font-black uppercase tracking-widest">
+                        No admin roles found
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">New Password</label>
-            <input
-              name="new_password"
-              type="text"
-              required
-              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
-          </div>
-          <div className="flex items-end justify-end">
-            <button
-              type="submit"
-              className="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-md text-sm font-medium"
-            >
-              Update Password
-            </button>
-          </div>
-        </form>
+        </div>
       </div>
-
-      <div className="rounded-lg border bg-card shadow-sm">
-        <table className="w-full">
-          <thead className="border-b">
-            <tr>
-              <th className="text-left p-3 text-sm font-medium">Email</th>
-              <th className="text-left p-3 text-sm font-medium">Role</th>
-              <th className="text-right p-3 text-sm font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(roles || []).map((r) => (
-              <tr key={r.email} className="border-b">
-                <td className="p-3">{r.email}</td>
-                <td className="p-3 capitalize">{r.role}</td>
-                <td className="p-3 text-right">
-                  <form action={removeRole}>
-                    <input type="hidden" name="email" value={r.email} />
-                    <button
-                      type="submit"
-                      className="px-3 py-2 text-sm rounded-md border hover:bg-red-100 text-red-600"
-                    >
-                      Remove
-                    </button>
-                  </form>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+    </AdminPageShell>
   )
 }

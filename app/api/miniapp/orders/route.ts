@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
 
   const { service_id, link, quantity } = await req.json();
 
-  const supabase = createClient();
+  const supabase = createAdminClient();
   
   // Get user UUID
   const { data: dbUser } = await supabase

@@ -13,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Edit, Ban, CheckCircle, X, Search } from 'lucide-react';
 import { updateUser, toggleBlockUser } from '@/app/admin/users/actions';
-import AdminPageShell from './admin/AdminPageShell';
+import AdminPageShell from './AdminPageShell';
 
 interface User {
   id: string;

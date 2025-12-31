@@ -1,6 +1,6 @@
 import { createClient } from '@/utils/supabase/server';
 import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon } from 'lucide-react';
-import Sparkline from '@/components/sparkline';
+import Sparkline from '@/components/admin/sparkline';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { getAdminContext, canAccess } from '@/utils/auth';

@@ -13,7 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Edit, X, Search, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 import { updateOrderStatus } from '@/app/admin/orders/actions';
-import AdminPageShell from './admin/AdminPageShell';
+import AdminPageShell from './AdminPageShell';
 
 interface Order {
   id: string;

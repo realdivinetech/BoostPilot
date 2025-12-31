@@ -1,6 +1,9 @@
 import { createClient } from '@/utils/supabase/server';
 import { getAdminContext, canAccess } from '@/utils/auth';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import AdminPageShell from '@/components/admin/AdminPageShell';
+import { Badge } from '@/components/ui/badge';
+import { Percent } from 'lucide-react';
 
 export default async function PromotionsPage() {
   const supabase = createClient();
@@ -20,36 +23,62 @@ export default async function PromotionsPage() {
     .order('created_at', { ascending: false });
 
   return (
-    <div className="container mx-auto py-10">
-      <h1 className="text-3xl font-bold mb-6">Promotions</h1>
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Value</TableHead>
-            <TableHead>Max Uses</TableHead>
-            <TableHead>Per User</TableHead>
-            <TableHead>Active</TableHead>
-            <TableHead>Dates</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {promos?.map((p) => (
-            <TableRow key={p.code}>
-              <TableCell className="font-mono">{p.code}</TableCell>
-              <TableCell>{p.discount_type}</TableCell>
-              <TableCell>{p.value}</TableCell>
-              <TableCell>{p.max_uses ?? '-'}</TableCell>
-              <TableCell>{p.per_user_limit ?? 1}</TableCell>
-              <TableCell>{p.active ? 'Yes' : 'No'}</TableCell>
-              <TableCell>
-                {(p.starts_at && new Date(p.starts_at).toLocaleDateString()) || '-'} → {(p.ends_at && new Date(p.ends_at).toLocaleDateString()) || '-'}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <AdminPageShell
+      title="Promotions"
+      subtitle="Create and manage discount codes and special offers."
+    >
+      <div className="border rounded-xl bg-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Code</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Type</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Value</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden sm:table-cell">Max Uses</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden md:table-cell">Per User</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap text-right">Validity</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {promos?.map((p) => (
+                <TableRow key={p.code} className="group">
+                  <TableCell className="font-mono font-bold text-blue-500 uppercase">{p.code}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline" className="uppercase text-[9px] font-black">
+                      {p.discount_type}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="font-black text-lg">
+                    {p.discount_type === 'percentage' ? `${p.value}%` : `$${p.value}`}
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell font-medium text-muted-foreground">{p.max_uses ?? '∞'}</TableCell>
+                  <TableCell className="hidden md:table-cell font-medium text-muted-foreground">{p.per_user_limit ?? 1}</TableCell>
+                  <TableCell>
+                    <Badge variant={p.active ? 'default' : 'secondary'} className="uppercase text-[9px] font-black">
+                      {p.active ? 'Active' : 'Inactive'}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                    {(p.starts_at && new Date(p.starts_at).toLocaleDateString()) || 'NOW'} 
+                    <span className="mx-1">→</span> 
+                    {(p.ends_at && new Date(p.ends_at).toLocaleDateString()) || 'FOREVER'}
+                  </TableCell>
+                </TableRow>
+              ))}
+              {(!promos || promos.length === 0) && (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-20 text-muted-foreground text-[10px] font-black uppercase tracking-widest">
+                    <Percent className="h-10 w-10 mx-auto mb-4 opacity-10" />
+                    No promotions found
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </div>
+    </AdminPageShell>
   );
 }

@@ -13,8 +13,8 @@ import {
 import { createService, updateService, deleteService } from '@/app/admin/services/actions';
 import { Pencil, Trash2, Plus, X, Download } from 'lucide-react';
 import { apiGet, apiPost } from '@/utils/api/client';
-import AdminPageShell from './admin/AdminPageShell';
-import { Button } from './ui/button';
+import AdminPageShell from './AdminPageShell';
+import { Button } from '@/components/ui/button';
 
 interface Service {
   id: number;
