@@ -188,64 +188,67 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
   };
 
   return (
-    <div>
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold">Services</h1>
-        <button 
-          onClick={handleOpenAdd}
-          className="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-md text-sm font-medium flex items-center gap-2"
-        >
-          <Plus size={16} /> Add Service
-        </button>
-      </div>
-
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>ID</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Rate ($)</TableHead>
-              <TableHead>Min/Max</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Provider</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {initialServices.map((svc) => (
-              <TableRow key={svc.id}>
-                <TableCell>{svc.id}</TableCell>
-                <TableCell className="font-medium">{svc.name}</TableCell>
-                <TableCell>{svc.category}</TableCell>
-                <TableCell>${svc.rate_per_1000_base}</TableCell>
-                <TableCell>{svc.min_qty} - {svc.max_qty}</TableCell>
-                <TableCell>
-                  {svc.is_active ? (
-                      <Badge variant="default" className="bg-green-600">Active</Badge>
-                  ) : (
-                      <Badge variant="secondary">Inactive</Badge>
-                  )}
-                </TableCell>
-                <TableCell>
-                    {providers.find(p => p.id === svc.provider_id)?.name || 'N/A'} 
-                    <span className="text-xs text-muted-foreground block">ID: {svc.provider_service_id}</span>
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-2">
-                    <button onClick={() => handleOpenEdit(svc)} className="p-2 hover:bg-accent rounded-full">
-                      <Pencil size={16} />
-                    </button>
-                    <button onClick={() => handleDelete(svc.id)} className="p-2 hover:bg-red-100 text-red-600 rounded-full">
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </TableCell>
+    <AdminPageShell 
+      title="Services" 
+      actions={
+        <Button onClick={handleOpenAdd} className="gap-2">
+          <Plus className="h-4 w-4" /> Add Service
+        </Button>
+      }
+    >
+      <div className="border rounded-xl bg-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Name</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Category</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Rate (Base)</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden md:table-cell">Min/Max</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden lg:table-cell">Provider</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {initialServices.map((svc) => (
+                <TableRow key={svc.id} className="group">
+                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{svc.id}</TableCell>
+                  <TableCell className="font-bold min-w-[200px]">{svc.name}</TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <Badge variant="outline" className="uppercase text-[9px] font-black">{svc.category}</Badge>
+                  </TableCell>
+                  <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
+                  <TableCell className="hidden md:table-cell text-[10px] whitespace-nowrap">{svc.min_qty} - {svc.max_qty}</TableCell>
+                  <TableCell>
+                    {svc.is_active ? (
+                      <Badge variant="default" className="uppercase text-[9px] font-black bg-green-500 hover:bg-green-600">Active</Badge>
+                    ) : (
+                      <Badge variant="secondary" className="uppercase text-[9px] font-black">Inactive</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell whitespace-nowrap">
+                    <div className="flex flex-col">
+                      <span className="text-xs font-medium">{providers.find(p => p.id === svc.provider_id)?.name || 'N/A'}</span>
+                      <span className="text-[10px] text-muted-foreground">ID: {svc.provider_service_id}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-8 w-8">
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
 
       {/* Modal */}
@@ -478,6 +481,6 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }
