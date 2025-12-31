@@ -30,7 +30,11 @@ interface Service {
   min_qty: number;
   max_qty: number;
   description: string;
+  eta_hint?: string;
   markup_pct: number;
+  categories?: { markup_pct: number };
+  platforms?: { markup_pct: number };
+  providers?: { markup_pct: number };
 }
 
 interface Order {
@@ -67,20 +71,39 @@ interface Ticket {
   }[];
 }
 
+interface Promo {
+  code: string;
+  discount_type: 'percent' | 'fixed';
+  value: number;
+  ends_at: string;
+  active: boolean;
+}
+
 export default function MiniAppContent() {
   const router = useRouter();
+  
+  const getEffectiveMarkup = (service: Service) => {
+    if (!service) return 0;
+    if (service.markup_pct > 0) return service.markup_pct;
+    if (service.categories?.markup_pct && service.categories.markup_pct > 0) return service.categories.markup_pct;
+    if (service.platforms?.markup_pct && service.platforms.markup_pct > 0) return service.platforms.markup_pct;
+    if (service.providers?.markup_pct && service.providers.markup_pct > 0) return service.providers.markup_pct;
+    return 0;
+  };
+
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [promos, setPromos] = useState<Promo[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'services' | 'history' | 'tickets' | 'account'>('services');
+  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account'>('home');
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'complete' | 'failed' | 'cancelled'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [orderFormData, setOrderFormData] = useState({ link: '', quantity: 0 });
+  const [orderFormData, setOrderFormData] = useState({ link: '', quantity: 0, promo_code: '' });
   const [isOrdering, setIsOrdering] = useState(false);
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
   const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
@@ -89,7 +112,8 @@ export default function MiniAppContent() {
 
   const calculatedCost = useMemo(() => {
     if (!selectedService) return 0;
-    const rate = selectedService.rate_per_1000_base * (1 + (selectedService.markup_pct / 100));
+    const markup = getEffectiveMarkup(selectedService);
+    const rate = selectedService.rate_per_1000_base * (1 + (markup / 100));
     return (rate / 1000) * (orderFormData.quantity || 0);
   }, [selectedService, orderFormData.quantity]);
 
@@ -122,12 +146,13 @@ export default function MiniAppContent() {
           try {
             const headers = { 'x-telegram-init-data': initData };
             
-            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes] = await Promise.all([
+            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes] = await Promise.all([
               fetch('/api/miniapp/user', { headers }),
               fetch('/api/miniapp/services', { headers }),
               fetch('/api/miniapp/orders', { headers }),
               fetch('/api/miniapp/announcements', { headers }),
-              fetch('/api/miniapp/tickets', { headers })
+              fetch('/api/miniapp/tickets', { headers }),
+              fetch('/api/miniapp/promos', { headers })
             ]);
 
             if (userRes.ok) setUser(await userRes.json());
@@ -135,6 +160,7 @@ export default function MiniAppContent() {
             if (ordersRes.ok) setOrders(await ordersRes.json());
             if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
             if (ticketsRes.ok) setTickets(await ticketsRes.json());
+            if (promosRes.ok) setPromos(await promosRes.json());
           } catch (error) {
             console.error('Failed to fetch data:', error);
           } finally {
@@ -187,14 +213,15 @@ export default function MiniAppContent() {
         body: JSON.stringify({
           serviceId: selectedService.id,
           link: orderFormData.link,
-          quantity: orderFormData.quantity
+          quantity: orderFormData.quantity,
+          promo_code: orderFormData.promo_code
         })
       });
 
       if (res.ok) {
         WebApp.HapticFeedback.notificationOccurred('success');
         setSelectedService(null);
-        setOrderFormData({ link: '', quantity: 0 });
+        setOrderFormData({ link: '', quantity: 0, promo_code: '' });
         // Refresh data
         const headers = { 'x-telegram-init-data': WebApp.initData };
         const [userRes, ordersRes] = await Promise.all([
@@ -308,6 +335,139 @@ export default function MiniAppContent() {
         </header>
 
         <main className="px-4 sm:px-6 pt-6 sm:pt-8 pb-32">
+          {activeTab === 'home' && (
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              {/* Hero / Welcome */}
+              <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-purple-700 rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-600/20 border border-white/20">
+                <div className="relative z-10 space-y-4">
+                  <div className="space-y-1">
+                    <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">Welcome back, {user?.username || 'Pilot'}!</h2>
+                    <p className="text-white/60 text-xs sm:text-sm font-bold uppercase tracking-widest">Ready to boost your presence?</p>
+                  </div>
+                  <div className="flex gap-4 pt-2">
+                    <button 
+                      onClick={() => setActiveTab('services')}
+                      className="px-6 py-3 bg-white text-blue-600 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-blue-50 transition-colors active:scale-95"
+                    >
+                      Explore Services
+                    </button>
+                  </div>
+                </div>
+                {/* Abstract shape */}
+                <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
+              </div>
+
+              {/* Stats Grid */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white/5 border border-white/10 p-5 rounded-2xl">
+                  <span className="text-[8px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Orders</span>
+                  <span className="text-2xl font-black text-white">{orders.length}</span>
+                </div>
+                <div className="bg-white/5 border border-white/10 p-5 rounded-2xl">
+                  <span className="text-[8px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Spent</span>
+                  <span className="text-2xl font-black text-white">{user?.currency} {user?.spent_balance.toFixed(2)}</span>
+                </div>
+              </div>
+
+              {/* Promo Codes Section */}
+              {promos.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center px-1">
+                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                      <ShoppingCart className="w-3 h-3" /> Active Offers
+                    </h2>
+                  </div>
+                  <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+                    {promos.map(promo => (
+                      <div key={promo.code} className="flex-shrink-0 w-64 bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 rounded-[24px] p-5 relative overflow-hidden group">
+                        <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                          <ShoppingCart className="w-12 h-12" />
+                        </div>
+                        <div className="relative z-10 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <Badge className="bg-blue-600 text-white font-black uppercase text-[8px] tracking-widest px-2 py-1 rounded-lg">
+                              {promo.discount_type === 'percent' ? `${promo.value}% OFF` : `${user?.currency}${promo.value} OFF`}
+                            </Badge>
+                            <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Ends {new Date(promo.ends_at).toLocaleDateString()}</span>
+                          </div>
+                          <div className="space-y-1">
+                            <h3 className="text-sm font-black text-white uppercase tracking-tight">Code: {promo.code}</h3>
+                            <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Apply at checkout</p>
+                          </div>
+                          <button 
+                            onClick={() => {
+                              setOrderFormData(prev => ({ ...prev, promo_code: promo.code }));
+                              setActiveTab('services');
+                            }}
+                            className="w-full py-2.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-xl text-[10px] font-black text-white uppercase tracking-widest transition-all active:scale-95"
+                          >
+                            Use Code
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Announcements Section */}
+              {announcements.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center px-1">
+                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                      <Bell className="w-3 h-3" /> Latest Updates
+                    </h2>
+                  </div>
+                  <div className="grid gap-3">
+                    {announcements.slice(0, 3).map(ann => (
+                      <div key={ann.id} className={`p-4 rounded-2xl border ${
+                        ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
+                        ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
+                        'bg-white/5 border-white/10'
+                      }`}>
+                        <div className="flex items-center gap-2 mb-1">
+                          <div className={`w-1.5 h-1.5 rounded-full ${
+                            ann.type === 'promotion' ? 'bg-blue-500' : 
+                            ann.type === 'warning' ? 'bg-amber-500' :
+                            'bg-white/40'
+                          }`} />
+                          <h3 className="text-xs font-black text-white uppercase tracking-tight">{ann.title}</h3>
+                        </div>
+                        <p className="text-[10px] text-white/40 leading-relaxed line-clamp-2">{ann.content}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Recent Orders Shortcut */}
+              {orders.length > 0 && (
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center px-1">
+                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Recent Orders</h2>
+                    <button onClick={() => setActiveTab('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
+                  </div>
+                  <div className="space-y-3">
+                    {orders.slice(0, 2).map(order => (
+                      <div key={order.id} className="bg-white/5 border border-white/10 p-4 rounded-2xl flex items-center justify-between">
+                        <div className="space-y-1">
+                          <h4 className="text-[11px] font-black text-white line-clamp-1 uppercase">{order.services.name}</h4>
+                          <span className="text-[9px] font-bold text-white/20 uppercase">{new Date(order.created_at).toLocaleDateString()}</span>
+                        </div>
+                        <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-lg ${
+                          order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
+                          'bg-blue-500/10 text-blue-500'
+                        }`}>
+                          {order.status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {activeTab === 'services' && (
             <div className="space-y-6 sm:space-y-8">
               {/* Announcements */}
@@ -386,7 +546,7 @@ export default function MiniAppContent() {
                         <h3 className="font-black text-white text-base sm:text-lg leading-tight line-clamp-1">{service.name}</h3>
                       </div>
                       <div className="bg-blue-600/20 text-blue-400 px-2 sm:px-3 py-1 rounded-lg border border-blue-500/20 flex-shrink-0">
-                        <span className="text-[10px] sm:text-xs font-black">${(service.rate_per_1000_base * (1 + (service.markup_pct / 100))).toFixed(2)}</span>
+                        <span className="text-[10px] sm:text-xs font-black">${(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).toFixed(2)}</span>
                       </div>
                     </div>
                     <p className="text-white/40 text-[10px] sm:text-xs leading-relaxed mb-4 sm:mb-5 line-clamp-2 h-8 sm:h-10">{service.description}</p>
@@ -394,7 +554,7 @@ export default function MiniAppContent() {
                       <div className="flex gap-3 sm:gap-4">
                         <div className="flex flex-col">
                           <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Rate/1k</span>
-                          <span className="text-[9px] sm:text-[10px] font-bold text-white/60">${(service.rate_per_1000_base * (1 + (service.markup_pct / 100))).toFixed(2)}</span>
+                          <span className="text-[9px] sm:text-[10px] font-bold text-white/60">${(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).toFixed(2)}</span>
                         </div>
                         <div className="flex flex-col">
                           <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Min Qty</span>
@@ -648,6 +808,17 @@ export default function MiniAppContent() {
               <div className="space-y-1 sm:space-y-2">
                 <span className="text-[8px] sm:text-[10px] font-black text-blue-400 uppercase tracking-[0.2em]">{selectedService.category}</span>
                 <h2 className="text-xl sm:text-2xl font-black text-white leading-tight">{selectedService.name}</h2>
+                {selectedService.eta_hint && (
+                  <div className="flex items-center gap-1.5 mt-1">
+                    <Bell className="w-3 h-3 text-blue-400" />
+                    <span className="text-[10px] font-bold text-blue-400/80 uppercase tracking-widest">{selectedService.eta_hint}</span>
+                  </div>
+                )}
+                {selectedService.description && (
+                  <p className="mt-3 text-xs text-white/40 font-medium leading-relaxed line-clamp-3">
+                    {selectedService.description}
+                  </p>
+                )}
               </div>
               <button onClick={() => setSelectedService(null)} className="p-2 hover:bg-white/5 rounded-full transition-colors">
                 <X className="w-5 h-5 sm:w-6 sm:h-6 text-white/20" />
@@ -683,6 +854,20 @@ export default function MiniAppContent() {
                   value={orderFormData.quantity || ''}
                   onChange={(e) => setOrderFormData({ ...orderFormData, quantity: parseInt(e.target.value) || 0 })}
                 />
+              </div>
+
+              <div className="space-y-1.5 sm:space-y-2">
+                <label className="text-[8px] sm:text-[10px] font-black text-white/40 uppercase tracking-[0.2em] px-1">Promo Code (Optional)</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="ENTER CODE"
+                    className="w-full px-4 sm:px-5 py-3.5 sm:py-4 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl text-sm focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:text-white/10 uppercase font-bold"
+                    value={orderFormData.promo_code}
+                    onChange={(e) => setOrderFormData({ ...orderFormData, promo_code: e.target.value.toUpperCase() })}
+                  />
+                  <TicketIcon className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/10" />
+                </div>
               </div>
 
               <div className="bg-gradient-to-r from-blue-500/5 to-purple-500/5 border border-white/5 p-4 sm:p-5 rounded-2xl sm:rounded-[24px] flex justify-between items-center mb-6 sm:mb-8">

@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid initData' }, { status: 403 });
   }
 
-  const { service_id, link, quantity } = await req.json();
+  const { serviceId, link, quantity, promo_code } = await req.json();
 
   const supabase = createAdminClient();
   
@@ -70,9 +70,10 @@ export async function POST(req: NextRequest) {
   const { data, error } = await supabase.functions.invoke('place_order', {
     body: {
       user_id: dbUser.id,
-      service_id,
+      service_id: serviceId,
       link,
-      quantity
+      quantity,
+      promo_code
     },
     headers: {
       'x-bot-key': process.env.BOT_INTERNAL_KEY || ''

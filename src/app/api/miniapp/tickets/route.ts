@@ -8,8 +8,8 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const telegramData = parseTelegramInitData(initData);
-  const telegramId = telegramData.user?.id;
+  const telegramUser = parseTelegramInitData(initData);
+  const telegramId = telegramUser?.id;
 
   if (!telegramId) {
     return NextResponse.json({ error: 'Invalid telegram data' }, { status: 400 });
@@ -47,8 +47,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const telegramData = parseTelegramInitData(initData);
-  const telegramId = telegramData.user?.id;
+  const telegramUser = parseTelegramInitData(initData);
+  const telegramId = telegramUser?.id;
 
   if (!telegramId) {
     return NextResponse.json({ error: 'Invalid telegram data' }, { status: 400 });

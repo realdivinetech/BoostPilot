@@ -1,0 +1,61 @@
+import { NextResponse } from 'next/server'
+import { createClient } from '@/lib/supabase/server'
+import { requireAdminAuth } from '@/lib/api/auth'
+import { NormalizedService } from '@/lib/providers/adapters'
+
+export async function POST(req: Request, { params }: { params: { id: string } }) {
+  const auth = await requireAdminAuth(req)
+  if (!auth.ok) return auth.response
+
+  const supabase = createClient()
+  const pid = Number(params.id)
+  const service: NormalizedService = await req.json()
+
+  if (!service || !service.provider_service_id) {
+    return NextResponse.json({ error: 'Invalid service data' }, { status: 400 })
+  }
+
+  // Check if service already exists
+  const { data: existing } = await supabase
+    .from('services')
+    .select('id')
+    .eq('provider_id', pid)
+    .eq('provider_service_id', service.provider_service_id)
+    .maybeSingle()
+
+  const row = {
+    name: service.name,
+    category: service.category,
+    rate_per_1000_base: service.rate_per_1000_base,
+    min_qty: service.min_qty,
+    max_qty: service.max_qty,
+    description: service.description || null,
+    eta_hint: service.delivery_time || null,
+    provider_id: pid,
+    provider_service_id: service.provider_service_id,
+    is_active: true,
+  }
+
+  if (existing?.id) {
+    const { error: upErr } = await supabase
+      .from('services')
+      .update(row)
+      .eq('id', existing.id)
+    
+    if (upErr) {
+      return NextResponse.json({ error: upErr.message }, { status: 500 })
+    }
+    return NextResponse.json({ status: 'updated', id: existing.id })
+  } else {
+    const { data: inserted, error: inErr } = await supabase
+      .from('services')
+      .insert(row)
+      .select('id')
+      .single()
+    
+    if (inErr) {
+      return NextResponse.json({ error: inErr.message }, { status: 500 })
+    }
+    return NextResponse.json({ status: 'inserted', id: inserted.id })
+  }
+}

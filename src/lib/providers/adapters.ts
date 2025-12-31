@@ -13,6 +13,7 @@ export type NormalizedService = {
   min_qty: number
   max_qty: number
   description?: string
+  delivery_time?: string
   type?: string
   refill?: boolean
   cancel?: boolean
@@ -44,6 +45,9 @@ function mapService(raw: any): NormalizedService | null {
   const description = String(
     raw?.desc ?? raw?.description ?? raw?.details ?? ''
   ).trim()
+  const delivery_time = String(
+    raw?.time ?? raw?.eta ?? raw?.delivery ?? raw?.delivery_time ?? ''
+  ).trim()
   const refill = Boolean(raw?.refill ?? raw?.can_refill ?? false)
   const cancel = Boolean(raw?.cancel ?? raw?.can_cancel ?? false)
   if (!id || !name) return null
@@ -55,6 +59,7 @@ function mapService(raw: any): NormalizedService | null {
     min_qty: Number(min) || 0,
     max_qty: Number(max) || 0,
     description: description || undefined,
+    delivery_time: delivery_time || undefined,
     type: type || undefined,
     refill,
     cancel,

@@ -29,6 +29,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       min_qty: s.min_qty,
       max_qty: s.max_qty,
       description: s.description || null,
+      eta_hint: s.delivery_time || null,
       provider_id: prov.id,
       provider_service_id: s.provider_service_id,
       is_active: true,

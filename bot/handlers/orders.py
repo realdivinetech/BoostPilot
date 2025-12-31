@@ -25,6 +25,34 @@ def parse_category(cat: str):
         return (parts[0].strip(), parts[1].strip())
     return (cat.strip(), "General")
 
+def get_effective_markup(service):
+    """
+    Hierarchical markup logic: service > category > platform > provider
+    """
+    if not service:
+        return 0.0
+        
+    # 1. Service Level
+    if service.get('markup_pct') and float(service['markup_pct']) > 0:
+        return float(service['markup_pct'])
+    
+    # 2. Category Level
+    cat = service.get('categories')
+    if cat and cat.get('markup_pct') and float(cat['markup_pct']) > 0:
+        return float(cat['markup_pct'])
+        
+    # 3. Platform Level
+    plat = service.get('platforms')
+    if plat and plat.get('markup_pct') and float(plat['markup_pct']) > 0:
+        return float(plat['markup_pct'])
+        
+    # 4. Provider Level
+    prov = service.get('providers')
+    if prov and prov.get('markup_pct') and float(prov['markup_pct']) > 0:
+        return float(prov['markup_pct'])
+        
+    return 0.0
+
 async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /services command. Lists platforms (top-level categories).
@@ -89,7 +117,7 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         _, rest = data.split("_", 1)
         platform, subcat = rest.split("::", 1)
         # Filter by parsed category
-        all_res = supabase.table("services").select("*").eq("is_active", True).execute()
+        all_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("is_active", True).execute()
         services = []
         for svc in all_res.data or []:
             plat, sub = parse_category(svc.get('category', ''))
@@ -98,14 +126,16 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         category_label = f"{platform} > {subcat}"
     else:
         category = data.split("_")[1]
-        res = supabase.table("services").select("*").eq("category", category).eq("is_active", True).execute()
+        res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category).eq("is_active", True).execute()
         services = res.data or []
         category_label = category
     
     keyboard = []
     for service in services:
-        price = float(service.get('rate_per_1000_base', 0))
-        label = f"{service['name']} - ${price}/1k"
+        base_price = float(service.get('rate_per_1000_base', 0))
+        markup = get_effective_markup(service)
+        price = base_price * (1 + (markup / 100))
+        label = f"{service['name']} - ${price:.2f}/1k"
         keyboard.append([
             InlineKeyboardButton(label, callback_data=f"svc_{service['id']}"),
             InlineKeyboardButton("⭐", callback_data=f"fav_{service['id']}")
@@ -127,11 +157,11 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(q) < 2:
         await update.message.reply_text("Please enter at least 2 characters.")
         return SEARCH_QUERY
-    res = supabase.table("services").select("*").ilike("name", f"%{q}%").eq("is_active", True).limit(10).execute()
+    res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("name", f"%{q}%").eq("is_active", True).limit(10).execute()
     data = res.data or []
     # Also search category if name yields too few
     if len(data) < 5:
-        cat_res = supabase.table("services").select("*").ilike("category", f"%{q}%").eq("is_active", True).limit(10).execute()
+        cat_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("category", f"%{q}%").eq("is_active", True).limit(10).execute()
         names = {d['id'] for d in data}
         for s in cat_res.data or []:
             if s['id'] not in names:
@@ -141,9 +171,11 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return SEARCH_QUERY
     keyboard = []
     for svc in data:
-        price = float(svc.get('rate_per_1000_base', 0))
+        base_price = float(svc.get('rate_per_1000_base', 0))
+        markup = get_effective_markup(svc)
+        price = base_price * (1 + (markup / 100))
         plat, sub = parse_category(svc.get('category', ''))
-        label = f"{svc['name']} • {plat}/{sub} • ${price}/1k"
+        label = f"{svc['name']} • {plat}/{sub} • ${price:.2f}/1k"
         keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc['id']}")])
     keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -265,8 +297,8 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['service_id'] = order['service_id']
     context.user_data['link'] = order['link']
     context.user_data['quantity'] = order['quantity']
-    # Fetch service
-    sres = supabase.table("services").select("*").eq("id", order['service_id']).single().execute()
+    # Fetch service with hierarchy
+    sres = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", order['service_id']).single().execute()
     service = sres.data
     context.user_data['service'] = service
     # Compute pricing summary
@@ -279,7 +311,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if fx_res.data and fx_res.data.get('rate'):
             exchange_rate = float(fx_res.data['rate'])
     base_rate = float(service.get('rate_per_1000_base', 0))
-    markup_pct = float(service.get('markup_pct', 0) or 0)
+    markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
     qty = int(order['quantity'])
     cost_user = (effective_rate_usd / 1000.0) * qty * exchange_rate
@@ -312,8 +344,8 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     service_id = query.data.split("_")[1]
     context.user_data['service_id'] = service_id
     
-    # Fetch service details to show limits
-    res = supabase.table("services").select("*").eq("id", service_id).single().execute()
+    # Fetch service details with hierarchy
+    res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).single().execute()
     service = res.data
     context.user_data['service'] = service
     # Fetch user currency and fx rate
@@ -329,7 +361,7 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['exchange_rate'] = exchange_rate
     # Compute display rate per 1000 considering markup
     base_rate = float(service.get('rate_per_1000_base', 0))
-    markup_pct = float(service.get('markup_pct', 0) or 0)
+    markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
     effective_rate_user = effective_rate_usd * exchange_rate
     
@@ -391,7 +423,7 @@ async def enter_quantity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Calculate Price using markup and user currency fx
     base_rate = float(service.get('rate_per_1000_base', 0))
-    markup_pct = float(service.get('markup_pct', 0) or 0)
+    markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
     exchange_rate = float(context.user_data.get('exchange_rate', 1.0))
     currency = context.user_data.get('currency', 'USD')
@@ -438,7 +470,7 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data['quantity'] = qty
     # Compute cost and show summary with confirm/cancel
     base_rate = float(service.get('rate_per_1000_base', 0))
-    markup_pct = float(service.get('markup_pct', 0) or 0)
+    markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
     exchange_rate = float(context.user_data.get('exchange_rate', 1.0))
     currency = context.user_data.get('currency', 'USD')
@@ -558,9 +590,15 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
     
-    user_id = update.effective_user.id
-    # Fetch favorites joined with services
-    res = supabase.table("favorites").select("service_id, services(*)").eq("user_id", user_id).execute()
+    user_tg = update.effective_user.id
+    user_res = supabase.table("users").select("id").eq("telegram_id", user_tg).single().execute()
+    user_id = user_res.data['id'] if user_res.data else None
+    if not user_id:
+        await query.edit_message_text("Please /start first.")
+        return
+        
+    # Fetch favorites joined with services and related markup data
+    res = supabase.table("favorites").select("service_id, services(*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*))").eq("user_id", user_id).execute()
     
     if not res.data:
         text = "⭐ **Your Favorites**\n\nYou haven't added any services to your favorites yet."
@@ -572,7 +610,10 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         for fav in res.data:
             svc = fav.get('services')
             if svc:
-                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']}", callback_data=f"svc_{svc['id']}")])
+                base_price = float(svc.get('rate_per_1000_base', 0))
+                markup = get_effective_markup(svc)
+                price = base_price * (1 + (markup / 100))
+                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']} - ${price:.2f}/1k", callback_data=f"svc_{svc['id']}")])
         keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
     
     reply_markup = InlineKeyboardMarkup(keyboard)

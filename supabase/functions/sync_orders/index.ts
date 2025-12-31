@@ -17,12 +17,32 @@ serve(async (req: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
-    // 1. Fetch processing orders
+    // 1. Fetch processing orders with provider info
     const { data: orders, error } = await supabaseClient
       .from('orders')
-      .select('id, provider_order_id, service_id, status, user_id, cost, quantity, currency, services(name)')
-      .eq('status', 'processing')
-      .limit(50) // Batch size
+      .select(`
+        id, 
+        provider_order_id, 
+        service_id, 
+        status, 
+        user_id, 
+        cost, 
+        quantity, 
+        currency, 
+        services (
+          name,
+          provider_id,
+          providers (
+            id,
+            name,
+            api_url,
+            api_key
+          )
+        )
+      `)
+      .in('status', ['pending', 'processing'])
+      .not('provider_order_id', 'is', null)
+      .limit(20) // Batch size
 
     if (error) throw error
     if (!orders || orders.length === 0) {
@@ -32,81 +52,139 @@ serve(async (req: Request) => {
     const updates = []
     const botToken = Deno.env.get('BOT_TOKEN')
 
-    // 2. Iterate and check status (Mock Provider)
+    // 2. Iterate and check status
     for (const order of orders) {
-        // Mock Provider Check
-        // In reality: const res = await fetch(`provider_api/status/${order.provider_order_id}`)
-        
-        // Randomly complete orders for demo
-        const rand = Math.random()
-        let newStatus = 'processing'
-        
-        if (rand > 0.8) newStatus = 'complete'
-        else if (rand < 0.05) newStatus = 'failed' // 5% fail rate
-        
-        if (newStatus !== 'processing') {
-             // Update Order
-             await supabaseClient
-                .from('orders')
-                .update({ status: newStatus, updated_at: new Date() })
-                .eq('id', order.id)
+        const service = order.services as any
+        const provider = service?.providers
 
-             // Handle Refund if failed
-             if (newStatus === 'failed') {
-                 // Refund User
-                 await supabaseClient.rpc('increment_balance', { p_user_id: order.user_id, p_amount: order.cost })
-                 
-                 await supabaseClient.from('transactions').insert({
-                     user_id: order.user_id,
-                     type: 'refund',
-                     amount: order.cost,
-                     currency: order.currency,
-                     status: 'success',
-                     metadata: { order_id: order.id, reason: 'Provider failed' }
-                 })
-             }
+        if (!provider || !provider.api_url || !provider.api_key) {
+            continue
+        }
 
-             // Send Telegram Notification
-             if (botToken) {
-                 try {
-                     const { data: userData } = await supabaseClient
-                        .from('users')
-                        .select('telegram_id')
-                        .eq('id', order.user_id)
-                        .single()
+        try {
+            // Standard SMM Panel API Status Check
+            const payload = new URLSearchParams()
+            payload.append('key', provider.api_key)
+            payload.append('action', 'status')
+            payload.append('order', String(order.provider_order_id))
+
+            const res = await fetch(provider.api_url, {
+                method: 'POST',
+                body: payload,
+            })
+
+            const providerStatus = await res.json()
+            
+            if (!providerStatus || providerStatus.error) {
+                continue
+            }
+
+            const rawStatus = (providerStatus.status || '').toLowerCase()
+            let newStatus = order.status
+
+            // Map provider status to our enum
+            if (['completed', 'complete'].includes(rawStatus)) newStatus = 'complete'
+            else if (['processing', 'inprogress', 'in progress', 'pending'].includes(rawStatus)) {
+                newStatus = rawStatus === 'pending' ? 'pending' : 'processing'
+            }
+            else if (['partial'].includes(rawStatus)) newStatus = 'partial'
+            else if (['cancelled', 'canceled'].includes(rawStatus)) newStatus = 'cancelled'
+            else if (['refunded'].includes(rawStatus)) newStatus = 'refunded'
+            else if (['failed', 'error'].includes(rawStatus)) newStatus = 'failed'
+            
+            if (newStatus !== order.status) {
+                 // Update Order
+                 const { error: updateError } = await supabaseClient
+                    .from('orders')
+                    .update({ 
+                        status: newStatus, 
+                        delivered: providerStatus.remains !== undefined ? (order.quantity - Number(providerStatus.remains)) : undefined,
+                        remaining: providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined,
+                        updated_at: new Date() 
+                    })
+                    .eq('id', order.id)
+
+                 if (updateError) continue;
+
+                 // Handle Refund if failed or cancelled
+                 if (['failed', 'cancelled', 'refunded'].includes(newStatus)) {
+                     // Refund User (Simplified: full refund. Real apps might do partial)
+                     await supabaseClient.rpc('increment_balance', { p_user_id: order.user_id, p_amount: order.cost })
                      
-                     if (userData?.telegram_id) {
-                         const serviceName = (order.services as any)?.name || `Service #${order.service_id}`
-                         const statusEmoji = {
-                            'complete': '✅',
-                            'failed': '❌',
-                            'partial': '⚠️',
-                            'cancelled': '🚫',
-                            'refunded': '↩️'
-                         }[newStatus] || '❓'
-
-                         const text = `📦 **Order Status Update**\n\n` +
-                                     `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-                                     `🛒 Service: ${serviceName}\n` +
-                                     `Status: ${statusEmoji} ${newStatus.toUpperCase()}\n\n` +
-                                     `Check details in the Mini App!`
-
-                         await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-                             method: 'POST',
-                             headers: { 'Content-Type': 'application/json' },
-                             body: JSON.stringify({
-                                 chat_id: userData.telegram_id,
-                                 text,
-                                 parse_mode: 'Markdown'
-                             })
-                         })
-                     }
-                 } catch (err) {
-                     console.error(`Failed to notify user for order ${order.id}:`, err)
+                     await supabaseClient.from('transactions').insert({
+                         user_id: order.user_id,
+                         type: 'refund',
+                         amount: order.cost,
+                         currency: order.currency,
+                         status: 'success',
+                         metadata: { order_id: order.id, reason: `Status: ${newStatus}` }
+                     })
                  }
-             }
-             
-             updates.push({ id: order.id, status: newStatus })
+
+                 // Send Telegram Notification
+                 if (botToken) {
+                     try {
+                         const { data: userData } = await supabaseClient
+                            .from('users')
+                            .select('telegram_id')
+                            .eq('id', order.user_id)
+                            .single()
+                         
+                         if (userData?.telegram_id) {
+                             const serviceName = service?.name || `Service #${order.service_id}`
+                             const statusEmoji = {
+                                'complete': '✅',
+                                'failed': '❌',
+                                'partial': '⚠️',
+                                'cancelled': '🚫',
+                                'refunded': '↩️',
+                                'processing': '⚙️'
+                             }[newStatus] || '❓'
+
+                             const text = newStatus === 'complete'
+                                          ? `🎉 **Order Completed!**\n\n` +
+                                            `Your order for **${serviceName}** is now finished.\n\n` +
+                                            `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+                                            `🔢 Qty: ${order.quantity}\n` +
+                                            `✅ Status: COMPLETED\n\n` +
+                                            `Thank you for choosing BoostPilot! 🚀`
+                                         : `📦 **Order Status Update**\n\n` +
+                                           `Your order for **${serviceName}** has been updated to **${newStatus.toUpperCase()}** ${statusEmoji}\n\n` +
+                                           `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+                                           `🔢 Qty: ${order.quantity}\n\n` +
+                                           `Check details in the Mini App!`
+
+                             await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                                 method: 'POST',
+                                 headers: { 'Content-Type': 'application/json' },
+                                 body: JSON.stringify({
+                                     chat_id: userData.telegram_id,
+                                     text,
+                                     parse_mode: 'Markdown'
+                                 })
+                             })
+
+                             // Also insert into notifications table for history
+                             await supabaseClient.from('notifications').insert({
+                                user_id: order.user_id,
+                                type: 'order_status',
+                                payload: {
+                                    order_id: order.id,
+                                    status: newStatus,
+                                    service_name: serviceName
+                                },
+                                status: 'sent'
+                             })
+                         }
+                     } catch (err) {
+                         console.error(`Failed to notify user for order ${order.id}:`, err)
+                     }
+                 }
+                 
+                 updates.push({ id: order.id, status: newStatus })
+            }
+        } catch (err) {
+            console.error(`Failed to sync order ${order.id}:`, err)
         }
     }
 

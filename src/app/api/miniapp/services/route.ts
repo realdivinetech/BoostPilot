@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   const supabase = createAdminClient();
   const { data: services, error } = await supabase
     .from('services')
-    .select('*')
+    .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
     .eq('is_active', true)
     .order('category', { ascending: true })
     .order('name', { ascending: true });

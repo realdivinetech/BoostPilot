@@ -23,7 +23,7 @@ serve(async (req) => {
     const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
     const usingBotKey = botKeyHeader && botInternalKey && botKeyHeader === botInternalKey
 
-    const { user_id, service_id, link, quantity } = await req.json()
+    const { user_id, service_id, link, quantity, promo_code } = await req.json()
 
     if (!user_id || !service_id || !link || !quantity) {
       throw new Error('Missing required fields')
@@ -42,7 +42,7 @@ serve(async (req) => {
     // 1. Fetch Service Details with Provider Info
     const { data: service, error: serviceError } = await supabaseClient
       .from('services')
-      .select('*, providers(*)')
+      .select('*, providers:provider_id(*), categories:category_id(*), platforms:platform_id(*)')
       .eq('id', service_id)
       .single()
 
@@ -64,9 +64,21 @@ serve(async (req) => {
 
     // 4. Calculate Cost
     let rate = service.rate_per_1000_base
-    // Apply markup
-    if (service.markup_pct) {
-        rate = rate * (1 + (service.markup_pct / 100))
+    
+    // Hierarchical markup logic: service > category > platform > provider
+    let markup = 0
+    if (service.markup_pct && service.markup_pct > 0) {
+        markup = service.markup_pct
+    } else if (service.categories?.markup_pct && service.categories.markup_pct > 0) {
+        markup = service.categories.markup_pct
+    } else if (service.platforms?.markup_pct && service.platforms.markup_pct > 0) {
+        markup = service.platforms.markup_pct
+    } else if (service.providers?.markup_pct && service.providers.markup_pct > 0) {
+        markup = service.providers.markup_pct
+    }
+
+    if (markup > 0) {
+        rate = rate * (1 + (markup / 100))
     }
 
     // Convert to User Currency
@@ -83,7 +95,53 @@ serve(async (req) => {
     }
 
     const costUSD = (rate / 1000) * quantity
-    const finalCost = costUSD * exchangeRate
+    let finalCostUSD = costUSD
+    let discountAmountUSD = 0
+
+    // 4b. Apply Promo Code
+    if (promo_code) {
+        const { data: promo, error: promoError } = await supabaseClient
+            .from('promos')
+            .select('*')
+            .eq('code', promo_code)
+            .eq('active', true)
+            .single()
+        
+        if (promo && !promoError) {
+            const now = new Date().toISOString()
+            const startsAt = promo.starts_at ? new Date(promo.starts_at).toISOString() : null
+            const endsAt = promo.ends_at ? new Date(promo.ends_at).toISOString() : null
+
+            if ((!startsAt || now >= startsAt) && (!endsAt || now <= endsAt)) {
+                // Check usage limits
+                const { count: uses } = await supabaseClient
+                    .from('orders')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('promo_code', promo_code)
+                
+                if (!promo.max_uses || (uses || 0) < promo.max_uses) {
+                    // Check per-user limit
+                    const { count: userUses } = await supabaseClient
+                        .from('orders')
+                        .select('id', { count: 'exact', head: true })
+                        .eq('user_id', user_id)
+                        .eq('promo_code', promo_code)
+                    
+                    if (!promo.per_user_limit || (userUses || 0) < promo.per_user_limit) {
+                        if (promo.discount_type === 'percent') {
+                            discountAmountUSD = costUSD * (promo.value / 100)
+                        } else if (promo.discount_type === 'fixed') {
+                            discountAmountUSD = Math.min(costUSD, promo.value)
+                        }
+                        finalCostUSD = costUSD - discountAmountUSD
+                    }
+                }
+            }
+        }
+    }
+
+    const finalCost = finalCostUSD * exchangeRate
+    const discountAmount = discountAmountUSD * exchangeRate
     
     // Rounding (e.g., to 2 decimals)
     const finalCostRounded = Math.ceil(finalCost * 100) / 100
@@ -197,6 +255,8 @@ serve(async (req) => {
         provider_order_id: providerOrderId,
         cost: finalCostRounded,
         currency: user.currency,
+        promo_code: discountAmountUSD > 0 ? promo_code : null,
+        discount_amount: discountAmount,
         created_at: new Date().toISOString()
     }).select().single()
 

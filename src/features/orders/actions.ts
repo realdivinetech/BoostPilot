@@ -14,7 +14,7 @@ export async function updateOrderStatus(id: string, status: string) {
   // Get order and user details first
   const { data: order, error: orderError } = await supabase
     .from('orders')
-    .select('id, status, user_id, service_id, services(name)')
+    .select('id, status, user_id, service_id, quantity, services(name)')
     .eq('id', id)
     .single();
 
@@ -46,13 +46,32 @@ export async function updateOrderStatus(id: string, status: string) {
         'failed': '❌'
       }[status] || '❓';
 
-      const text = `📦 **Order Status Update**\n\n` +
-                   `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-                   `🛒 Service: ${serviceName}\n` +
-                   `Status: ${statusEmoji} ${status.toUpperCase()}\n\n` +
-                   `Check details in the Mini App!`;
+      const text = status === 'complete' 
+        ? `🎉 **Order Completed!**\n\n` +
+          `Your order for **${serviceName}** is now finished.\n\n` +
+          `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+          `🔢 Qty: ${(order as any).quantity || 'N/A'}\n` +
+          `✅ Status: COMPLETED\n\n` +
+          `Thank you for choosing BoostPilot! 🚀`
+        : `📦 **Order Status Update**\n\n` +
+          `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+          `🛒 Service: ${serviceName}\n` +
+          `Status: ${statusEmoji} ${status.toUpperCase()}\n\n` +
+          `Check details in the Mini App!`;
 
       await sendTelegramMessage(user.telegram_id, text);
+
+      // Also insert into notifications table
+      await supabase.from('notifications').insert({
+        user_id: order.user_id,
+        type: 'order_status',
+        payload: {
+          order_id: order.id,
+          status: status,
+          service_name: serviceName
+        },
+        status: 'sent'
+      });
     }
   } catch (notificationError) {
     console.error('Failed to send order notification:', notificationError);
