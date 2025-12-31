@@ -11,17 +11,33 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createService, updateService, deleteService } from '@/features/services/actions';
-import { Pencil, Trash2, Plus, X, Download } from 'lucide-react';
+import { createPlatform, updatePlatform, deletePlatform } from '@/features/platforms/actions';
+import { createCategory, updateCategory, deleteCategory } from '@/features/categories/actions';
+import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
-import { Service, SimpleProvider, ServicesClientProps } from '@/lib/shared/types';
+import { Service, SimpleProvider, ServicesClientProps, Platform, Category } from '@/lib/shared/types';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-export default function ServicesClient({ initialServices, providers }: ServicesClientProps) {
+export default function ServicesClient({ initialServices, providers, platforms, categories }: ServicesClientProps) {
   const [services, setServices] = useState<Service[]>(initialServices);
+  const [localPlatforms, setLocalPlatforms] = useState<Platform[]>(platforms);
+  const [localCategories, setLocalCategories] = useState<Category[]>(categories);
+  
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentService, setCurrentService] = useState<Service | null>(null);
+  
+  const [isPlatformModalOpen, setIsPlatformModalOpen] = useState(false);
+  const [currentPlatform, setCurrentPlatform] = useState<Platform | null>(null);
+  
+  const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
+  const [currentCategory, setCurrentCategory] = useState<Category | null>(null);
+  
   const [formData, setFormData] = useState<Partial<Service>>({});
+  const [platformFormData, setPlatformFormData] = useState<Partial<Platform>>({});
+  const [categoryFormData, setCategoryFormData] = useState<Partial<Category>>({});
+  
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<'manual' | 'automatic'>('manual');
   const [providerServices, setProviderServices] = useState<any[]>([]);
@@ -51,12 +67,44 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
       provider_id: providers.length > 0 ? providers[0].id : null,
       provider_service_id: '',
       markup_pct: 0,
-      eta_hint: ''
+      eta_hint: '',
+      platform_id: localPlatforms.length > 0 ? localPlatforms[0].id : null,
+      category_id: null,
+      delivery_time: ''
     });
     setIsModalOpen(true);
     setMode('manual');
     setProviderServices([]);
     setSelectedProvider(providers.length > 0 ? providers[0].id : null);
+  };
+
+  const handleOpenPlatformAdd = () => {
+    setCurrentPlatform(null);
+    setPlatformFormData({ name: '', markup_pct: 0, is_active: true });
+    setIsPlatformModalOpen(true);
+  };
+
+  const handleOpenPlatformEdit = (p: Platform) => {
+    setCurrentPlatform(p);
+    setPlatformFormData({ ...p });
+    setIsPlatformModalOpen(true);
+  };
+
+  const handleOpenCategoryAdd = () => {
+    setCurrentCategory(null);
+    setCategoryFormData({ 
+      name: '', 
+      markup_pct: 0, 
+      is_active: true, 
+      platform_id: localPlatforms.length > 0 ? localPlatforms[0].id : undefined 
+    });
+    setIsCategoryModalOpen(true);
+  };
+
+  const handleOpenCategoryEdit = (c: Category) => {
+    setCurrentCategory(c);
+    setCategoryFormData({ ...c });
+    setIsCategoryModalOpen(true);
   };
 
   const handleOpenEdit = (service: Service) => {
@@ -95,6 +143,40 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
     }
   };
 
+  const handlePlatformSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      if (currentPlatform) {
+        await updatePlatform(currentPlatform.id, platformFormData);
+      } else {
+        await createPlatform(platformFormData);
+      }
+      setIsPlatformModalOpen(false);
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to save platform', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCategorySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      if (currentCategory) {
+        await updateCategory(currentCategory.id, categoryFormData);
+      } else {
+        await createCategory(categoryFormData);
+      }
+      setIsCategoryModalOpen(false);
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to save category', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     let val: any = value;
@@ -107,6 +189,8 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
     
     // Handle specific fields that might need parsing
     if (name === 'provider_id') val = parseInt(value) || null;
+    if (name === 'platform_id') val = parseInt(value) || null;
+    if (name === 'category_id') val = parseInt(value) || null;
     if (name === 'provider_id') setSelectedProvider(val);
 
     setFormData(prev => ({ ...prev, [name]: val }));
@@ -165,67 +249,167 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
 
   return (
     <AdminPageShell 
-      title="Services" 
-      actions={
-        <Button onClick={handleOpenAdd} className="gap-2">
-          <Plus className="h-4 w-4" /> Add Service
-        </Button>
-      }
+      title="Services & Structure" 
+      subtitle="Manage services, platforms, and categories."
     >
-      <div className="border rounded-xl bg-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader className="bg-muted/50">
-              <TableRow>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Name</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Category</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Rate (Base)</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden md:table-cell">Min/Max</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden lg:table-cell">Provider</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {initialServices.map((svc) => (
-                <TableRow key={svc.id} className="group">
-                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{svc.id}</TableCell>
-                  <TableCell className="font-bold min-w-[200px]">{svc.name}</TableCell>
-                  <TableCell className="whitespace-nowrap">
-                    <Badge variant="outline" className="uppercase text-[9px] font-black">{svc.category}</Badge>
-                  </TableCell>
-                  <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
-                  <TableCell className="hidden md:table-cell text-[10px] whitespace-nowrap">{svc.min_qty} - {svc.max_qty}</TableCell>
-                  <TableCell>
-                    {svc.is_active ? (
-                      <Badge variant="default" className="uppercase text-[9px] font-black bg-green-500 hover:bg-green-600">Active</Badge>
-                    ) : (
-                      <Badge variant="secondary" className="uppercase text-[9px] font-black">Inactive</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell className="hidden lg:table-cell whitespace-nowrap">
-                    <div className="flex flex-col">
-                      <span className="text-xs font-medium">{providers.find(p => p.id === svc.provider_id)?.name || 'N/A'}</span>
-                      <span className="text-[10px] text-muted-foreground">ID: {svc.provider_service_id}</span>
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-8 w-8">
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600">
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+      <Tabs defaultValue="services" className="space-y-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <TabsList className="bg-muted/50 p-1 h-12 rounded-xl">
+            <TabsTrigger value="services" className="rounded-lg px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Box className="h-4 w-4 mr-2" /> Services
+            </TabsTrigger>
+            <TabsTrigger value="platforms" className="rounded-lg px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Layers className="h-4 w-4 mr-2" /> Platforms
+            </TabsTrigger>
+            <TabsTrigger value="categories" className="rounded-lg px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Settings className="h-4 w-4 mr-2" /> Categories
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="services" className="mt-0">
+            <Button onClick={handleOpenAdd} className="gap-2 h-12 px-6 rounded-xl font-black uppercase tracking-widest">
+              <Plus className="h-4 w-4" /> Add Service
+            </Button>
+          </TabsContent>
+          <TabsContent value="platforms" className="mt-0">
+            <Button onClick={handleOpenPlatformAdd} className="gap-2 h-12 px-6 rounded-xl font-black uppercase tracking-widest">
+              <Plus className="h-4 w-4" /> Add Platform
+            </Button>
+          </TabsContent>
+          <TabsContent value="categories" className="mt-0">
+            <Button onClick={handleOpenCategoryAdd} className="gap-2 h-12 px-6 rounded-xl font-black uppercase tracking-widest">
+              <Plus className="h-4 w-4" /> Add Category
+            </Button>
+          </TabsContent>
         </div>
-      </div>
+
+        <TabsContent value="services">
+          <div className="border rounded-xl bg-card overflow-hidden">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-muted/50">
+                  <TableRow>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Name</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Platform/Category</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Rate (Base)</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Markup</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {initialServices.map((svc) => (
+                    <TableRow key={svc.id} className="group">
+                      <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{svc.id}</TableCell>
+                      <TableCell className="font-bold min-w-[200px]">{svc.name}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="flex flex-col gap-1">
+                          <Badge variant="outline" className="uppercase text-[9px] font-black w-fit">
+                            {localPlatforms.find(p => p.id === svc.platform_id)?.name || 'No Platform'}
+                          </Badge>
+                          <span className="text-[10px] text-muted-foreground">
+                            {localCategories.find(c => c.id === svc.category_id)?.name || svc.category || 'No Category'}
+                          </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
+                      <TableCell className="whitespace-nowrap font-medium text-xs text-green-600">+{svc.markup_pct}%</TableCell>
+                      <TableCell>
+                        {svc.is_active ? (
+                          <Badge variant="default" className="uppercase text-[9px] font-black bg-green-500 hover:bg-green-600">Active</Badge>
+                        ) : (
+                          <Badge variant="secondary" className="uppercase text-[9px] font-black">Inactive</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-8 w-8">
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600">
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="platforms">
+          <div className="border rounded-xl bg-card overflow-hidden">
+            <Table>
+              <TableHeader className="bg-muted/50">
+                <TableRow>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest">Name</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest">Default Markup</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {localPlatforms.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="font-bold">{p.name}</TableCell>
+                    <TableCell className="font-bold text-green-600">+{p.markup_pct}%</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button onClick={() => handleOpenPlatformEdit(p)} variant="ghost" size="icon" className="h-8 w-8">
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button onClick={() => deletePlatform(p.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="categories">
+          <div className="border rounded-xl bg-card overflow-hidden">
+            <Table>
+              <TableHeader className="bg-muted/50">
+                <TableRow>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest">Name</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest">Platform</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest">Default Markup</TableHead>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {localCategories.map((c) => (
+                  <TableRow key={c.id}>
+                    <TableCell className="font-bold">{c.name}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="uppercase text-[9px] font-black">
+                        {localPlatforms.find(p => p.id === c.platform_id)?.name || 'N/A'}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="font-bold text-green-600">+{c.markup_pct}%</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex justify-end gap-1">
+                        <Button onClick={() => handleOpenCategoryEdit(c)} variant="ghost" size="icon" className="h-8 w-8">
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button onClick={() => deleteCategory(c.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500">
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Modal */}
       {isModalOpen && (
@@ -316,14 +500,34 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">Category</label>
-                  <input
-                    name="category"
-                    value={formData.category || ''}
+                  <label className="text-sm font-medium">Platform</label>
+                  <select
+                    name="platform_id"
+                    value={formData.platform_id || ''}
                     onChange={handleChange}
-                    required
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  />
+                  >
+                    <option value="">Select Platform</option>
+                    {localPlatforms.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium">Category</label>
+                  <select
+                    name="category_id"
+                    value={formData.category_id || ''}
+                    onChange={handleChange}
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <option value="">Select Category</option>
+                    {localCategories
+                      .filter(c => !formData.platform_id || c.platform_id === formData.platform_id)
+                      .map(c => (
+                        <option key={c.id} value={c.id}>{c.name}</option>
+                      ))}
+                  </select>
                 </div>
                 <div className="space-y-2">
                   <label className="text-sm font-medium">Rate ($ per 1000)</label>
@@ -402,6 +606,16 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
                 </button>
               </div>
               <div className="space-y-2 col-span-2">
+                <label className="text-sm font-medium">Delivery Time</label>
+                <input
+                  name="delivery_time"
+                  value={formData.delivery_time || ''}
+                  onChange={handleChange}
+                  placeholder="e.g. 0-24 hours"
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                />
+              </div>
+              <div className="space-y-2 col-span-2">
                 <label className="text-sm font-medium">ETA Hint</label>
                 <input
                   name="eta_hint"
@@ -452,6 +666,109 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
                 >
                     {loading ? 'Saving...' : 'Save'}
                 </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Platform Modal */}
+      {isPlatformModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="bg-background rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border">
+            <div className="flex justify-between items-center p-6 border-b">
+              <h2 className="text-xl font-black uppercase tracking-tight">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
+              <button onClick={() => setIsPlatformModalOpen(false)} className="p-2 hover:bg-accent rounded-full transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handlePlatformSubmit} className="p-6 space-y-4">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Platform Name</label>
+                <input
+                  name="name"
+                  value={platformFormData.name || ''}
+                  onChange={(e) => setPlatformFormData(prev => ({ ...prev, name: e.target.value }))}
+                  required
+                  placeholder="e.g. Instagram"
+                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Default Markup %</label>
+                <input
+                  name="markup_pct"
+                  type="number"
+                  step="0.01"
+                  value={platformFormData.markup_pct || 0}
+                  onChange={(e) => setPlatformFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
+                  required
+                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                />
+              </div>
+              <div className="pt-4 flex gap-3">
+                <Button type="button" variant="ghost" onClick={() => setIsPlatformModalOpen(false)} className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest">Cancel</Button>
+                <Button type="submit" disabled={loading} className="flex-2 h-12 px-8 rounded-xl font-black uppercase tracking-widest">
+                  {loading ? 'Saving...' : 'Save Platform'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Category Modal */}
+      {isCategoryModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="bg-background rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border">
+            <div className="flex justify-between items-center p-6 border-b">
+              <h2 className="text-xl font-black uppercase tracking-tight">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
+              <button onClick={() => setIsCategoryModalOpen(false)} className="p-2 hover:bg-accent rounded-full transition-colors">
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleCategorySubmit} className="p-6 space-y-4">
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Platform</label>
+                <select
+                  name="platform_id"
+                  value={categoryFormData.platform_id || ''}
+                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, platform_id: parseInt(e.target.value) }))}
+                  required
+                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
+                >
+                  <option value="">Select Platform</option>
+                  {localPlatforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Category Name</label>
+                <input
+                  name="name"
+                  value={categoryFormData.name || ''}
+                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
+                  required
+                  placeholder="e.g. Real Likes"
+                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Default Markup %</label>
+                <input
+                  name="markup_pct"
+                  type="number"
+                  step="0.01"
+                  value={categoryFormData.markup_pct || 0}
+                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
+                  required
+                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                />
+              </div>
+              <div className="pt-4 flex gap-3">
+                <Button type="button" variant="ghost" onClick={() => setIsCategoryModalOpen(false)} className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest">Cancel</Button>
+                <Button type="submit" disabled={loading} className="flex-2 h-12 px-8 rounded-xl font-black uppercase tracking-widest">
+                  {loading ? 'Saving...' : 'Save Category'}
+                </Button>
               </div>
             </form>
           </div>

@@ -31,7 +31,8 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
       api_key: '',
       status: 'active',
       latency_ms: 0,
-      error_rate: 0
+      error_rate: 0,
+      markup_pct: 0
     });
     setIsModalOpen(true);
   };
@@ -190,6 +191,22 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
                     onChange={handleChange}
                     required
                     placeholder="e.g. SMM Main"
+                    className="w-full h-11 bg-muted/50 border-none rounded-xl pl-10 pr-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Default Markup %</label>
+                <div className="relative">
+                  <Coins className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <input
+                    name="markup_pct"
+                    type="number"
+                    step="0.01"
+                    value={formData.markup_pct || 0}
+                    onChange={handleChange}
+                    required
+                    placeholder="0.00"
                     className="w-full h-11 bg-muted/50 border-none rounded-xl pl-10 pr-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                   />
                 </div>

@@ -1,6 +1,7 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from database import supabase
+import time
 
 async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
@@ -27,7 +28,8 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     
     keyboard = [
-        # [InlineKeyboardButton("📧 Change Email", callback_data="profile_email")], # Not implemented yet
+        [InlineKeyboardButton("🤝 Referral Program", callback_data="menu_referral")],
+        [InlineKeyboardButton("🎁 Redeem Promo", callback_data="promo_redeem")],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -72,7 +74,6 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     last_key = context.user_data.get("last_menu_key")
     last_time = context.user_data.get("last_menu_time", 0.0)
     key = data
-    import time
     now = time.time()
     if last_key == key and (now - last_time) < 0.7:
         await query.answer("Please wait a moment...", show_alert=False)

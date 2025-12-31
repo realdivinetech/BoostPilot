@@ -162,7 +162,7 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user_uuid = user_res.data['id']
         
         # Fetch tickets
-        tickets_res = supabase.table("tickets").select("*").eq("user_id", user_uuid).order("created_at", desc=True).limit(5).execute()
+        tickets_res = supabase.table("tickets").select("*").eq("user_id", user_uuid).order("created_at", ascending=False).limit(5).execute()
         
         if not tickets_res.data:
             text = "📂 **My Tickets**\n\nYou have no support tickets."
@@ -200,6 +200,5 @@ def get_ticket_handler():
             CallbackQueryHandler(ticket_cancel, pattern="^ticket_cancel$"),
             CommandHandler("cancel", ticket_cancel)
         ],
-        allow_reentry=True,
-        per_message=True
+        allow_reentry=True
     )

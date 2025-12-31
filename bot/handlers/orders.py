@@ -160,10 +160,16 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user:
         return
 
+    query = update.callback_query
+    if query:
+        await query.answer()
+
     # Get User DB ID
     user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
     if not user_res.data:
-        await update.message.reply_text("Please /start first.")
+        msg = "Please /start first."
+        if query: await query.edit_message_text(msg)
+        else: await update.message.reply_text(msg)
         return
         
     user_id = user_res.data['id']
@@ -172,15 +178,23 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     orders_res = supabase.table("orders") \
         .select("id, service_id, link, quantity, status, cost, created_at, services(name)") \
         .eq("user_id", user_id) \
-        .order("created_at", desc=True) \
+        .order("created_at", ascending=False) \
         .limit(5) \
         .execute()
         
-    text = "📦 **Recent Orders**\n\n"
+    header = "📦 **Recent Orders**\n\n"
     
     if not orders_res.data:
-        text += "_You haven't placed any orders yet._"
+        text = header + "_You haven't placed any orders yet._"
+        keyboard = [[InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        if query: await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+        else: await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     else:
+        # Send header first if not callback
+        if not query:
+            await update.message.reply_text(header, parse_mode='Markdown')
+        
         for order in orders_res.data:
             service_name = order['services']['name'] if order.get('services') else f"Service #{order['service_id']}"
             status_emoji = {
@@ -193,52 +207,28 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 'failed': '❌'
             }.get(order['status'], '❓')
             
-            text += (
+            order_text = (
                 f"🆔 `{order['id'].split('-')[0]}`\n"
                 f"🛒 **{service_name}**\n"
                 f"🔗 {order['link']}\n"
                 f"🔢 {order['quantity']} | 💲 {order['cost']}\n"
                 f"Status: {status_emoji} {order['status'].upper()}\n"
             )
-            # Inline reorder button per order
-            await update.message.reply_text(
-                text,
-                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("♻️ Reorder", callback_data=f"reorder_{order['id']}")]]),
-                parse_mode='Markdown'
-            )
-            text = "------------------------\n"
-        
-    keyboard = [[InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]]
-    reply_markup = InlineKeyboardMarkup(keyboard)
+            
+            reply_markup = InlineKeyboardMarkup([[InlineKeyboardButton("♻️ Reorder", callback_data=f"reorder_{order['id']}")]])
+            
+            # If callback, we can only edit the ONE message. This is tricky for multiple orders.
+            # We'll just send new messages for now, or edit the first one with the first order.
+            if query and order == orders_res.data[0]:
+                await query.edit_message_text(order_text, reply_markup=reply_markup, parse_mode='Markdown')
+            else:
+                msg_target = query.message if query else update.message
+                await msg_target.reply_text(order_text, reply_markup=reply_markup, parse_mode='Markdown')
 
-    if update.callback_query:
-        await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
-        await update.message.reply_markdown(text, reply_markup=reply_markup)
-
-async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = update.effective_user
-    if not user:
-        return
-    user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
-    if not user_res.data:
-        await update.message.reply_text("Please /start first.")
-        return
-    user_id = user_res.data['id']
-    fav_res = supabase.table("favorites").select("service_id, services(name, category, rate_per_1000_base)").eq("user_id", user_id).limit(20).execute()
-    items = fav_res.data or []
-    if not items:
-        await update.message.reply_text("⭐ You have no favorites yet. Browse services and tap ⭐ to add.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🛍 Browse", callback_data="menu_services")]]))
-        return
-    keyboard = []
-    for it in items:
-        svc = it.get('services') or {}
-        name = svc.get('name', 'Service')
-        price = svc.get('rate_per_1000_base', 0)
-        keyboard.append([InlineKeyboardButton(f"{name} - ${price}/1k", callback_data=f"svc_{it['service_id']}")])
-    keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_start")])
-    reply_markup = InlineKeyboardMarkup(keyboard)
-    await (update.callback_query.edit_message_text if update.callback_query else update.message.reply_text)("⭐ Favorites:", reply_markup=reply_markup)
+        # Final back button
+        back_kb = [[InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]]
+        msg_target = query.message if query else update.message
+        await msg_target.reply_text("------------------------", reply_markup=InlineKeyboardMarkup(back_kb))
 
 async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -551,6 +541,43 @@ order_conv_handler = ConversationHandler(
     fallbacks=[
         CommandHandler("cancel", cancel_conv_order),
         CallbackQueryHandler(cancel_conv_order, pattern="^cancel_order$")
-    ],
-    per_message=True
+    ]
 )
+
+search_conv_handler = ConversationHandler(
+    entry_points=[CallbackQueryHandler(search_prompt, pattern="^svc_search$")],
+    states={SEARCH_QUERY: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_input)]},
+    fallbacks=[CallbackQueryHandler(services_list, pattern="^menu_services$")]
+)
+
+async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Shows the user's favorite services.
+    """
+    query = update.callback_query
+    if query:
+        await query.answer()
+    
+    user_id = update.effective_user.id
+    # Fetch favorites joined with services
+    res = supabase.table("favorites").select("service_id, services(*)").eq("user_id", user_id).execute()
+    
+    if not res.data:
+        text = "⭐ **Your Favorites**\n\nYou haven't added any services to your favorites yet."
+        keyboard = [[InlineKeyboardButton("🛍 Browse Services", callback_data="menu_services")],
+                    [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]]
+    else:
+        text = "⭐ **Your Favorites**\n\nSelect a service to order:"
+        keyboard = []
+        for fav in res.data:
+            svc = fav.get('services')
+            if svc:
+                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']}", callback_data=f"svc_{svc['id']}")])
+        keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
+    
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    if query:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    else:
+        await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')

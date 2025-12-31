@@ -6,6 +6,7 @@ export interface Provider {
   status: string;
   latency_ms: number;
   error_rate: number;
+  markup_pct: number;
   metadata?: any;
   created_at?: string;
 }
@@ -22,7 +23,27 @@ export interface Service {
   provider_service_id: string;
   markup_pct: number;
   eta_hint: string | null;
+  delivery_time: string | null;
+  platform_id: number | null;
+  category_id: number | null;
   description?: string;
+  created_at?: string;
+}
+
+export interface Platform {
+  id: number;
+  name: string;
+  markup_pct: number;
+  is_active: boolean;
+  created_at?: string;
+}
+
+export interface Category {
+  id: number;
+  platform_id: number;
+  name: string;
+  markup_pct: number;
+  is_active: boolean;
   created_at?: string;
 }
 
@@ -38,4 +59,6 @@ export interface SimpleProvider {
 export interface ServicesClientProps {
   initialServices: Service[];
   providers: SimpleProvider[];
+  platforms: Platform[];
+  categories: Category[];
 }

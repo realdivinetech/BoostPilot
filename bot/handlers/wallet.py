@@ -32,7 +32,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tx_res = supabase.table("transactions") \
         .select("type, amount, status, created_at") \
         .eq("user_id", db_user_id) \
-        .order("created_at", desc=True) \
+        .order("created_at", ascending=False) \
         .limit(3) \
         .execute()
         
@@ -180,6 +180,5 @@ wallet_conv_handler = ConversationHandler(
     fallbacks=[
         CommandHandler("cancel", cancel_payment),
         CallbackQueryHandler(cancel_payment, pattern="^cancel_payment$")
-    ],
-    per_message=True
+    ]
 )

@@ -10,6 +10,8 @@ HELEKET_API_KEY = os.getenv("HELEKET_API_KEY")
 ADMIN_TELEGRAM_ID = os.getenv("ADMIN_TELEGRAM_ID")
 BOT_INTERNAL_KEY = os.getenv("BOT_INTERNAL_KEY")
 WEB_APP_URL = os.getenv("WEB_APP_URL", "https://boost-pilot-three.vercel.app/miniapp")
+WEBHOOK_URL = os.getenv("WEBHOOK_URL") # e.g. https://your-domain.com/webhook
+PORT = int(os.getenv("PORT", "8080"))
 
 if not TELEGRAM_TOKEN:
     raise ValueError("TELEGRAM_TOKEN is not set")

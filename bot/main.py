@@ -1,4 +1,9 @@
 import logging
+import uvicorn
+import warnings
+from telegram.warnings import PTBUserWarning
+from fastapi import FastAPI, Request, Response
+from telegram import Update
 from telegram.ext import (
     ApplicationBuilder,
     CommandHandler,
@@ -6,70 +11,111 @@ from telegram.ext import (
     CallbackQueryHandler,
     MessageHandler,
     filters,
+    Application,
 )
-from config import TELEGRAM_TOKEN
+from config import TELEGRAM_TOKEN, PORT, WEBHOOK_URL
 from handlers.onboarding import start_command
 from handlers.general import profile_command, help_command, menu_callback_handler
 from handlers.wallet import balance_command, add_funds_prompt, create_payment_link, wallet_conv_handler
-from handlers.orders import services_list, show_services_in_category, order_conv_handler, my_orders_command
+from handlers.orders import services_list, show_services_in_category, order_conv_handler, my_orders_command, search_conv_handler
 from handlers.tickets import get_ticket_handler
 from handlers.promo import promo_command, referral_command, promo_conv_handler
 
+from contextlib import asynccontextmanager
+
+# Enable logging
 logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
     level=logging.INFO
 )
+logger = logging.getLogger(__name__)
+
+# Silence PTB User Warnings about per_message=False
+warnings.filterwarnings("ignore", category=PTBUserWarning)
+
+# Global application instance
+ptb_application: Application = None
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
-    logging.error(msg="Exception while handling an update:", exc_info=context.error)
+    logger.error(msg="Exception while handling an update:", exc_info=context.error)
 
-def main():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global ptb_application
     if not TELEGRAM_TOKEN:
-        print("Error: TELEGRAM_TOKEN is not set in .env")
-        return
+        raise ValueError("TELEGRAM_TOKEN is not set")
 
-    application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
+    ptb_application = ApplicationBuilder().token(TELEGRAM_TOKEN).build()
 
     # Commands
-    application.add_handler(CommandHandler("start", start_command))
-    application.add_handler(CommandHandler("profile", profile_command))
-    application.add_handler(CommandHandler("help", help_command))
-    application.add_handler(CommandHandler("balance", balance_command))
-    application.add_handler(CommandHandler("addfunds", add_funds_prompt))
-    application.add_handler(CommandHandler("services", services_list))
-    application.add_handler(CommandHandler("orders", my_orders_command))
-    application.add_handler(CommandHandler("promo", promo_command))
-    application.add_handler(CommandHandler("referral", referral_command))
+    ptb_application.add_handler(CommandHandler("start", start_command))
+    ptb_application.add_handler(CommandHandler("profile", profile_command))
+    ptb_application.add_handler(CommandHandler("help", help_command))
+    ptb_application.add_handler(CommandHandler("balance", balance_command))
+    ptb_application.add_handler(CommandHandler("addfunds", add_funds_prompt))
+    ptb_application.add_handler(CommandHandler("services", services_list))
+    ptb_application.add_handler(CommandHandler("orders", my_orders_command))
+    ptb_application.add_handler(CommandHandler("promo", promo_command))
+    ptb_application.add_handler(CommandHandler("referral", referral_command))
 
     # Conversation Handlers
-    application.add_handler(wallet_conv_handler)
-    application.add_handler(order_conv_handler)
-    application.add_handler(promo_conv_handler)
-    application.add_handler(get_ticket_handler())
-
-    # Search services conversation
-    from handlers.orders import search_prompt, search_input, SEARCH_QUERY
-    from telegram.ext import ConversationHandler
-    search_conv_handler = ConversationHandler(
-        entry_points=[CallbackQueryHandler(search_prompt, pattern="^svc_search$")],
-        states={SEARCH_QUERY: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_input)]},
-        fallbacks=[CallbackQueryHandler(menu_callback_handler, pattern="^menu_services$")],
-        per_message=True
-    )
-    application.add_handler(search_conv_handler)
+    ptb_application.add_handler(wallet_conv_handler)
+    ptb_application.add_handler(order_conv_handler)
+    ptb_application.add_handler(promo_conv_handler)
+    ptb_application.add_handler(get_ticket_handler())
+    ptb_application.add_handler(search_conv_handler)
 
     # Callback Queries
-    application.add_handler(CallbackQueryHandler(menu_callback_handler, pattern="^menu_"))
-    application.add_handler(CallbackQueryHandler(add_funds_prompt, pattern="^wallet_add_funds$"))
-    application.add_handler(CallbackQueryHandler(create_payment_link, pattern="^pay_"))
+    ptb_application.add_handler(CallbackQueryHandler(menu_callback_handler, pattern="^menu_"))
+    ptb_application.add_handler(CallbackQueryHandler(add_funds_prompt, pattern="^wallet_add_funds$"))
+    ptb_application.add_handler(CallbackQueryHandler(create_payment_link, pattern="^pay_"))
+    from handlers.tickets import ticket_menu, ticket_list
+    ptb_application.add_handler(CallbackQueryHandler(ticket_menu, pattern="^ticket_menu$"))
+    ptb_application.add_handler(CallbackQueryHandler(ticket_list, pattern="^ticket_list$"))
     from handlers.orders import show_subcategories, toggle_favorite
-    application.add_handler(CallbackQueryHandler(show_subcategories, pattern="^plat_"))
-    application.add_handler(CallbackQueryHandler(show_services_in_category, pattern="^cat_|^sub_"))
-    application.add_handler(CallbackQueryHandler(toggle_favorite, pattern="^fav_"))
+    ptb_application.add_handler(CallbackQueryHandler(show_subcategories, pattern="^plat_"))
+    ptb_application.add_handler(CallbackQueryHandler(show_services_in_category, pattern="^cat_|^sub_"))
+    ptb_application.add_handler(CallbackQueryHandler(toggle_favorite, pattern="^fav_"))
 
-    application.add_error_handler(error_handler)
-    print("Bot is running...")
-    application.run_polling(drop_pending_updates=True)
+    ptb_application.add_error_handler(error_handler)
 
-if __name__ == '__main__':
-    main()
+    # Initialize and start PTB
+    await ptb_application.initialize()
+    await ptb_application.start()
+    
+    # Set webhook if URL is provided
+    if WEBHOOK_URL:
+        logger.info(f"Setting webhook to: {WEBHOOK_URL}")
+        await ptb_application.bot.set_webhook(url=WEBHOOK_URL, drop_pending_updates=True)
+    else:
+        logger.warning("WEBHOOK_URL not set. Bot will not receive updates until webhook is configured.")
+
+    yield # FastAPI is running
+
+    # Shutdown PTB
+    if ptb_application:
+        await ptb_application.stop()
+        await ptb_application.shutdown()
+
+# FastAPI app
+app = FastAPI(lifespan=lifespan)
+
+@app.post("/webhook")
+async def webhook_handler(request: Request):
+    global ptb_application
+    if not ptb_application:
+        return Response(status_code=500)
+    
+    data = await request.json()
+    update = Update.de_json(data, ptb_application.bot)
+    await ptb_application.process_update(update)
+    return Response(status_code=200)
+
+@app.get("/health")
+async def health_check():
+    return {"status": "ok"}
+
+if __name__ == "__main__":
+    # Start the FastAPI server
+    logger.info(f"Starting server on port {PORT}")
+    uvicorn.run(app, host="0.0.0.0", port=PORT)
