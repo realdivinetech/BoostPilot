@@ -25,6 +25,14 @@ http_client = httpx.AsyncClient()
 def home():
     return {"status": "launcher_running"}
 
+@api.post("/webhook")
+async def general_webhook(request: Request):
+    """
+    General webhook endpoint that can route updates.
+    If no specific routing is provided, it can default to BOOST or return 404.
+    """
+    return await forward_to_boost(request)
+
 @api.post("/webhook/BOOST")
 async def forward_to_boost(request: Request):
     """
@@ -33,9 +41,9 @@ async def forward_to_boost(request: Request):
     """
     try:
         data = await request.json()
-        # Forward to the BoostPilot subprocess FastAPI on port 9000
-        # The BoostPilot main.py should be running on port 9000 as per our config
-        resp = await http_client.post("http://127.0.0.1:9000/webhook", json=data)
+        # Forward to the BoostPilot subprocess FastAPI on port 8080
+        # The BoostPilot main.py should be running on port 8080 as per our config
+        resp = await http_client.post("http://127.0.0.1:8080/webhook", json=data)
         
         if resp.status_code != 200:
             logger.error(f"Failed to forward update to BoostPilot: {resp.status_code} - {resp.text}")
@@ -50,7 +58,8 @@ async def forward_to_boost(request: Request):
 # TELEGRAM LAUNCHER BOT
 # -----------------------------
 # Use variables imported from config
-notify_bot = Bot(token=TELEGRAM_TOKEN)
+LAUNCHER_BOT_TOKEN = BOT_TOKEN
+notify_bot = Bot(token=LAUNCHER_BOT_TOKEN)
 
 BOTS = [
     {"name": "DIT", "path": "/home/container/bots/dit"},
@@ -58,7 +67,7 @@ BOTS = [
     {"name": "TEST", "path": "/home/container/bots/test"},
     {"name": "ALPHA", "path": "/home/container/bots/alpha"},
     {"name": "NEW", "path": "/home/container/bots/new"},
-    {"name": "BOOST", "path": str(Path(__file__).parent.absolute())},
+    {"name": "BOOST", "path": "/home/container/bots/boost"},
 ]
 
 RUNNING = {}
