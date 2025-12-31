@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Edit, Ban, CheckCircle, X, Search } from 'lucide-react';
 import { updateUser, toggleBlockUser } from '@/app/admin/users/actions';
+import AdminPageShell from './admin/AdminPageShell';
 
 interface User {
   id: string;
@@ -84,10 +85,10 @@ export default function UsersClient({ initialUsers }: UsersClientProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-black uppercase tracking-tight">Users</h1>
-        <div className="relative w-64">
+    <AdminPageShell 
+      title="Users" 
+      actions={
+        <div className="relative w-full md:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             placeholder="Search users..."
@@ -96,62 +97,64 @@ export default function UsersClient({ initialUsers }: UsersClientProps) {
             className="w-full bg-muted/50 border-none rounded-xl pl-10 pr-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
           />
         </div>
-      </div>
-
+      }
+    >
       <div className="border rounded-xl bg-card overflow-hidden">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">User</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Telegram ID</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Balance</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Tier</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Status</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredUsers.map((user) => (
-              <TableRow key={user.id} className="group">
-                <TableCell>
-                  <div className="flex flex-col">
-                    <span className="font-bold">
-                      {user.first_name || user.last_name 
-                        ? `${user.first_name || ''} ${user.last_name || ''}`.trim() 
-                        : 'Anonymous'}
-                    </span>
-                    <span className="text-xs text-muted-foreground">@{user.username || 'N/A'}</span>
-                  </div>
-                </TableCell>
-                <TableCell className="font-mono text-xs text-muted-foreground">{user.telegram_id}</TableCell>
-                <TableCell className="font-bold">{user.currency} {user.balance.toFixed(2)}</TableCell>
-                <TableCell><Badge variant="outline" className="uppercase text-[9px] font-black">{user.loyalty_tier}</Badge></TableCell>
-                <TableCell>
-                  {user.is_blocked ? (
-                    <Badge variant="destructive" className="uppercase text-[9px] font-black">Blocked</Badge>
-                  ) : (
-                    <Badge variant="default" className="uppercase text-[9px] font-black bg-green-500 hover:bg-green-600">Active</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-8 w-8">
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <Button 
-                      onClick={() => handleToggleBlock(user)} 
-                      variant="ghost" 
-                      size="icon" 
-                      className={`h-8 w-8 ${user.is_blocked ? 'text-green-500 hover:text-green-600' : 'text-red-500 hover:text-red-600'}`}
-                    >
-                      {user.is_blocked ? <CheckCircle className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
-                    </Button>
-                  </div>
-                </TableCell>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest">User</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest hidden sm:table-cell">Telegram ID</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest">Balance</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest hidden md:table-cell">Tier</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest">Status</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {filteredUsers.map((user) => (
+                <TableRow key={user.id} className="group">
+                  <TableCell>
+                    <div className="flex flex-col">
+                      <span className="font-bold whitespace-nowrap">
+                        {user.first_name || user.last_name 
+                          ? `${user.first_name || ''} ${user.last_name || ''}`.trim() 
+                          : 'Anonymous'}
+                      </span>
+                      <span className="text-xs text-muted-foreground">@{user.username || 'N/A'}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground hidden sm:table-cell">{user.telegram_id}</TableCell>
+                  <TableCell className="font-bold whitespace-nowrap">{user.currency} {user.balance.toFixed(2)}</TableCell>
+                  <TableCell className="hidden md:table-cell"><Badge variant="outline" className="uppercase text-[9px] font-black">{user.loyalty_tier}</Badge></TableCell>
+                  <TableCell>
+                    {user.is_blocked ? (
+                      <Badge variant="destructive" className="uppercase text-[9px] font-black">Blocked</Badge>
+                    ) : (
+                      <Badge variant="default" className="uppercase text-[9px] font-black bg-green-500 hover:bg-green-600">Active</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-8 w-8">
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                      <Button 
+                        onClick={() => handleToggleBlock(user)} 
+                        variant="ghost" 
+                        size="icon" 
+                        className={`h-8 w-8 ${user.is_blocked ? 'text-green-500 hover:text-green-600' : 'text-red-500 hover:text-red-600'}`}
+                      >
+                        {user.is_blocked ? <CheckCircle className="h-4 w-4" /> : <Ban className="h-4 w-4" />}
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
 
       {isModalOpen && (

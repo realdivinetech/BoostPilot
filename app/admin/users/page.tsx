@@ -15,9 +15,5 @@ export default async function UsersPage() {
   }
   const { data: users } = await supabase.from('users').select('*').order('created_at', { ascending: false });
 
-  return (
-    <div className="container mx-auto py-10">
-      <UsersClient initialUsers={users || []} />
-    </div>
-  );
+  return <UsersClient initialUsers={users || []} />;
 }

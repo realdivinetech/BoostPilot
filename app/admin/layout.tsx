@@ -1,7 +1,7 @@
 import { getAdminContext } from "@/utils/auth";
-import AdminNav from "./AdminNav";
+import AdminLayout from "@/components/admin/AdminLayout";
 
-export default async function AdminLayout({
+export default async function AdminRootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
@@ -9,8 +9,8 @@ export default async function AdminLayout({
   const { role } = await getAdminContext();
   
   return (
-    <AdminNav role={role || ''}>
+    <AdminLayout role={role || ''}>
       {children}
-    </AdminNav>
+    </AdminLayout>
   );
 }
