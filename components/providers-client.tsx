@@ -10,7 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createProvider, updateProvider, deleteProvider } from '@/app/providers/actions';
+import { createProvider, updateProvider, deleteProvider } from '@/app/admin/providers/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw } from 'lucide-react';
 import { apiPost } from '@/utils/api/client';
 

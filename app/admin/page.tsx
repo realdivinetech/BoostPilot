@@ -224,7 +224,9 @@ export default async function Home() {
                 <div className="flex items-center justify-between">
                   <div className="space-y-0.5">
                     <div className="text-sm font-bold group-hover:text-blue-500 transition-colors">{t.subject}</div>
-                    <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">@{t.users?.username || 'unknown'} • {new Date(t.created_at).toLocaleDateString()}</div>
+                    <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">
+                      @{(t.users as any)?.username || (Array.isArray(t.users) && (t.users as any)[0]?.username) || 'unknown'} • {new Date(t.created_at).toLocaleDateString()}
+                    </div>
                   </div>
                   <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </div>
