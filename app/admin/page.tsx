@@ -94,63 +94,59 @@ export default async function Home() {
     .limit(5);
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black uppercase tracking-tight">Dashboard</h1>
-          <p className="text-sm text-muted-foreground text-blue-500 font-bold">Welcome back, {user.email}</p>
-        </div>
+    <AdminPageShell
+      title="Dashboard"
+      subtitle={`Welcome back, ${user.email}`}
+      actions={
         <div className="flex items-center gap-2">
           <Button asChild variant="outline" size="sm">
             <Link href="/admin/announcements">
-              <Megaphone className="h-4 w-4 mr-2" /> Announcements
+              <Megaphone className="h-4 w-4 md:mr-2" /> <span className="hidden md:inline">Announcements</span>
             </Link>
           </Button>
           <Button asChild size="sm">
             <Link href="/admin/tickets">
-              <TicketIcon className="h-4 w-4 mr-2" /> Support {openTickets?.length ? `(${openTickets.length})` : ''}
+              <TicketIcon className="h-4 w-4 md:mr-2" /> <span className="hidden md:inline">Support</span> {openTickets?.length ? `(${openTickets.length})` : ''}
             </Link>
           </Button>
         </div>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <div className="rounded-lg border p-4 bg-card">
+      }
+    >
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="rounded-xl border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">Users</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Users</div>
             <Users className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-3xl font-bold mt-2">{usersCount ?? 0}</div>
+          <div className="text-2xl md:text-3xl font-black mt-2">{usersCount ?? 0}</div>
         </div>
-        <div className="rounded-lg border p-4 bg-card">
+        <div className="rounded-xl border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">Orders</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Orders</div>
             <ShoppingCart className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-3xl font-bold mt-2">{ordersCount ?? 0}</div>
+          <div className="text-2xl md:text-3xl font-black mt-2">{ordersCount ?? 0}</div>
         </div>
         {canAccess(role, 'dashboard') && (
-        <div className="rounded-lg border p-4 bg-card">
+        <div className="rounded-xl border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">GMV</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">GMV</div>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-3xl font-bold mt-2">$ {gmv.toFixed(2)}</div>
+          <div className="text-2xl md:text-3xl font-black mt-2">${gmv.toFixed(0)}</div>
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <ArrowUpRight className="h-3 w-3" />
             <Sparkline values={gmvSeries} />
           </div>
         </div>
         )}
         {canAccess(role, 'deposits') && (
-        <div className="rounded-lg border p-4 bg-card">
+        <div className="rounded-xl border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-sm text-muted-foreground">Deposits</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Deposits</div>
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-3xl font-bold mt-2">$ {totalDeposits.toFixed(2)}</div>
+          <div className="text-2xl md:text-3xl font-black mt-2">${totalDeposits.toFixed(0)}</div>
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-            <ArrowDownRight className="h-3 w-3" />
             <Sparkline values={depositSeries} />
           </div>
         </div>
@@ -159,147 +155,139 @@ export default async function Home() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {canAccess(role, 'orders') && (
-        <div className="lg:col-span-2 rounded-lg border bg-card">
-          <div className="px-4 py-3 border-b flex items-center justify-between">
-            <div className="font-semibold">Recent Orders</div>
+        <div className="lg:col-span-2 rounded-xl border bg-card shadow-sm overflow-hidden">
+          <div className="px-4 py-3 border-b flex items-center justify-between bg-muted/50">
+            <div className="text-[10px] font-black uppercase tracking-widest">Recent Orders</div>
+            <Button asChild variant="ghost" size="sm" className="h-7 text-[10px] font-black uppercase tracking-widest">
+              <Link href="/admin/orders">View all</Link>
+            </Button>
           </div>
-          <div className="p-4 overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-muted-foreground">
-                  <th className="text-left font-medium p-2">ID</th>
-                  <th className="text-left font-medium p-2">User</th>
-                  <th className="text-left font-medium p-2">Service</th>
-                  <th className="text-left font-medium p-2">Cost</th>
-                  <th className="text-left font-medium p-2">Status</th>
-                  <th className="text-left font-medium p-2">Date</th>
+                <tr className="text-[10px] font-black uppercase tracking-widest text-muted-foreground bg-muted/30">
+                  <th className="text-left p-4">ID</th>
+                  <th className="text-left p-4">User</th>
+                  <th className="text-left p-4">Service</th>
+                  <th className="text-left p-4">Cost</th>
+                  <th className="text-left p-4">Status</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y">
                 {(recentOrders || []).map((o) => (
-                  <tr key={o.id} className="border-t">
-                    <td className="p-2 font-mono text-xs">{String(o.id).slice(0, 8)}...</td>
-                    <td className="p-2">
-                      {Array.isArray((o as any).users)
+                  <tr key={o.id} className="group hover:bg-muted/50 transition-colors">
+                    <td className="p-4 font-mono text-[10px] text-muted-foreground">{String(o.id).slice(0, 8)}</td>
+                    <td className="p-4 font-bold whitespace-nowrap">
+                      @{Array.isArray((o as any).users)
                         ? (o as any).users[0]?.username || '—'
                         : (o as any).users?.username || '—'}
                     </td>
-                    <td className="p-2">
+                    <td className="p-4 max-w-[200px] truncate">
                       {Array.isArray((o as any).services)
                         ? (o as any).services[0]?.name || (o as any).service_id
                         : (o as any).services?.name || (o as any).service_id}
                     </td>
-                    <td className="p-2">{o.currency} {Number(o.cost).toFixed(2)}</td>
-                    <td className="p-2">
-                      <span className={`px-2 py-1 rounded text-xs ${
-                        o.status === 'complete' ? 'bg-green-600 text-white' :
-                        o.status === 'processing' ? 'bg-yellow-500 text-white' :
-                        o.status === 'failed' ? 'bg-red-600 text-white' :
+                    <td className="p-4 font-bold whitespace-nowrap">{o.currency} {Number(o.cost).toFixed(2)}</td>
+                    <td className="p-4">
+                      <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                        o.status === 'complete' ? 'bg-green-500/10 text-green-500' :
+                        o.status === 'processing' ? 'bg-yellow-500/10 text-yellow-500' :
+                        o.status === 'failed' ? 'bg-red-500/10 text-red-500' :
                         'bg-muted text-muted-foreground'
                       }`}>{o.status}</span>
                     </td>
-                    <td className="p-2">{new Date(o.created_at).toLocaleString()}</td>
                   </tr>
                 ))}
-                {(!recentOrders || recentOrders.length === 0) && (
-                  <tr>
-                    <td className="p-2 text-muted-foreground" colSpan={6}>No orders yet</td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>
         </div>
         )}
 
-        <div className="rounded-lg border bg-card">
-          <div className="px-4 py-3 border-b flex items-center justify-between">
-            <div className="font-semibold flex items-center gap-2"><TicketIcon className="h-4 w-4" /> Open Tickets</div>
-            <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
-              <Link href="/admin/tickets">View all</Link>
-            </Button>
-          </div>
-          <div className="p-4 space-y-4">
-            {(openTickets || []).map((t) => (
-              <Link key={t.id} href={`/admin/tickets/${t.id}`} className="block group">
-                <div className="flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <div className="text-sm font-bold group-hover:text-blue-500 transition-colors">{t.subject}</div>
-                    <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">
-                      @{(t.users as any)?.username || (Array.isArray(t.users) && (t.users as any)[0]?.username) || 'unknown'} • {new Date(t.created_at).toLocaleDateString()}
-                    </div>
-                  </div>
-                  <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                </div>
-              </Link>
-            ))}
-            {(!openTickets || openTickets.length === 0) && (
-              <div className="text-center py-6 text-muted-foreground text-sm">No open tickets</div>
-            )}
-          </div>
-        </div>
-
-        {canAccess(role, 'providers') && (
-        <div className="rounded-lg border bg-card">
-          <div className="px-4 py-3 border-b flex items-center justify-between">
-            <div className="font-semibold flex items-center gap-2"><Server className="h-4 w-4" /> Provider Health</div>
-          </div>
-          <div className="p-4 space-y-3">
-            {(providers || []).map((p) => (
-              <div key={p.name} className="flex items-center justify-between">
-                <div>
-                  <div className="font-medium">{p.name}</div>
-                  <div className="text-xs text-muted-foreground">Latency {p.latency_ms}ms • Error {Number(p.error_rate || 0).toFixed(2)}%</div>
-                </div>
-                <span className={`px-2 py-1 rounded text-xs ${
-                  p.status === 'active' ? 'bg-green-600 text-white' :
-                  p.status === 'degraded' ? 'bg-yellow-500 text-white' :
-                  'bg-red-600 text-white'
-                }`}>{p.status}</span>
+        <div className="space-y-6">
+          <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b flex items-center justify-between bg-muted/50">
+              <div className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                <TicketIcon className="h-3 w-3" /> Open Tickets
               </div>
-            ))}
-            {(!providers || providers.length === 0) && (
-              <div className="text-sm text-muted-foreground">No providers configured</div>
-            )}
+              <Button asChild variant="ghost" size="sm" className="h-7 text-[10px] font-black uppercase tracking-widest">
+                <Link href="/admin/tickets">View all</Link>
+              </Button>
+            </div>
+            <div className="p-4 space-y-4">
+              {(openTickets || []).map((t) => (
+                <Link key={t.id} href={`/admin/tickets/${t.id}`} className="block group">
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-bold group-hover:text-blue-500 transition-colors">{t.subject}</div>
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">
+                        @{(t.users as any)?.username || (Array.isArray(t.users) && (t.users as any)[0]?.username) || 'unknown'} • {new Date(t.created_at).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                  </div>
+                </Link>
+              ))}
+              {(!openTickets || openTickets.length === 0) && (
+                <div className="text-center py-6 text-muted-foreground text-[10px] font-black uppercase tracking-widest">No open tickets</div>
+              )}
+            </div>
           </div>
+
+          {canAccess(role, 'providers') && (
+          <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
+            <div className="px-4 py-3 border-b flex items-center justify-between bg-muted/50">
+              <div className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                <Server className="h-3 w-3" /> Provider Health
+              </div>
+            </div>
+            <div className="p-4 space-y-3">
+              {(providers || []).map((p) => (
+                <div key={p.name} className="flex items-center justify-between">
+                  <div>
+                    <div className="text-sm font-bold">{p.name}</div>
+                    <div className="text-[10px] text-muted-foreground font-medium">Latency {p.latency_ms}ms • Error {Number(p.error_rate || 0).toFixed(2)}%</div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                    p.status === 'active' ? 'bg-green-500/10 text-green-500' :
+                    p.status === 'degraded' ? 'bg-yellow-500/10 text-yellow-500' :
+                    'bg-red-500/10 text-red-500'
+                  }`}>{p.status}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          )}
         </div>
-        )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="rounded-lg border bg-card">
-          <div className="px-4 py-3 border-b font-semibold">Activity</div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pb-10">
+        <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
+          <div className="px-4 py-3 border-b bg-muted/50 text-[10px] font-black uppercase tracking-widest">Recent Activity</div>
           <div className="p-4 space-y-3">
             {(recentTx || []).map((t, i) => (
               <div key={i} className="flex items-center justify-between">
-                <div className="text-sm">
-                  <span className="font-medium">{t.type}</span> {t.currency} {Number(t.amount).toFixed(2)}
+                <div className="text-xs">
+                  <span className="font-black uppercase text-[10px]">{t.type}</span> <span className="font-bold">{t.currency} {Number(t.amount).toFixed(2)}</span>
                 </div>
-                <div className={`text-xs ${
-                  t.status === 'success' ? 'text-green-600' :
-                  t.status === 'failed' ? 'text-red-600' : 'text-yellow-600'
+                <div className={`text-[9px] font-black uppercase ${
+                  t.status === 'success' ? 'text-green-500' :
+                  t.status === 'failed' ? 'text-red-500' : 'text-yellow-500'
                 }`}>{t.status}</div>
               </div>
             ))}
-            {(!recentTx || recentTx.length === 0) && (
-              <div className="text-sm text-muted-foreground">No recent activity</div>
-            )}
           </div>
         </div>
-        <div className="rounded-lg border bg-card lg:col-span-2">
-          <div className="px-4 py-3 border-b font-semibold">Shortcuts</div>
-          <div className="p-4 grid grid-cols-2 md:grid-cols-4 gap-3">
-            {canAccess(role, 'users') && (<Button variant="outline" asChild><Link href="/users">Manage Users</Link></Button>)}
-            {canAccess(role, 'orders') && (<Button variant="outline" asChild><Link href="/orders">View Orders</Link></Button>)}
-            {canAccess(role, 'services') && (<Button variant="outline" asChild><Link href="/services">Edit Services</Link></Button>)}
-            {canAccess(role, 'providers') && (<Button variant="outline" asChild><Link href="/providers">Providers</Link></Button>)}
-            {canAccess(role, 'promotions') && (<Button variant="outline" asChild><Link href="/promotions">Promotions</Link></Button>)}
-            {canAccess(role, 'deposits') && (<Button variant="outline" asChild><Link href="/deposits">Deposits</Link></Button>)}
-            {canAccess(role, 'fx') && (<Button variant="outline" asChild><Link href="/fx">FX Rates</Link></Button>)}
-            {canAccess(role, 'notifications') && (<Button variant="outline" asChild><Link href="/notifications">Notifications</Link></Button>)}
+        <div className="rounded-xl border bg-card shadow-sm overflow-hidden lg:col-span-2">
+          <div className="px-4 py-3 border-b bg-muted/50 text-[10px] font-black uppercase tracking-widest">Shortcuts</div>
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {canAccess(role, 'users') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/users">Users</Link></Button>)}
+            {canAccess(role, 'orders') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/orders">Orders</Link></Button>)}
+            {canAccess(role, 'services') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/services">Services</Link></Button>)}
+            {canAccess(role, 'providers') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/providers">Providers</Link></Button>)}
           </div>
         </div>
       </div>
-    </div>
+    </AdminPageShell>
   );
 }

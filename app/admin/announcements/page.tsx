@@ -10,7 +10,7 @@ export default async function AnnouncementsPage() {
   
   if (!user || !canAccess(role, 'announcements')) {
     return (
-      <div className="container mx-auto py-10 text-center">
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-4">
         <h1 className="text-3xl font-bold mb-4 text-red-500">Access Denied</h1>
         <p>You do not have permission to manage announcements.</p>
         <Button asChild className="mt-4">

@@ -19,7 +19,7 @@ export default async function TicketsPage() {
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'tickets')) {
     return (
-      <div className="container mx-auto py-10">
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-4">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
         <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
       </div>
