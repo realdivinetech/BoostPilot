@@ -103,7 +103,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 @app.post("/webhook")
-async def webhook_handler(request: Request):
+async def webhook(request: Request):
     """
     Exposes a /webhook endpoint that receives Telegram updates from the Bot API 
     and passes them into the telegram.ext.Application instance.
@@ -121,19 +121,16 @@ async def webhook_handler(request: Request):
         user = update.effective_user
         if user:
             user_info = {
-                "telegram_id": user.id,
+                "id": user.id,
                 "username": user.username,
                 "first_name": user.first_name,
                 "last_name": user.last_name,
-                "last_seen": "now()"
             }
-            logger.info(f"Update from user: {user.id} (@{user.username})")
+            print("User accessing mini-app:", user_info)
             
-            # Upsert user details to Supabase
+            # Keep the DB sync as it's crucial for the mini-app functionality
             try:
                 now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-                # Use upsert to create or update user info
-                # Note: telegram_id is unique in our schema
                 supabase.table("users").upsert({
                     "telegram_id": user.id,
                     "username": user.username,
@@ -144,7 +141,9 @@ async def webhook_handler(request: Request):
             except Exception as db_err:
                 logger.error(f"Failed to upsert user info to database: {db_err}")
 
+        # Process the update so the bot responds
         await ptb_application.process_update(update)
+        
         return {"status": "ok"}
     except Exception as e:
         logger.error(f"Error processing webhook update: {e}")
