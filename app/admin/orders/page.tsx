@@ -19,9 +19,5 @@ export default async function OrdersPage() {
     .select('*, users(username)')
     .order('created_at', { ascending: false });
 
-  return (
-    <div className="container mx-auto py-10">
-      <OrdersClient initialOrders={orders || []} />
-    </div>
-  );
+  return <OrdersClient initialOrders={orders || []} />;
 }

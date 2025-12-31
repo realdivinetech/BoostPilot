@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Edit, X, Search, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 import { updateOrderStatus } from '@/app/admin/orders/actions';
+import AdminPageShell from './admin/AdminPageShell';
 
 interface Order {
   id: string;
@@ -70,10 +71,10 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-black uppercase tracking-tight">Orders</h1>
-        <div className="relative w-64">
+    <AdminPageShell 
+      title="Orders" 
+      actions={
+        <div className="relative w-full md:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             placeholder="Search orders..."
@@ -82,54 +83,56 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
             className="w-full bg-muted/50 border-none rounded-xl pl-10 pr-4 py-2 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
           />
         </div>
-      </div>
-
+      }
+    >
       <div className="border rounded-xl bg-card overflow-hidden">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Order ID</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">User</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Service</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Quantity</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Cost</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest">Status</TableHead>
-              <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filteredOrders.map((order) => (
-              <TableRow key={order.id} className="group">
-                <TableCell className="font-mono text-[10px] text-muted-foreground">{order.id.slice(0, 8)}...</TableCell>
-                <TableCell className="font-bold">@{getUsername(order)}</TableCell>
-                <TableCell>
-                   <div className="flex flex-col">
-                     <span className="text-xs font-medium line-clamp-1">{order.link}</span>
-                     <span className="text-[10px] text-muted-foreground">ID: {order.service_id}</span>
-                   </div>
-                </TableCell>
-                <TableCell className="text-xs">{order.quantity.toLocaleString()}</TableCell>
-                <TableCell className="font-bold text-xs">{order.currency} {order.cost.toFixed(2)}</TableCell>
-                <TableCell>
-                  <Badge variant={
-                    order.status === 'complete' ? 'default' : 
-                    order.status === 'processing' ? 'secondary' : 
-                    order.status === 'failed' ? 'destructive' : 'outline'
-                  } className="uppercase text-[9px] font-black">
-                    {order.status}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-8 w-8">
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </TableCell>
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader className="bg-muted/50">
+              <TableRow>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Order ID</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Service</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden sm:table-cell">Quantity</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Cost</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {filteredOrders.map((order) => (
+                <TableRow key={order.id} className="group">
+                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{order.id.slice(0, 8)}...</TableCell>
+                  <TableCell className="font-bold whitespace-nowrap">@{getUsername(order)}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-col min-w-[150px]">
+                      <span className="text-xs font-medium line-clamp-1">{order.link}</span>
+                      <span className="text-[10px] text-muted-foreground">ID: {order.service_id}</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-xs hidden sm:table-cell">{order.quantity.toLocaleString()}</TableCell>
+                  <TableCell className="font-bold text-xs whitespace-nowrap">{order.currency} {order.cost.toFixed(2)}</TableCell>
+                  <TableCell>
+                    <Badge variant={
+                      order.status === 'complete' ? 'default' : 
+                      order.status === 'processing' ? 'secondary' : 
+                      order.status === 'failed' ? 'destructive' : 'outline'
+                    } className="uppercase text-[9px] font-black">
+                      {order.status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-8 w-8">
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
 
       {isModalOpen && (

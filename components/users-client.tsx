@@ -201,6 +201,6 @@ export default function UsersClient({ initialUsers }: UsersClientProps) {
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }
