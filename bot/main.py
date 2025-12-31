@@ -128,9 +128,10 @@ async def webhook(request: Request):
             }
             print("User accessing mini-app:", user_info)
             
-            # Keep the DB sync as it's crucial for the mini-app functionality
+            # Upsert user details to Supabase for mini-app identification
             try:
                 now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                # Ensure we use telegram_id as per our database schema
                 supabase.table("users").upsert({
                     "telegram_id": user.id,
                     "username": user.username,
