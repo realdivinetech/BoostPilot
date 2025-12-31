@@ -1089,7 +1089,6 @@ export default function MiniAppContent() {
             </button>
           </div>
         </nav>
-      </div>
 
       {/* Order Modal */}
       {selectedService && (
