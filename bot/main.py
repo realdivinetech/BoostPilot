@@ -1,6 +1,7 @@
 import logging
 import uvicorn
 import warnings
+import datetime
 from telegram.warnings import PTBUserWarning
 from fastapi import FastAPI, Request, Response
 from telegram import Update
@@ -14,6 +15,7 @@ from telegram.ext import (
     Application,
 )
 from config import TELEGRAM_TOKEN, PORT, WEBHOOK_URL
+from database import supabase
 from handlers.onboarding import start_command
 from handlers.general import profile_command, help_command, menu_callback_handler
 from handlers.wallet import balance_command, add_funds_prompt, create_payment_link, wallet_conv_handler
@@ -114,6 +116,34 @@ async def webhook_handler(request: Request):
     try:
         data = await request.json()
         update = Update.de_json(data, ptb_application.bot)
+        
+        # Extract user details
+        user = update.effective_user
+        if user:
+            user_info = {
+                "telegram_id": user.id,
+                "username": user.username,
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+                "last_seen": "now()"
+            }
+            logger.info(f"Update from user: {user.id} (@{user.username})")
+            
+            # Upsert user details to Supabase
+            try:
+                now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                # Use upsert to create or update user info
+                # Note: telegram_id is unique in our schema
+                supabase.table("users").upsert({
+                    "telegram_id": user.id,
+                    "username": user.username,
+                    "first_name": user.first_name,
+                    "last_name": user.last_name,
+                    "last_seen": now
+                }, on_conflict="telegram_id").execute()
+            except Exception as db_err:
+                logger.error(f"Failed to upsert user info to database: {db_err}")
+
         await ptb_application.process_update(update)
         return {"status": "ok"}
     except Exception as e:
