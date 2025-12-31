@@ -55,6 +55,25 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   
   // Let's use `initialServices` for rendering.
 
+  const getEffectiveMarkup = (svc: Service) => {
+    // 1. Service Level
+    if (svc.markup_pct && svc.markup_pct > 0) return { val: svc.markup_pct, source: 'service' };
+    
+    // 2. Category Level
+    const cat = localCategories.find(c => c.id === svc.category_id);
+    if (cat && cat.markup_pct && cat.markup_pct > 0) return { val: cat.markup_pct, source: 'category' };
+    
+    // 3. Platform Level
+    const plat = localPlatforms.find(p => p.id === svc.platform_id);
+    if (plat && plat.markup_pct && plat.markup_pct > 0) return { val: plat.markup_pct, source: 'platform' };
+    
+    // 4. Provider Level
+    const prov = providers.find(p => p.id === svc.provider_id);
+    if (prov && prov.markup_pct && prov.markup_pct > 0) return { val: prov.markup_pct, source: 'provider' };
+    
+    return { val: 0, source: 'none' };
+  };
+
   const handleOpenAdd = () => {
     setCurrentService(null);
     setFormData({
@@ -318,7 +337,16 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         </div>
                       </TableCell>
                       <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
-                      <TableCell className="whitespace-nowrap font-medium text-xs text-green-600">+{svc.markup_pct}%</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-xs text-green-600">+{getEffectiveMarkup(svc).val}%</span>
+                          {getEffectiveMarkup(svc).source !== 'service' && (
+                            <span className="text-[9px] text-muted-foreground uppercase font-medium">
+                              via {getEffectiveMarkup(svc).source}
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell>
                         {svc.is_active ? (
                           <Badge variant="default" className="uppercase text-[9px] font-black bg-green-500 hover:bg-green-600">Active</Badge>

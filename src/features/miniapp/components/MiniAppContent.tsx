@@ -17,6 +17,9 @@ interface User {
   id: string;
   telegram_id: number;
   username: string;
+  first_name: string;
+  last_name: string;
+  photo_url: string;
   balance: number;
   spent_balance: number;
   currency: string;
@@ -280,94 +283,181 @@ export default function MiniAppContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#050505] flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-12 h-12 border-4 border-blue-500/20 border-t-blue-500 rounded-full animate-spin"></div>
-          <span className="text-white/40 text-xs font-black uppercase tracking-widest">Initializing</span>
+      <div className="min-h-screen bg-[#050505] flex items-center justify-center relative overflow-hidden">
+        {/* Background Glows */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-blue-600/20 rounded-full blur-[100px] animate-pulse"></div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px] animate-pulse delay-700"></div>
+
+        <div className="relative z-10 flex flex-col items-center gap-8">
+          <div className="relative">
+            <div className="w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[24px] flex items-center justify-center shadow-2xl shadow-blue-600/40 animate-bounce">
+              <ShoppingCart className="w-10 h-10 text-white" />
+            </div>
+            <div className="absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 border-[#050505] animate-pulse"></div>
+          </div>
+          
+          <div className="space-y-3 text-center">
+            <h2 className="text-xl font-black text-white uppercase tracking-[0.3em] animate-pulse">BoostPilot</h2>
+            <div className="flex flex-col items-center gap-2">
+              <div className="w-48 h-1 bg-white/5 rounded-full overflow-hidden">
+                <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-[loading_2s_infinite]"></div>
+              </div>
+              <span className="text-white/20 text-[8px] font-black uppercase tracking-[0.4em] ml-1">Initializing System...</span>
+            </div>
+          </div>
         </div>
+
+        <style jsx>{`
+          @keyframes loading {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(300%); }
+          }
+        `}</style>
       </div>
     );
   }
 
   // If we reach here, user is authenticated
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#8E2DE2] to-[#F64f59] text-white pb-24 overflow-x-hidden selection:bg-white/20">
+    <div className="min-h-screen bg-[#050505] text-white pb-24 overflow-x-hidden selection:bg-blue-500/20">
+      {/* Background Glows */}
+      <div className="fixed top-0 left-0 right-0 h-[500px] bg-gradient-to-b from-blue-600/20 to-transparent pointer-events-none z-0"></div>
+      <div className="fixed -top-24 -left-24 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
+      
       {/* Header */}
-      <div className="p-4 sm:p-6 flex items-center justify-between sticky top-0 bg-[#8E2DE2]/20 backdrop-blur-xl z-10 border-b border-white/10">
-        <div className="space-y-0.5">
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight">BoostPilot</h1>
-          <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 rounded-full bg-green-400 animate-pulse"></span>
-            <p className="text-[10px] sm:text-xs font-bold text-white/60 uppercase tracking-widest">
-              ID: {user?.telegram_id || 'Authenticating...'}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <button className="relative p-2.5 bg-white/10 rounded-2xl hover:bg-white/20 transition-all border border-white/10 active:scale-95">
-            <Bell className="h-5 w-5" />
-            <span className="absolute top-2.5 right-2.5 h-2 w-2 bg-pink-400 rounded-full border border-purple-600"></span>
-          </button>
-        </div>
-      </div>
-
-      <div className="relative z-10 max-w-2xl mx-auto">
-        {/* Header */}
-        <header className="sticky top-0 z-40 bg-[#050505]/80 backdrop-blur-xl border-b border-white/5 px-4 sm:px-6 py-4 sm:py-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-lg sm:rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20">
-                <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+      <header className="sticky top-0 z-40 bg-[#050505]/60 backdrop-blur-xl border-b border-white/5 px-4 sm:px-6 py-4 sm:py-5">
+        <div className="flex items-center justify-between max-w-2xl mx-auto">
+          <div className="flex items-center gap-3">
+            {user?.photo_url ? (
+              <img src={user.photo_url} alt="Profile" className="w-10 h-10 rounded-full border border-white/10 shadow-lg" />
+            ) : (
+              <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20">
+                <UserIcon className="w-5 h-5 text-white" />
               </div>
-              <div>
-                <h1 className="text-base sm:text-lg font-black tracking-tight text-white leading-none mb-0.5 sm:mb-1">BOOSTPILOT</h1>
-                <span className="text-[8px] sm:text-[10px] font-black text-blue-400 uppercase tracking-[0.2em]">Social Engine</span>
-              </div>
-            </div>
-            <div className="flex flex-col items-end">
-              <span className="text-[8px] sm:text-[10px] font-black text-white/30 uppercase tracking-widest mb-0.5 sm:mb-1">Funds</span>
-              <div className="flex items-center gap-1.5 sm:gap-2 bg-white/5 border border-white/10 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg">
-                <Wallet className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-blue-400" />
-                <span className="text-xs sm:text-sm font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</span>
-              </div>
+            )}
+            <div>
+              <h1 className="text-base font-black tracking-tight text-white leading-none mb-1">
+                {user?.first_name || user?.username || 'BOOSTPILOT'}
+              </h1>
+              <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest">
+                ID: {user?.telegram_id}
+              </span>
             </div>
           </div>
-        </header>
+          <div className="flex flex-col items-end">
+            <span className="text-[9px] font-black text-white/30 uppercase tracking-widest mb-1">Available Funds</span>
+            <div className="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
+              <Wallet className="w-3.5 h-3.5 text-blue-400" />
+              <span className="text-sm font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</span>
+            </div>
+          </div>
+        </div>
+      </header>
 
-        <main className="px-4 sm:px-6 pt-6 sm:pt-8 pb-32">
-          {activeTab === 'home' && (
-            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              {/* Hero / Welcome */}
-              <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-purple-700 rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-600/20 border border-white/20">
-                <div className="relative z-10 space-y-4">
-                  <div className="space-y-1">
-                    <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">Welcome back, {user?.username || 'Pilot'}!</h2>
-                    <p className="text-white/60 text-xs sm:text-sm font-bold uppercase tracking-widest">Ready to boost your presence?</p>
+      <main className="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 pt-6 pb-20">
+        {activeTab === 'home' && (
+          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+            {/* Hero Section */}
+            <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-600/20 border border-white/10">
+              <div className="relative z-10 space-y-5">
+                <div className="space-y-2">
+                  <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
+                    <span className="flex h-2 w-2 rounded-full bg-green-400 animate-pulse"></span>
+                    <span className="text-[9px] font-black text-white uppercase tracking-[0.2em]">System Online</span>
                   </div>
-                  <div className="flex gap-4 pt-2">
-                    <button 
-                      onClick={() => setActiveTab('services')}
-                      className="px-6 py-3 bg-white text-blue-600 rounded-xl text-xs font-black uppercase tracking-widest hover:bg-blue-50 transition-colors active:scale-95"
+                  <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
+                    Ignite Your Growth, <br/>{user?.first_name || 'Pilot'}!
+                  </h2>
+                </div>
+                <div className="flex gap-3">
+                  <button 
+                    onClick={() => setActiveTab('services')}
+                    className="px-6 py-3.5 bg-white text-blue-600 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-50 transition-all active:scale-95 shadow-xl"
+                  >
+                    Start Boosting
+                  </button>
+                  <button 
+                    onClick={() => setActiveTab('account')}
+                    className="px-6 py-3.5 bg-blue-500/20 text-white border border-white/20 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-500/30 transition-all active:scale-95"
+                  >
+                    Add Funds
+                  </button>
+                </div>
+              </div>
+              {/* Decorative Elements */}
+              <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
+              <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-48 h-48 bg-indigo-400/20 rounded-full blur-3xl"></div>
+              <ShoppingCart className="absolute -right-4 -bottom-4 w-32 h-32 text-white/5 -rotate-12" />
+            </div>
+
+            {/* Quick Stats */}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="bg-white/5 border border-white/10 p-5 rounded-[24px] backdrop-blur-md group hover:bg-white/[0.08] transition-colors">
+                <div className="flex justify-between items-start mb-2">
+                  <div className="p-2 bg-blue-500/10 rounded-lg">
+                    <History className="w-4 h-4 text-blue-400" />
+                  </div>
+                  <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[8px] font-black">LIFETIME</Badge>
+                </div>
+                <span className="text-[9px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Orders</span>
+                <span className="text-2xl font-black text-white">{orders.length}</span>
+              </div>
+              <div className="bg-white/5 border border-white/10 p-5 rounded-[24px] backdrop-blur-md group hover:bg-white/[0.08] transition-colors">
+                <div className="flex justify-between items-start mb-2">
+                  <div className="p-2 bg-purple-500/10 rounded-lg">
+                    <Wallet className="w-4 h-4 text-purple-400" />
+                  </div>
+                  <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[8px] font-black">INVESTED</Badge>
+                </div>
+                <span className="text-[9px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Spent</span>
+                <span className="text-2xl font-black text-white">{user?.currency} {user?.spent_balance.toFixed(2)}</span>
+              </div>
+            </div>
+
+            {/* Quick Reorder */}
+            {orders.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex justify-between items-center px-1">
+                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                    <History className="w-3.5 h-3.5" /> Quick Reorder
+                  </h2>
+                  <button onClick={() => setActiveTab('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
+                </div>
+                <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+                  {orders.slice(0, 3).map(order => (
+                    <div 
+                      key={order.id} 
+                      onClick={() => {
+                        const svc = services.find(s => s.id === order.service_id);
+                        if (svc) {
+                          setSelectedService(svc);
+                          setOrderFormData({ link: order.link, quantity: order.quantity, promo_code: '' });
+                        }
+                      }}
+                      className="flex-shrink-0 w-[280px] bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/[0.08] transition-all cursor-pointer group active:scale-[0.98]"
                     >
-                      Explore Services
-                    </button>
-                  </div>
+                      <div className="flex justify-between items-start mb-4">
+                        <div className="bg-blue-600/10 text-blue-400 p-2 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                          <Plus className="w-4 h-4" />
+                        </div>
+                        <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-1 rounded-lg ${
+                          order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
+                          'bg-blue-500/10 text-blue-500'
+                        }`}>
+                          {order.status}
+                        </Badge>
+                      </div>
+                      <h4 className="text-sm font-black text-white line-clamp-1 uppercase mb-1">{order.services.name}</h4>
+                      <p className="text-[10px] text-white/30 font-bold truncate mb-4">{order.link}</p>
+                      <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                        <span className="text-[10px] font-black text-white/60">{order.quantity.toLocaleString()} units</span>
+                        <span className="text-xs font-black text-blue-400">{order.currency} {order.cost.toFixed(2)}</span>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-                {/* Abstract shape */}
-                <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
               </div>
-
-              {/* Stats Grid */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white/5 border border-white/10 p-5 rounded-2xl">
-                  <span className="text-[8px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Orders</span>
-                  <span className="text-2xl font-black text-white">{orders.length}</span>
-                </div>
-                <div className="bg-white/5 border border-white/10 p-5 rounded-2xl">
-                  <span className="text-[8px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Spent</span>
-                  <span className="text-2xl font-black text-white">{user?.currency} {user?.spent_balance.toFixed(2)}</span>
-                </div>
-              </div>
+            )}
 
               {/* Promo Codes Section */}
               {promos.length > 0 && (
@@ -469,62 +559,90 @@ export default function MiniAppContent() {
           )}
 
           {activeTab === 'services' && (
-            <div className="space-y-6 sm:space-y-8">
+            <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {/* Announcements */}
               {announcements.length > 0 && (
                 <div className="space-y-3">
-                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
-                    <Bell className="w-3 h-3" /> Latest Updates
-                  </h2>
-                  <div className="space-y-2">
+                  <div className="flex items-center justify-between px-1">
+                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                      <Bell className="w-3.5 h-3.5 text-blue-400" /> System Broadcasts
+                    </h2>
+                  </div>
+                  <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
                     {announcements.map(ann => (
-                      <div key={ann.id} className={`p-4 rounded-2xl border ${
+                      <div key={ann.id} className={`flex-shrink-0 w-72 p-4 rounded-2xl border backdrop-blur-md relative overflow-hidden group ${
                         ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
                         ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
                         'bg-white/5 border-white/10'
                       }`}>
-                        <div className="flex items-center gap-2 mb-1">
-                          <div className={`w-1.5 h-1.5 rounded-full ${
-                            ann.type === 'promotion' ? 'bg-blue-500' : 
-                            ann.type === 'warning' ? 'bg-amber-500' :
-                            'bg-white/40'
-                          }`} />
-                          <h3 className="text-xs font-black text-white uppercase tracking-tight">{ann.title}</h3>
+                        <div className="relative z-10">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest ${
+                              ann.type === 'promotion' ? 'text-blue-400 border-blue-500/20' : 
+                              ann.type === 'warning' ? 'text-amber-400 border-amber-500/20' :
+                              'text-white/40 border-white/10'
+                            }`}>
+                              {ann.type}
+                            </Badge>
+                            <span className="text-[9px] font-bold text-white/20 uppercase">{new Date(ann.created_at).toLocaleDateString()}</span>
+                          </div>
+                          <h3 className="text-xs font-black text-white uppercase tracking-tight mb-1">{ann.title}</h3>
+                          <p className="text-[10px] text-white/40 leading-relaxed line-clamp-2">{ann.content}</p>
                         </div>
-                        <p className="text-[10px] text-white/40 leading-relaxed">{ann.content}</p>
+                        <div className="absolute -right-4 -bottom-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                          <Bell className="w-16 h-16" />
+                        </div>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Search */}
-              <div className="relative group">
-                <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-blue-500 transition-colors" />
-                <input 
-                  type="text"
-                  placeholder="Search premium services..."
-                  className="w-full bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl py-3.5 sm:py-4 pl-10 sm:pl-12 pr-4 sm:pr-6 text-sm focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:text-white/10"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
+              {/* Search and Filter */}
+              <div className="space-y-4">
+                <div className="relative group">
+                  <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-blue-500 transition-colors" />
+                  <input 
+                    type="text"
+                    placeholder="Search premium services..."
+                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 sm:py-5 pl-12 sm:pl-14 pr-4 sm:pr-6 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:text-white/10"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                  />
+                </div>
+
+                {/* Popular Quick-Select */}
+                <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+                  {['Instagram', 'TikTok', 'YouTube', 'Telegram', 'Twitter', 'Spotify'].map(platform => (
+                    <button
+                      key={platform}
+                      onClick={() => setSearchQuery(platform)}
+                      className="flex-shrink-0 px-4 py-2 bg-white/5 border border-white/10 rounded-full text-[10px] font-black text-white/40 uppercase tracking-widest hover:bg-white/10 hover:text-white transition-all active:scale-95"
+                    >
+                      {platform}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {/* Categories */}
-              <div className="space-y-3 sm:space-y-4">
-                <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Categories</h2>
-                <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+              {/* Categories Navigation */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between px-1">
+                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Categories</h2>
+                  <span className="text-[10px] font-black text-blue-400/40 uppercase tracking-widest">{filteredServices.length} Services</span>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4">
                   <button
                     onClick={() => setSelectedCategory(null)}
-                    className={`px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest whitespace-nowrap transition-all border ${!selectedCategory ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
+                    className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${!selectedCategory ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
                   >
-                    All Services
+                    All Access
                   </button>
                   {categories.map(cat => (
                     <button
                       key={cat}
                       onClick={() => setSelectedCategory(cat)}
-                      className={`px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg sm:rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-widest whitespace-nowrap transition-all border ${selectedCategory === cat ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
+                      className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${selectedCategory === cat ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
                     >
                       {cat}
                     </button>
@@ -532,98 +650,73 @@ export default function MiniAppContent() {
                 </div>
               </div>
 
-              {/* Services Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                {filteredServices.map(service => (
-                  <div 
-                    key={service.id}
-                    onClick={() => setSelectedService(service)}
-                    className="group bg-white/5 border border-white/10 p-4 sm:p-5 rounded-2xl sm:rounded-[24px] active:scale-[0.98] transition-all hover:bg-white/[0.07] hover:border-white/20 cursor-pointer"
-                  >
-                    <div className="flex justify-between items-start mb-3 sm:mb-4">
-                      <div className="space-y-0.5 sm:space-y-1">
-                        <span className="text-[8px] sm:text-[10px] font-black text-blue-400 uppercase tracking-widest">{service.category}</span>
-                        <h3 className="font-black text-white text-base sm:text-lg leading-tight line-clamp-1">{service.name}</h3>
-                      </div>
-                      <div className="bg-blue-600/20 text-blue-400 px-2 sm:px-3 py-1 rounded-lg border border-blue-500/20 flex-shrink-0">
-                        <span className="text-[10px] sm:text-xs font-black">${(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).toFixed(2)}</span>
-                      </div>
+              {/* Enhanced Services Grid */}
+              <div className="grid grid-cols-1 gap-4">
+                {filteredServices.length === 0 ? (
+                  <div className="py-20 text-center space-y-4 bg-white/5 rounded-[32px] border border-dashed border-white/10">
+                    <Search className="w-12 h-12 text-white/5 mx-auto" />
+                    <div className="space-y-1">
+                      <p className="text-sm font-black text-white uppercase tracking-tight">No Services Found</p>
+                      <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Try a different search or category</p>
                     </div>
-                    <p className="text-white/40 text-[10px] sm:text-xs leading-relaxed mb-4 sm:mb-5 line-clamp-2 h-8 sm:h-10">{service.description}</p>
-                    <div className="flex items-center justify-between pt-3 sm:pt-4 border-t border-white/5">
-                      <div className="flex gap-3 sm:gap-4">
-                        <div className="flex flex-col">
-                          <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Rate/1k</span>
-                          <span className="text-[9px] sm:text-[10px] font-bold text-white/60">${(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).toFixed(2)}</span>
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Min Qty</span>
-                          <span className="text-[9px] sm:text-[10px] font-bold text-white/60">{service.min_qty.toLocaleString()}</span>
-                        </div>
-                      </div>
-                      <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all">
-                        <ChevronRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'history' && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between px-1">
-                <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Order History</h2>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar max-w-[200px]">
-                  {['all', 'pending', 'processing', 'complete'].map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => setOrderFilter(f as any)}
-                      className={`text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-md border transition-all whitespace-nowrap ${
-                        orderFilter === f 
-                          ? 'bg-blue-600 border-blue-400 text-white' 
-                          : 'bg-white/5 border-white/10 text-white/40'
-                      }`}
+                    <button 
+                      onClick={() => {setSearchQuery(''); setSelectedCategory(null);}}
+                      className="text-xs font-black text-blue-400 uppercase tracking-widest hover:underline"
                     >
-                      {f}
+                      Clear All Filters
                     </button>
-                  ))}
-                </div>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:gap-4">
-                {filteredOrders.length === 0 ? (
-                  <div className="py-12 text-center bg-white/5 rounded-2xl border border-white/10">
-                    <History className="w-8 h-8 text-white/10 mx-auto mb-3" />
-                    <p className="text-xs text-white/20 font-bold uppercase tracking-widest">No {orderFilter !== 'all' ? orderFilter : ''} orders yet</p>
                   </div>
                 ) : (
-                  filteredOrders.map(order => (
-                    <div key={order.id} className="bg-white/5 border border-white/10 p-4 sm:p-5 rounded-2xl sm:rounded-[24px]">
-                      <div className="flex justify-between items-start mb-4">
+                  filteredServices.map(service => (
+                    <div 
+                      key={service.id}
+                      onClick={() => {
+                        setSelectedService(service);
+                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.selectionChanged());
+                      }}
+                      className="group relative bg-white/5 border border-white/10 p-5 rounded-[28px] active:scale-[0.98] transition-all hover:bg-white/[0.08] hover:border-white/20 cursor-pointer overflow-hidden"
+                    >
+                      {/* Highlight Glow */}
+                      <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-blue-600/10 transition-colors"></div>
+                      
+                      <div className="relative z-10 flex justify-between items-start mb-4">
                         <div className="space-y-1">
-                          <h3 className="font-black text-white text-xs sm:text-sm line-clamp-1">{order.services.name}</h3>
-                          <span className="text-[9px] sm:text-[10px] font-bold text-white/20">{new Date(order.created_at).toLocaleString()}</span>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="text-[8px] font-black text-blue-400 border-blue-500/20 uppercase tracking-widest px-2 py-0.5">
+                              {service.category}
+                            </Badge>
+                            {service.eta_hint && (
+                              <span className="text-[8px] font-black text-green-500/60 uppercase tracking-widest flex items-center gap-1">
+                                <span className="w-1 h-1 bg-green-500 rounded-full animate-pulse"></span>
+                                {service.eta_hint}
+                              </span>
+                            )}
+                          </div>
+                          <h3 className="font-black text-white text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors">{service.name}</h3>
                         </div>
-                        <Badge className={`
-                          uppercase text-[8px] sm:text-[10px] font-black tracking-widest px-2 sm:px-3 py-0.5 sm:py-1 rounded-lg
-                          ${order.status === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                            order.status === 'pending' || order.status === 'processing' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
-                            'bg-red-500/10 text-red-500 border border-red-500/20'}
-                        `}>
-                          {order.status}
-                        </Badge>
+                        <div className="flex flex-col items-end">
+                          <span className="text-[14px] font-black text-white leading-none">${(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).toFixed(2)}</span>
+                          <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mt-1">Per 1k</span>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between pt-3 sm:pt-4 border-t border-white/5">
-                        <div className="flex gap-4 sm:gap-6">
+                      
+                      <p className="relative z-10 text-white/40 text-[11px] leading-relaxed mb-6 line-clamp-2 font-medium">
+                        {service.description || "Premium quality growth service with high retention and fast delivery."}
+                      </p>
+                      
+                      <div className="relative z-10 flex items-center justify-between pt-5 border-t border-white/5">
+                        <div className="flex gap-6">
                           <div className="flex flex-col">
-                            <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Quantity</span>
-                            <span className="text-[9px] sm:text-[10px] font-bold text-white/60">{order.quantity.toLocaleString()}</span>
+                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Min Order</span>
+                            <span className="text-xs font-black text-white/60">{service.min_qty.toLocaleString()}</span>
                           </div>
                           <div className="flex flex-col">
-                            <span className="text-[7px] sm:text-[8px] font-black text-white/20 uppercase tracking-widest mb-0.5">Total Cost</span>
-                            <span className="text-[9px] sm:text-[10px] font-bold text-white/60">{order.currency} {order.cost.toFixed(2)}</span>
+                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Max Order</span>
+                            <span className="text-xs font-black text-white/60">{service.max_qty.toLocaleString()}</span>
                           </div>
+                        </div>
+                        <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all group-hover:shadow-lg group-hover:shadow-blue-600/20">
+                          <Plus className="w-4 h-4" />
                         </div>
                       </div>
                     </div>
@@ -633,50 +726,178 @@ export default function MiniAppContent() {
             </div>
           )}
 
-          {activeTab === 'tickets' && (
-            <div className="space-y-6">
+          {activeTab === 'history' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
-                <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Support Tickets</h2>
+                <div className="space-y-1">
+                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Order Archives</h2>
+                  <p className="text-[9px] font-bold text-blue-400/40 uppercase tracking-widest">{filteredOrders.length} records found</p>
+                </div>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar max-w-[180px]">
+                  {['all', 'pending', 'complete'].map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setOrderFilter(f as any)}
+                      className={`text-[8px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap ${
+                        orderFilter === f 
+                          ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                          : 'bg-white/5 border-white/10 text-white/40'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4">
+                {filteredOrders.length === 0 ? (
+                  <div className="py-24 text-center space-y-4 bg-white/5 rounded-[40px] border border-dashed border-white/10">
+                    <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto">
+                      <History className="w-8 h-8 text-white/10" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-black text-white uppercase tracking-tight">Empty Archives</p>
+                      <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
+                    </div>
+                  </div>
+                ) : (
+                  filteredOrders.map(order => (
+                    <div 
+                      key={order.id} 
+                      onClick={() => {
+                        const svc = services.find(s => s.id === order.service_id);
+                        if (svc) {
+                          setSelectedService(svc);
+                          setOrderFormData({ link: order.link, quantity: order.quantity, promo_code: '' });
+                        }
+                      }}
+                      className="group bg-white/5 border border-white/10 p-5 rounded-[32px] hover:bg-white/[0.08] hover:border-white/20 transition-all active:scale-[0.98] cursor-pointer"
+                    >
+                      <div className="flex justify-between items-start mb-5">
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">#{order.id.slice(0, 8)}</span>
+                            <Badge className={`
+                              uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
+                              ${order.status === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                                order.status === 'pending' || order.status === 'processing' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
+                                'bg-red-500/10 text-red-500 border border-red-500/20'}
+                            `}>
+                              {order.status}
+                            </Badge>
+                          </div>
+                          <h3 className="font-black text-white text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors">{order.services.name}</h3>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-sm font-black text-white">{order.currency} {order.cost.toFixed(2)}</span>
+                          <span className="text-[8px] font-black text-white/20 uppercase tracking-widest block mt-1">{new Date(order.created_at).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                        <div className="flex gap-6">
+                          <div className="flex flex-col">
+                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Quantity</span>
+                            <span className="text-xs font-black text-white/60">{order.quantity.toLocaleString()}</span>
+                          </div>
+                          <div className="flex flex-col">
+                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Type</span>
+                            <span className="text-xs font-black text-white/60 uppercase">Growth</span>
+                          </div>
+                        </div>
+                        <button className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-xl text-[9px] font-black uppercase tracking-widest text-white/40 group-hover:bg-blue-600 group-hover:text-white transition-all">
+                          Reorder <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'tickets' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div className="flex items-center justify-between px-1">
+                <div className="space-y-1">
+                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                    <MessageSquare className="w-3.5 h-3.5" /> Support Center
+                  </h2>
+                  <p className="text-[9px] font-bold text-white/20 uppercase tracking-widest">Active Tickets: {tickets.length}</p>
+                </div>
                 <button 
-                  onClick={() => setShowTicketModal(true)}
-                  className="flex items-center gap-2 bg-blue-600 px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest text-white shadow-lg shadow-blue-600/20"
+                  onClick={() => {
+                    import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                    setShowTicketModal(true);
+                  }}
+                  className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-white shadow-xl shadow-blue-600/20 transition-all active:scale-95"
                 >
-                  <Plus className="w-3 h-3" /> New Ticket
+                  <Plus className="w-3.5 h-3.5" /> New Ticket
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 {tickets.length === 0 ? (
-                  <div className="py-12 text-center bg-white/5 rounded-2xl border border-white/10">
-                    <MessageSquare className="w-8 h-8 text-white/10 mx-auto mb-3" />
-                    <p className="text-xs text-white/20 font-bold uppercase tracking-widest">No tickets yet</p>
+                  <div className="py-20 text-center space-y-4 bg-white/5 rounded-[32px] border border-dashed border-white/10">
+                    <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto">
+                      <MessageSquare className="w-8 h-8 text-white/10" />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-sm font-black text-white uppercase tracking-tight">No Tickets Yet</p>
+                      <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Need help? We&apos;re here for you.</p>
+                    </div>
+                    <button 
+                      onClick={() => setShowTicketModal(true)}
+                      className="text-xs font-black text-blue-400 uppercase tracking-widest hover:underline"
+                    >
+                      Create Your First Ticket
+                    </button>
                   </div>
                 ) : (
                   tickets.map(ticket => (
                     <div 
                       key={ticket.id} 
-                      onClick={() => setSelectedTicket(ticket)}
-                      className="bg-white/5 border border-white/10 p-4 sm:p-5 rounded-2xl sm:rounded-[24px] cursor-pointer hover:bg-white/10 transition-all"
+                      onClick={() => {
+                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
+                        setSelectedTicket(ticket);
+                      }}
+                      className="group bg-white/5 border border-white/10 p-5 rounded-[32px] hover:bg-white/[0.08] hover:border-white/20 transition-all active:scale-[0.98] cursor-pointer"
                     >
                       <div className="flex justify-between items-start mb-4">
-                        <div className="space-y-1">
-                          <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest">{ticket.category}</span>
-                          <h3 className="font-black text-white text-xs sm:text-sm line-clamp-1">{ticket.subject}</h3>
+                        <div className="space-y-1.5">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest bg-blue-400/10 px-2 py-0.5 rounded-md">{ticket.category}</span>
+                            <Badge className={`
+                              uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
+                              ${ticket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                                ticket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
+                                'bg-white/10 text-white/40 border border-white/10'}
+                            `}>
+                              {ticket.status}
+                            </Badge>
+                          </div>
+                          <h3 className="font-black text-white text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors line-clamp-1">{ticket.subject}</h3>
                         </div>
-                        <Badge className={`
-                          uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-lg
-                          ${ticket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                            ticket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
-                            'bg-white/10 text-white/40 border border-white/10'}
-                        `}>
-                          {ticket.status}
-                        </Badge>
+                        <div className="bg-white/5 p-2 rounded-xl text-white/20 group-hover:text-blue-400 group-hover:bg-blue-400/10 transition-all">
+                          <ChevronRight className="w-4 h-4" />
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between pt-3 border-t border-white/5">
-                        <span className="text-[9px] font-bold text-white/20">{new Date(ticket.created_at).toLocaleDateString()}</span>
-                        <div className="flex items-center gap-1.5">
-                          <MessageSquare className="w-3 h-3 text-white/20" />
-                          <span className="text-[9px] font-bold text-white/20">{ticket.ticket_messages.length} replies</span>
+                      
+                      <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                        <div className="flex items-center gap-2 text-white/20">
+                          <History className="w-3 h-3" />
+                          <span className="text-[9px] font-black uppercase tracking-widest">{new Date(ticket.created_at).toLocaleDateString()}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex -space-x-2">
+                            {ticket.ticket_messages.slice(0, 3).map((_, i) => (
+                              <div key={i} className="w-5 h-5 rounded-full border-2 border-[#0A0A0A] bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center">
+                                <UserIcon className="w-2 h-2 text-white" />
+                              </div>
+                            ))}
+                          </div>
+                          <span className="text-[9px] font-black text-white/40 uppercase tracking-widest">{ticket.ticket_messages.length} messages</span>
                         </div>
                       </div>
                     </div>
@@ -687,61 +908,121 @@ export default function MiniAppContent() {
           )}
 
           {activeTab === 'account' && (
-            <div className="space-y-8">
-              <div className="bg-gradient-to-br from-blue-600 to-purple-600 rounded-[32px] p-8 text-center relative overflow-hidden shadow-2xl shadow-blue-600/20">
-                <div className="absolute inset-0 opacity-20" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
-                <div className="relative z-10">
-                  <div className="w-20 h-20 bg-white/10 backdrop-blur-md rounded-full flex items-center justify-center mx-auto mb-4 border border-white/20">
-                    <UserIcon className="w-10 h-10 text-white" />
-                  </div>
-                  <h2 className="text-xl font-black text-white uppercase tracking-tight mb-1">@{user?.username || 'user'}</h2>
-                  <p className="text-white/60 text-[10px] font-black uppercase tracking-[0.2em]">Loyal Customer</p>
-                </div>
-              </div>
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              {/* Profile Card */}
+              <div className="relative bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[40px] p-8 text-center overflow-hidden shadow-2xl shadow-blue-600/20 border border-white/10">
+                {/* Decorative Background */}
+                <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }}></div>
+                <div className="absolute -top-24 -right-24 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
+                <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-indigo-400/20 rounded-full blur-3xl"></div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white/5 border border-white/10 p-5 rounded-3xl">
-                  <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Balance</span>
-                  <div className="text-lg font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</div>
-                </div>
-                <div className="bg-white/5 border border-white/10 p-5 rounded-3xl">
-                  <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Spent</span>
-                  <div className="text-lg font-black text-white">{user?.currency} {user?.spent_balance?.toFixed(2) || '0.00'}</div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4">
-                <div className="bg-white/5 border border-white/10 p-5 rounded-3xl">
-                  <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Total Orders</span>
-                  <div className="text-lg font-black text-white">{orders.length}</div>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                <h3 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Quick Actions</h3>
-                <div className="grid grid-cols-1 gap-2">
-                  <button className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-4 rounded-2xl hover:bg-white/10 transition-all">
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-blue-500/10 rounded-lg flex items-center justify-center">
-                        <Wallet className="w-4 h-4 text-blue-500" />
+                <div className="relative z-10 space-y-4">
+                  <div className="relative inline-block">
+                    {user?.photo_url ? (
+                      <img src={user.photo_url} alt="Profile" className="w-24 h-24 rounded-[32px] border-4 border-white/20 shadow-2xl mx-auto object-cover" />
+                    ) : (
+                      <div className="w-24 h-24 bg-white/10 backdrop-blur-md rounded-[32px] flex items-center justify-center mx-auto border-4 border-white/20 shadow-2xl">
+                        <UserIcon className="w-12 h-12 text-white" />
                       </div>
-                      <span className="text-xs font-black text-white uppercase tracking-tight">Add Funds</span>
+                    )}
+                    <div className="absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 rounded-full border-4 border-[#0A0A0A] shadow-lg"></div>
+                  </div>
+                  
+                  <div className="space-y-1">
+                    <h2 className="text-2xl font-black text-white uppercase tracking-tight">
+                      {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
+                    </h2>
+                    <div className="flex items-center justify-center gap-2">
+                      <Badge className="bg-white/10 hover:bg-white/20 text-white/80 border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
+                        ID: {user?.telegram_id}
+                      </Badge>
+                      <Badge className="bg-blue-400 text-blue-900 border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
+                        Verified
+                      </Badge>
                     </div>
-                    <ExternalLink className="w-4 h-4 text-white/20" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Stats Grid */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="bg-white/5 border border-white/10 p-6 rounded-[32px] backdrop-blur-md">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-8 h-8 bg-blue-500/10 rounded-xl flex items-center justify-center">
+                      <Wallet className="w-4 h-4 text-blue-400" />
+                    </div>
+                    <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Balance</span>
+                  </div>
+                  <div className="text-2xl font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</div>
+                  <p className="text-[9px] font-bold text-green-500/60 uppercase tracking-widest mt-1">Ready to boost</p>
+                </div>
+                
+                <div className="bg-white/5 border border-white/10 p-6 rounded-[32px] backdrop-blur-md">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-8 h-8 bg-purple-500/10 rounded-xl flex items-center justify-center">
+                      <ShoppingCart className="w-4 h-4 text-purple-400" />
+                    </div>
+                    <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Invested</span>
+                  </div>
+                  <div className="text-2xl font-black text-white">{user?.currency} {user?.spent_balance?.toFixed(2) || '0.00'}</div>
+                  <p className="text-[9px] font-bold text-white/20 uppercase tracking-widest mt-1">Lifetime value</p>
+                </div>
+              </div>
+
+              {/* Quick Actions */}
+              <div className="space-y-4">
+                <h3 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Management</h3>
+                <div className="grid grid-cols-1 gap-3">
+                  <button className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/10 transition-all active:scale-[0.98] group">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all">
+                        <Plus className="w-5 h-5 text-blue-500 group-hover:text-white" />
+                      </div>
+                      <div className="text-left">
+                        <span className="text-sm font-black text-white uppercase tracking-tight block">Add Funds</span>
+                        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">Instant top-up via bot</span>
+                      </div>
+                    </div>
+                    <ExternalLink className="w-5 h-5 text-white/10 group-hover:text-white/40 transition-colors" />
                   </button>
+
                   <button 
                     onClick={() => setActiveTab('tickets')}
-                    className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-4 rounded-2xl hover:bg-white/10 transition-all"
+                    className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/10 transition-all active:scale-[0.98] group"
                   >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-purple-500/10 rounded-lg flex items-center justify-center">
-                        <MessageSquare className="w-4 h-4 text-purple-500" />
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-purple-500/10 rounded-2xl flex items-center justify-center group-hover:bg-purple-600 group-hover:text-white transition-all">
+                        <MessageSquare className="w-5 h-5 text-purple-500 group-hover:text-white" />
                       </div>
-                      <span className="text-xs font-black text-white uppercase tracking-tight">Contact Support</span>
+                      <div className="text-left">
+                        <span className="text-sm font-black text-white uppercase tracking-tight block">Support Center</span>
+                        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">{tickets.length} Active tickets</span>
+                      </div>
                     </div>
-                    <ChevronRight className="w-4 h-4 text-white/20" />
+                    <ChevronRight className="w-5 h-5 text-white/10 group-hover:text-white/40 transition-colors" />
+                  </button>
+
+                  <button 
+                    onClick={() => setActiveTab('history')}
+                    className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/10 transition-all active:scale-[0.98] group"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-amber-500/10 rounded-2xl flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white transition-all">
+                        <History className="w-5 h-5 text-amber-500 group-hover:text-white" />
+                      </div>
+                      <div className="text-left">
+                        <span className="text-sm font-black text-white uppercase tracking-tight block">Order History</span>
+                        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">{orders.length} Total orders</span>
+                      </div>
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-white/10 group-hover:text-white/40 transition-colors" />
                   </button>
                 </div>
+              </div>
+
+              {/* System Info */}
+              <div className="pt-4 text-center">
+                <p className="text-[8px] font-black text-white/10 uppercase tracking-[0.4em]">BoostPilot v2.0.0 • Mobile First Experience</p>
               </div>
             </div>
           )}
@@ -751,7 +1032,10 @@ export default function MiniAppContent() {
         <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 sm:px-6 pb-6 sm:pb-8 max-w-2xl mx-auto">
           <div className="bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-2xl sm:rounded-[32px] p-1.5 sm:p-2 flex items-center justify-between shadow-2xl shadow-black">
             <button 
-              onClick={() => setActiveTab('services')}
+              onClick={() => {
+                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                setActiveTab('services');
+              }}
               className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'services' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
             >
               <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -759,7 +1043,10 @@ export default function MiniAppContent() {
             </button>
 
             <button 
-              onClick={() => setActiveTab('history')}
+              onClick={() => {
+                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                setActiveTab('history');
+              }}
               className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'history' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
             >
               <History className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -769,6 +1056,7 @@ export default function MiniAppContent() {
             <div className="relative w-14 h-14 sm:w-16 sm:h-16 -mt-8 sm:-mt-10 mx-2">
               <button
                 onClick={() => {
+                  import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
                   setActiveTab('services');
                   if (services.length > 0) setSelectedService(services[0]);
                 }}
@@ -779,7 +1067,10 @@ export default function MiniAppContent() {
             </div>
 
             <button 
-              onClick={() => setActiveTab('tickets')}
+              onClick={() => {
+                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                setActiveTab('tickets');
+              }}
               className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'tickets' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
             >
               <TicketIcon className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -787,7 +1078,10 @@ export default function MiniAppContent() {
             </button>
 
             <button 
-              onClick={() => setActiveTab('account')}
+              onClick={() => {
+                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                setActiveTab('account');
+              }}
               className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'account' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
             >
               <UserIcon className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -799,106 +1093,142 @@ export default function MiniAppContent() {
 
       {/* Order Modal */}
       {selectedService && (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="absolute inset-0 bg-[#050505]/90 backdrop-blur-sm" onClick={() => setSelectedService(null)}></div>
-          <div className="relative w-full max-w-lg bg-[#0A0A0A] border-t sm:border border-white/10 rounded-t-[32px] sm:rounded-[32px] p-6 sm:p-8 animate-in slide-in-from-bottom duration-300 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="w-10 h-1 bg-white/10 rounded-full mx-auto mb-6 sm:hidden"></div>
+        <div className="fixed inset-0 z-[100] flex items-end justify-center">
+          <div 
+            className="absolute inset-0 bg-[#050505]/80 backdrop-blur-md animate-in fade-in duration-300" 
+            onClick={() => setSelectedService(null)}
+          ></div>
+          <div className="relative w-full max-w-xl bg-[#0A0A0A] border-t border-white/10 rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar">
+            <div className="w-12 h-1.5 bg-white/10 rounded-full mx-auto mb-8"></div>
             
-            <div className="flex justify-between items-start mb-6 sm:mb-8">
-              <div className="space-y-1 sm:space-y-2">
-                <span className="text-[8px] sm:text-[10px] font-black text-blue-400 uppercase tracking-[0.2em]">{selectedService.category}</span>
-                <h2 className="text-xl sm:text-2xl font-black text-white leading-tight">{selectedService.name}</h2>
-                {selectedService.eta_hint && (
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <Bell className="w-3 h-3 text-blue-400" />
-                    <span className="text-[10px] font-bold text-blue-400/80 uppercase tracking-widest">{selectedService.eta_hint}</span>
-                  </div>
-                )}
-                {selectedService.description && (
-                  <p className="mt-3 text-xs text-white/40 font-medium leading-relaxed line-clamp-3">
-                    {selectedService.description}
-                  </p>
-                )}
+            <div className="flex justify-between items-start mb-8">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-[10px] font-black text-blue-400 border-blue-500/20 uppercase tracking-[0.2em] px-2.5 py-1">
+                    {selectedService.category}
+                  </Badge>
+                  {selectedService.eta_hint && (
+                    <span className="text-[10px] font-black text-green-500 uppercase tracking-widest flex items-center gap-1.5 bg-green-500/10 px-2.5 py-1 rounded-lg">
+                      <span className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></span>
+                      {selectedService.eta_hint}
+                    </span>
+                  )}
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight tracking-tight uppercase">{selectedService.name}</h2>
               </div>
-              <button onClick={() => setSelectedService(null)} className="p-2 hover:bg-white/5 rounded-full transition-colors">
-                <X className="w-5 h-5 sm:w-6 sm:h-6 text-white/20" />
+              <button 
+                onClick={() => setSelectedService(null)} 
+                className="p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+              >
+                <X className="w-6 h-6 text-white/40" />
               </button>
             </div>
 
-            <form onSubmit={handlePlaceOrder} className="space-y-5 sm:space-y-6">
-              <div className="space-y-1.5 sm:space-y-2">
-                <label className="text-[8px] sm:text-[10px] font-black text-white/40 uppercase tracking-[0.2em] px-1">Target Link</label>
+            <div className="bg-white/5 border border-white/10 rounded-3xl p-5 mb-8">
+              <p className="text-xs text-white/40 font-bold leading-relaxed uppercase tracking-tight">
+                {selectedService.description || "Premium quality service with high retention and fast delivery. Guaranteed results for your profile growth."}
+              </p>
+            </div>
+
+            <form onSubmit={handlePlaceOrder} className="space-y-6">
+              <div className="space-y-3">
+                <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                  <ExternalLink className="w-3.5 h-3.5" /> Target Link
+                </label>
                 <input
                   required
                   type="url"
                   placeholder="https://instagram.com/p/..."
-                  className="w-full px-4 sm:px-5 py-3.5 sm:py-4 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl text-sm focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:text-white/10"
+                  className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
                   value={orderFormData.link}
                   onChange={(e) => setOrderFormData({ ...orderFormData, link: e.target.value })}
                 />
               </div>
 
-              <div className="space-y-1.5 sm:space-y-2">
-                <div className="flex justify-between items-center px-1">
-                  <label className="text-[8px] sm:text-[10px] font-black text-white/40 uppercase tracking-[0.2em]">Quantity</label>
-                  <span className="text-[8px] sm:text-[9px] font-bold text-white/20 uppercase tracking-widest">
-                    Limit: {selectedService.min_qty.toLocaleString()} - {selectedService.max_qty.toLocaleString()}
-                  </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center px-1">
+                    <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] flex items-center gap-2">
+                      <Plus className="w-3.5 h-3.5" /> Quantity
+                    </label>
+                    <span className="text-[9px] font-black text-blue-400/40 uppercase tracking-widest">
+                      Min: {selectedService.min_qty.toLocaleString()}
+                    </span>
+                  </div>
+                  <input
+                    required
+                    type="number"
+                    min={selectedService.min_qty}
+                    max={selectedService.max_qty}
+                    placeholder={`e.g. ${selectedService.min_qty}`}
+                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                    value={orderFormData.quantity || ''}
+                    onChange={(e) => setOrderFormData({ ...orderFormData, quantity: parseInt(e.target.value) || 0 })}
+                  />
                 </div>
-                <input
-                  required
-                  type="number"
-                  min={selectedService.min_qty}
-                  max={selectedService.max_qty}
-                  className="w-full px-4 sm:px-5 py-3.5 sm:py-4 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl text-sm focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:text-white/10"
-                  value={orderFormData.quantity || ''}
-                  onChange={(e) => setOrderFormData({ ...orderFormData, quantity: parseInt(e.target.value) || 0 })}
-                />
-              </div>
 
-              <div className="space-y-1.5 sm:space-y-2">
-                <label className="text-[8px] sm:text-[10px] font-black text-white/40 uppercase tracking-[0.2em] px-1">Promo Code (Optional)</label>
-                <div className="relative">
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                    <TicketIcon className="w-3.5 h-3.5" /> Promo
+                  </label>
                   <input
                     type="text"
-                    placeholder="ENTER CODE"
-                    className="w-full px-4 sm:px-5 py-3.5 sm:py-4 bg-white/5 border border-white/10 rounded-xl sm:rounded-2xl text-sm focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:text-white/10 uppercase font-bold"
+                    placeholder="OPTIONAL"
+                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 uppercase"
                     value={orderFormData.promo_code}
                     onChange={(e) => setOrderFormData({ ...orderFormData, promo_code: e.target.value.toUpperCase() })}
                   />
-                  <TicketIcon className="absolute right-4 top-1/2 -translate-y-1/2 w-4 h-4 text-white/10" />
                 </div>
               </div>
 
-              <div className="bg-gradient-to-r from-blue-500/5 to-purple-500/5 border border-white/5 p-4 sm:p-5 rounded-2xl sm:rounded-[24px] flex justify-between items-center mb-6 sm:mb-8">
-                <div>
-                  <span className="text-[8px] sm:text-[10px] font-black text-white/30 uppercase tracking-widest block mb-0.5">Est. Total</span>
-                  <span className="text-xl sm:text-2xl font-black text-white">
-                    ${calculatedCost.toFixed(3)}
-                  </span>
+              <div className="bg-gradient-to-br from-blue-600/10 to-purple-600/10 border border-white/5 p-6 rounded-[32px] space-y-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">Service Rate</span>
+                  <span className="text-xs font-black text-white/60">${(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).toFixed(2)} / 1k</span>
                 </div>
-                <div className="text-right">
-                  <span className="text-[8px] sm:text-[10px] font-black text-white/30 uppercase tracking-widest block mb-0.5">Balance</span>
-                  <span className="text-sm sm:text-base font-black text-blue-400">
-                    {user?.currency} {user?.balance.toFixed(2)}
-                  </span>
+                <div className="flex justify-between items-center">
+                  <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">Your Balance</span>
+                  <span className="text-xs font-black text-blue-400">{user?.currency} {user?.balance.toFixed(2)}</span>
+                </div>
+                <div className="pt-4 border-t border-white/5 flex justify-between items-end">
+                  <div>
+                    <span className="text-[10px] font-black text-white uppercase tracking-[0.3em] block mb-1">Total Payable</span>
+                    <span className="text-3xl font-black text-white tracking-tighter">
+                      ${calculatedCost.toFixed(3)}
+                    </span>
+                  </div>
+                  {orderFormData.quantity > 0 && (
+                    <div className="text-right">
+                      <span className="text-[9px] font-black text-white/20 uppercase tracking-widest block mb-1">After Purchase</span>
+                      <span className={`text-xs font-black ${user && user.balance >= calculatedCost ? 'text-green-500' : 'text-red-500'}`}>
+                        {user?.currency} {( (user?.balance || 0) - calculatedCost).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
 
               <button
                 type="submit"
                 disabled={!canPlaceOrder}
-                className="w-full py-4 sm:py-6 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-black uppercase tracking-[0.2em] rounded-xl sm:rounded-2xl shadow-xl shadow-blue-600/20 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100"
+                onClick={() => import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.notificationOccurred('success'))}
+                className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100 disabled:grayscale"
               >
                 {isOrdering ? (
-                  <div className="flex items-center gap-3">
-                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
-                    <span>Processing...</span>
+                  <div className="flex items-center justify-center gap-3">
+                    <div className="w-5 h-5 border-3 border-white/20 border-t-white rounded-full animate-spin" />
+                    <span className="text-sm">Processing Transaction...</span>
                   </div>
                 ) : (
-                  <span>Initialize Order</span>
+                  <span className="text-sm">Confirm & Initialize</span>
                 )}
               </button>
+              
+              {!canPlaceOrder && orderFormData.quantity > 0 && user && user.balance < calculatedCost && (
+                <p className="text-center text-[10px] font-black text-red-500 uppercase tracking-widest animate-pulse">
+                  Insufficient Balance - Please Add Funds
+                </p>
+              )}
             </form>
           </div>
         </div>
@@ -906,63 +1236,97 @@ export default function MiniAppContent() {
 
         {/* Create Ticket Modal */}
         {showTicketModal && (
-          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-            <div className="bg-[#0A0A0A] w-full max-w-lg rounded-[32px] border border-white/10 p-6 sm:p-8 animate-in slide-in-from-bottom duration-300">
-              <div className="flex justify-between items-center mb-6">
-                <div className="space-y-1">
-                  <h3 className="text-lg font-black text-white uppercase tracking-tight">Create Ticket</h3>
-                  <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">We&apos;ll respond as soon as possible</p>
+          <div className="fixed inset-0 z-[100] flex items-end justify-center">
+            <div 
+              className="absolute inset-0 bg-[#050505]/80 backdrop-blur-md animate-in fade-in duration-300" 
+              onClick={() => setShowTicketModal(false)}
+            ></div>
+            <div className="relative w-full max-w-xl bg-[#0A0A0A] border-t border-white/10 rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar">
+              <div className="w-12 h-1.5 bg-white/10 rounded-full mx-auto mb-8"></div>
+              
+              <div className="flex justify-between items-start mb-8">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="text-[10px] font-black text-blue-400 border-blue-500/20 uppercase tracking-[0.2em] px-2.5 py-1">
+                      Support Request
+                    </Badge>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight tracking-tight uppercase">Create Ticket</h2>
+                  <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Our team typically responds within 2-4 hours</p>
                 </div>
-                <button onClick={() => setShowTicketModal(false)} className="p-2 hover:bg-white/5 rounded-full transition-colors">
-                  <X className="w-5 h-5 text-white/40" />
+                <button 
+                  onClick={() => setShowTicketModal(false)} 
+                  className="p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+                >
+                  <X className="w-6 h-6 text-white/40" />
                 </button>
               </div>
 
-              <form onSubmit={handleCreateTicket} className="space-y-4">
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-1">Subject</label>
+              <form onSubmit={handleCreateTicket} className="space-y-6">
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                    <MessageSquare className="w-3.5 h-3.5" /> Subject
+                  </label>
                   <input
                     required
                     type="text"
+                    placeholder="E.G. ORDER #12345 NOT DELIVERED"
+                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 uppercase"
                     value={ticketFormData.subject}
                     onChange={(e) => setTicketFormData({ ...ticketFormData, subject: e.target.value })}
-                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors"
-                    placeholder="Briefly describe your issue"
                   />
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-1">Category</label>
-                  <select
-                    value={ticketFormData.category}
-                    onChange={(e) => setTicketFormData({ ...ticketFormData, category: e.target.value })}
-                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors appearance-none"
-                  >
-                    <option value="general" className="bg-[#0A0A0A]">General Inquiry</option>
-                    <option value="order" className="bg-[#0A0A0A]">Order Issue</option>
-                    <option value="payment" className="bg-[#0A0A0A]">Payment Problem</option>
-                    <option value="service" className="bg-[#0A0A0A]">Service Request</option>
-                  </select>
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                    <History className="w-3.5 h-3.5" /> Category
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    {['general', 'order', 'payment', 'service'].map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setTicketFormData({ ...ticketFormData, category: cat })}
+                        className={`py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${
+                          ticketFormData.category === cat 
+                            ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
+                            : 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-1">Message</label>
+                <div className="space-y-3">
+                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                    <MessageSquare className="w-3.5 h-3.5" /> Message
+                  </label>
                   <textarea
                     required
                     rows={4}
+                    placeholder="DESCRIBE YOUR ISSUE IN DETAIL..."
+                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 resize-none uppercase"
                     value={ticketFormData.message}
                     onChange={(e) => setTicketFormData({ ...ticketFormData, message: e.target.value })}
-                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 text-sm text-white focus:outline-none focus:border-blue-500/50 transition-colors resize-none"
-                    placeholder="Provide more details..."
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isCreatingTicket}
-                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-black uppercase tracking-widest py-4 rounded-2xl shadow-xl shadow-blue-600/20 transition-all active:scale-95"
+                  onClick={() => import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.notificationOccurred('success'))}
+                  className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100"
                 >
-                  {isCreatingTicket ? 'Creating...' : 'Submit Ticket'}
+                  {isCreatingTicket ? (
+                    <div className="flex items-center justify-center gap-3">
+                      <div className="w-5 h-5 border-3 border-white/20 border-t-white rounded-full animate-spin" />
+                      <span className="text-sm">Submitting...</span>
+                    </div>
+                  ) : (
+                    <span className="text-sm">Initialize Ticket</span>
+                  )}
                 </button>
               </form>
             </div>
@@ -971,40 +1335,82 @@ export default function MiniAppContent() {
 
         {/* Ticket Detail Modal */}
         {selectedTicket && (
-          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-            <div className="bg-[#0A0A0A] w-full max-w-lg h-[80vh] flex flex-col rounded-[32px] border border-white/10 animate-in slide-in-from-bottom duration-300">
-              <div className="p-6 border-b border-white/10 flex justify-between items-center">
-                <div className="space-y-1">
+          <div className="fixed inset-0 z-[100] flex items-end justify-center">
+            <div 
+              className="absolute inset-0 bg-[#050505]/80 backdrop-blur-md animate-in fade-in duration-300" 
+              onClick={() => setSelectedTicket(null)}
+            ></div>
+            <div className="relative w-full max-w-xl bg-[#0A0A0A] border-t border-white/10 rounded-t-[40px] flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh]">
+              <div className="w-12 h-1.5 bg-white/10 rounded-full mx-auto my-4 flex-shrink-0"></div>
+              
+              <div className="p-6 sm:p-8 border-b border-white/5 flex justify-between items-center">
+                <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest">{selectedTicket.category}</span>
-                    <Badge className="text-[8px] font-black px-1.5 py-0 rounded-md bg-white/5 text-white/40 border-white/10 uppercase">{selectedTicket.status}</Badge>
+                    <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest bg-blue-400/10 px-2 py-0.5 rounded-md">{selectedTicket.category}</span>
+                    <Badge className={`
+                      uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
+                      ${selectedTicket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                        selectedTicket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
+                        'bg-white/10 text-white/40 border border-white/10'}
+                    `}>
+                      {selectedTicket.status}
+                    </Badge>
                   </div>
-                  <h3 className="text-sm font-black text-white uppercase tracking-tight">{selectedTicket.subject}</h3>
+                  <h3 className="text-lg font-black text-white uppercase tracking-tight leading-tight">{selectedTicket.subject}</h3>
                 </div>
-                <button onClick={() => setSelectedTicket(null)} className="p-2 hover:bg-white/5 rounded-full transition-colors">
-                  <X className="w-5 h-5 text-white/40" />
+                <button 
+                  onClick={() => {
+                    import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                    setSelectedTicket(null);
+                  }}
+                  className="p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+                >
+                  <X className="w-6 h-6 text-white/40" />
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-6 space-y-4">
+              <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 no-scrollbar">
                 {selectedTicket.ticket_messages.map(msg => (
                   <div key={msg.id} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                    <div className={`max-w-[85%] p-4 rounded-2xl text-xs leading-relaxed ${
-                      msg.sender === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-white/5 text-white/60 border border-white/10 rounded-tl-none'
+                    <div className={`max-w-[85%] p-5 rounded-[24px] text-xs font-bold leading-relaxed uppercase tracking-tight ${
+                      msg.sender === 'user' 
+                        ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-tr-none shadow-lg shadow-blue-600/10' 
+                        : 'bg-white/5 text-white/60 border border-white/10 rounded-tl-none'
                     }`}>
                       {msg.message}
                     </div>
-                    <span className="text-[8px] font-bold text-white/20 mt-1 uppercase tracking-widest px-1">
-                      {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                    </span>
+                    <div className="flex items-center gap-2 mt-2 px-1">
+                      {msg.sender === 'admin' && (
+                        <div className="w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
+                          <UserIcon className="w-2 h-2 text-white" />
+                        </div>
+                      )}
+                      <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">
+                        {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
                   </div>
                 ))}
               </div>
 
-              <div className="p-6 border-t border-white/10">
-                <p className="text-[9px] text-white/20 font-bold uppercase text-center tracking-widest">
-                  Reply via the Telegram bot for faster response
-                </p>
+              <div className="p-8 border-t border-white/5 bg-white/[0.02]">
+                <div className="flex flex-col items-center gap-4">
+                  <div className="flex items-center gap-3 text-white/20">
+                    <Bell className="w-4 h-4" />
+                    <p className="text-[10px] font-black uppercase tracking-widest text-center">
+                      Replies are sent to your Telegram Bot
+                    </p>
+                  </div>
+                  <button 
+                    onClick={() => {
+                      import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
+                      window.open('https://t.me/BoostPilotBot', '_blank');
+                    }}
+                    className="w-full py-5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest text-white transition-all flex items-center justify-center gap-2"
+                  >
+                    Open Support Bot <ExternalLink className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           </div>

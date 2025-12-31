@@ -54,6 +54,7 @@ export interface ProvidersClientProps {
 export interface SimpleProvider {
   id: number;
   name: string;
+  markup_pct: number;
 }
 
 export interface ServicesClientProps {

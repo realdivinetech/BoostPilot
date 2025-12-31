@@ -14,7 +14,7 @@ export default async function ServicesPage() {
     );
   }
   const { data: services } = await supabase.from('services').select('*').order('id', { ascending: true });
-  const { data: providers } = await supabase.from('providers').select('id, name').order('name', { ascending: true });
+  const { data: providers } = await supabase.from('providers').select('id, name, markup_pct').order('name', { ascending: true });
   const { data: platforms } = await supabase.from('platforms').select('*').order('name', { ascending: true });
   const { data: categories } = await supabase.from('categories').select('*').order('name', { ascending: true });
 
