@@ -2,7 +2,7 @@
 
 import dynamic from 'next/dynamic';
 
-const MiniAppContent = dynamic(() => import('./MiniAppContent'), {
+const MiniAppContent = dynamic(() => import('@/features/miniapp/components/MiniAppContent'), {
   ssr: false,
   loading: () => (
     <div className="min-h-screen bg-[#050505] flex items-center justify-center">

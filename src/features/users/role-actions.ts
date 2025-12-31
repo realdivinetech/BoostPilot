@@ -1,9 +1,9 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server'
+import { createClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
-import { getAdminContext, AdminRole } from '@/utils/auth'
-import { createAdminClient } from '@/utils/supabase/admin'
+import { getAdminContext, AdminRole } from '@/lib/auth'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 export async function addRole(formData: FormData) {
   const { role: currentRole } = await getAdminContext()
@@ -35,7 +35,7 @@ export async function addRole(formData: FormData) {
       throw new Error(createErr.message)
     }
   }
-  revalidatePath('/roles')
+  revalidatePath('/admin/roles')
 }
 
 export async function removeRole(formData: FormData) {
@@ -55,7 +55,7 @@ export async function removeRole(formData: FormData) {
   if (error) {
     throw new Error(error.message)
   }
-  revalidatePath('/roles')
+  revalidatePath('/admin/roles')
 }
 
 export async function updateSelfPassword(formData: FormData) {
@@ -72,7 +72,7 @@ export async function updateSelfPassword(formData: FormData) {
   if (error) {
     throw new Error(error.message)
   }
-  revalidatePath('/roles')
+  revalidatePath('/admin/roles')
 }
 
 export async function updatePasswordByEmail(formData: FormData) {

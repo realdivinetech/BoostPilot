@@ -1,4 +1,4 @@
-import { createAdminClient } from '@/utils/supabase/admin';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { validateTelegramInitData } from '@/lib/telegram';
 import { NextResponse } from 'next/server';
 

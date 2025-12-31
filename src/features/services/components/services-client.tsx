@@ -10,36 +10,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createService, updateService, deleteService } from '@/app/admin/services/actions';
+import { createService, updateService, deleteService } from '@/features/services/actions';
 import { Pencil, Trash2, Plus, X, Download } from 'lucide-react';
-import { apiGet, apiPost } from '@/utils/api/client';
-import AdminPageShell from './AdminPageShell';
+import { apiGet, apiPost } from '@/lib/api/client';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
-
-interface Service {
-  id: number;
-  name: string;
-  category: string;
-  rate_per_1000_base: number;
-  min_qty: number;
-  max_qty: number;
-  is_active: boolean;
-  provider_id: number | null;
-  provider_service_id: string;
-  markup_pct: number;
-  eta_hint: string | null;
-  description?: string;
-}
-
-interface Provider {
-  id: number;
-  name: string;
-}
-
-interface ServicesClientProps {
-  initialServices: Service[];
-  providers: Provider[];
-}
+import { Service, SimpleProvider, ServicesClientProps } from '@/lib/shared/types';
 
 export default function ServicesClient({ initialServices, providers }: ServicesClientProps) {
   const [services, setServices] = useState<Service[]>(initialServices);

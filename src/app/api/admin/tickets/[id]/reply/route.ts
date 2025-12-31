@@ -1,5 +1,5 @@
-import { createClient } from '@/utils/supabase/server';
-import { getAdminContext, canAccess } from '@/utils/auth';
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext, canAccess } from '@/lib/auth';
 import { NextResponse } from 'next/server';
 
 export async function POST(

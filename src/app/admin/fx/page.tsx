@@ -1,7 +1,7 @@
-import { createClient } from '@/utils/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { getAdminContext, canAccess } from '@/utils/auth';
-import AdminPageShell from '@/components/admin/AdminPageShell';
+import { getAdminContext, canAccess } from '@/lib/auth';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
 import { RefreshCw } from 'lucide-react';
 

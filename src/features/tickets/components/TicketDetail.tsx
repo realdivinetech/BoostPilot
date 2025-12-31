@@ -25,8 +25,8 @@ interface Ticket {
   ticket_messages: Message[];
 }
 
-import AdminPageShell from '@/components/admin/AdminPageShell';
-import { replyToTicket, updateTicketStatus } from '@/app/admin/tickets/actions';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { replyToTicket, updateTicketStatus } from '@/features/tickets/actions';
 
 export default function TicketDetail({ ticket }: { ticket: Ticket }) {
   const [reply, setReply] = useState('');
@@ -103,37 +103,31 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
                         <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">User</span>
                       </>
                     )}
+                    <span className="text-[8px] text-muted-foreground/60">{new Date(msg.created_at).toLocaleString()}</span>
                   </div>
-                  <div className={`p-3 md:p-4 rounded-xl md:rounded-2xl text-sm leading-relaxed ${
+                  <div className={`rounded-2xl px-4 py-2.5 text-sm ${
                     msg.sender === 'admin' 
-                      ? 'bg-blue-600 text-white rounded-tr-none shadow-lg shadow-blue-600/10' 
-                      : 'bg-muted text-foreground rounded-tl-none'
+                      ? 'bg-blue-600 text-white rounded-tr-none' 
+                      : 'bg-muted/50 text-foreground rounded-tl-none'
                   }`}>
                     {msg.message}
                   </div>
-                  <span className="text-[8px] md:text-[9px] font-bold text-muted-foreground uppercase tracking-widest px-1">
-                    {new Date(msg.created_at).toLocaleString()}
-                  </span>
                 </div>
               </div>
             ))}
           </div>
 
-          <div className="p-4 md:p-6 border-t bg-muted/30">
+          <div className="p-4 md:p-6 bg-muted/30 border-t">
             <form onSubmit={handleReply} className="space-y-4">
               <Textarea
                 placeholder="Type your reply here..."
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
-                className="min-h-[100px] bg-background resize-none rounded-xl"
+                className="min-h-[100px] bg-background border-none ring-1 ring-border focus-visible:ring-2 focus-visible:ring-blue-500"
               />
               <div className="flex justify-end">
-                <Button type="submit" disabled={isSubmitting || !reply.trim()} className="gap-2 px-6 rounded-xl font-black uppercase tracking-widest">
-                  {isSubmitting ? 'Sending...' : (
-                    <>
-                      <Send className="h-4 w-4" /> Send Reply
-                    </>
-                  )}
+                <Button type="submit" disabled={isSubmitting || !reply.trim()} className="gap-2 bg-blue-600 hover:bg-blue-700">
+                  <Send className="h-4 w-4" /> Send Reply
                 </Button>
               </div>
             </form>

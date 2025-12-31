@@ -1,8 +1,8 @@
 'use server';
 
-import { createClient } from '@/utils/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
-import { getAdminContext, canAccess } from '@/utils/auth';
+import { getAdminContext, canAccess } from '@/lib/auth';
 import { sendTelegramMessage } from '@/lib/telegram';
 
 export async function updateOrderStatus(id: string, status: string) {

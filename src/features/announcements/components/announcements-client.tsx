@@ -4,8 +4,8 @@ import { useState } from 'react';
 import { Bell, Plus, Trash2, Edit, Megaphone, X, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/app/admin/announcements/actions';
-import AdminPageShell from './AdminPageShell';
+import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/features/announcements/actions';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 interface Announcement {
   id: string;

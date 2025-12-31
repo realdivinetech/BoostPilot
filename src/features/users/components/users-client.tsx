@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
 import { Edit, Ban, CheckCircle, X, Search } from 'lucide-react';
-import { updateUser, toggleBlockUser } from '@/app/admin/users/actions';
-import AdminPageShell from './AdminPageShell';
+import { updateUser, toggleBlockUser } from '@/features/users/actions';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 interface User {
   id: string;

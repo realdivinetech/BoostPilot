@@ -1,6 +1,6 @@
-import { createClient } from '@/utils/supabase/server';
-import { getAdminContext, canAccess } from '@/utils/auth';
-import ProvidersClient from '@/components/admin/providers-client';
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext, canAccess } from '@/lib/auth';
+import ProvidersClient from '@/features/providers/components/providers-client';
 
 export default async function ProvidersPage() {
   const supabase = createClient();

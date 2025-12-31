@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/utils/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
 
 export async function createProvider(data: any) {
@@ -9,7 +9,7 @@ export async function createProvider(data: any) {
   if (error) {
     throw new Error(error.message);
   }
-  revalidatePath('/providers');
+  revalidatePath('/admin/providers');
 }
 
 export async function updateProvider(id: number, data: any) {
@@ -18,7 +18,7 @@ export async function updateProvider(id: number, data: any) {
   if (error) {
     throw new Error(error.message);
   }
-  revalidatePath('/providers');
+  revalidatePath('/admin/providers');
 }
 
 export async function deleteProvider(id: number) {
@@ -27,5 +27,5 @@ export async function deleteProvider(id: number) {
   if (error) {
     throw new Error(error.message);
   }
-  revalidatePath('/providers');
+  revalidatePath('/admin/providers');
 }

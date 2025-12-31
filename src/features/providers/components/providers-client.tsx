@@ -10,11 +10,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import AdminPageShell from './AdminPageShell';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
-import { createProvider, updateProvider, deleteProvider } from '@/app/admin/providers/actions';
+import { createProvider, updateProvider, deleteProvider } from '@/features/providers/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins } from 'lucide-react';
-import { apiPost } from '@/utils/api/client';
+import { apiPost } from '@/lib/api/client';
+import { Provider, ProvidersClientProps } from '@/lib/shared/types';
 
 export default function ProvidersClient({ initialProviders }: ProvidersClientProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);

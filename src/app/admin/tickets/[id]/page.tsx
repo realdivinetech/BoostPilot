@@ -1,7 +1,7 @@
-import { createClient } from '@/utils/supabase/server';
-import { getAdminContext, canAccess } from '@/utils/auth';
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext, canAccess } from '@/lib/auth';
 import { notFound, redirect } from 'next/navigation';
-import TicketDetail from './TicketDetail';
+import TicketDetail from '@/features/tickets/components/TicketDetail';
 
 export default async function TicketPage({ params }: { params: { id: string } }) {
   const supabase = createClient();

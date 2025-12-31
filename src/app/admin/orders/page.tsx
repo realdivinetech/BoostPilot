@@ -1,6 +1,6 @@
-import { createClient } from '@/utils/supabase/server';
-import { getAdminContext, canAccess } from '@/utils/auth';
-import OrdersClient from '@/components/admin/orders-client';
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext, canAccess } from '@/lib/auth';
+import OrdersClient from '@/features/orders/components/orders-client';
 
 export default async function OrdersPage() {
   const supabase = createClient();

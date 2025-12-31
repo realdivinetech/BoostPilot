@@ -1,8 +1,8 @@
-import { createClient } from '@/utils/supabase/server';
-import { getAdminContext, canAccess } from '@/utils/auth';
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext, canAccess } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import AnnouncementsClient from '@/components/admin/announcements-client';
+import AnnouncementsClient from '@/features/announcements/components/announcements-client';
 
 export default async function AnnouncementsPage() {
   const supabase = createClient();

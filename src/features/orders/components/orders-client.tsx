@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
 import { Edit, X, Search, CheckCircle, Clock, AlertCircle } from 'lucide-react';
-import { updateOrderStatus } from '@/app/admin/orders/actions';
-import AdminPageShell from './AdminPageShell';
+import { updateOrderStatus } from '@/features/orders/actions';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 interface Order {
   id: string;

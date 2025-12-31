@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -8,11 +8,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { getAdminContext, canAccess } from '@/utils/auth';
+import { getAdminContext, canAccess } from '@/lib/auth';
 import { Button } from '@/components/ui/button';
 import { MessageSquare, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
-import AdminPageShell from '@/components/admin/AdminPageShell';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 export default async function TicketsPage() {
   const supabase = createClient();

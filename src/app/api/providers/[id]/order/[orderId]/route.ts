@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/utils/supabase/server'
-import { orderStatus } from '@/utils/providers/adapters'
-import { requireAdminAuth } from '@/utils/api/auth'
+import { createClient } from '@/lib/supabase/server'
+import { orderStatus } from '@/lib/providers/adapters'
+import { requireAdminAuth } from '@/lib/api/auth'
 
 export async function GET(req: Request, { params }: { params: { id: string, orderId: string } }) {
   const auth = await requireAdminAuth(req)

@@ -1,7 +1,7 @@
-import { createClient } from '@/utils/supabase/server';
-import { getAdminContext, canAccess } from '@/utils/auth';
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext, canAccess } from '@/lib/auth';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import AdminPageShell from '@/components/admin/AdminPageShell';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Badge } from '@/components/ui/badge';
 import { Percent } from 'lucide-react';
 

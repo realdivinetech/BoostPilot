@@ -1,5 +1,5 @@
-import { getAdminContext } from "@/utils/auth";
-import AdminLayout from "@/components/admin/AdminLayout";
+import { getAdminContext } from "@/lib/auth";
+import AdminLayout from "@/features/admin/components/AdminLayout";
 
 export default async function AdminRootLayout({
   children,

@@ -1,10 +1,10 @@
-import { createClient } from '@/utils/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon } from 'lucide-react';
-import Sparkline from '@/components/admin/sparkline';
+import Sparkline from '@/features/admin/components/sparkline';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { getAdminContext, canAccess } from '@/utils/auth';
-import AdminPageShell from '@/components/admin/AdminPageShell';
+import { getAdminContext, canAccess } from '@/lib/auth';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 export default async function Home() {
   const supabase = createClient();

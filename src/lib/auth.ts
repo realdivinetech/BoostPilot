@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/server'
+import { createClient } from '@/lib/supabase/server'
 
 export type AdminRole = 'owner' | 'admin' | 'moderator' | 'support' | 'finance' | 'analyst' | 'viewer'
 
