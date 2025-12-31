@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/server';
+import { createAdminClient } from '@/utils/supabase/admin';
 import { validateTelegramInitData } from '@/lib/telegram';
 import { NextResponse } from 'next/server';
 
@@ -8,7 +8,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
+  const supabase = createAdminClient();
   const { data: announcements, error } = await supabase
     .from('announcements')
     .select('*')

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyTelegramInitData } from '@/lib/telegram';
-import { createClient } from '@/utils/supabase/server';
+import { createAdminClient } from '@/utils/supabase/admin';
 
 export async function GET(req: NextRequest) {
   const initData = req.headers.get('x-telegram-init-data');
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid initData' }, { status: 403 });
   }
 
-  const supabase = createClient();
+  const supabase = createAdminClient();
   const { data: dbUser, error } = await supabase
     .from('users')
     .select('*')

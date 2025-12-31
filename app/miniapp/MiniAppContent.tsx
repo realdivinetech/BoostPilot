@@ -18,6 +18,7 @@ interface User {
   telegram_id: number;
   username: string;
   balance: number;
+  spent_balance: number;
   currency: string;
 }
 
@@ -75,6 +76,7 @@ export default function MiniAppContent() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'services' | 'history' | 'tickets' | 'account'>('services');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'complete' | 'failed' | 'cancelled'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
@@ -154,6 +156,11 @@ export default function MiniAppContent() {
     const cats = new Set(services.map(s => s.category));
     return Array.from(cats).sort();
   }, [services]);
+
+  const filteredOrders = useMemo(() => {
+    if (orderFilter === 'all') return orders;
+    return orders.filter(o => o.status === orderFilter);
+  }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
     return services.filter(s => {
@@ -406,15 +413,32 @@ export default function MiniAppContent() {
 
           {activeTab === 'history' && (
             <div className="space-y-6">
-              <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Order History</h2>
+              <div className="flex items-center justify-between px-1">
+                <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Order History</h2>
+                <div className="flex gap-2 overflow-x-auto no-scrollbar max-w-[200px]">
+                  {['all', 'pending', 'processing', 'complete'].map((f) => (
+                    <button
+                      key={f}
+                      onClick={() => setOrderFilter(f as any)}
+                      className={`text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-md border transition-all whitespace-nowrap ${
+                        orderFilter === f 
+                          ? 'bg-blue-600 border-blue-400 text-white' 
+                          : 'bg-white/5 border-white/10 text-white/40'
+                      }`}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <div className="grid grid-cols-1 gap-3 sm:gap-4">
-                {orders.length === 0 ? (
+                {filteredOrders.length === 0 ? (
                   <div className="py-12 text-center bg-white/5 rounded-2xl border border-white/10">
                     <History className="w-8 h-8 text-white/10 mx-auto mb-3" />
-                    <p className="text-xs text-white/20 font-bold uppercase tracking-widest">No orders yet</p>
+                    <p className="text-xs text-white/20 font-bold uppercase tracking-widest">No {orderFilter !== 'all' ? orderFilter : ''} orders yet</p>
                   </div>
                 ) : (
-                  orders.map(order => (
+                  filteredOrders.map(order => (
                     <div key={order.id} className="bg-white/5 border border-white/10 p-4 sm:p-5 rounded-2xl sm:rounded-[24px]">
                       <div className="flex justify-between items-start mb-4">
                         <div className="space-y-1">
@@ -520,6 +544,13 @@ export default function MiniAppContent() {
                   <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Balance</span>
                   <div className="text-lg font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</div>
                 </div>
+                <div className="bg-white/5 border border-white/10 p-5 rounded-3xl">
+                  <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Spent</span>
+                  <div className="text-lg font-black text-white">{user?.currency} {user?.spent_balance?.toFixed(2) || '0.00'}</div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4">
                 <div className="bg-white/5 border border-white/10 p-5 rounded-3xl">
                   <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1 block">Total Orders</span>
                   <div className="text-lg font-black text-white">{orders.length}</div>

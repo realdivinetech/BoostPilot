@@ -1,4 +1,4 @@
-import { createClient } from '@/utils/supabase/server';
+import { createAdminClient } from '@/utils/supabase/admin';
 import { validateTelegramInitData, parseTelegramInitData } from '@/lib/telegram';
 import { NextResponse } from 'next/server';
 
@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Invalid telegram data' }, { status: 400 });
   }
 
-  const supabase = createClient();
+  const supabase = createAdminClient();
   
   // Get internal user id
   const { data: user } = await supabase
@@ -61,7 +61,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Subject and message are required' }, { status: 400 });
   }
 
-  const supabase = createClient();
+  const supabase = createAdminClient();
   
   // Get internal user id
   const { data: user } = await supabase

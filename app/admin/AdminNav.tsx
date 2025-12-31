@@ -71,10 +71,22 @@ export default function AdminNav({ role, children }: { role: string; children: R
     { href: '/admin/roles', icon: Shield, label: 'Roles', permission: 'owner', isOwnerOnly: true },
   ];
 
-  const canAccess = (permission: string, isOwnerOnly?: boolean) => {
+  const checkAccess = (permission: string, isOwnerOnly?: boolean) => {
     if (isOwnerOnly) return role === 'owner';
-    // Simplified check for now - logic should match utils/auth.ts
-    return true; 
+    // Match the logic in utils/auth.ts canAccess function
+    switch (permission) {
+      case 'providers': return role === 'owner' || role === 'admin';
+      case 'services': return role === 'owner' || role === 'admin';
+      case 'promotions': return role === 'owner' || role === 'admin';
+      case 'notifications': return role === 'owner' || role === 'admin';
+      case 'fx': return role === 'owner' || role === 'admin';
+      case 'deposits': return role === 'owner' || role === 'admin' || role === 'finance' || role === 'moderator' || role === 'support';
+      case 'orders': return role !== null && role !== 'viewer';
+      case 'users': return role !== null && role !== 'viewer';
+      case 'tickets': return role !== null && role !== 'viewer';
+      case 'dashboard': return role === 'owner' || role === 'admin' || role === 'analyst';
+      default: return role !== null;
+    }
   };
 
   return (
@@ -90,7 +102,7 @@ export default function AdminNav({ role, children }: { role: string; children: R
           </div>
           <nav className="flex flex-col gap-1 overflow-y-auto pr-2 custom-scrollbar">
             {navItems.map((item) => (
-              canAccess(item.permission, item.isOwnerOnly) && (
+              checkAccess(item.permission, item.isOwnerOnly) && (
                 <NavItem 
                   key={item.href} 
                   {...item} 
@@ -157,7 +169,7 @@ export default function AdminNav({ role, children }: { role: string; children: R
               </div>
               <nav className="flex-1 overflow-y-auto p-4 flex flex-col gap-1">
                 {navItems.map((item) => (
-                  canAccess(item.permission, item.isOwnerOnly) && (
+                  checkAccess(item.permission, item.isOwnerOnly) && (
                     <NavItem 
                       key={item.href} 
                       {...item} 
