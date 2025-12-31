@@ -4,6 +4,7 @@ import Sparkline from '@/components/sparkline';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { getAdminContext, canAccess } from '@/utils/auth';
+import AdminPageShell from '@/components/admin/AdminPageShell';
 
 export default async function Home() {
   const supabase = createClient();

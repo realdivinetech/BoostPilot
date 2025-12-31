@@ -295,7 +295,7 @@ export default function ServicesClient({ initialServices, providers }: ServicesC
               </div>
             )}
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="col-span-2 flex items-center gap-4">
                 <label className={`px-3 py-1 rounded-md border ${mode === 'manual' ? 'bg-accent' : ''}`}>
                   <input

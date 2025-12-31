@@ -5,6 +5,7 @@ import { Bell, Plus, Trash2, Edit, Megaphone, X, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/app/admin/announcements/actions';
+import AdminPageShell from './admin/AdminPageShell';
 
 interface Announcement {
   id: string;
@@ -88,17 +89,15 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-black uppercase tracking-tight">Announcements</h1>
-          <p className="text-sm text-muted-foreground">Manage notifications for the mini app.</p>
-        </div>
+    <AdminPageShell
+      title="Announcements"
+      subtitle="Manage notifications for the mini app."
+      actions={
         <Button onClick={handleOpenAdd} className="gap-2">
           <Plus className="h-4 w-4" /> New Announcement
         </Button>
-      </div>
-
+      }
+    >
       <div className="grid gap-4">
         {initialAnnouncements.length === 0 ? (
           <div className="text-center py-20 bg-muted/50 rounded-xl border-2 border-dashed">
@@ -111,9 +110,9 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
           </div>
         ) : (
           initialAnnouncements.map((ann) => (
-            <div key={ann.id} className="p-5 bg-card border rounded-xl flex items-center justify-between group">
+            <div key={ann.id} className="p-4 md:p-5 bg-card border rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 group">
               <div className="flex items-start gap-4">
-                <div className={`mt-1 p-2 rounded-lg ${
+                <div className={`mt-1 p-2 rounded-lg shrink-0 ${
                   ann.type === 'promotion' ? 'bg-blue-500/10 text-blue-500' : 
                   ann.type === 'warning' ? 'bg-amber-500/10 text-amber-500' :
                   ann.type === 'success' ? 'bg-green-500/10 text-green-500' :
@@ -121,23 +120,27 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                 }`}>
                   <Bell className="h-4 w-4" />
                 </div>
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <h3 className="font-bold text-lg">{ann.title}</h3>
-                    <Badge variant={ann.is_active ? 'default' : 'secondary'} className="uppercase text-[10px] font-black">
-                      {ann.is_active ? 'Active' : 'Inactive'}
-                    </Badge>
-                    <Badge variant="outline" className="uppercase text-[10px] font-black">
-                      {ann.type}
-                    </Badge>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <h3 className="font-bold text-base md:text-lg truncate">{ann.title}</h3>
+                    <div className="flex gap-1">
+                      <Badge variant={ann.is_active ? 'default' : 'secondary'} className="uppercase text-[9px] font-black">
+                        {ann.is_active ? 'Active' : 'Inactive'}
+                      </Badge>
+                      <Badge variant="outline" className="uppercase text-[9px] font-black">
+                        {ann.type}
+                      </Badge>
+                    </div>
                   </div>
                   <p className="text-sm text-muted-foreground line-clamp-2 max-w-2xl">{ann.content}</p>
-                  <div className="mt-2 text-[10px] font-medium text-muted-foreground uppercase tracking-widest">
-                    Created {new Date(ann.created_at).toLocaleDateString()} • Updated {new Date(ann.updated_at).toLocaleDateString()}
+                  <div className="mt-2 text-[9px] font-medium text-muted-foreground uppercase tracking-widest flex flex-wrap gap-x-2">
+                    <span>Created {new Date(ann.created_at).toLocaleDateString()}</span>
+                    <span className="hidden xs:inline">•</span>
+                    <span>Updated {new Date(ann.updated_at).toLocaleDateString()}</span>
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex items-center gap-2 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity justify-end border-t sm:border-t-0 pt-2 sm:pt-0">
                 <Button onClick={() => handleOpenEdit(ann)} variant="ghost" size="icon" className="h-8 w-8">
                   <Edit className="h-4 w-4" />
                 </Button>
@@ -220,7 +223,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
             </form>
           </div>
         </div>
-      )}
-    </div>
+      )}</div>
+    </AdminPageShell>
   );
 }
