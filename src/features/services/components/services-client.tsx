@@ -445,317 +445,371 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-background rounded-lg shadow-lg w-full max-w-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center p-6 border-b">
-              <h2 className="text-xl font-semibold">{currentService ? 'Edit Service' : 'Add Service'}</h2>
-              <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-accent rounded-full">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-w-2xl sm:rounded-[32px] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-white/5 bg-muted/30">
+              <div>
+                <h2 className="text-xl font-black uppercase tracking-tight">{currentService ? 'Edit Service' : 'Add Service'}</h2>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                  {currentService ? `ID: ${currentService.id}` : 'Configure your new service'}
+                </p>
+              </div>
+              <button 
+                onClick={() => setIsModalOpen(false)} 
+                className="p-3 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+              >
                 <X size={20} />
               </button>
             </div>
-            {mode === 'automatic' && providerServices.length > 0 && (
-              <div className="mt-4">
-                <label className="text-sm font-medium">Provider Services</label>
-                <div className="mt-2 max-h-40 overflow-y-auto border rounded-md">
-                  {providerServices.map((s) => (
-                    <button
-                      key={`${s.provider_service_id}-${s.name}`}
-                      type="button"
-                      onClick={() =>
-                        setFormData(prev => ({
-                          ...prev,
-                          name: s.name,
-                          category: s.category,
-                          rate_per_1000_base: s.rate_per_1000_base,
-                          min_qty: s.min_qty,
-                          max_qty: s.max_qty,
-                          description: s.description || '',
-                          delivery_time: s.delivery_time || '',
-                          provider_service_id: s.provider_service_id,
-                        }))
-                      }
-                      className="w-full text-left px-3 py-2 hover:bg-accent text-sm transition-colors border-b last:border-b-0"
-                    >
-                      <div className="flex justify-between items-start">
-                        <span className="font-bold">{s.name}</span>
-                        <span className="text-xs font-mono text-muted-foreground">ID: {s.provider_service_id}</span>
-                      </div>
-                      <div className="flex gap-2 mt-1 text-[10px] text-muted-foreground uppercase font-black">
-                        <span>{s.category}</span>
-                        <span>•</span>
-                        <span className="text-green-600">${s.rate_per_1000_base}/1k</span>
-                        {s.delivery_time && (
-                          <>
-                            <span>•</span>
-                            <span className="text-blue-600">{s.delivery_time}</span>
-                          </>
-                        )}
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            {loading && (
-              <div className="fixed inset-0 bg-black/20 flex items-center justify-center">
-                <div className="bp-spinner"></div>
-              </div>
-            )}
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="col-span-2 flex items-center gap-4">
-                <label className={`px-3 py-1 rounded-md border ${mode === 'manual' ? 'bg-accent' : ''}`}>
-                  <input
-                    type="radio"
-                    name="mode"
-                    value="manual"
-                    checked={mode === 'manual'}
-                    onChange={() => setMode('manual')}
-                    className="mr-2"
-                  />
-                  Manual
-                </label>
-                <label className={`px-3 py-1 rounded-md border ${mode === 'automatic' ? 'bg-accent' : ''}`}>
-                  <input
-                    type="radio"
-                    name="mode"
-                    value="automatic"
-                    checked={mode === 'automatic'}
-                    onChange={() => setMode('automatic')}
-                    className="mr-2"
-                  />
-                  Automatic
-                </label>
-                {mode === 'automatic' && (
-                  <button
-                    type="button"
-                    onClick={fetchProviderServices}
-                    className="ml-auto px-3 py-2 rounded-md border flex items-center gap-2 text-sm"
-                  >
-                    <Download size={16} /> Load from Provider
-                  </button>
-                )}
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Name</label>
-                <input
-                  name="name"
-                  value={formData.name || ''}
-                    onChange={handleChange}
-                    required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Platform</label>
-                  <select
-                    name="platform_id"
-                    value={formData.platform_id || ''}
-                    onChange={handleChange}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <option value="">Select Platform</option>
-                    {localPlatforms.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
+
+            <div className="flex-1 overflow-y-auto p-6 sm:p-8 custom-scrollbar">
+              {mode === 'automatic' && providerServices.length > 0 && (
+                <div className="mb-8 space-y-4">
+                  <label className="text-[10px] font-black uppercase tracking-[0.2em] text-blue-500">Provider Services</label>
+                  <div className="grid grid-cols-1 gap-2 max-h-[280px] overflow-y-auto p-2 rounded-2xl border border-white/5 bg-muted/20">
+                    {providerServices.map((s) => (
+                      <button
+                        key={`${s.provider_service_id}-${s.name}`}
+                        type="button"
+                        onClick={() =>
+                          setFormData(prev => ({
+                            ...prev,
+                            name: s.name,
+                            category: s.category,
+                            rate_per_1000_base: s.rate_per_1000_base,
+                            min_qty: s.min_qty,
+                            max_qty: s.max_qty,
+                            description: s.description || '',
+                            delivery_time: s.delivery_time || '',
+                            provider_service_id: s.provider_service_id,
+                          }))
+                        }
+                        className="w-full text-left p-4 rounded-xl hover:bg-white/5 border border-transparent hover:border-white/10 transition-all group active:scale-[0.98]"
+                      >
+                        <div className="flex justify-between items-start gap-4">
+                          <span className="font-bold text-sm leading-tight group-hover:text-blue-400 transition-colors">{s.name}</span>
+                          <span className="text-[9px] font-black font-mono text-muted-foreground bg-white/5 px-2 py-1 rounded-md shrink-0">ID: {s.provider_service_id}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 items-center">
+                          <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">{s.category}</span>
+                          <div className="w-1 h-1 rounded-full bg-white/10"></div>
+                          <span className="text-[9px] font-black text-green-500 uppercase tracking-widest">${s.rate_per_1000_base}/1k</span>
+                          {s.delivery_time && (
+                            <>
+                              <div className="w-1 h-1 rounded-full bg-white/10"></div>
+                              <span className="text-[9px] font-black text-blue-500 uppercase tracking-widest">{s.delivery_time}</span>
+                            </>
+                          )}
+                        </div>
+                      </button>
                     ))}
-                  </select>
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Category</label>
-                  <select
-                    name="category_id"
-                    value={formData.category_id || ''}
-                    onChange={handleChange}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <option value="">Select Category</option>
-                    {localCategories
-                      .filter(c => !formData.platform_id || c.platform_id === formData.platform_id)
-                      .map(c => (
-                        <option key={c.id} value={c.id}>{c.name}</option>
-                      ))}
-                  </select>
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-8">
+                {/* Configuration Mode */}
+                <div className="p-4 rounded-2xl bg-muted/20 border border-white/5">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                    <div className="flex bg-background/50 p-1 rounded-xl border border-white/5 w-full sm:w-auto">
+                      <button
+                        type="button"
+                        onClick={() => setMode('manual')}
+                        className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${mode === 'manual' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-muted-foreground hover:text-white'}`}
+                      >
+                        Manual
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMode('automatic')}
+                        className={`flex-1 sm:flex-none px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${mode === 'automatic' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-muted-foreground hover:text-white'}`}
+                      >
+                        Automatic
+                      </button>
+                    </div>
+                    {mode === 'automatic' && (
+                      <Button
+                        type="button"
+                        onClick={fetchProviderServices}
+                        variant="outline"
+                        disabled={loading}
+                        className="w-full sm:w-auto h-10 rounded-xl text-[10px] font-black uppercase tracking-widest border-white/10"
+                      >
+                        <Download size={14} className="mr-2" /> Load from Provider
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Rate ($ per 1000)</label>
-                  <input
-                    type="number"
-                    step="0.0001"
-                    name="rate_per_1000_base"
-                    value={formData.rate_per_1000_base || 0}
-                    onChange={handleChange}
-                    required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                </div>
-                <div className="space-y-2">
-                    <label className="text-sm font-medium">Markup %</label>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-6">
+                  <div className="col-span-1 sm:col-span-2 space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Service Name</label>
                     <input
+                      name="name"
+                      value={formData.name || ''}
+                      onChange={handleChange}
+                      required
+                      placeholder="e.g. Instagram Followers [Real & Fast]"
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Platform</label>
+                    <select
+                      name="platform_id"
+                      value={formData.platform_id || ''}
+                      onChange={handleChange}
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
+                    >
+                      <option value="">Select Platform</option>
+                      {localPlatforms.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Category</label>
+                    <select
+                      name="category_id"
+                      value={formData.category_id || ''}
+                      onChange={handleChange}
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
+                    >
+                      <option value="">Select Category</option>
+                      {localCategories
+                        .filter(c => !formData.platform_id || c.platform_id === formData.platform_id)
+                        .map(c => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Rate ($ / 1k)</label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">$</span>
+                      <input
+                        type="number"
+                        step="0.0001"
+                        name="rate_per_1000_base"
+                        value={formData.rate_per_1000_base || 0}
+                        onChange={handleChange}
+                        required
+                        className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl pl-8 pr-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Markup %</label>
+                    <div className="relative">
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+                      <input
                         type="number"
                         step="0.01"
                         name="markup_pct"
                         value={formData.markup_pct || 0}
                         onChange={handleChange}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Min Quantity</label>
-                  <input
-                    type="number"
-                    name="min_qty"
-                    value={formData.min_qty || 0}
-                    onChange={handleChange}
-                    required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Max Quantity</label>
-                  <input
-                    type="number"
-                    name="max_qty"
-                    value={formData.max_qty || 0}
-                    onChange={handleChange}
-                    required
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Provider</label>
-                <select
-                  name="provider_id"
-                  value={formData.provider_id || ''}
-                  onChange={handleChange}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <option value="">Select Provider</option>
-                  {providers.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Provider Service ID</label>
-                <input
-                  name="provider_service_id"
-                  value={formData.provider_service_id || ''}
-                  onChange={handleChange}
-                  required
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                />
-                <button
-                  type="button"
-                  onClick={prefillFromProviderId}
-                  className="mt-2 px-3 py-2 rounded-md border text-sm"
-                >
-                  Prefill from Provider
-                </button>
-              </div>
-              <div className="space-y-2 col-span-2">
-                <label className="text-sm font-medium">Delivery Time</label>
-                <input
-                  name="delivery_time"
-                  value={formData.delivery_time || ''}
-                  onChange={handleChange}
-                  placeholder="e.g. 0-24 hours"
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                />
-              </div>
-              <div className="space-y-2 col-span-2">
-                <label className="text-sm font-medium">ETA Hint</label>
-                <input
-                  name="eta_hint"
-                    value={formData.eta_hint || ''}
-                    onChange={handleChange}
-                    placeholder="e.g. Instant - 1 hour"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  />
-                </div>
-                <div className="space-y-2 col-span-2">
-                  <label className="text-sm font-medium">Description</label>
-                  <textarea
-                    name="description"
-                    value={formData.description || ''}
-                    onChange={handleTextAreaChange}
-                    rows={4}
-                    placeholder="Details shown to users in the bot"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center space-x-2">
-                <input
-                    type="checkbox"
-                    id="is_active"
-                    name="is_active"
-                    checked={formData.is_active || false}
-                    onChange={handleCheckboxChange}
-                    className="h-4 w-4 rounded border-gray-300 text-primary focus:ring-primary"
-                />
-                <label htmlFor="is_active" className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
-                    Active
-                </label>
-              </div>
+                        className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                      />
+                    </div>
+                  </div>
 
-              <div className="flex justify-end pt-4">
-                <button
-                    type="button"
-                    onClick={() => setIsModalOpen(false)}
-                    className="mr-2 px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-                >
-                    Cancel
-                </button>
-                <button
-                    type="submit"
-                    disabled={loading}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 rounded-md text-sm font-medium"
-                >
-                    {loading ? 'Saving...' : 'Save'}
-                </button>
-              </div>
-            </form>
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Min Qty</label>
+                    <input
+                      type="number"
+                      name="min_qty"
+                      value={formData.min_qty || 0}
+                      onChange={handleChange}
+                      required
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Max Qty</label>
+                    <input
+                      type="number"
+                      name="max_qty"
+                      value={formData.max_qty || 0}
+                      onChange={handleChange}
+                      required
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider</label>
+                    <select
+                      name="provider_id"
+                      value={formData.provider_id || ''}
+                      onChange={handleChange}
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
+                    >
+                      <option value="">Select Provider</option>
+                      {providers.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Svc ID</label>
+                    <div className="flex gap-2">
+                      <input
+                        name="provider_service_id"
+                        value={formData.provider_service_id || ''}
+                        onChange={handleChange}
+                        required
+                        className="flex-1 h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={prefillFromProviderId}
+                        className="h-12 px-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/5 text-[9px] font-black uppercase tracking-widest transition-all active:scale-95"
+                      >
+                        Prefill
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="col-span-1 sm:col-span-2 space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Delivery Time</label>
+                    <input
+                      name="delivery_time"
+                      value={formData.delivery_time || ''}
+                      onChange={handleChange}
+                      placeholder="e.g. 0-24 hours"
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                    />
+                  </div>
+
+                  <div className="col-span-1 sm:col-span-2 space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">ETA Hint</label>
+                    <input
+                      name="eta_hint"
+                      value={formData.eta_hint || ''}
+                      onChange={handleChange}
+                      placeholder="e.g. Instant - 1 hour"
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                    />
+                  </div>
+
+                  <div className="col-span-1 sm:col-span-2 space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Description</label>
+                    <textarea
+                      name="description"
+                      value={formData.description || ''}
+                      onChange={handleTextAreaChange}
+                      rows={4}
+                      placeholder="Details shown to users in the bot..."
+                      className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-4 border-t border-white/5">
+                  <div className="flex items-center gap-3">
+                    <div className="relative inline-flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        id="is_active"
+                        name="is_active"
+                        checked={formData.is_active || false}
+                        onChange={handleCheckboxChange}
+                        className="sr-only peer"
+                      />
+                      <div className="w-11 h-6 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                      <label htmlFor="is_active" className="ml-3 text-[10px] font-black uppercase tracking-widest cursor-pointer select-none">
+                        Active Service
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3 w-full sm:w-auto">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setIsModalOpen(false)}
+                      className="flex-1 sm:flex-none h-14 px-8 rounded-2xl font-black uppercase tracking-widest"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={loading}
+                      className="flex-2 sm:flex-none h-14 px-12 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
+                    >
+                      {loading ? 'Saving...' : currentService ? 'Update Service' : 'Create Service'}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            </div>
           </div>
         </div>
       )}
 
       {/* Platform Modal */}
       {isPlatformModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border">
-            <div className="flex justify-between items-center p-6 border-b">
-              <h2 className="text-xl font-black uppercase tracking-tight">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
-              <button onClick={() => setIsPlatformModalOpen(false)} className="p-2 hover:bg-accent rounded-full transition-colors">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-md overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+            <div className="flex justify-between items-center p-8 border-b border-white/5 bg-muted/30">
+              <div>
+                <h2 className="text-xl font-black uppercase tracking-tight">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Configure service platforms</p>
+              </div>
+              <button 
+                onClick={() => setIsPlatformModalOpen(false)} 
+                className="p-3 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+              >
                 <X size={20} />
               </button>
             </div>
-            <form onSubmit={handlePlatformSubmit} className="p-6 space-y-4">
+            <form onSubmit={handlePlatformSubmit} className="p-8 space-y-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Platform Name</label>
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Platform Name</label>
                 <input
                   name="name"
                   value={platformFormData.name || ''}
                   onChange={(e) => setPlatformFormData(prev => ({ ...prev, name: e.target.value }))}
                   required
                   placeholder="e.g. Instagram"
-                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Default Markup %</label>
-                <input
-                  name="markup_pct"
-                  type="number"
-                  step="0.01"
-                  value={platformFormData.markup_pct || 0}
-                  onChange={(e) => setPlatformFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
-                  required
-                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
-                />
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
+                <div className="relative">
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+                  <input
+                    name="markup_pct"
+                    type="number"
+                    step="0.01"
+                    value={platformFormData.markup_pct || 0}
+                    onChange={(e) => setPlatformFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
+                    required
+                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  />
+                </div>
               </div>
               <div className="pt-4 flex gap-3">
-                <Button type="button" variant="ghost" onClick={() => setIsPlatformModalOpen(false)} className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest">Cancel</Button>
-                <Button type="submit" disabled={loading} className="flex-2 h-12 px-8 rounded-xl font-black uppercase tracking-widest">
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  onClick={() => setIsPlatformModalOpen(false)} 
+                  className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="flex-2 h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
+                >
                   {loading ? 'Saving...' : 'Save Platform'}
                 </Button>
               </div>
@@ -766,54 +820,74 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
       {/* Category Modal */}
       {isCategoryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="bg-background rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border">
-            <div className="flex justify-between items-center p-6 border-b">
-              <h2 className="text-xl font-black uppercase tracking-tight">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
-              <button onClick={() => setIsCategoryModalOpen(false)} className="p-2 hover:bg-accent rounded-full transition-colors">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-md overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+            <div className="flex justify-between items-center p-8 border-b border-white/5 bg-muted/30">
+              <div>
+                <h2 className="text-xl font-black uppercase tracking-tight">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Group your services</p>
+              </div>
+              <button 
+                onClick={() => setIsCategoryModalOpen(false)} 
+                className="p-3 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+              >
                 <X size={20} />
               </button>
             </div>
-            <form onSubmit={handleCategorySubmit} className="p-6 space-y-4">
+            <form onSubmit={handleCategorySubmit} className="p-8 space-y-6">
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Platform</label>
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Platform</label>
                 <select
                   name="platform_id"
                   value={categoryFormData.platform_id || ''}
                   onChange={(e) => setCategoryFormData(prev => ({ ...prev, platform_id: parseInt(e.target.value) }))}
                   required
-                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
+                  className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
                 >
                   <option value="">Select Platform</option>
                   {localPlatforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Category Name</label>
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Category Name</label>
                 <input
                   name="name"
                   value={categoryFormData.name || ''}
                   onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
                   required
                   placeholder="e.g. Real Likes"
-                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                 />
               </div>
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Default Markup %</label>
-                <input
-                  name="markup_pct"
-                  type="number"
-                  step="0.01"
-                  value={categoryFormData.markup_pct || 0}
-                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
-                  required
-                  className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none"
-                />
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
+                <div className="relative">
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
+                  <input
+                    name="markup_pct"
+                    type="number"
+                    step="0.01"
+                    value={categoryFormData.markup_pct || 0}
+                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
+                    required
+                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  />
+                </div>
               </div>
               <div className="pt-4 flex gap-3">
-                <Button type="button" variant="ghost" onClick={() => setIsCategoryModalOpen(false)} className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest">Cancel</Button>
-                <Button type="submit" disabled={loading} className="flex-2 h-12 px-8 rounded-xl font-black uppercase tracking-widest">
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  onClick={() => setIsCategoryModalOpen(false)} 
+                  className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="flex-2 h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
+                >
                   {loading ? 'Saving...' : 'Save Category'}
                 </Button>
               </div>
