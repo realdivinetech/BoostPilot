@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
 
   const user = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
   if (!user) {
-    return NextResponse.json({ error: 'Invalid initData' }, { status: 403 });
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const supabase = createAdminClient();
@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
 
   const user = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
   if (!user) {
-    return NextResponse.json({ error: 'Invalid initData' }, { status: 403 });
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const { serviceId, link, quantity, promo_code } = await req.json();

@@ -36,31 +36,60 @@ serve(async (req: Request) => {
     const results = []
 
     for (const provider of providers) {
-        // Mock Ping
-        // const start = Date.now()
-        // await fetch(provider.api_url)
-        // const latency = Date.now() - start
-        
-        // Mock result
-        const isUp = Math.random() > 0.1
-        const latency = Math.floor(Math.random() * 500)
-        
-        const status = isUp ? 'active' : 'down'
+        let isUp = false;
+        let latency = 0;
+        let status = 'down';
+
+        try {
+            const start = Date.now();
+            // Use a short timeout for the health check
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 5000); // 5s timeout
+
+            const res = await fetch(provider.api_url, { 
+                method: 'HEAD', // HEAD is lighter than GET
+                signal: controller.signal 
+            }).catch(async () => {
+                // Some APIs might block HEAD, try a small POST
+                const payload = new URLSearchParams();
+                payload.append('key', provider.api_key || '');
+                payload.append('action', 'services');
+                return await fetch(provider.api_url, { 
+                    method: 'POST', 
+                    body: payload,
+                    signal: controller.signal
+                });
+            });
+            
+            clearTimeout(timeoutId);
+            
+            latency = Date.now() - start;
+            isUp = res.status >= 200 && res.status < 500; // Any non-5xx is generally "up"
+            status = isUp ? 'active' : 'down';
+
+        } catch (e) {
+            console.error(`Health check failed for ${provider.name}:`, e.message);
+            status = 'down';
+        }
         
         await supabaseClient
             .from('providers')
             .update({ 
                 status: status, 
                 latency_ms: latency,
-                // error_rate: ... (would calculate from logs)
+                updated_at: new Date()
             })
-            .eq('id', provider.id)
+            .eq('id', provider.id);
             
-        results.push({ id: provider.id, status, latency })
+        results.push({ id: provider.id, name: provider.name, status, latency });
         
-        // Alert if down (Insert into notifications or call Telegram API directly)
-        if (status === 'down') {
-            // Alert Admin logic here
+        // Alert Admin if provider just went down
+        if (status === 'down' && provider.status !== 'down') {
+            await supabaseClient.from('notifications').insert({
+                type: 'provider_down',
+                payload: { provider_id: provider.id, name: provider.name, latency },
+                status: 'queued'
+            });
         }
     }
 

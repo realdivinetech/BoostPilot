@@ -94,31 +94,47 @@ serve(async (req: Request) => {
             
             if (newStatus !== order.status) {
                  // Update Order
+                 const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined;
                  const { error: updateError } = await supabaseClient
                     .from('orders')
                     .update({ 
                         status: newStatus, 
-                        delivered: providerStatus.remains !== undefined ? (order.quantity - Number(providerStatus.remains)) : undefined,
-                        remaining: providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined,
+                        delivered: remainsCount !== undefined ? (order.quantity - remainsCount) : undefined,
+                        remaining: remainsCount,
                         updated_at: new Date() 
                     })
                     .eq('id', order.id)
 
                  if (updateError) continue;
 
-                 // Handle Refund if failed or cancelled
-                 if (['failed', 'cancelled', 'refunded'].includes(newStatus)) {
-                     // Refund User (Simplified: full refund. Real apps might do partial)
-                     await supabaseClient.rpc('increment_balance', { p_user_id: order.user_id, p_amount: order.cost })
+                 // Handle Refund if failed, cancelled, or partial
+                 if (['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
+                     let refundAmount = order.cost;
                      
-                     await supabaseClient.from('transactions').insert({
-                         user_id: order.user_id,
-                         type: 'refund',
-                         amount: order.cost,
-                         currency: order.currency,
-                         status: 'success',
-                         metadata: { order_id: order.id, reason: `Status: ${newStatus}` }
-                     })
+                     // If partial, calculate refund based on remaining items
+                     if (newStatus === 'partial' && remainsCount !== undefined && order.quantity > 0) {
+                         const unitPrice = Number(order.cost) / order.quantity;
+                         refundAmount = Math.floor(remainsCount * unitPrice * 100) / 100; // Round down to 2 decimals
+                     }
+
+                     if (refundAmount > 0) {
+                        await supabaseClient.rpc('increment_balance', { p_user_id: order.user_id, p_amount: refundAmount })
+                        
+                        await supabaseClient.from('transactions').insert({
+                            user_id: order.user_id,
+                            type: 'refund',
+                            amount: refundAmount,
+                            currency: order.currency,
+                            status: 'success',
+                            metadata: { 
+                                order_id: order.id, 
+                                reason: `Status: ${newStatus}`,
+                                remains: remainsCount,
+                                original_cost: order.cost,
+                                quantity: order.quantity
+                            }
+                        })
+                     }
                  }
 
                  // Send Telegram Notification
