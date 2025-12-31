@@ -168,6 +168,6 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
           </div>
         </div>
       )}
-    </div>
+    </AdminPageShell>
   );
 }

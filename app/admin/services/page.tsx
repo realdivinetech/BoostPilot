@@ -17,11 +17,9 @@ export default async function ServicesPage() {
   const { data: providers } = await supabase.from('providers').select('id, name').order('name', { ascending: true });
 
   return (
-    <div className="container mx-auto py-10">
-      <ServicesClient 
-        initialServices={services || []} 
-        providers={providers || []} 
-      />
-    </div>
+    <ServicesClient 
+      initialServices={services || []} 
+      providers={providers || []} 
+    />
   );
 }
