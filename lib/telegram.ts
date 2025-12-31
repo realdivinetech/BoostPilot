@@ -37,3 +37,24 @@ export function verifyTelegramInitData(initData: string, botToken: string): any 
     return null;
   }
 }
+
+/**
+ * Validates telegram init data using the bot token from environment variables.
+ */
+export function validateTelegramInitData(initData: string): boolean {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) {
+    console.error('TELEGRAM_BOT_TOKEN is not set');
+    return false;
+  }
+  return verifyTelegramInitData(initData, botToken) !== null;
+}
+
+/**
+ * Parses telegram init data and returns the user object.
+ */
+export function parseTelegramInitData(initData: string): any | null {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) return null;
+  return verifyTelegramInitData(initData, botToken);
+}

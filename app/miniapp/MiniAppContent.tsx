@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -66,6 +67,7 @@ interface Ticket {
 }
 
 export default function MiniAppContent() {
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -83,48 +85,70 @@ export default function MiniAppContent() {
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
+  const calculatedCost = useMemo(() => {
+    if (!selectedService) return 0;
+    const rate = selectedService.rate_per_1000_base * (1 + (selectedService.markup_pct / 100));
+    return (rate / 1000) * (orderFormData.quantity || 0);
+  }, [selectedService, orderFormData.quantity]);
+
+  const canPlaceOrder = useMemo(() => {
+    if (!selectedService || !user) return false;
+    const hasEnoughBalance = (user.balance || 0) >= calculatedCost;
+    const withinLimits = (orderFormData.quantity || 0) >= selectedService.min_qty && (orderFormData.quantity || 0) <= selectedService.max_qty;
+    return !isOrdering && hasEnoughBalance && withinLimits;
+  }, [isOrdering, user, calculatedCost, orderFormData.quantity, selectedService]);
+
   useEffect(() => {
     // Dynamically import WebApp only on client side
     const initWebApp = async () => {
-      const WebApp = (await import('@twa-dev/sdk')).default;
-      WebApp.ready();
-      WebApp.expand();
-      
-      const fetchData = async () => {
-        const initData = WebApp.initData;
-        if (!initData) {
-          setLoading(false);
+      try {
+        const WebApp = (await import('@twa-dev/sdk')).default;
+        WebApp.ready();
+        WebApp.expand();
+        
+        // Check for user ID in initDataUnsafe
+        const tgUser = WebApp.initDataUnsafe?.user;
+        
+        if (!tgUser || !tgUser.id) {
+          // If no user ID, redirect to access-denied
+          router.push('/access-denied');
           return;
         }
 
-        try {
-          const headers = { 'x-telegram-init-data': initData };
-          
-          const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes] = await Promise.all([
-            fetch('/api/miniapp/user', { headers }),
-            fetch('/api/miniapp/services', { headers }),
-            fetch('/api/miniapp/orders', { headers }),
-            fetch('/api/miniapp/announcements', { headers }),
-            fetch('/api/miniapp/tickets', { headers })
-          ]);
+        const fetchData = async () => {
+          const initData = WebApp.initData;
+          try {
+            const headers = { 'x-telegram-init-data': initData };
+            
+            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes] = await Promise.all([
+              fetch('/api/miniapp/user', { headers }),
+              fetch('/api/miniapp/services', { headers }),
+              fetch('/api/miniapp/orders', { headers }),
+              fetch('/api/miniapp/announcements', { headers }),
+              fetch('/api/miniapp/tickets', { headers })
+            ]);
 
-          if (userRes.ok) setUser(await userRes.json());
-          if (servicesRes.ok) setServices(await servicesRes.json());
-          if (ordersRes.ok) setOrders(await ordersRes.json());
-          if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
-          if (ticketsRes.ok) setTickets(await ticketsRes.json());
-        } catch (error) {
-          console.error('Failed to fetch data:', error);
-        } finally {
-          setLoading(false);
-        }
-      };
+            if (userRes.ok) setUser(await userRes.json());
+            if (servicesRes.ok) setServices(await servicesRes.json());
+            if (ordersRes.ok) setOrders(await ordersRes.json());
+            if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
+            if (ticketsRes.ok) setTickets(await ticketsRes.json());
+          } catch (error) {
+            console.error('Failed to fetch data:', error);
+          } finally {
+            setLoading(false);
+          }
+        };
 
-      fetchData();
+        fetchData();
+      } catch (err) {
+        console.error('Error initializing WebApp:', err);
+        router.push('/access-denied');
+      }
     };
 
     initWebApp();
-  }, []);
+  }, [router]);
 
   const categories = useMemo(() => {
     const cats = new Set(services.map(s => s.category));
@@ -231,28 +255,26 @@ export default function MiniAppContent() {
     );
   }
 
-  if (!user && !loading) {
-    return (
-      <div className="min-h-screen bg-[#050505] flex items-center justify-center p-8 text-center">
-        <div className="space-y-4">
-          <div className="w-20 h-20 bg-red-500/10 rounded-full flex items-center justify-center mx-auto">
-            <X className="w-10 h-10 text-red-500" />
-          </div>
-          <h1 className="text-xl font-black text-white uppercase tracking-tight">Access Denied</h1>
-          <p className="text-white/40 text-sm leading-relaxed">Please open this app through the official BoostPilot Telegram Bot.</p>
-        </div>
-      </div>
-    );
-  }
-
+  // If we reach here, user is authenticated
   return (
-    <div className="min-h-screen bg-[#050505] text-white pb-32 selection:bg-blue-500/30 overflow-x-hidden">
-      {/* AliPanel Style Background */}
-      <div className="fixed inset-0 z-0 overflow-hidden pointer-events-none">
-        <div className="absolute inset-0 bg-gradient-to-br from-blue-900/10 via-purple-900/10 to-slate-950"></div>
-        <div className="absolute inset-0 opacity-[0.05]" style={{ backgroundImage: 'linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)', backgroundSize: '40px 40px' }}></div>
-        <div className="absolute top-[-20%] left-[-10%] w-[60%] h-[60%] bg-blue-600/10 blur-[140px] rounded-full"></div>
-        <div className="absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] bg-purple-600/10 blur-[140px] rounded-full"></div>
+    <div className="min-h-screen bg-gradient-to-br from-[#8E2DE2] to-[#F64f59] text-white pb-24 overflow-x-hidden selection:bg-white/20">
+      {/* Header */}
+      <div className="p-4 sm:p-6 flex items-center justify-between sticky top-0 bg-[#8E2DE2]/20 backdrop-blur-xl z-10 border-b border-white/10">
+        <div className="space-y-0.5">
+          <h1 className="text-xl sm:text-2xl font-black tracking-tight">BoostPilot</h1>
+          <div className="flex items-center gap-2">
+            <span className="flex h-2 w-2 rounded-full bg-green-400 animate-pulse"></span>
+            <p className="text-[10px] sm:text-xs font-bold text-white/60 uppercase tracking-widest">
+              ID: {user?.telegram_id || 'Authenticating...'}
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <button className="relative p-2.5 bg-white/10 rounded-2xl hover:bg-white/20 transition-all border border-white/10 active:scale-95">
+            <Bell className="h-5 w-5" />
+            <span className="absolute top-2.5 right-2.5 h-2 w-2 bg-pink-400 rounded-full border border-purple-600"></span>
+          </button>
+        </div>
       </div>
 
       <div className="relative z-10 max-w-2xl mx-auto">
@@ -636,7 +658,7 @@ export default function MiniAppContent() {
                 <div>
                   <span className="text-[8px] sm:text-[10px] font-black text-white/30 uppercase tracking-widest block mb-0.5">Est. Total</span>
                   <span className="text-xl sm:text-2xl font-black text-white">
-                    ${((selectedService.rate_per_1000_base * (1 + (selectedService.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0)).toFixed(3)}
+                    ${calculatedCost.toFixed(3)}
                   </span>
                 </div>
                 <div className="text-right">
@@ -649,12 +671,12 @@ export default function MiniAppContent() {
 
               <button
                 type="submit"
-                disabled={isOrdering || (orderFormData.quantity || 0) < selectedService.min_qty || (orderFormData.quantity || 0) > selectedService.max_qty || (user?.balance || 0) < ((selectedService.rate_per_1000_base * (1 + (selectedService.markup_pct / 100)) / 1000) * (orderFormData.quantity || 0))}
+                disabled={!canPlaceOrder}
                 className="w-full py-4 sm:py-6 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-black uppercase tracking-[0.2em] rounded-xl sm:rounded-2xl shadow-xl shadow-blue-600/20 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100"
               >
                 {isOrdering ? (
                   <div className="flex items-center gap-3">
-                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></div>
+                    <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
                     <span>Processing...</span>
                   </div>
                 ) : (
@@ -663,7 +685,8 @@ export default function MiniAppContent() {
               </button>
             </form>
           </div>
-        )}
+        </div>
+      )}
 
         {/* Create Ticket Modal */}
         {showTicketModal && (
@@ -672,7 +695,7 @@ export default function MiniAppContent() {
               <div className="flex justify-between items-center mb-6">
                 <div className="space-y-1">
                   <h3 className="text-lg font-black text-white uppercase tracking-tight">Create Ticket</h3>
-                  <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">We'll respond as soon as possible</p>
+                  <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">We&apos;ll respond as soon as possible</p>
                 </div>
                 <button onClick={() => setShowTicketModal(false)} className="p-2 hover:bg-white/5 rounded-full transition-colors">
                   <X className="w-5 h-5 text-white/40" />
@@ -771,6 +794,5 @@ export default function MiniAppContent() {
           </div>
         )}
       </div>
-    </div>
   );
 }
