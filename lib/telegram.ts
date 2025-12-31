@@ -58,3 +58,32 @@ export function parseTelegramInitData(initData: string): any | null {
   if (!botToken) return null;
   return verifyTelegramInitData(initData, botToken);
 }
+
+/**
+ * Sends a message to a user via the Telegram Bot API.
+ */
+export async function sendTelegramMessage(telegramId: number, text: string, options: any = {}) {
+  const botToken = process.env.BOT_TOKEN;
+  if (!botToken) {
+    console.error('BOT_TOKEN is not set');
+    return null;
+  }
+
+  try {
+    const response = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: telegramId,
+        text,
+        parse_mode: 'Markdown',
+        ...options
+      })
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error('Error sending Telegram message:', error);
+    return null;
+  }
+}

@@ -9,7 +9,7 @@ export async function createService(data: any) {
   if (error) {
     throw new Error(error.message);
   }
-  revalidatePath('/services');
+  revalidatePath('/admin/services');
 }
 
 export async function updateService(id: number, data: any) {
@@ -18,7 +18,7 @@ export async function updateService(id: number, data: any) {
   if (error) {
     throw new Error(error.message);
   }
-  revalidatePath('/services');
+  revalidatePath('/admin/services');
 }
 
 export async function deleteService(id: number) {
@@ -27,5 +27,5 @@ export async function deleteService(id: number) {
   if (error) {
     throw new Error(error.message);
   }
-  revalidatePath('/services');
+  revalidatePath('/admin/services');
 }

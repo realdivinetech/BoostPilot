@@ -3,6 +3,7 @@ from telegram.ext import ContextTypes
 from database import supabase
 import logging
 from datetime import datetime, timezone
+from config import WEB_APP_URL
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +74,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Main Menu Keyboard
         keyboard = [
             [
-                InlineKeyboardButton("🛒 Browse Services", web_app={"url": "https://boost-pilot-three.vercel.app/miniapp"}), # type: ignore
+                InlineKeyboardButton("🛒 Launch Mini App", web_app={"url": WEB_APP_URL}), # type: ignore
             ],
             [
                 InlineKeyboardButton("💰 Add Funds", callback_data="menu_add_funds"),
@@ -101,7 +102,9 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await update.message.reply_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
             else:
                 # Fallback: send via context.bot
-                await context.bot.send_message(chat_id=update.effective_chat.id, text=welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
+                chat_id = update.effective_chat.id if update.effective_chat else None
+                if chat_id:
+                    await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
         except Exception as e:
             logger.error(f"Delivery error: {e}")
             if update.message:
