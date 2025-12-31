@@ -29,11 +29,18 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
   const [currentProvider, setCurrentProvider] = useState<Provider | null>(null);
   const [formData, setFormData] = useState<Partial<Provider>>({});
   const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
+
+  const setBtnLoading = (id: string, isLoading: boolean) => {
+    setActionLoading(prev => ({ ...prev, [id]: isLoading }));
+  };
 
   const handleOpenBrowser = async (provider: Provider) => {
+    const btnId = `browser-${provider.id}`;
     setCurrentProvider(provider);
     setIsBrowserOpen(true);
     setBrowserLoading(true);
+    setBtnLoading(btnId, true);
     try {
       const data = await apiGet(`/api/providers/${provider.id}/services`);
       setBrowserServices(data.services || []);
@@ -43,6 +50,7 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
       setIsBrowserOpen(false);
     } finally {
       setBrowserLoading(false);
+      setBtnLoading(btnId, false);
     }
   };
 
@@ -107,39 +115,55 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
 
   const handleDelete = async (id: number) => {
     if (confirm('Are you sure you want to delete this provider?')) {
+      const btnId = `delete-${id}`;
+      setBtnLoading(btnId, true);
       try {
         await deleteProvider(id);
-      } catch (e) {
-        alert('Failed to delete provider');
+        (window as any)?.bpToast?.show?.('Provider deleted successfully', 'success');
+      } catch (e: any) {
+        (window as any)?.bpToast?.show?.(e.message || 'Failed to delete provider', 'error');
         console.error(e);
+      } finally {
+        setBtnLoading(btnId, false);
       }
     }
   };
 
   const handleSync = async (id: number) => {
+    const btnId = `sync-${id}`;
+    setBtnLoading(btnId, true);
     try {
       const data = await apiPost(`/api/providers/${id}/services/sync`);
       (window as any)?.bpToast?.show?.(`Synced: +${data.inserted} • ~${data.updated}`, 'success');
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to sync services', 'error');
+    } finally {
+      setBtnLoading(btnId, false);
     }
   };
 
   const handleSyncAll = async () => {
+    setBtnLoading('sync-all', true);
     try {
       const data = await apiPost(`/api/providers/sync-all`);
       (window as any)?.bpToast?.show?.(`Synced ${data.providers} providers: +${data.inserted} • ~${data.updated}`, 'success');
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to sync all providers', 'error');
+    } finally {
+      setBtnLoading('sync-all', false);
     }
   };
 
   const handleFetchBalance = async (id: number) => {
+    const btnId = `balance-${id}`;
+    setBtnLoading(btnId, true);
     try {
       const data = await apiPost(`/api/providers/${id}/balance`, undefined);
       (window as any)?.bpToast?.show?.(`Balance: ${data.balance} ${data.currency}`, 'success');
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to fetch balance', 'error');
+    } finally {
+      setBtnLoading(btnId, false);
     }
   };
 
@@ -149,12 +173,14 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
     try {
       if (currentProvider) {
         await updateProvider(currentProvider.id, formData);
+        (window as any)?.bpToast?.show?.('Provider updated successfully', 'success');
       } else {
         await createProvider(formData);
+        (window as any)?.bpToast?.show?.('Provider created successfully', 'success');
       }
       setIsModalOpen(false);
-    } catch (e) {
-      alert('Failed to save provider');
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to save provider', 'error');
       console.error(e);
     } finally {
       setLoading(false);
@@ -178,10 +204,11 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
         <div className="flex items-center gap-3">
           <button 
             onClick={handleSyncAll}
-            className="hidden sm:flex items-center gap-2 h-10 px-4 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:bg-white/10 hover:text-white transition-all active:scale-[0.98]"
+            disabled={actionLoading['sync-all']}
+            className="hidden sm:flex items-center gap-2 h-10 px-4 rounded-xl bg-white/5 border border-white/10 text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:bg-white/10 hover:text-white transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Sync All
+            <RefreshCw className={`h-3.5 w-3.5 ${actionLoading['sync-all'] ? 'animate-spin' : ''}`} />
+            {actionLoading['sync-all'] ? 'Syncing...' : 'Sync All'}
           </button>
           <button 
             onClick={handleOpenAdd}
@@ -247,41 +274,45 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
                     </div>
                   </td>
                   <td className="px-6 py-5 whitespace-nowrap text-right">
-                    <div className="flex justify-end items-center gap-1 sm:opacity-0 sm:group-hover:opacity-100 transition-all transform sm:translate-x-2 sm:group-hover:translate-x-0">
+                    <div className="flex justify-end items-center gap-1">
                       <button 
                         onClick={() => handleOpenBrowser(prov)} 
-                        className="p-2 hover:bg-blue-500/10 rounded-lg text-muted-foreground hover:text-blue-400 transition-all"
+                        disabled={actionLoading[`browser-${prov.id}`]}
+                        className="p-2 hover:bg-blue-500/10 rounded-lg text-muted-foreground/60 hover:text-blue-400 transition-all disabled:opacity-50"
                         title="Browse Services"
                       >
-                        <Search className="h-4 w-4" />
+                        <Search className={`h-4 w-4 ${actionLoading[`browser-${prov.id}`] ? 'animate-pulse' : ''}`} />
                       </button>
                       <button 
                         onClick={() => handleSync(prov.id)} 
-                        className="p-2 hover:bg-emerald-500/10 rounded-lg text-muted-foreground hover:text-emerald-400 transition-all"
+                        disabled={actionLoading[`sync-${prov.id}`]}
+                        className="p-2 hover:bg-emerald-500/10 rounded-lg text-muted-foreground/60 hover:text-emerald-400 transition-all disabled:opacity-50"
                         title="Sync Services"
                       >
-                        <RefreshCw className="h-4 w-4" />
+                        <RefreshCw className={`h-4 w-4 ${actionLoading[`sync-${prov.id}`] ? 'animate-spin' : ''}`} />
                       </button>
                       <button 
                         onClick={() => handleFetchBalance(prov.id)} 
-                        className="p-2 hover:bg-amber-500/10 rounded-lg text-muted-foreground hover:text-amber-400 transition-all"
+                        disabled={actionLoading[`balance-${prov.id}`]}
+                        className="p-2 hover:bg-amber-500/10 rounded-lg text-muted-foreground/60 hover:text-amber-400 transition-all disabled:opacity-50"
                         title="Check Balance"
                       >
-                        <Coins className="h-4 w-4" />
+                        <Coins className={`h-4 w-4 ${actionLoading[`balance-${prov.id}`] ? 'animate-spin' : ''}`} />
                       </button>
                       <button 
                         onClick={() => handleOpenEdit(prov)} 
-                        className="p-2 hover:bg-white/10 rounded-lg text-muted-foreground hover:text-white transition-all"
+                        className="p-2 hover:bg-white/10 rounded-lg text-muted-foreground/60 hover:text-white transition-all"
                         title="Edit Provider"
                       >
                         <Pencil className="h-4 w-4" />
                       </button>
                       <button 
                         onClick={() => handleDelete(prov.id)} 
-                        className="p-2 hover:bg-red-500/10 rounded-lg text-muted-foreground hover:text-red-500 transition-all"
+                        disabled={actionLoading[`delete-${prov.id}`]}
+                        className="p-2 hover:bg-red-500/10 rounded-lg text-muted-foreground/60 hover:text-red-500 transition-all disabled:opacity-50"
                         title="Delete Provider"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className={`h-4 w-4 ${actionLoading[`delete-${prov.id}`] ? 'animate-spin' : ''}`} />
                       </button>
                     </div>
                   </td>

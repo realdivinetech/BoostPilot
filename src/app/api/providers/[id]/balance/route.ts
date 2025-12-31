@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { getBalance } from '@/lib/providers/adapters'
 import { requireAdminAuth } from '@/lib/api/auth'
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
   const supabase = createClient()
