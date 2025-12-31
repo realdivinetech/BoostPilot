@@ -206,13 +206,16 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const fetchProviderServices = async () => {
     if (!selectedProvider) {
-      alert('Select a provider');
+      alert('Please select a provider first.');
       return;
     }
     try {
       setLoading(true);
       const data = await apiGet(`/api/providers/${selectedProvider}/services`);
       setProviderServices(data.services || []);
+      if (data.services?.length === 0) {
+        (window as any)?.bpToast?.show?.('No services found for this provider', 'info');
+      }
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to load provider services', 'error');
     } finally {
@@ -239,6 +242,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
         min_qty: s.min_qty,
         max_qty: s.max_qty,
         description: s.description || '',
+        delivery_time: s.delivery_time || '',
       }));
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to prefill service', 'error');
@@ -438,12 +442,27 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                           min_qty: s.min_qty,
                           max_qty: s.max_qty,
                           description: s.description || '',
+                          delivery_time: s.delivery_time || '',
                           provider_service_id: s.provider_service_id,
                         }))
                       }
-                      className="w-full text-left px-3 py-2 hover:bg-accent text-sm transition-colors"
+                      className="w-full text-left px-3 py-2 hover:bg-accent text-sm transition-colors border-b last:border-b-0"
                     >
-                      {s.name} • {s.category} • ${s.rate_per_1000_base}
+                      <div className="flex justify-between items-start">
+                        <span className="font-bold">{s.name}</span>
+                        <span className="text-xs font-mono text-muted-foreground">ID: {s.provider_service_id}</span>
+                      </div>
+                      <div className="flex gap-2 mt-1 text-[10px] text-muted-foreground uppercase font-black">
+                        <span>{s.category}</span>
+                        <span>•</span>
+                        <span className="text-green-600">${s.rate_per_1000_base}/1k</span>
+                        {s.delivery_time && (
+                          <>
+                            <span>•</span>
+                            <span className="text-blue-600">{s.delivery_time}</span>
+                          </>
+                        )}
+                      </div>
                     </button>
                   ))}
                 </div>
