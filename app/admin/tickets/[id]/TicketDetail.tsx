@@ -25,11 +25,24 @@ interface Ticket {
   ticket_messages: Message[];
 }
 
+import { replyToTicket, updateTicketStatus } from '@/app/admin/tickets/actions';
+
 export default function TicketDetail({ ticket }: { ticket: Ticket }) {
   const [reply, setReply] = useState('');
   const [status, setStatus] = useState(ticket.status);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const router = useRouter();
+
+  const handleStatusChange = async (newStatus: string) => {
+    setStatus(newStatus);
+    try {
+      await updateTicketStatus(ticket.id, newStatus);
+      router.refresh();
+    } catch (error: any) {
+      alert(error.message || 'Failed to update status');
+      setStatus(ticket.status);
+    }
+  };
 
   const handleReply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,21 +50,11 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch(`/api/admin/tickets/${ticket.id}/reply`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: reply, status })
-      });
-
-      if (res.ok) {
-        setReply('');
-        router.refresh();
-      } else {
-        const err = await res.json();
-        alert(err.error || 'Failed to send reply');
-      }
-    } catch (error) {
-      console.error('Reply error:', error);
+      await replyToTicket(ticket.id, reply);
+      setReply('');
+      router.refresh();
+    } catch (error: any) {
+      alert(error.message || 'Failed to send reply');
     } finally {
       setIsSubmitting(false);
     }
@@ -78,7 +81,7 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
         </div>
         <select
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          onChange={(e) => handleStatusChange(e.target.value)}
           className="bg-background border rounded-md px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500/20"
         >
           <option value="open">Open</option>
