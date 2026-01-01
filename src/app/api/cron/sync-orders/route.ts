@@ -172,6 +172,41 @@ export async function GET(req: Request) {
             },
             status: 'sent'
           });
+
+          // Handle Refunds for failed, cancelled, or partial statuses
+          if (['failed', 'cancelled', 'partial', 'refunded'].includes(newStatus)) {
+            let refundAmount = order.charge || order.cost || 0;
+            
+            if (newStatus === 'partial' && providerStatus.remains !== undefined && order.quantity > 0) {
+              const unitPrice = (order.charge || order.cost || 0) / order.quantity;
+              refundAmount = Math.floor(Number(providerStatus.remains) * unitPrice * 100) / 100;
+            }
+
+            if (refundAmount > 0) {
+              // Increment user balance (balance is in USD)
+              await supabase.rpc('increment_balance', { 
+                p_user_id: order.user_id, 
+                p_amount: refundAmount 
+              });
+              
+              // Log refund transaction
+              await supabase.from('transactions').insert({
+                user_id: order.user_id,
+                type: 'refund',
+                amount: refundAmount,
+                currency: 'USD',
+                status: 'success',
+                metadata: { 
+                  order_id: order.id, 
+                  reason: `Auto-sync: ${newStatus}`,
+                  original_charge: order.charge,
+                  original_cost: order.cost,
+                  quantity: order.quantity,
+                  remains: providerStatus.remains
+                }
+              });
+            }
+          }
         }
       }
 

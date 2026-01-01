@@ -28,6 +28,7 @@ serve(async (req: Request) => {
         refill_status,
         user_id, 
         cost, 
+        charge,
         quantity, 
         currency, 
         services (
@@ -122,12 +123,100 @@ serve(async (req: Request) => {
                   await supabaseClient.rpc('recalculate_service_health', { p_service_id: order.service_id })
                 }
 
-                // Refund Logic (omitted for brevity here but kept in original)
+                // Refund Logic
                 if (['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
-                  // ... refund logic from original file ...
+                  let refundAmount = order.charge || order.cost || 0;
+                  
+                  if (newStatus === 'partial' && remainsCount !== undefined && order.quantity > 0) {
+                    const unitPrice = (order.charge || order.cost || 0) / order.quantity;
+                    refundAmount = Math.floor(remainsCount * unitPrice * 100) / 100;
+                  }
+
+                  if (refundAmount > 0) {
+                    await supabaseClient.rpc('increment_balance', { 
+                      p_user_id: order.user_id, 
+                      p_amount: refundAmount 
+                    });
+                    
+                    await supabaseClient.from('transactions').insert({
+                      user_id: order.user_id,
+                      type: 'refund',
+                      amount: refundAmount,
+                      currency: 'USD',
+                      status: 'success',
+                      metadata: { 
+                        order_id: order.id, 
+                        reason: `Auto-sync: ${newStatus}`,
+                        original_charge: order.charge,
+                        original_cost: order.cost,
+                        quantity: order.quantity,
+                        remains: remainsCount
+                      }
+                    });
+                  }
                 }
                 
-                // Telegram Notification (omitted for brevity here but kept in original)
+                // Telegram Notification
+                const { data: userData } = await supabaseClient
+                  .from('users')
+                  .select('telegram_id, currency')
+                  .eq('id', order.user_id)
+                  .single();
+
+                if (userData?.telegram_id && botToken) {
+                  const statusEmoji = {
+                    'pending': '⏳',
+                    'processing': '⚙️',
+                    'in_progress': '🔄',
+                    'completed': '✅',
+                    'partial': '⚠️',
+                    'cancelled': '🚫',
+                    'refilling': '♻️',
+                    'refunded': '↩️',
+                    'failed': '❌'
+                  }[newStatus] || 'ℹ️';
+
+                  // Convert USD charge to user's display currency
+                  let displayCharge = order.charge || 0;
+                  let displayCurrency = 'USD';
+                  const userPrefCurrency = userData.currency || 'USD';
+                  
+                  if (userPrefCurrency !== 'USD') {
+                    const { data: fx } = await supabaseClient
+                      .from('fx_rates')
+                      .select('rate, spread_pct')
+                      .eq('target_currency', userPrefCurrency)
+                      .single();
+                    if (fx) {
+                      displayCharge = displayCharge * fx.rate * (1 + (fx.spread_pct / 100));
+                      displayCurrency = userPrefCurrency;
+                    }
+                  }
+
+                  const message = newStatus === 'completed'
+                    ? `🎉 *Order Completed!*\n\n` +
+                      `Your order for *${order.services.name}* is now finished.\n\n` +
+                      `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+                      `🔢 Quantity: ${order.quantity}\n` +
+                      `✅ Status: COMPLETED\n\n` +
+                      `Thank you for choosing BoostPilot! 🚀`
+                    : `🔔 *Order Update*\n\n` +
+                      `Your order for *${order.services.name}* has been updated to *${newStatus.toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
+                      `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
+                      `🔢 Quantity: ${order.quantity}\n` +
+                      `💰 Cost: ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
+                      `Check details in the Mini App!`;
+
+                  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      chat_id: userData.telegram_id,
+                      text: message,
+                      parse_mode: 'Markdown'
+                    })
+                  });
+                }
               }
             }
           }
