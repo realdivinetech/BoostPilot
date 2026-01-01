@@ -321,7 +321,7 @@ export default function MiniAppContent() {
     });
   }, [services, searchQuery, selectedCategory]);
 
-  const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed'>('id');
+  const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed' | 'popularity'>('id');
 
   const sortedServices = useMemo(() => {
     let sorted = [...filteredServices];
@@ -339,6 +339,9 @@ export default function MiniAppContent() {
           const priceB = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
           return priceB - priceA;
         });
+        break;
+      case 'popularity':
+        sorted.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
         break;
       case 'speed':
         // Sort by delivery speed if available, or name as fallback
@@ -857,6 +860,7 @@ export default function MiniAppContent() {
                       <option value="id">Default</option>
                       <option value="price_asc">Price Low-High</option>
                       <option value="price_desc">Price High-Low</option>
+                      <option value="popularity">Popularity</option>
                       <option value="speed">Speed</option>
                     </select>
                   </div>
@@ -925,6 +929,17 @@ export default function MiniAppContent() {
                                 <span className="w-1 h-1 bg-green-500 rounded-full animate-pulse"></span>
                                 {service.eta_hint}
                               </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {service.has_refill && (
+                              <Badge className="bg-green-500/10 text-green-500 border-none text-[7px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5">Refill</Badge>
+                            )}
+                            {service.has_cancel && (
+                              <Badge className="bg-red-500/10 text-red-500 border-none text-[7px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5">Cancel</Badge>
+                            )}
+                            {service.has_drip && (
+                              <Badge className="bg-blue-500/10 text-blue-500 border-none text-[7px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5">Drip</Badge>
                             )}
                           </div>
                           <h3 className="font-black text-white text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors">{service.name}</h3>

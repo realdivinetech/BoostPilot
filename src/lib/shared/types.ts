@@ -27,6 +27,10 @@ export interface Service {
   platform_id: number | null;
   category_id: number | null;
   description?: string;
+  popularity?: number;
+  has_refill?: boolean;
+  has_cancel?: boolean;
+  has_drip?: boolean;
   created_at?: string;
 }
 

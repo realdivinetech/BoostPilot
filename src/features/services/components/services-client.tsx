@@ -57,8 +57,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     } else if (sortField === 'speed') {
       comparison = (a.eta_hint || '').localeCompare(b.eta_hint || '');
     } else if (sortField === 'popularity') {
-      // Fallback to name if popularity not implemented
-      comparison = a.name.localeCompare(b.name);
+      comparison = (a.popularity || 0) - (b.popularity || 0);
     }
     return sortOrder === 'asc' ? comparison : -comparison;
   });
@@ -118,7 +117,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       eta_hint: '',
       platform_id: localPlatforms.length > 0 ? localPlatforms[0].id : null,
       category_id: null,
-      delivery_time: ''
+      delivery_time: '',
+      popularity: 0,
+      has_refill: false,
+      has_cancel: false,
+      has_drip: false
     });
     setIsModalOpen(true);
     setMode('manual');
@@ -366,6 +369,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     >
                       Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
+                    <TableHead 
+                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      onClick={() => toggleSort('popularity')}
+                    >
+                      Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
+                    </TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Markup</TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
@@ -394,6 +403,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         </div>
                       </TableCell>
                       <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
+                      <TableCell className="font-bold whitespace-nowrap text-xs text-center">{svc.popularity || 0}</TableCell>
                       <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col">
                           <span className="font-bold text-xs text-green-600">+{getEffectiveMarkup(svc).val}%</span>
@@ -675,6 +685,18 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   </div>
 
                   <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Popularity (Weight)</label>
+                    <input
+                      type="number"
+                      name="popularity"
+                      value={formData.popularity || 0}
+                      onChange={handleChange}
+                      placeholder="e.g. 100"
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Min Qty</label>
                     <input
                       type="number"
@@ -769,7 +791,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-4 border-t border-white/5">
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-6">
                     <div className="relative inline-flex items-center cursor-pointer">
                       <input
                         type="checkbox"
@@ -781,8 +803,44 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       />
                       <div className="w-11 h-6 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                       <label htmlFor="is_active" className="ml-3 text-[10px] font-black uppercase tracking-widest cursor-pointer select-none">
-                        Active Service
+                        Active
                       </label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="has_refill"
+                        name="has_refill"
+                        checked={formData.has_refill || false}
+                        onChange={handleCheckboxChange}
+                        className="w-4 h-4 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                      />
+                      <label htmlFor="has_refill" className="text-[10px] font-black uppercase tracking-widest cursor-pointer select-none">Refill</label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="has_cancel"
+                        name="has_cancel"
+                        checked={formData.has_cancel || false}
+                        onChange={handleCheckboxChange}
+                        className="w-4 h-4 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                      />
+                      <label htmlFor="has_cancel" className="text-[10px] font-black uppercase tracking-widest cursor-pointer select-none">Cancel</label>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        id="has_drip"
+                        name="has_drip"
+                        checked={formData.has_drip || false}
+                        onChange={handleCheckboxChange}
+                        className="w-4 h-4 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                      />
+                      <label htmlFor="has_drip" className="text-[10px] font-black uppercase tracking-widest cursor-pointer select-none">Drip-Feed</label>
                     </div>
                   </div>
 
