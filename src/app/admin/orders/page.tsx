@@ -17,7 +17,7 @@ export default async function OrdersPage() {
     
     const { data: orders, error } = await supabase
       .from('orders')
-      .select('*, users(username)')
+      .select('*, users(username), service:services(name)')
       .order('created_at', { ascending: false });
 
     if (error) {

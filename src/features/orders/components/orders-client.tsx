@@ -96,12 +96,11 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Internal ID</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Provider ID</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Service</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden sm:table-cell">Quantity</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Cost</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID / Date</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Service / Link</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User / Provider</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Qty / Start</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Charge / Remains</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
               </TableRow>
@@ -109,34 +108,65 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
             <TableBody>
               {filteredOrders.map((order) => (
                 <TableRow key={order.id} className="group">
-                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
-                    <span title={order.id}>{order.id.slice(0, 8)}...</span>
-                  </TableCell>
-                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
-                    {order.provider_order_id || '—'}
-                  </TableCell>
-                  <TableCell className="font-bold whitespace-nowrap">@{getUsername(order)}</TableCell>
-                  <TableCell>
-                    <div className="flex flex-col min-w-[150px]">
-                      <span className="text-xs font-medium line-clamp-1">{order.link}</span>
-                      <span className="text-[10px] text-muted-foreground">ID: {order.service_id}</span>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-col">
+                      <span className="font-mono text-[10px] text-muted-foreground" title={order.id}>
+                        {order.id.slice(0, 8)}...
+                      </span>
+                      <span className="text-[9px] text-muted-foreground/60 uppercase font-black tracking-widest">
+                        {new Date(order.created_at).toLocaleDateString()}
+                      </span>
                     </div>
                   </TableCell>
-                  <TableCell className="text-xs hidden sm:table-cell">{order.quantity.toLocaleString()}</TableCell>
-                  <TableCell className="font-bold text-xs whitespace-nowrap">{order.currency} {order.cost.toFixed(2)}</TableCell>
                   <TableCell>
-                  <Badge variant={
-                    order.status === 'completed' ? 'default' : 
-                    order.status === 'processing' ? 'secondary' : 
-                    order.status === 'in_progress' ? 'secondary' : 
-                    order.status === 'pending' ? 'outline' : 
-                    order.status === 'partial' ? 'secondary' : 
-                    order.status === 'refilling' ? 'secondary' : 
-                    order.status === 'cancelled' ? 'destructive' : 
-                    order.status === 'failed' ? 'destructive' : 'outline'
-                  } className="uppercase text-[9px] font-black">
-                    {order.status}
-                  </Badge>
+                    <div className="flex flex-col max-w-[200px]">
+                      <span className="text-xs font-bold line-clamp-1" title={order.service?.name || `Service #${order.service_id}`}>
+                        {order.service?.name || `Service #${order.service_id}`}
+                      </span>
+                      <span className="text-[10px] text-blue-500 font-medium truncate" title={order.link}>
+                        {order.link}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-xs text-blue-600">@{getUsername(order)}</span>
+                      <span className="text-[9px] text-muted-foreground font-mono uppercase tracking-widest">
+                        PID: {order.provider_order_id || '—'}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-xs">{order.quantity.toLocaleString()}</span>
+                      <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">
+                        Start: {order.start_count ?? '—'}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <div className="flex flex-col">
+                      <span className="font-bold text-xs text-green-600">
+                        {order.currency} {order.charge?.toFixed(2) || order.cost.toFixed(2)}
+                      </span>
+                      <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">
+                        Remains: {order.remaining ?? '—'}
+                      </span>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge variant={
+                      order.status === 'completed' ? 'default' : 
+                      order.status === 'processing' ? 'secondary' : 
+                      order.status === 'in_progress' ? 'secondary' : 
+                      order.status === 'pending' ? 'outline' : 
+                      order.status === 'partial' ? 'secondary' : 
+                      order.status === 'refilling' ? 'secondary' : 
+                      order.status === 'cancelled' ? 'destructive' : 
+                      order.status === 'failed' ? 'destructive' : 'outline'
+                    } className="uppercase text-[9px] font-black">
+                      {order.status}
+                    </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">

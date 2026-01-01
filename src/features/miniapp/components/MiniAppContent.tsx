@@ -961,7 +961,6 @@ export default function MiniAppContent() {
                     </button>
                   ))}
                 </div>
-              </div>
 
               {/* Enhanced Services Grid */}
               <div className="grid grid-cols-1 gap-4">
