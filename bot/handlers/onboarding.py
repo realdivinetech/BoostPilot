@@ -77,22 +77,19 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 InlineKeyboardButton("🛒 Launch Mini App", web_app={"url": WEB_APP_URL}), # type: ignore
             ],
             [
+                InlineKeyboardButton("🛍 Browse Services", web_app={"url": f"{WEB_APP_URL}?startapp=services"}), # type: ignore
                 InlineKeyboardButton("💰 Add Funds", callback_data="menu_add_funds"),
-                InlineKeyboardButton("🛍 Services", callback_data="menu_services"),
             ],
             [
-                InlineKeyboardButton("📦 My Orders", callback_data="menu_orders"),
-                InlineKeyboardButton("👤 Profile", callback_data="menu_profile"),
+                InlineKeyboardButton("📦 My Orders", web_app={"url": f"{WEB_APP_URL}?startapp=history"}), # type: ignore
+                InlineKeyboardButton("👤 My Profile", web_app={"url": f"{WEB_APP_URL}?startapp=account"}), # type: ignore
             ],
             [
-                InlineKeyboardButton("🎫 Support", callback_data="ticket_menu"),
-                InlineKeyboardButton("💱 Currency", callback_data="menu_currency"),
+                InlineKeyboardButton("🎫 Support Tickets", web_app={"url": f"{WEB_APP_URL}?startapp=tickets"}), # type: ignore
+                InlineKeyboardButton("🔄 Active Refills", web_app={"url": f"{WEB_APP_URL}?startapp=refills"}), # type: ignore
             ],
             [
-                InlineKeyboardButton("❓ Help", callback_data="menu_help"),
-                InlineKeyboardButton("🔎 Search", callback_data="svc_search"),
-            ],
-            [
+                InlineKeyboardButton("❓ Help & FAQ", callback_data="menu_help"),
                 InlineKeyboardButton("⭐ Favorites", callback_data="menu_favorites"),
             ]
         ]

@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS public.order_audit_logs (
 
 -- 5. Enable RLS on audit logs
 ALTER TABLE public.order_audit_logs ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Admins can view audit logs" ON public.order_audit_logs
-    FOR SELECT TO authenticated
-    USING (EXISTS (SELECT 1 FROM public.admin_roles WHERE email = auth.jwt() ->> 'email'));
+DO $$ 
+BEGIN 
+    IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE policyname = 'Admins can view audit logs' AND tablename = 'order_audit_logs') THEN
+        CREATE POLICY "Admins can view audit logs" ON public.order_audit_logs
+            FOR SELECT TO authenticated
+            USING (EXISTS (SELECT 1 FROM public.admin_roles WHERE email = auth.jwt() ->> 'email'));
+    END IF;
+END $$;

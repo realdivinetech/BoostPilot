@@ -277,6 +277,14 @@ export default function MiniAppContent() {
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills'>('home');
+  
+  const handleTabChange = async (tab: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills') => {
+    setActiveTab(tab);
+    try {
+      const WebApp = (await import('@twa-dev/sdk')).default;
+      WebApp.HapticFeedback.impactOccurred('light');
+    } catch (e) {}
+  };
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
 
   const refills = useMemo(() => {
@@ -350,6 +358,23 @@ export default function MiniAppContent() {
           // If no user ID, redirect to access-denied
           router.push('/access-denied');
           return;
+        }
+
+        // Check for start_param (deep linking)
+        const startParam = WebApp.initDataUnsafe?.start_param;
+        if (startParam) {
+          if (startParam === 'services') handleTabChange('services');
+          else if (startParam === 'history') handleTabChange('history');
+          else if (startParam === 'tickets') handleTabChange('tickets');
+          else if (startParam === 'account') handleTabChange('account');
+          else if (startParam === 'refills') handleTabChange('refills');
+          else if (startParam.startsWith('svc_')) {
+            const svcId = parseInt(startParam.replace('svc_', ''));
+            if (!isNaN(svcId)) {
+              setSelectedServiceId(svcId);
+              handleTabChange('services');
+            }
+          }
         }
 
         const fetchData = async () => {
@@ -705,7 +730,7 @@ export default function MiniAppContent() {
                 </div>
                 <div className="flex gap-3">
                   <button 
-                    onClick={() => setActiveTab('services')}
+                    onClick={() => handleTabChange('services')}
                     className="px-6 py-3.5 bg-white text-blue-600 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-50 transition-all active:scale-95 shadow-xl"
                   >
                     Start Boosting
