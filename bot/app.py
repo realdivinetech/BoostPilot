@@ -8,7 +8,7 @@ from telegram import Bot, Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 from dotenv import dotenv_values
 from fastapi import FastAPI, Request
-from app_config import BOT_TOKEN, ADMIN_IDS, PORT
+from config import BOT_TOKEN, ADMIN_IDS, BOOST_BOT_PORT
 import uvicorn
 import httpx
 
@@ -41,8 +41,8 @@ async def forward_to_boost(request: Request):
     """
     try:
         data = await request.json()
-        # Forward to the BoostPilot subprocess FastAPI using the PORT from config
-        target_url = f"http://127.0.0.1:{PORT}/webhook"
+        # Forward to the BoostPilot subprocess FastAPI using the port from app_config
+        target_url = f"http://127.0.0.1:{BOOST_BOT_PORT}/webhook"
         resp = await http_client.post(target_url, json=data)
         
         if resp.status_code != 200:
@@ -51,7 +51,7 @@ async def forward_to_boost(request: Request):
             
         return {"status": "forwarded", "boost_status": resp.json()}
     except Exception as e:
-        logger.error(f"Error forwarding to BoostPilot at http://127.0.0.1:{PORT}/webhook: {e}")
+        logger.error(f"Error forwarding to BoostPilot at http://127.0.0.1:{BOOST_BOT_PORT}/webhook: {e}")
         return {"status": "error", "message": str(e)}
 
 # -----------------------------

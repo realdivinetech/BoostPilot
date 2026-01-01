@@ -22,5 +22,5 @@ export async function POST(req: Request) {
     return NextResponse.redirect(url)
   }
 
-  return NextResponse.redirect(new URL('/', req.url));
+  return NextResponse.redirect(new URL('/admin', req.url));
 }

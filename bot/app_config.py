@@ -16,8 +16,8 @@ if not ADMIN_IDS and ADMIN_TELEGRAM_ID:
     except (ValueError, TypeError):
         ADMIN_IDS = []
 
-# Port for the BoostPilot bot subprocess (default 8080)
-PORT = int(os.getenv("PORT", "8080"))
+# Port for the BoostPilot bot subprocess
+BOOST_BOT_PORT = int(os.getenv("BOOST_BOT_PORT", "9000"))
 
 if not BOT_TOKEN:
     print("⚠️ Warning: BOT_TOKEN not found in environment for launcher.")
