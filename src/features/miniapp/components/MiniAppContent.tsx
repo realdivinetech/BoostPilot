@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Badge } from "@/components/ui/badge";
@@ -212,13 +212,13 @@ export default function MiniAppContent() {
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
 
-  const getPrice = (usdAmount: number) => {
+  const getPrice = useCallback((usdAmount: number) => {
     if (!user || user.currency === 'USD') return { amount: usdAmount, currency: 'USD' };
     const rate = fxRates.find(r => r.target_currency === user.currency);
     if (!rate) return { amount: usdAmount, currency: 'USD' };
     const converted = usdAmount * rate.rate * (1 + (rate.spread_pct / 100));
     return { amount: converted, currency: user.currency };
-  };
+  }, [user, fxRates]);
 
   const allowedCurrencies = [
     'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR'
@@ -305,7 +305,7 @@ export default function MiniAppContent() {
 
     const price = getPrice(cost);
     return price.amount;
-  }, [selectedService, orderFormData.quantity, orderFormData.promo_code, promos, getPrice]);
+  }, [selectedService, orderFormData.quantity, orderFormData.runs, orderFormData.promo_code, promos, getPrice]);
 
   const canPlaceOrder = useMemo(() => {
     if (!selectedService || !user) return false;
