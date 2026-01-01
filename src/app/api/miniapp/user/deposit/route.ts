@@ -30,13 +30,17 @@ export async function POST(req: NextRequest) {
   
   // Fetch exchange rate if not USD
   let rate = 1;
+  let spreadPct = 0;
   if (currency !== 'USD') {
     const { data: fx } = await supabase
-      .from('exchange_rates')
-      .select('rate')
-      .eq('to_currency', currency)
+      .from('fx_rates')
+      .select('rate, spread_pct')
+      .eq('target_currency', currency)
       .single();
-    if (fx) rate = fx.rate;
+    if (fx) {
+      rate = fx.rate;
+      spreadPct = fx.spread_pct || 0;
+    }
   }
 
   const amounts_usd = [10, 25, 50, 100];
@@ -46,12 +50,12 @@ export async function POST(req: NextRequest) {
   for (let i = 0; i < amounts_usd.length; i += 2) {
     const row = [];
     const amt1 = amounts_usd[i];
-    const converted1 = Math.round(amt1 * rate);
+    const converted1 = Math.round(amt1 * rate * (1 + (spreadPct / 100)));
     row.push({ text: `${currency} ${converted1.toLocaleString()}`, callback_data: `pay_${amt1}` });
     
     if (i + 1 < amounts_usd.length) {
       const amt2 = amounts_usd[i + 1];
-      const converted2 = Math.round(amt2 * rate);
+      const converted2 = Math.round(amt2 * rate * (1 + (spreadPct / 100)));
       row.push({ text: `${currency} ${converted2.toLocaleString()}`, callback_data: `pay_${amt2}` });
     }
     keyboard.push(row);

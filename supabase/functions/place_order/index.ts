@@ -200,7 +200,8 @@ serve(async (req) => {
             runs, 
             interval,
             user_currency: user.currency,
-            user_charged_amount: finalCostRounded
+            user_charged_amount: finalCostRounded,
+            exchange_rate: exchangeRate
         }
     }).select().single()
 
@@ -279,14 +280,19 @@ serve(async (req) => {
             orderStatus = 'failed'; // Actually, if we failed to place, we should probably refund immediately or flag.
             
             // Refund logic
-            await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: finalCostRounded });
+            await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: finalCostUSD });
             await supabaseClient.from('transactions').insert({
                 user_id,
                 type: 'refund',
-                amount: finalCostRounded,
-                currency: user.currency,
+                amount: finalCostUSD,
+                currency: 'USD',
                 status: 'success',
-                metadata: { reason: 'Provider API Error', error: e.message }
+                metadata: { 
+                    reason: 'Provider API Error', 
+                    error: e.message,
+                    user_currency: user.currency,
+                    user_refund_amount: finalCostRounded
+                }
             });
             
             throw new Error(`Provider Error: ${e.message}`);
@@ -301,11 +307,11 @@ serve(async (req) => {
         quantity: totalQuantity,
         status: orderStatus,
         provider_order_id: providerOrderId,
-        cost: (rate / 1000) * totalQuantity, // Base cost from provider rate
-        charge: finalCostRounded, // Final amount charged to user
-        currency: user.currency,
+        cost: (rate / 1000) * totalQuantity, // Base cost from provider rate (USD)
+        charge: finalCostUSD, // Final amount charged to user in USD
+        currency: 'USD',
         promo_code: discountAmountUSD > 0 ? promo_code : null,
-        discount_amount: discountAmount,
+        discount_amount: discountAmountUSD,
         drip: runs ? { runs, interval, quantity_per_run: quantity } : null,
         details,
         created_at: new Date().toISOString()

@@ -29,7 +29,7 @@ serve(async (req: Request) => {
     // Payload structure depends on Heleket, assuming:
     // { reference: '...', status: 'success', amount: 1000, currency: 'NGN', metadata: { user_id: '...' } }
     
-    const { reference, status, amount, metadata } = payload
+    const { reference, status, amount, currency: incomingCurrency, metadata } = payload
     const user_id = metadata?.user_id
 
     if (!user_id || !reference) {
@@ -48,17 +48,27 @@ serve(async (req: Request) => {
     }
 
     if (status === 'success') {
-        // Convert NGN to USD before incrementing balance
+        const currency = incomingCurrency || 'NGN' // Default to NGN if not provided
+        // Convert to USD before incrementing balance
         let amountUSD = amount;
-        const { data: fx } = await supabaseClient
-            .from('fx_rates')
-            .select('rate, spread_pct')
-            .eq('target_currency', 'NGN')
-            .single()
         
-        if (fx) {
-            // Formula: USD = NGN / (Rate * (1 + spread))
-            amountUSD = amount / (fx.rate * (1 + (fx.spread_pct / 100)))
+        if (currency !== 'USD') {
+            const { data: fx } = await supabaseClient
+                .from('fx_rates')
+                .select('rate, spread_pct')
+                .eq('target_currency', currency)
+                .single()
+            
+            if (fx) {
+                // Formula: USD = Amount / (Rate * (1 + spread))
+                // Note: We divide because the rate is USD -> TargetCurrency
+                amountUSD = amount / (fx.rate * (1 + (fx.spread_pct / 100)))
+            } else if (currency === 'NGN') {
+                // Fallback for NGN if rate not found (optional, but good for stability if NGN is primary)
+                // Actually, it's better to just log an error or use 1:1 if we can't find the rate,
+                // but since we're standardizing on USD, we should probably have the rates.
+                console.error(`FX rate for ${currency} not found!`)
+            }
         }
 
         // Increment Balance in USD
@@ -72,7 +82,7 @@ serve(async (req: Request) => {
             currency: 'USD',
             reference,
             status: 'success',
-            metadata: { ...payload, original_amount: amount, original_currency: 'NGN' }
+            metadata: { ...payload, original_amount: amount, original_currency: currency }
         })
         // Large deposit alert
         if (Number(amount) >= 500000) {

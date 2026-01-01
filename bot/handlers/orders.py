@@ -225,7 +225,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Fetch last 5 orders
     orders_res = supabase.table("orders") \
-        .select("id, service_id, link, quantity, status, cost, currency, created_at, services(name)") \
+        .select("id, service_id, link, quantity, status, charge, currency, created_at, services(name)") \
         .eq("user_id", user_id) \
         .order("created_at", ascending=False) \
         .limit(5) \
@@ -240,6 +240,10 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if query: await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
         else: await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     else:
+        # Get user currency for display conversion
+        user_res_curr = supabase.table("users").select("currency").eq("id", user_id).single().execute()
+        user_currency = user_res_curr.data.get('currency', 'USD')
+
         # Send header first if not callback
         if not query:
             await update.message.reply_text(header, parse_mode='Markdown')
@@ -256,11 +260,15 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 'failed': '❌'
             }.get(order['status'], '❓')
             
+            # Convert charge (USD) to user's preferred currency
+            charge_usd = float(order.get('charge', 0))
+            display_val, display_curr = get_price(charge_usd, user_currency)
+
             order_text = (
                 f"🆔 `{order['id'].split('-')[0]}`\n"
                 f"🛒 **{service_name}**\n"
                 f"🔗 {order['link']}\n"
-                f"🔢 {order['quantity']} | 💲 {order['currency']} {order['cost']}\n"
+                f"🔢 {order['quantity']} | 💲 {display_curr} {display_val:.2f}\n"
                 f"Status: {status_emoji} {order['status'].upper()}\n"
             )
             
