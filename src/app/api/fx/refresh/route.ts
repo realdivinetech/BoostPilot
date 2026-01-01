@@ -1,19 +1,18 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { requireAdminAuth } from '@/lib/api/auth'
+import { refreshFXRates } from '@/features/fx/actions'
 
 export async function POST(req: Request) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
 
-  const supabase = createClient()
   try {
-    const { data: rates } = await supabase.from('fx_rates').select('*')
-    const now = new Date().toISOString()
-    if (rates && rates.length > 0) {
-      await supabase.from('fx_rates').update({ updated_at: now }).neq('id', -1)
+    const result = await refreshFXRates()
+    if (!result.success) {
+      return NextResponse.json({ error: result.error }, { status: 500 })
     }
-    return NextResponse.json({ success: true, updated_at: now })
+    return NextResponse.json({ success: true, updated_at: new Date().toISOString() })
   } catch (e: any) {
     return NextResponse.json({ error: e.message || 'FX refresh error' }, { status: 500 })
   }

@@ -18,13 +18,17 @@ export async function refreshFXRates() {
       'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR'
     ];
 
-    // Fetch from an API. Note: api.exchangerate.host might require an API key now or have changed.
-    // Using a reliable fallback if possible, or just updating the ones we have.
+    // Using exchangerate-api.com which is generally reliable for free tier
     try {
       const res = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
+      if (!res.ok) throw new Error(`API returned ${res.status}`);
       const data = await res.json();
 
       if (data && data.rates) {
+        // Fetch existing rates to preserve manual spread_pct
+        const { data: existingRates } = await supabase.from('fx_rates').select('target_currency, spread_pct');
+        const spreadMap = new Map(existingRates?.map(r => [r.target_currency, r.spread_pct]) || []);
+
         const upserts = targetCurrencies.map(target => {
           const rate = data.rates[target];
           if (!rate) return null;
@@ -32,7 +36,7 @@ export async function refreshFXRates() {
             base_currency: 'USD',
             target_currency: target,
             rate: rate,
-            spread_pct: 0, // Default spread
+            spread_pct: spreadMap.get(target) ?? 0,
             source: 'exchangerate-api.com',
             updated_at: new Date().toISOString(),
           };
@@ -46,11 +50,9 @@ export async function refreshFXRates() {
           if (error) throw error;
         }
       }
-    } catch (fetchError) {
+    } catch (fetchError: any) {
       console.error('Failed to fetch from external FX API:', fetchError);
-      // Fallback: just update the timestamp of existing rates to show "something happened"
-      const now = new Date().toISOString();
-      await supabase.from('fx_rates').update({ updated_at: now }).neq('id', -1);
+      return { success: false, error: `External API error: ${fetchError.message}` };
     }
 
     revalidatePath('/admin/fx');
@@ -58,5 +60,33 @@ export async function refreshFXRates() {
   } catch (error: any) {
     console.error('FX Refresh Error:', error);
     return { success: false, error: error.message || 'Failed to refresh FX rates' };
+  }
+}
+
+export async function updateFXRate(targetCurrency: string, rate: number, spreadPct: number) {
+  try {
+    const { user, role } = await getAdminContext();
+    if (!user || !canAccess(role, 'fx')) {
+      return { success: false, error: 'Unauthorized' };
+    }
+
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('fx_rates')
+      .update({ 
+        rate, 
+        spread_pct: spreadPct,
+        source: 'manual',
+        updated_at: new Date().toISOString()
+      })
+      .eq('target_currency', targetCurrency);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/fx');
+    return { success: true };
+  } catch (error: any) {
+    console.error('FX Update Error:', error);
+    return { success: false, error: error.message || 'Failed to update FX rate' };
   }
 }
