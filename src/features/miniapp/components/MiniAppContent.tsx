@@ -67,6 +67,7 @@ interface Order {
   refill_status?: string;
   refill_history?: any[];
   cost: number;
+  charge: number;
   currency: string;
   created_at: string;
   details?: Record<string, any>;
@@ -742,7 +743,10 @@ export default function MiniAppContent() {
                       <p className={`text-[10px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-4`}>{order.link}</p>
                       <div className={`flex items-center justify-between pt-4 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
                         <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{order.quantity.toLocaleString()} units</span>
-                        <span className="text-xs font-black text-blue-400">{order.currency} {order.cost.toFixed(2)}</span>
+                        <span className="text-xs font-black text-blue-400">{(() => {
+                          const price = getPrice(order.charge);
+                          return `${price.currency} ${price.amount.toFixed(2)}`;
+                        })()}</span>
                       </div>
                     </div>
                   ))}
@@ -1196,7 +1200,10 @@ export default function MiniAppContent() {
                           <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">{order.services.providers?.name}</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-sm font-black text-white">{order.currency} {order.cost.toFixed(2)}</span>
+                          <span className="text-sm font-black text-white">{(() => {
+                            const price = getPrice(order.charge);
+                            return `${price.currency} ${price.amount.toFixed(2)}`;
+                          })()}</span>
                           <span className="text-[8px] font-black text-white/20 uppercase tracking-widest block mt-1">{new Date(order.created_at).toLocaleDateString()}</span>
                         </div>
                       </div>

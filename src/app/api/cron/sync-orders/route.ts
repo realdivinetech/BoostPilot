@@ -16,6 +16,9 @@ export async function GET(req: Request) {
 
   const supabase = createAdminClient();
 
+  // Fetch FX rates for notification conversion
+  const { data: fxRates } = await supabase.from('fx_rates').select('*');
+
   // 1. Fetch orders that are not in a final state
   const { data: orders, error: ordersError } = await supabase
     .from('orders')
@@ -26,6 +29,7 @@ export async function GET(req: Request) {
       user_id,
       quantity,
       cost,
+      charge,
       currency,
       services (
         name,
@@ -39,7 +43,8 @@ export async function GET(req: Request) {
       ),
       users (
         telegram_id,
-        username
+        username,
+        currency
       ),
       is_manual_override
     `)
@@ -127,6 +132,19 @@ export async function GET(req: Request) {
             'failed': '❌'
           }[newStatus as string] || 'ℹ️';
 
+          // Convert USD charge to user's display currency
+          let displayCharge = order.charge || 0;
+          let displayCurrency = 'USD';
+          const userPrefCurrency = user.currency || 'USD';
+          
+          if (userPrefCurrency !== 'USD' && fxRates) {
+            const rate = fxRates.find(r => r.target_currency === userPrefCurrency);
+            if (rate) {
+              displayCharge = displayCharge * rate.rate * (1 + (rate.spread_pct / 100));
+              displayCurrency = userPrefCurrency;
+            }
+          }
+
           const message = newStatus === 'completed'
             ? `🎉 **Order Completed!**\n\n` +
               `Your order for **${service.name}** is now finished.\n\n` +
@@ -138,7 +156,7 @@ export async function GET(req: Request) {
               `Your order for **${service.name}** has been updated to **${newStatus.toUpperCase().replace('_', ' ')}** ${statusEmoji}\n\n` +
               `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
               `🔢 Quantity: ${order.quantity}\n` +
-              `💰 Cost: ${order.currency} ${order.cost}\n\n` +
+              `💰 Cost: ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
               `Check details in the Mini App!`;
 
           await sendTelegramMessage(user.telegram_id, message);

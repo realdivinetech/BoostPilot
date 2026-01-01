@@ -39,15 +39,15 @@ export async function updateOrderStatus(id: string, status: string) {
     if (['failed', 'cancelled', 'refunded', 'partial'].includes(status)) {
       const { data: orderDetails } = await supabase
         .from('orders')
-        .select('cost, quantity, delivered, remaining, currency')
+        .select('charge, quantity, delivered, remaining, currency')
         .eq('id', id)
         .single();
 
       if (orderDetails) {
-        let refundAmount = orderDetails.cost;
+        let refundAmount = orderDetails.charge;
         
         if (status === 'partial' && orderDetails.remaining !== undefined && orderDetails.quantity > 0) {
-          const unitPrice = Number(orderDetails.cost) / orderDetails.quantity;
+          const unitPrice = Number(orderDetails.charge) / orderDetails.quantity;
           refundAmount = Math.floor(orderDetails.remaining * unitPrice * 100) / 100;
         }
 
@@ -66,7 +66,7 @@ export async function updateOrderStatus(id: string, status: string) {
             metadata: { 
               order_id: order.id, 
               reason: `Manual Status Override: ${status}`,
-              original_cost: orderDetails.cost,
+              original_charge: orderDetails.charge,
               quantity: orderDetails.quantity
             }
           });
