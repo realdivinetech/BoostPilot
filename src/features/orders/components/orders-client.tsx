@@ -56,10 +56,15 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
     if (!currentOrder) return;
     setLoading(true);
     try {
-      await updateOrderStatus(currentOrder.id, newStatus);
-      setIsModalOpen(false);
+      const result = await updateOrderStatus(currentOrder.id, newStatus);
+      if (result?.success) {
+        setIsModalOpen(false);
+        (window as any)?.bpToast?.show?.('Order status updated', 'success');
+      } else {
+        (window as any)?.bpToast?.show?.(result?.error || 'Failed to update order', 'error');
+      }
     } catch (e: any) {
-      alert(e.message || 'Failed to update order');
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to update order', 'error');
     } finally {
       setLoading(false);
     }

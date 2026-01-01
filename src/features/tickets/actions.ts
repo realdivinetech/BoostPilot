@@ -60,15 +60,21 @@ export async function replyToTicket(ticketId: string, message: string) {
 }
 
 export async function updateTicketStatus(id: string, status: string) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'tickets')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'tickets')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
-  const { error } = await supabase.from('tickets').update({ status }).eq('id', id);
-  if (error) throw error;
+    const supabase = createClient();
+    const { error } = await supabase.from('tickets').update({ status }).eq('id', id);
+    if (error) throw error;
 
-  revalidatePath(`/admin/tickets/${id}`);
-  revalidatePath('/admin/tickets');
+    revalidatePath(`/admin/tickets/${id}`);
+    revalidatePath('/admin/tickets');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Failed to update ticket status:', error);
+    return { success: false, error: error.message || 'Unknown error occurred' };
+  }
 }
 
 export async function closeTicket(id: string) {

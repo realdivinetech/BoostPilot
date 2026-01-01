@@ -33,12 +33,12 @@ export default async function OrdersPage() {
         <div className="bg-destructive/10 border border-destructive/20 p-6 rounded-2xl text-center">
           <h1 className="text-xl font-black text-destructive uppercase tracking-tight mb-2">Error Loading Orders</h1>
           <p className="text-sm text-muted-foreground mb-4">Something went wrong while loading the orders. Please try refreshing the page.</p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="px-4 py-2 bg-destructive text-white rounded-xl text-xs font-black uppercase tracking-widest"
+          <a 
+            href="/admin/orders"
+            className="inline-block px-4 py-2 bg-destructive text-white rounded-xl text-xs font-black uppercase tracking-widest"
           >
             Retry
-          </button>
+          </a>
         </div>
       </div>
     );

@@ -6,77 +6,83 @@ import { getAdminContext, canAccess } from '@/lib/auth';
 import { sendTelegramMessage } from '@/lib/telegram';
 
 export async function updateOrderStatus(id: string, status: string) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'orders')) throw new Error('Unauthorized');
-
-  const supabase = createClient();
-  
-  // Get order and user details first
-  const { data: order, error: orderError } = await supabase
-    .from('orders')
-    .select('id, status, user_id, service_id, quantity, services(name)')
-    .eq('id', id)
-    .single();
-
-  if (orderError || !order) throw new Error('Order not found');
-
-  // Only update if status changed
-  if (order.status === status) return;
-
-  const { error } = await supabase.from('orders').update({ status }).eq('id', id);
-  if (error) throw error;
-
-  // Send notification to user
   try {
-    const { data: user } = await supabase
-      .from('users')
-      .select('telegram_id')
-      .eq('id', order.user_id)
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'orders')) throw new Error('Unauthorized');
+
+    const supabase = createClient();
+    
+    // Get order and user details first
+    const { data: order, error: orderError } = await supabase
+      .from('orders')
+      .select('id, status, user_id, service_id, quantity, services(name)')
+      .eq('id', id)
       .single();
 
-    if (user?.telegram_id) {
-      const serviceName = (order.services as any)?.name || `Service #${order.service_id}`;
-      const statusEmoji = {
-        'pending': '⏳',
-        'processing': '⚙️',
-        'complete': '✅',
-        'partial': '⚠️',
-        'cancelled': '🚫',
-        'refunded': '↩️',
-        'failed': '❌'
-      }[status] || '❓';
+    if (orderError || !order) throw new Error('Order not found');
 
-      const text = status === 'complete' 
-        ? `🎉 **Order Completed!**\n\n` +
-          `Your order for **${serviceName}** is now finished.\n\n` +
-          `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-          `🔢 Qty: ${(order as any).quantity || 'N/A'}\n` +
-          `✅ Status: COMPLETED\n\n` +
-          `Thank you for choosing BoostPilot! 🚀`
-        : `📦 **Order Status Update**\n\n` +
-          `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-          `🛒 Service: ${serviceName}\n` +
-          `Status: ${statusEmoji} ${status.toUpperCase()}\n\n` +
-          `Check details in the Mini App!`;
+    // Only update if status changed
+    if (order.status === status) return { success: true, message: 'Status already up to date' };
 
-      await sendTelegramMessage(user.telegram_id, text);
+    const { error } = await supabase.from('orders').update({ status }).eq('id', id);
+    if (error) throw error;
 
-      // Also insert into notifications table
-      await supabase.from('notifications').insert({
-        user_id: order.user_id,
-        type: 'order_status',
-        payload: {
-          order_id: order.id,
-          status: status,
-          service_name: serviceName
-        },
-        status: 'sent'
-      });
+    // Send notification to user
+    try {
+      const { data: user } = await supabase
+        .from('users')
+        .select('telegram_id')
+        .eq('id', order.user_id)
+        .single();
+
+      if (user?.telegram_id) {
+        const serviceName = (order.services as any)?.name || `Service #${order.service_id}`;
+        const statusEmoji = {
+          'pending': '⏳',
+          'processing': '⚙️',
+          'complete': '✅',
+          'partial': '⚠️',
+          'cancelled': '🚫',
+          'refunded': '↩️',
+          'failed': '❌'
+        }[status] || '❓';
+
+        const text = status === 'complete' 
+          ? `🎉 **Order Completed!**\n\n` +
+            `Your order for **${serviceName}** is now finished.\n\n` +
+            `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+            `🔢 Qty: ${(order as any).quantity || 'N/A'}\n` +
+            `✅ Status: COMPLETED\n\n` +
+            `Thank you for choosing BoostPilot! 🚀`
+          : `📦 **Order Status Update**\n\n` +
+            `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+            `🛒 Service: ${serviceName}\n` +
+            `Status: ${statusEmoji} ${status.toUpperCase()}\n\n` +
+            `Check details in the Mini App!`;
+
+        await sendTelegramMessage(user.telegram_id, text);
+
+        // Also insert into notifications table
+        await supabase.from('notifications').insert({
+          user_id: order.user_id,
+          type: 'order_status',
+          payload: {
+            order_id: order.id,
+            status: status,
+            service_name: serviceName
+          },
+          status: 'sent'
+        });
+      }
+    } catch (notificationError) {
+      console.error('Failed to send order notification:', notificationError);
+      // Don't fail the status update if notification fails
     }
-  } catch (notificationError) {
-    console.error('Failed to send order notification:', notificationError);
-    // Don't fail the status update if notification fails
-  }
 
-  revalidatePath('/admin/orders');
+    revalidatePath('/admin/orders');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Failed to update order status:', error);
+    return { success: false, error: error.message || 'Unknown error occurred' };
+  }
 }

@@ -35,13 +35,20 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
   const router = useRouter();
 
   const handleStatusChange = async (newStatus: string) => {
+    const prevStatus = status;
     setStatus(newStatus);
     try {
-      await updateTicketStatus(ticket.id, newStatus);
-      router.refresh();
+      const result = await updateTicketStatus(ticket.id, newStatus);
+      if (result?.success) {
+        (window as any)?.bpToast?.show?.('Ticket status updated', 'success');
+        router.refresh();
+      } else {
+        (window as any)?.bpToast?.show?.(result?.error || 'Failed to update status', 'error');
+        setStatus(prevStatus);
+      }
     } catch (error: any) {
-      alert(error.message || 'Failed to update status');
-      setStatus(ticket.status);
+      (window as any)?.bpToast?.show?.(error.message || 'Failed to update status', 'error');
+      setStatus(prevStatus);
     }
   };
 
