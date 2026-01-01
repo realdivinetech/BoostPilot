@@ -36,9 +36,9 @@ interface Service {
   description: string;
   eta_hint?: string;
   markup_pct: number;
-  categories?: { markup_pct: number };
-  platforms?: { markup_pct: number };
-  providers?: { markup_pct: number };
+  categories?: { id: number; name: string; markup_pct: number };
+  platforms?: { id: number; name: string; markup_pct: number };
+  providers?: { id: number; name: string; markup_pct: number };
 }
 
 interface Order {
@@ -264,8 +264,13 @@ export default function MiniAppContent() {
   }, [router]);
 
   const categories = useMemo(() => {
-    const cats = new Set(services.map(s => s.category || s.categories?.name || 'General'));
+    const cats = new Set(services.map(s => s.categories?.name || s.category || 'General'));
     return Array.from(cats).filter(Boolean).sort();
+  }, [services]);
+
+  const platforms = useMemo(() => {
+    const plats = new Set(services.map(s => s.platforms?.name).filter(Boolean));
+    return Array.from(plats).sort();
   }, [services]);
 
   const filteredOrders = useMemo(() => {
@@ -275,10 +280,10 @@ export default function MiniAppContent() {
 
   const filteredServices = useMemo(() => {
     return services.filter(s => {
-      const categoryName = s.category || s.categories?.name || 'General';
+      const categoryName = s.categories?.name || s.category || 'General';
       const platformName = s.platforms?.name || '';
       const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          s.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          (s.description && s.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
                           categoryName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           platformName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesCategory = !selectedCategory || categoryName === selectedCategory;
@@ -369,26 +374,26 @@ export default function MiniAppContent() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#050505] flex items-center justify-center relative overflow-hidden">
+      <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505]' : 'bg-gray-50'} flex items-center justify-center relative overflow-hidden transition-colors duration-300`}>
         {/* Background Glows */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 bg-blue-600/20 rounded-full blur-[100px] animate-pulse"></div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px] animate-pulse delay-700"></div>
+        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 ${theme === 'dark' ? 'bg-blue-600/20' : 'bg-blue-600/10'} rounded-full blur-[100px] animate-pulse`}></div>
+        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 ${theme === 'dark' ? 'bg-purple-600/10' : 'bg-purple-600/5'} rounded-full blur-[120px] animate-pulse delay-700`}></div>
 
         <div className="relative z-10 flex flex-col items-center gap-8">
           <div className="relative">
-            <div className="w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[24px] flex items-center justify-center shadow-2xl shadow-blue-600/40 animate-bounce">
+            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[24px] flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} animate-bounce`}>
               <ShoppingCart className="w-10 h-10 text-white" />
             </div>
-            <div className="absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 border-[#050505] animate-pulse"></div>
+            <div className={`absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 ${theme === 'dark' ? 'border-[#050505]' : 'border-gray-50'} animate-pulse`}></div>
           </div>
           
           <div className="space-y-3 text-center">
-            <h2 className="text-xl font-black text-white uppercase tracking-[0.3em] animate-pulse">BoostPilot</h2>
+            <h2 className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase tracking-[0.3em] animate-pulse`}>BoostPilot</h2>
             <div className="flex flex-col items-center gap-2">
-              <div className="w-48 h-1 bg-white/5 rounded-full overflow-hidden">
+              <div className={`w-48 h-1 ${theme === 'dark' ? 'bg-white/5' : 'bg-gray-200'} rounded-full overflow-hidden`}>
                 <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-[loading_2s_infinite]"></div>
               </div>
-              <span className="text-white/20 text-[8px] font-black uppercase tracking-[0.4em] ml-1">Initializing System...</span>
+              <span className={`${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} text-[8px] font-black uppercase tracking-[0.4em] ml-1`}>Initializing System...</span>
             </div>
           </div>
         </div>
@@ -405,13 +410,13 @@ export default function MiniAppContent() {
 
   // If we reach here, user is authenticated
   return (
-    <div className="min-h-screen bg-[#050505] text-white pb-24 overflow-x-hidden selection:bg-blue-500/20">
+    <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505]' : 'bg-gray-50'} ${theme === 'dark' ? 'text-white' : 'text-gray-900'} pb-24 overflow-x-hidden selection:bg-blue-500/20 transition-colors duration-300`}>
       {/* Background Glows */}
-      <div className="fixed top-0 left-0 right-0 h-[500px] bg-gradient-to-b from-blue-600/20 to-transparent pointer-events-none z-0"></div>
-      <div className="fixed -top-24 -left-24 w-96 h-96 bg-purple-600/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
+      <div className={`fixed top-0 left-0 right-0 h-[500px] bg-gradient-to-b ${theme === 'dark' ? 'from-blue-600/20' : 'from-blue-600/10'} to-transparent pointer-events-none z-0`}></div>
+      <div className={`fixed -top-24 -left-24 w-96 h-96 ${theme === 'dark' ? 'bg-purple-600/10' : 'bg-purple-600/5'} rounded-full blur-[120px] pointer-events-none z-0`}></div>
       
       {/* Header */}
-      <header className="sticky top-0 z-40 bg-[#050505]/60 backdrop-blur-xl border-b border-white/5 px-4 sm:px-6 py-4 sm:py-5">
+      <header className={`sticky top-0 z-40 ${theme === 'dark' ? 'bg-[#050505]/60' : 'bg-white/60'} backdrop-blur-xl border-b ${theme === 'dark' ? 'border-white/5' : 'border-gray-200'} px-4 sm:px-6 py-4 sm:py-5`}>
         <div className="flex items-center justify-between max-w-2xl mx-auto">
           <div className="flex items-center gap-3">
             {user?.photo_url ? (
@@ -420,15 +425,15 @@ export default function MiniAppContent() {
                 alt="Profile" 
                 width={40} 
                 height={40} 
-                className="w-10 h-10 rounded-full border border-white/10 shadow-lg" 
+                className={`w-10 h-10 rounded-full border ${theme === 'dark' ? 'border-white/10' : 'border-gray-200'} shadow-lg`} 
               />
             ) : (
-              <div className="w-10 h-10 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20">
+              <div className={`w-10 h-10 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-lg ${theme === 'dark' ? 'shadow-blue-600/20' : 'shadow-blue-600/10'}`}>
                 <UserIcon className="w-5 h-5 text-white" />
               </div>
             )}
             <div>
-              <h1 className="text-base font-black tracking-tight text-white leading-none mb-1">
+              <h1 className={`text-base font-black tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'} leading-none mb-1`}>
                 {user?.first_name || user?.username || 'BOOSTPILOT'}
               </h1>
               <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest">
@@ -436,14 +441,22 @@ export default function MiniAppContent() {
               </span>
             </div>
           </div>
-          <div className="flex flex-col items-end">
-            <span className="text-[9px] font-black text-white/30 uppercase tracking-widest mb-1">Available Funds</span>
-            <div className="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
-              <Wallet className="w-3.5 h-3.5 text-blue-400" />
-              <span className="text-sm font-black text-white">{(() => {
-                const price = getPrice(user?.balance || 0);
-                return `${price.currency} ${price.amount.toFixed(2)}`;
-              })()}</span>
+          <div className="flex items-center gap-4">
+            <button 
+              onClick={toggleTheme}
+              className={`p-2 rounded-xl ${theme === 'dark' ? 'bg-white/5 border-white/10 text-blue-400' : 'bg-gray-100 border-gray-200 text-blue-600'} border transition-all`}
+            >
+              {theme === 'dark' ? '🌙' : '☀️'}
+            </button>
+            <div className="flex flex-col items-end">
+              <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest mb-1`}>Available Funds</span>
+              <div className={`flex items-center gap-2 ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'} border px-3 py-1.5 rounded-xl`}>
+                <Wallet className="w-3.5 h-3.5 text-blue-400" />
+                <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{(() => {
+                  const price = getPrice(user?.balance || 0);
+                  return `${price.currency} ${price.amount.toFixed(2)}`;
+                })()}</span>
+              </div>
             </div>
           </div>
         </div>
@@ -472,7 +485,7 @@ export default function MiniAppContent() {
                     Start Boosting
                   </button>
                   <button 
-                    onClick={() => setActiveTab('account')}
+                    onClick={handleAddFunds}
                     className="px-6 py-3.5 bg-blue-500/20 text-white border border-white/20 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-500/30 transition-all active:scale-95"
                   >
                     Add Funds
@@ -487,25 +500,25 @@ export default function MiniAppContent() {
 
             {/* Quick Stats */}
             <div className="grid grid-cols-2 gap-4">
-              <div className="bg-white/5 border border-white/10 p-5 rounded-[24px] backdrop-blur-md group hover:bg-white/[0.08] transition-colors">
+              <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] backdrop-blur-md group transition-colors border`}>
                 <div className="flex justify-between items-start mb-2">
                   <div className="p-2 bg-blue-500/10 rounded-lg">
                     <History className="w-4 h-4 text-blue-400" />
                   </div>
                   <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[8px] font-black">LIFETIME</Badge>
                 </div>
-                <span className="text-[9px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Orders</span>
-                <span className="text-2xl font-black text-white">{orders.length}</span>
+                <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1`}>Total Orders</span>
+                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{orders.length}</span>
               </div>
-              <div className="bg-white/5 border border-white/10 p-5 rounded-[24px] backdrop-blur-md group hover:bg-white/[0.08] transition-colors">
+              <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] backdrop-blur-md group transition-colors border`}>
                 <div className="flex justify-between items-start mb-2">
                   <div className="p-2 bg-purple-500/10 rounded-lg">
                     <Wallet className="w-4 h-4 text-purple-400" />
                   </div>
                   <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[8px] font-black">INVESTED</Badge>
                 </div>
-                <span className="text-[9px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Spent</span>
-                <span className="text-2xl font-black text-white">{(() => {
+                <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1`}>Total Spent</span>
+                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{(() => {
                   const price = getPrice(user?.spent_balance || 0);
                   return `${price.currency} ${price.amount.toFixed(2)}`;
                 })()}</span>
@@ -516,7 +529,7 @@ export default function MiniAppContent() {
             {orders.length > 0 && (
               <div className="space-y-4">
                 <div className="flex justify-between items-center px-1">
-                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                  <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
                     <History className="w-3.5 h-3.5" /> Quick Reorder
                   </h2>
                   <button onClick={() => setActiveTab('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
@@ -532,7 +545,7 @@ export default function MiniAppContent() {
                           setOrderFormData({ link: order.link, quantity: order.quantity, promo_code: '' });
                         }
                       }}
-                      className="flex-shrink-0 w-[280px] bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/[0.08] transition-all cursor-pointer group active:scale-[0.98]"
+                      className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] transition-all border cursor-pointer group active:scale-[0.98] w-[280px] flex-shrink-0`}
                     >
                       <div className="flex justify-between items-start mb-4">
                         <div className="bg-blue-600/10 text-blue-400 p-2 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-colors">
@@ -545,10 +558,10 @@ export default function MiniAppContent() {
                           {order.status}
                         </Badge>
                       </div>
-                      <h4 className="text-sm font-black text-white line-clamp-1 uppercase mb-1">{order.services.name}</h4>
-                      <p className="text-[10px] text-white/30 font-bold truncate mb-4">{order.link}</p>
-                      <div className="flex items-center justify-between pt-4 border-t border-white/5">
-                        <span className="text-[10px] font-black text-white/60">{order.quantity.toLocaleString()} units</span>
+                      <h4 className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-1`}>{order.services.name}</h4>
+                      <p className={`text-[10px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-4`}>{order.link}</p>
+                      <div className={`flex items-center justify-between pt-4 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
+                        <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{order.quantity.toLocaleString()} units</span>
                         <span className="text-xs font-black text-blue-400">{order.currency} {order.cost.toFixed(2)}</span>
                       </div>
                     </div>
@@ -714,15 +727,30 @@ export default function MiniAppContent() {
 
                 {/* Popular Quick-Select */}
                 <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
-                  {['Instagram', 'TikTok', 'YouTube', 'Telegram', 'Twitter', 'Spotify'].map(platform => (
-                    <button
-                      key={platform}
-                      onClick={() => setSearchQuery(platform)}
-                      className="flex-shrink-0 px-4 py-2 bg-white/5 border border-white/10 rounded-full text-[10px] font-black text-white/40 uppercase tracking-widest hover:bg-white/10 hover:text-white transition-all active:scale-95"
-                    >
-                      {platform}
-                    </button>
-                  ))}
+                  {platforms.length > 0 ? (
+                    platforms.map(platform => (
+                      <button
+                        key={platform}
+                        onClick={() => {
+                          setSearchQuery(platform!);
+                          import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                        }}
+                        className={`flex-shrink-0 px-4 py-2 border rounded-full text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 ${
+                          searchQuery === platform 
+                            ? 'bg-blue-600 border-blue-400 text-white' 
+                            : theme === 'dark' 
+                              ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10 hover:text-white' 
+                              : 'bg-white border-gray-200 text-gray-400 hover:bg-gray-50 hover:text-gray-600 shadow-sm'
+                        }`}
+                      >
+                        {platform}
+                      </button>
+                    ))
+                  ) : (
+                    <span className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`}>
+                      No Platforms Available
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -784,7 +812,7 @@ export default function MiniAppContent() {
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
                             <Badge variant="outline" className="text-[8px] font-black text-blue-400 border-blue-500/20 uppercase tracking-widest px-2 py-0.5">
-                              {service.category}
+                              {service.categories?.name || service.category || 'General'}
                             </Badge>
                             {service.eta_hint && (
                               <span className="text-[8px] font-black text-green-500/60 uppercase tracking-widest flex items-center gap-1">
