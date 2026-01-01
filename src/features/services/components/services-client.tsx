@@ -54,13 +54,16 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       const priceA = a.rate_per_1000_base * (1 + getEffectiveMarkup(a).val / 100);
       const priceB = b.rate_per_1000_base * (1 + getEffectiveMarkup(b).val / 100);
       comparison = priceA - priceB;
+    } else if (sortField === 'speed') {
+      comparison = (a.eta_hint || '').localeCompare(b.eta_hint || '');
+    } else if (sortField === 'popularity') {
+      // Fallback to name if popularity not implemented
+      comparison = a.name.localeCompare(b.name);
     }
-    // Popularity and Speed would need actual fields in the database
-    // For now we use rate as a proxy if needed, or just leave as 0
     return sortOrder === 'asc' ? comparison : -comparison;
   });
 
-  const toggleSort = (field: 'name' | 'rate') => {
+  const toggleSort = (field: 'name' | 'rate' | 'speed' | 'popularity') => {
     if (sortField === field) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
@@ -351,7 +354,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     >
                       Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Platform/Category</TableHead>
+                    <TableHead 
+                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      onClick={() => toggleSort('speed')}
+                    >
+                      Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
+                    </TableHead>
                     <TableHead 
                       className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('rate')}

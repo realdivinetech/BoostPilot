@@ -88,30 +88,40 @@ serve(async (req: Request) => {
     }
 
     // 3. Update Database based on action
-    if (action === 'cancel' && data.status === 'Success') {
-      await supabaseClient
-        .from('orders')
-        .update({ status: 'cancelled', updated_at: new Date() })
-        .eq('id', order.id)
-    } else if (action === 'refill' && data.refill) {
-      // Store refill ID in order metadata or a separate refills table
-      const refillId = data.refill
-      
-      // Update order status to refilling
-      await supabaseClient
-        .from('orders')
-        .update({ status: 'refilling', updated_at: new Date() })
-        .eq('id', order.id)
+    const isSuccess = data.status === 'Success' || data.success === true || data.refill || data.cancel;
+    
+    if (isSuccess) {
+      if (action === 'cancel') {
+        await supabaseClient
+          .from('orders')
+          .update({ 
+            status: 'cancelled', 
+            updated_at: new Date().toISOString() 
+          })
+          .eq('id', order.id)
+      } else if (action === 'refill') {
+        const refillId = data.refill || data.id || data.refill_id;
+        await supabaseClient
+          .from('orders')
+          .update({ 
+            refill_status: 'pending',
+            updated_at: new Date().toISOString() 
+          })
+          .eq('id', order.id)
 
-      // Insert into a hypothetical refills table or log it
-      await supabaseClient.from('order_logs').insert({
-        order_id: order.id,
-        action: 'refill_requested',
-        metadata: { refill_id: refillId, provider_response: data }
-      })
+        await supabaseClient.from('order_logs').insert({
+          order_id: order.id,
+          action: 'refill_requested',
+          metadata: { refill_id: refillId, provider_response: data }
+        })
+      }
     }
 
-    return new Response(JSON.stringify({ success: true, data }), { 
+    return new Response(JSON.stringify({ 
+      success: isSuccess, 
+      message: isSuccess ? `${action.charAt(0).toUpperCase() + action.slice(1)} request submitted` : 'Action failed',
+      data 
+    }), { 
       headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
     })
 

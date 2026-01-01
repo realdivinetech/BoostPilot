@@ -35,6 +35,45 @@ export async function updateOrderStatus(id: string, status: string) {
 
     if (error) throw error;
 
+    // Handle Refund if failed, cancelled, or partial
+    if (['failed', 'cancelled', 'refunded', 'partial'].includes(status)) {
+      const { data: orderDetails } = await supabase
+        .from('orders')
+        .select('cost, quantity, delivered, remaining, currency')
+        .eq('id', id)
+        .single();
+
+      if (orderDetails) {
+        let refundAmount = orderDetails.cost;
+        
+        if (status === 'partial' && orderDetails.remaining !== undefined && orderDetails.quantity > 0) {
+          const unitPrice = Number(orderDetails.cost) / orderDetails.quantity;
+          refundAmount = Math.floor(orderDetails.remaining * unitPrice * 100) / 100;
+        }
+
+        if (refundAmount > 0) {
+          await supabase.rpc('increment_balance', { 
+            p_user_id: order.user_id, 
+            p_amount: refundAmount 
+          });
+          
+          await supabase.from('transactions').insert({
+            user_id: order.user_id,
+            type: 'refund',
+            amount: refundAmount,
+            currency: orderDetails.currency,
+            status: 'success',
+            metadata: { 
+              order_id: order.id, 
+              reason: `Manual Status Override: ${status}`,
+              original_cost: orderDetails.cost,
+              quantity: orderDetails.quantity
+            }
+          });
+        }
+      }
+    }
+
     // Log the change for auditing
     await supabase.from('order_audit_logs').insert({
       order_id: id,
