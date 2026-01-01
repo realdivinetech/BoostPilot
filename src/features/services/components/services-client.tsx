@@ -375,6 +375,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     >
                       Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Health</TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Markup</TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
@@ -404,6 +405,34 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       </TableCell>
                       <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
                       <TableCell className="font-bold whitespace-nowrap text-xs text-center">{svc.popularity || 0}</TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-1.5">
+                            {svc.health_status === 'Good' && <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]" />}
+                            {svc.health_status === 'Fair' && <div className="w-2 h-2 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)]" />}
+                            {svc.health_status === 'Poor' && <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]" />}
+                            {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-2 h-2 rounded-full bg-muted-foreground/30" />}
+                            <span className={`text-[9px] font-black uppercase tracking-widest ${
+                              svc.health_status === 'Good' ? 'text-green-500' :
+                              svc.health_status === 'Fair' ? 'text-amber-500' :
+                              svc.health_status === 'Poor' ? 'text-red-500' :
+                              'text-muted-foreground/40'
+                            }`}>
+                              {svc.health_status || 'Unknown'}
+                            </span>
+                          </div>
+                          {svc.health_metrics && svc.health_metrics.sample_size > 0 && (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="text-[8px] text-muted-foreground font-black uppercase tracking-widest">
+                                Success: {Math.round(svc.health_metrics.success_rate)}%
+                              </span>
+                              <span className="text-[8px] text-muted-foreground font-black uppercase tracking-widest">
+                                Avg: {Math.round(svc.health_metrics.avg_completion_time)}m
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col">
                           <span className="font-bold text-xs text-green-600">+{getEffectiveMarkup(svc).val}%</span>
