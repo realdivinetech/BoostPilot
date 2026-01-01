@@ -39,6 +39,12 @@ interface Service {
   has_refill: boolean;
   has_cancel: boolean;
   has_drip: boolean;
+  type?: string;
+  extra_parameters?: Record<string, any>;
+  field_labels?: Record<string, string>;
+  field_descriptions?: Record<string, string>;
+  required_fields?: string[];
+  popularity?: number;
   categories?: { id: number; name: string; markup_pct: number };
   platforms?: { id: number; name: string; markup_pct: number };
   providers?: { id: number; name: string; markup_pct: number };
@@ -56,6 +62,9 @@ interface Order {
   cost: number;
   currency: string;
   created_at: string;
+  details?: Record<string, any>;
+  start_count?: number;
+  remaining?: number;
   services: { 
     name: string;
     has_refill: boolean;
@@ -93,6 +102,61 @@ interface Promo {
   ends_at: string;
   active: boolean;
 }
+
+const SERVICE_TYPE_FIELDS: Record<string, { label: string; key: string; type: string; placeholder?: string; options?: any }[]> = {
+  'Default': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' }
+  ],
+  'Custom Comments': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
+    { label: 'Comments (one per line)', key: 'comments', type: 'textarea', placeholder: 'Enter comments...' }
+  ],
+  'Mentions Hashtag': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
+    { label: 'Hashtag', key: 'hashtag', type: 'text', placeholder: 'Enter hashtag' }
+  ],
+  'Mentions User Followers': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
+    { label: 'Username', key: 'username', type: 'text', placeholder: 'Enter username' }
+  ],
+  'Mentions Media Likers': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
+    { label: 'Media Link', key: 'media', type: 'url', placeholder: 'Enter media link' }
+  ],
+  'SEO': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
+    { label: 'Keywords (one per line)', key: 'keywords', type: 'textarea', placeholder: 'Enter keywords...' }
+  ],
+  'Subscriptions': [
+    { label: 'Username', key: 'username', type: 'text', placeholder: 'Enter username' },
+    { label: 'Min Quantity', key: 'min', type: 'number', placeholder: 'Min' },
+    { label: 'Max Quantity', key: 'max', type: 'number', placeholder: 'Max' },
+    { label: 'Delay (minutes)', key: 'delay', type: 'number', placeholder: 'Delay' },
+    { label: 'Expiry Date', key: 'expiry', type: 'date', placeholder: 'Expiry' },
+    { label: 'Posts Count', key: 'posts', type: 'number', placeholder: 'Posts' },
+    { label: 'Old Posts', key: 'old_posts', type: 'number', placeholder: 'Old posts' }
+  ],
+  'Polls': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
+    { label: 'Answer Number', key: 'answer_number', type: 'number', placeholder: 'Answer number' }
+  ],
+  'Web Traffic': [
+    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
+    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
+    { label: 'Device', key: 'device', type: 'select', options: ['Desktop', 'Mobile', 'Tablet'] },
+    { label: 'Country', key: 'country', type: 'text', placeholder: 'e.g. USA' },
+    { label: 'Type of Traffic', key: 'type_of_traffic', type: 'text', placeholder: 'e.g. Social' },
+    { label: 'Referring URL', key: 'referring_url', type: 'url', placeholder: 'https://...' },
+    { label: 'Google Keyword', key: 'google_keyword', type: 'text', placeholder: 'Enter keyword' }
+  ]
+};
 
 export default function MiniAppContent() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -194,7 +258,14 @@ export default function MiniAppContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [orderFormData, setOrderFormData] = useState({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0 });
+  const [orderFormData, setOrderFormData] = useState({ 
+    link: '', 
+    quantity: 0, 
+    promo_code: '', 
+    runs: 0, 
+    interval: 0,
+    details: {} as Record<string, any>
+  });
   const [isOrdering, setIsOrdering] = useState(false);
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
   const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
@@ -401,14 +472,15 @@ export default function MiniAppContent() {
           quantity: orderFormData.quantity,
           promo_code: orderFormData.promo_code,
           runs: orderFormData.runs > 0 ? orderFormData.runs : undefined,
-          interval: orderFormData.interval > 0 ? orderFormData.interval : undefined
+          interval: orderFormData.interval > 0 ? orderFormData.interval : undefined,
+          details: orderFormData.details
         })
       });
 
       if (res.ok) {
         WebApp.HapticFeedback.notificationOccurred('success');
         setSelectedService(null);
-        setOrderFormData({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0 });
+        setOrderFormData({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0, details: {} });
         // Refresh data
         const headers = { 'x-telegram-init-data': WebApp.initData };
         const [userRes, ordersRes] = await Promise.all([
@@ -1503,54 +1575,120 @@ export default function MiniAppContent() {
             </div>
 
             <form onSubmit={handlePlaceOrder} className="space-y-6">
+              {/* Dynamic Fields */}
+              {(() => {
+                const serviceType = selectedService.type || 'Default';
+                const fields = SERVICE_TYPE_FIELDS[serviceType] || SERVICE_TYPE_FIELDS['Default'];
+                
+                // Also add extra_parameters if they exist and are not already in fields
+                const extraFields = Object.keys(selectedService.extra_parameters || {}).map(key => ({
+                  label: selectedService.field_labels?.[key] || key.charAt(0).toUpperCase() + key.slice(1).replace('_', ' '),
+                  key: key,
+                  type: 'text', // Default to text for extra params
+                  placeholder: selectedService.field_descriptions?.[key] || `Enter ${key}`
+                })).filter(ef => !fields.find(f => f.key === ef.key));
+
+                const allFields = [...fields, ...extraFields];
+
+                return allFields.map((field) => {
+                  const isMainField = ['link', 'quantity', 'username', 'min', 'max', 'promo_code'].includes(field.key);
+                  
+                  const value = isMainField && field.key !== 'promo_code' 
+                    ? (orderFormData as any)[field.key] 
+                    : orderFormData.details[field.key] || '';
+
+                  const onChange = (val: any) => {
+                    if (isMainField && field.key !== 'promo_code') {
+                      setOrderFormData({ ...orderFormData, [field.key]: val });
+                    } else {
+                      setOrderFormData({ 
+                        ...orderFormData, 
+                        details: { ...orderFormData.details, [field.key]: val } 
+                      });
+                    }
+                  };
+
+                  if (field.key === 'quantity') {
+                    return (
+                      <div key={field.key} className="space-y-3">
+                        <div className="flex justify-between items-center px-1">
+                          <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] flex items-center gap-2">
+                            <Plus className="w-3.5 h-3.5" /> {field.label}
+                          </label>
+                          <span className="text-[9px] font-black text-blue-400/40 uppercase tracking-widest">
+                            Min: {selectedService.min_qty.toLocaleString()}
+                          </span>
+                        </div>
+                        <input
+                          required
+                          type="number"
+                          min={selectedService.min_qty}
+                          max={selectedService.max_qty}
+                          placeholder={`e.g. ${selectedService.min_qty}`}
+                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                          value={orderFormData.quantity || ''}
+                          onChange={(e) => setOrderFormData({ ...orderFormData, quantity: parseInt(e.target.value) || 0 })}
+                        />
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div key={field.key} className="space-y-3">
+                      <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                        {field.key === 'link' ? <ExternalLink className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />} {field.label}
+                      </label>
+                      {field.type === 'textarea' ? (
+                        <textarea
+                          required={selectedService.required_fields?.includes(field.key)}
+                          placeholder={field.placeholder}
+                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 min-h-[120px] resize-none"
+                          value={value}
+                          onChange={(e) => onChange(e.target.value)}
+                        />
+                      ) : field.type === 'select' ? (
+                        <select
+                          required={selectedService.required_fields?.includes(field.key)}
+                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all appearance-none"
+                          value={value}
+                          onChange={(e) => onChange(e.target.value)}
+                        >
+                          <option value="">Select {field.label}</option>
+                          {field.options?.map((opt: string) => (
+                            <option key={opt} value={opt}>{opt}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          required={selectedService.required_fields?.includes(field.key) || field.key === 'link'}
+                          type={field.type}
+                          placeholder={field.placeholder}
+                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                          value={value}
+                          onChange={(e) => onChange(field.type === 'number' ? parseInt(e.target.value) || 0 : e.target.value)}
+                        />
+                      )}
+                      {selectedService.field_descriptions?.[field.key] && (
+                        <p className="text-[9px] font-medium text-white/20 px-4">
+                          {selectedService.field_descriptions[field.key]}
+                        </p>
+                      )}
+                    </div>
+                  );
+                });
+              })()}
+
               <div className="space-y-3">
                 <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
-                  <ExternalLink className="w-3.5 h-3.5" /> Target Link
+                  <TicketIcon className="w-3.5 h-3.5" /> Promo Code
                 </label>
                 <input
-                  required
-                  type="url"
-                  placeholder="https://instagram.com/p/..."
-                  className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
-                  value={orderFormData.link}
-                  onChange={(e) => setOrderFormData({ ...orderFormData, link: e.target.value })}
+                  type="text"
+                  placeholder="OPTIONAL"
+                  className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 uppercase"
+                  value={orderFormData.promo_code}
+                  onChange={(e) => setOrderFormData({ ...orderFormData, promo_code: e.target.value.toUpperCase() })}
                 />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-3">
-                  <div className="flex justify-between items-center px-1">
-                    <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] flex items-center gap-2">
-                      <Plus className="w-3.5 h-3.5" /> Quantity
-                    </label>
-                    <span className="text-[9px] font-black text-blue-400/40 uppercase tracking-widest">
-                      Min: {selectedService.min_qty.toLocaleString()}
-                    </span>
-                  </div>
-                  <input
-                    required
-                    type="number"
-                    min={selectedService.min_qty}
-                    max={selectedService.max_qty}
-                    placeholder={`e.g. ${selectedService.min_qty}`}
-                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
-                    value={orderFormData.quantity || ''}
-                    onChange={(e) => setOrderFormData({ ...orderFormData, quantity: parseInt(e.target.value) || 0 })}
-                  />
-                </div>
-
-                <div className="space-y-3">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
-                    <TicketIcon className="w-3.5 h-3.5" /> Promo
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="OPTIONAL"
-                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 uppercase"
-                    value={orderFormData.promo_code}
-                    onChange={(e) => setOrderFormData({ ...orderFormData, promo_code: e.target.value.toUpperCase() })}
-                  />
-                </div>
               </div>
 
               {/* Drip Feed Section */}

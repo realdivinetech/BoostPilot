@@ -23,9 +23,9 @@ serve(async (req) => {
     const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
     const usingBotKey = botKeyHeader && botInternalKey && botKeyHeader === botInternalKey
 
-    const { user_id, service_id, link, quantity, promo_code, runs, interval } = await req.json()
+    const { user_id, service_id, link, quantity, promo_code, runs, interval, details } = await req.json()
 
-    if (!user_id || !service_id || !link || !quantity) {
+    if (!user_id || !service_id || (!link && !details?.username) || !quantity) {
       throw new Error('Missing required fields')
     }
 
@@ -47,6 +47,20 @@ serve(async (req) => {
       .single()
 
     if (serviceError || !service) throw new Error('Service not found')
+
+    // 1b. Validate Required Fields
+    if (service.required_fields && Array.isArray(service.required_fields)) {
+        for (const field of service.required_fields) {
+            const val = ['link', 'quantity', 'username'].includes(field) 
+                ? (field === 'link' ? link : field === 'quantity' ? quantity : details?.[field])
+                : details?.[field]
+            
+            if (val === undefined || val === null || val === '') {
+                const label = service.field_labels?.[field] || field
+                throw new Error(`Field "${label}" is required`)
+            }
+        }
+    }
 
     // 2. Validate Drip-feed
     if (runs || interval) {
@@ -202,10 +216,19 @@ serve(async (req) => {
             payload.append('key', apiKey);
             payload.append('action', 'add');
             payload.append('service', service.provider_service_id);
-            payload.append('link', link);
+            if (link) payload.append('link', link);
             payload.append('quantity', quantity.toString());
             if (runs) payload.append('runs', runs.toString());
             if (interval) payload.append('interval', interval.toString());
+
+            // Add dynamic fields
+            if (details && typeof details === 'object') {
+                for (const [key, value] of Object.entries(details)) {
+                    if (value !== undefined && value !== null) {
+                        payload.append(key, value.toString());
+                    }
+                }
+            }
 
             const res = await fetch(apiUrl, {
                 method: 'POST',
@@ -268,11 +291,13 @@ serve(async (req) => {
         quantity: totalQuantity,
         status: orderStatus,
         provider_order_id: providerOrderId,
-        cost: finalCostRounded,
+        cost: (rate / 1000) * totalQuantity, // Base cost from provider rate
+        charge: finalCostRounded, // Final amount charged to user
         currency: user.currency,
         promo_code: discountAmountUSD > 0 ? promo_code : null,
         discount_amount: discountAmount,
         drip: runs ? { runs, interval, quantity_per_run: quantity } : null,
+        details,
         created_at: new Date().toISOString()
     }).select().single()
 
