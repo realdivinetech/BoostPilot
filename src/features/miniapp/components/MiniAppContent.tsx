@@ -434,13 +434,14 @@ export default function MiniAppContent() {
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     try {
       const sdk = await import('@twa-dev/sdk');
+      const WebApp = sdk.default;
       sdk.default.HapticFeedback.impactOccurred('medium');
       
       const response = await fetch(`/api/miniapp/orders/${orderId}/action`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp?.initData || ''
+          'x-telegram-init-data': WebApp.initData || ''
         },
         body: JSON.stringify({ action })
       });
@@ -714,7 +715,14 @@ export default function MiniAppContent() {
                         const svc = services.find(s => s.id === order.service_id);
                         if (svc) {
                           setSelectedService(svc);
-                          setOrderFormData({ link: order.link, quantity: order.quantity, promo_code: '' });
+                          setOrderFormData({ 
+                            link: order.link, 
+                            quantity: order.quantity, 
+                            promo_code: '',
+                            runs: 0,
+                            interval: 0,
+                            details: {}
+                          });
                         }
                       }}
                       className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] transition-all border cursor-pointer group active:scale-[0.98] w-[280px] flex-shrink-0`}
@@ -1155,7 +1163,14 @@ export default function MiniAppContent() {
                         const svc = services.find(s => s.id === order.service_id);
                         if (svc) {
                           setSelectedService(svc);
-                          setOrderFormData({ link: order.link, quantity: order.quantity, promo_code: '' });
+                          setOrderFormData({ 
+                            link: order.link, 
+                            quantity: order.quantity, 
+                            promo_code: '',
+                            runs: 0,
+                            interval: 0,
+                            details: {}
+                          });
                         }
                       }}
                       className="group bg-white/5 border border-white/10 p-5 rounded-[32px] hover:bg-white/[0.08] hover:border-white/20 transition-all active:scale-[0.98] cursor-pointer"
@@ -1713,7 +1728,7 @@ export default function MiniAppContent() {
                           onChange={(e) => onChange(e.target.value)}
                         >
                           <option value="">Select {field.label}</option>
-                          {field.options?.map((opt: string) => (
+                          {(field as any).options?.map((opt: string) => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
                         </select>

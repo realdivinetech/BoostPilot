@@ -23,9 +23,15 @@ interface Order {
   quantity: number;
   status: string;
   cost: number;
+  charge?: number;
   currency: string;
+  start_count?: number;
+  remaining?: number;
   created_at: string;
   users?: { username: string } | { username: string }[];
+  service?: {
+    name: string;
+  };
 }
 
 interface OrdersClientProps {
