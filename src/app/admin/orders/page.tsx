@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import OrdersClient from '@/features/orders/components/orders-client';
 
+export const dynamic = 'force-dynamic';
+
 export default async function OrdersPage() {
   try {
     const supabase = createClient();

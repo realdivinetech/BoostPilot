@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { getAdminContext } from '@/lib/auth'
+
+export const dynamic = 'force-dynamic';
+
 import { addRole, removeRole, updateSelfPassword, updatePasswordByEmail } from '@/features/users/role-actions'
 import AdminPageShell from '@/features/admin/components/AdminPageShell'
 import { Button } from '@/components/ui/button'

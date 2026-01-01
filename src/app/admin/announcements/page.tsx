@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
+
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import AnnouncementsClient from '@/features/announcements/components/announcements-client';

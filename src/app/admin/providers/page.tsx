@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
+
 import ProvidersClient from '@/features/providers/components/providers-client';
 
 export default async function ProvidersPage() {

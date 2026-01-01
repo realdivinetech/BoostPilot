@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
+
 import UsersClient from '@/features/users/components/users-client';
 
 export default async function UsersPage() {

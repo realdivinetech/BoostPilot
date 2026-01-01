@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
+
+export const dynamic = 'force-dynamic';
+
 import { notFound, redirect } from 'next/navigation';
 import TicketDetail from '@/features/tickets/components/TicketDetail';
 

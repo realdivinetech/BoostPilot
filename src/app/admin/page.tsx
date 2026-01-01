@@ -1,4 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
+
 import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon } from 'lucide-react';
 import Sparkline from '@/features/admin/components/sparkline';
 import Link from 'next/link';
