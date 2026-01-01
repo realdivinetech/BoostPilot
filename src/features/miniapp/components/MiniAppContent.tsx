@@ -221,7 +221,7 @@ export default function MiniAppContent() {
   }, [user, fxRates]);
 
   const allowedCurrencies = [
-    'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR'
+    'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
   ];
 
   const handleCurrencyChange = async (currency: string) => {

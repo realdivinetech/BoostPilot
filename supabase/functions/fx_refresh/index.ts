@@ -32,14 +32,21 @@ serve(async (req: Request) => {
       return new Response(JSON.stringify({ success: false, error: "Forbidden" }), { headers: { ...corsHeaders, "Content-Type": "application/json" }, status: 403 })
     }
 
-    const res = await fetch("https://api.exchangerate.host/latest?base=USD")
+    const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD")
     const data = await res.json()
 
     if (!data || !data.rates) {
       throw new Error("Failed to fetch FX rates")
     }
 
-    const targets = ["NGN", "EUR"]
+    const targets = [
+      "EUR", "GBP", "INR", "PKR", "BDT", "RUB", "TRY", "NGN", "EGP", "MYR", "IDR", "GHS", "KES", "ZAR"
+    ]
+    
+    // Fetch existing rates to preserve manual spread_pct
+    const { data: existingRates } = await supabase.from("fx_rates").select("target_currency, spread_pct")
+    const spreadMap = new Map(existingRates?.map((r: any) => [r.target_currency, r.spread_pct]) || [])
+
     const upserts = []
 
     for (const target of targets) {
@@ -49,8 +56,8 @@ serve(async (req: Request) => {
         base_currency: "USD",
         target_currency: target,
         rate,
-        spread_pct: target === "NGN" ? 2.0 : 0.0,
-        source: "exchangerate.host",
+        spread_pct: spreadMap.get(target) ?? (target === "NGN" ? 2.0 : 0.0),
+        source: "exchangerate-api.com",
         updated_at: new Date().toISOString(),
       })
     }

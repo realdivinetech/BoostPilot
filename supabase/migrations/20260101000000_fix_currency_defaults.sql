@@ -21,3 +21,8 @@ INSERT INTO public.fx_rates (target_currency, rate, spread_pct, source) VALUES
 ('EUR', 0.92, 0.0, 'seed'),
 ('GBP', 0.79, 0.0, 'seed'),
 ('INR', 83.30, 0.0, 'seed');
+
+-- 5. Update global config to use USD-based min deposit
+UPDATE public.settings 
+SET value = value - 'min_deposit_ngn' || '{"min_deposit_usd": 1.00}'::jsonb 
+WHERE key = 'global_config';

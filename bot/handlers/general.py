@@ -128,7 +128,7 @@ async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     Shows currency selection menu.
     """
     query = update.callback_query
-    currencies = ['USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR']
+    currencies = ['USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR']
     
     keyboard = []
     # Create 3 columns

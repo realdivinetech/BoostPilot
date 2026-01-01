@@ -48,18 +48,31 @@ serve(async (req: Request) => {
     }
 
     if (status === 'success') {
-        // Increment Balance
-        await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amount })
+        // Convert NGN to USD before incrementing balance
+        let amountUSD = amount;
+        const { data: fx } = await supabaseClient
+            .from('fx_rates')
+            .select('rate, spread_pct')
+            .eq('target_currency', 'NGN')
+            .single()
+        
+        if (fx) {
+            // Formula: USD = NGN / (Rate * (1 + spread))
+            amountUSD = amount / (fx.rate * (1 + (fx.spread_pct / 100)))
+        }
+
+        // Increment Balance in USD
+        await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amountUSD })
 
         // Create Transaction Record
         await supabaseClient.from('transactions').insert({
             user_id,
             type: 'add_fund',
-            amount: amount,
-            currency: 'NGN', // Assuming Heleket sends NGN
+            amount: amountUSD,
+            currency: 'USD',
             reference,
             status: 'success',
-            metadata: payload
+            metadata: { ...payload, original_amount: amount, original_currency: 'NGN' }
         })
         // Large deposit alert
         if (Number(amount) >= 500000) {

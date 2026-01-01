@@ -174,13 +174,13 @@ serve(async (req) => {
     const finalCostRounded = Math.ceil(finalCost * 100) / 100
 
     // 5. Check Balance
-    if (user.balance < finalCostRounded) {
+    if (user.balance < finalCostUSD) {
         throw new Error('Insufficient balance')
     }
 
     // 6. Deduct Balance (Transaction)
     const { error: balanceError } = await supabaseClient
-        .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostRounded })
+        .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostUSD })
 
     if (balanceError) throw new Error(balanceError.message)
 
@@ -188,10 +188,20 @@ serve(async (req) => {
     const { data: transaction, error: txError } = await supabaseClient.from('transactions').insert({
         user_id,
         type: 'order_charge',
-        amount: -finalCostRounded,
-        currency: user.currency,
+        amount: -finalCostUSD,
+        currency: 'USD',
         status: 'success',
-        metadata: { service_id, quantity, link, cost_usd: costUSD, total_quantity: totalQuantity, runs, interval }
+        metadata: { 
+            service_id, 
+            quantity, 
+            link, 
+            cost_usd: costUSD, 
+            total_quantity: totalQuantity, 
+            runs, 
+            interval,
+            user_currency: user.currency,
+            user_charged_amount: finalCostRounded
+        }
     }).select().single()
 
     if (txError) {

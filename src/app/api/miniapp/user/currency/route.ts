@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     
     // Validate currency against allowed list
     const allowedCurrencies = [
-      'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR'
+      'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
     ];
     
     if (!allowedCurrencies.includes(currency)) {
