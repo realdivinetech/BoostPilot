@@ -45,6 +45,13 @@ interface Service {
   field_descriptions?: Record<string, string>;
   required_fields?: string[];
   popularity?: number;
+  health_status?: 'Good' | 'Fair' | 'Poor' | 'Unknown';
+  health_metrics?: {
+    avg_completion_time: number;
+    success_rate: number;
+    sample_size: number;
+    last_updated: string;
+  };
   categories?: { id: number; name: string; markup_pct: number };
   platforms?: { id: number; name: string; markup_pct: number };
   providers?: { id: number; name: string; markup_pct: number };
@@ -1002,6 +1009,29 @@ export default function MiniAppContent() {
                                 {service.eta_hint}
                               </span>
                             )}
+                            {/* Health Badge */}
+                            <div className="flex items-center gap-1.5 ml-auto">
+                              {service.health_status === 'Good' && (
+                                <Badge className="bg-green-500/10 text-green-500 border-green-500/20 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
+                                  <span className="w-1 h-1 bg-green-500 rounded-full"></span> Good
+                                </Badge>
+                              )}
+                              {service.health_status === 'Fair' && (
+                                <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
+                                  <span className="w-1 h-1 bg-amber-500 rounded-full"></span> Fair
+                                </Badge>
+                              )}
+                              {service.health_status === 'Poor' && (
+                                <Badge className="bg-red-500/10 text-red-500 border-red-500/20 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
+                                  <span className="w-1 h-1 bg-red-500 rounded-full"></span> Poor
+                                </Badge>
+                              )}
+                              {(!service.health_status || service.health_status === 'Unknown') && (
+                                <Badge className="bg-white/5 text-white/30 border-white/10 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
+                                  <span className="w-1 h-1 bg-white/20 rounded-full"></span> Unknown
+                                </Badge>
+                              )}
+                            </div>
                           </div>
                           <div className="flex items-center gap-2">
                             {service.has_refill && (
@@ -1015,6 +1045,36 @@ export default function MiniAppContent() {
                             )}
                           </div>
                           <h3 className="font-black text-white text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors">{service.name}</h3>
+                          
+                          {/* Health Metrics Tooltip (Simplified for MiniApp) */}
+                          {service.health_status !== 'Unknown' && service.health_metrics && (
+                            <div className="mt-1 flex items-center gap-3">
+                              <span className="text-[7px] font-black text-white/20 uppercase tracking-widest">
+                                Success: {Math.round(service.health_metrics.success_rate)}%
+                              </span>
+                              {service.health_metrics.avg_completion_time > 0 && (
+                                <span className="text-[7px] font-black text-white/20 uppercase tracking-widest">
+                                  Avg: {Math.round(service.health_metrics.avg_completion_time)}m
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Guidance Message */}
+                          {service.health_status === 'Poor' && (
+                            <div className="mt-2 py-1 px-2 bg-red-500/10 border border-red-500/20 rounded-lg">
+                              <p className="text-[8px] font-black text-red-500 uppercase tracking-widest">
+                                Warning: Frequent issues detected.
+                              </p>
+                            </div>
+                          )}
+                          {service.health_status === 'Good' && (
+                            <div className="mt-2 py-1 px-2 bg-green-500/10 border border-green-500/20 rounded-lg">
+                              <p className="text-[8px] font-black text-green-500 uppercase tracking-widest">
+                                Reassurance: Performing reliably.
+                              </p>
+                            </div>
+                          )}
                         </div>
                         <div className="flex flex-col items-end">
                           <span className="text-[14px] font-black text-white leading-none">

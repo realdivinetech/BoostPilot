@@ -36,6 +36,13 @@ export interface Service {
   field_labels?: Record<string, string>;
   field_descriptions?: Record<string, string>;
   required_fields?: string[];
+  health_status?: 'Good' | 'Fair' | 'Poor' | 'Unknown';
+  health_metrics?: {
+    avg_completion_time: number;
+    success_rate: number;
+    sample_size: number;
+    last_updated: string;
+  };
   created_at?: string;
 }
 
@@ -58,6 +65,7 @@ export interface Order {
   refill_status?: string;
   created_at: string;
   updated_at: string;
+  completed_at?: string;
   service?: Service;
   users?: { username: string } | { username: string }[];
 }

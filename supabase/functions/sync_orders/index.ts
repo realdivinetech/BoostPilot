@@ -103,13 +103,24 @@ serve(async (req: Request) => {
                 const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
                 const startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : undefined
                 
-                await supabaseClient.from('orders').update({ 
+                const updateData: any = { 
                   status: newStatus, 
                   delivered: remainsCount !== undefined ? (order.quantity - remainsCount) : undefined,
                   remaining: remainsCount,
                   start_count: startCount,
                   updated_at: new Date().toISOString() 
-                }).eq('id', order.id)
+                }
+
+                if (['completed', 'partial', 'cancelled', 'refunded', 'failed'].includes(newStatus)) {
+                  updateData.completed_at = new Date().toISOString()
+                }
+
+                await supabaseClient.from('orders').update(updateData).eq('id', order.id)
+
+                // Trigger health recalculation if status became terminal
+                if (['completed', 'partial', 'cancelled', 'refunded', 'failed'].includes(newStatus)) {
+                  await supabaseClient.rpc('recalculate_service_health', { p_service_id: order.service_id })
+                }
 
                 // Refund Logic (omitted for brevity here but kept in original)
                 if (['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
