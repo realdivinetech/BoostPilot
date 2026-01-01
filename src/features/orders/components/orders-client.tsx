@@ -153,7 +153,7 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
                   <TableCell className="whitespace-nowrap">
                     <div className="flex flex-col">
                       <span className="font-bold text-xs text-green-600">
-                        {order.currency} {order.charge?.toFixed(2) || order.cost.toFixed(2)}
+                        USD {order.charge?.toFixed(2) || (order.cost || 0).toFixed(2)}
                       </span>
                       <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">
                         Remains: {order.remaining ?? '—'}

@@ -73,7 +73,7 @@ export default async function Home() {
 
   const { data: recentOrders } = await supabase
     .from('orders')
-    .select('id, status, cost, currency, created_at, services(name), users(username)')
+    .select('id, status, charge, currency, created_at, services(name), users(username)')
     .order('created_at', { ascending: false })
     .limit(8);
 
@@ -190,7 +190,7 @@ export default async function Home() {
                         ? (o as any).services[0]?.name || (o as any).service_id
                         : (o as any).services?.name || (o as any).service_id}
                     </td>
-                    <td className="p-4 font-bold whitespace-nowrap">{o.currency} {Number(o.cost).toFixed(2)}</td>
+                    <td className="p-4 font-bold whitespace-nowrap">USD {Number(o.charge || 0).toFixed(2)}</td>
                     <td className="p-4">
                       <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
                         o.status === 'complete' ? 'bg-green-500/10 text-green-500' :
