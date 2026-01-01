@@ -25,6 +25,8 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
   const [selectedServiceIds, setSelectedServiceIds] = useState<Set<string>>(new Set());
   const [browserLoading, setBrowserLoading] = useState(false);
   const [browserSearch, setBrowserSearch] = useState('');
+  const [isImporting, setIsImporting] = useState(false);
+  const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
   
   const [currentProvider, setCurrentProvider] = useState<Provider | null>(null);
   const [formData, setFormData] = useState<Partial<Provider>>({});
@@ -57,18 +59,26 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
   const handleImportSelected = async () => {
     if (!currentProvider || selectedServiceIds.size === 0) return;
     
-    setLoading(true);
+    setIsImporting(true);
+    setImportProgress({ current: 0, total: selectedServiceIds.size });
+    
     try {
       const servicesToImport = browserServices.filter(s => selectedServiceIds.has(s.provider_service_id));
       
       let inserted = 0;
       let updated = 0;
+      let current = 0;
       
-      // Import one by one for simplicity and progress tracking, though batching would be better
       for (const s of servicesToImport) {
-        const res = await apiPost(`/api/providers/${currentProvider.id}/services/sync-single`, s);
-        if (res.status === 'inserted') inserted++;
-        else if (res.status === 'updated') updated++;
+        try {
+          const res = await apiPost(`/api/providers/${currentProvider.id}/services/sync-single`, s);
+          if (res.status === 'inserted') inserted++;
+          else if (res.status === 'updated') updated++;
+        } catch (err) {
+          console.error(`Failed to import service ${s.provider_service_id}:`, err);
+        }
+        current++;
+        setImportProgress({ current, total: servicesToImport.length });
       }
       
       (window as any)?.bpToast?.show?.(`Imported: +${inserted} • ~${updated}`, 'success');
@@ -76,7 +86,8 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to import services', 'error');
     } finally {
-      setLoading(false);
+      setIsImporting(false);
+      setImportProgress({ current: 0, total: 0 });
     }
   };
 
@@ -643,15 +654,15 @@ export default function ProvidersClient({ initialProviders }: ProvidersClientPro
                 </button>
                 <button 
                   onClick={handleImportSelected}
-                  disabled={loading || selectedServiceIds.size === 0}
+                  disabled={isImporting || selectedServiceIds.size === 0}
                   className="flex-1 sm:flex-initial h-11 px-8 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl font-black uppercase tracking-widest text-xs text-white shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                 >
-                  {loading ? (
+                  {isImporting ? (
                     <RefreshCw className="h-4 w-4 animate-spin" />
                   ) : (
                     <Plus className="h-4 w-4" />
                   )}
-                  {loading ? 'Importing...' : 'Import Selected'}
+                  {isImporting ? `Importing (${importProgress.current}/${importProgress.total})` : 'Import Selected'}
                 </button>
               </div>
             </div>

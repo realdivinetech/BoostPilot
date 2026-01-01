@@ -17,13 +17,15 @@ export async function GET(req: NextRequest) {
   const { data: services, error } = await supabase
     .from('services')
     .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
-    .eq('is_active', true)
-    .order('category', { ascending: true })
-    .order('name', { ascending: true });
+    .eq('is_active', true);
 
   if (error) {
+    console.error('Database error fetching services:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
+
+  // Debug log to see what's being returned
+  console.log(`MiniApp: Found ${services?.length || 0} active services`);
 
   return NextResponse.json(services);
 }

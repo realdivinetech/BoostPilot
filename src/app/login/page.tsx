@@ -12,8 +12,8 @@ export default async function LoginPage({ searchParams }: { searchParams?: Recor
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Already Signed In</h1>
         <p className="mb-4">You are signed in as {user.email}</p>
-        <Link href="/" className="px-4 py-2 rounded-md bg-primary text-primary-foreground">
-          Go to Dashboard
+        <Link href="/admin" className="px-4 py-2 rounded-md bg-primary text-primary-foreground">
+          Go to Admin Panel
         </Link>
       </div>
     );
