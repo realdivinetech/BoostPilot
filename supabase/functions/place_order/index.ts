@@ -83,14 +83,16 @@ serve(async (req) => {
 
     // Convert to User Currency
     let exchangeRate = 1.0
+    let spreadPct = 0.0
     if (user.currency !== 'USD') {
         const { data: fx } = await supabaseClient
             .from('fx_rates')
-            .select('rate')
+            .select('rate, spread_pct')
             .eq('target_currency', user.currency)
             .single()
         if (fx) {
             exchangeRate = fx.rate
+            spreadPct = fx.spread_pct || 0.0
         }
     }
 

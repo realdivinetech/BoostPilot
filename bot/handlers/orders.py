@@ -1,7 +1,7 @@
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase
+from database import supabase, get_price
 from config import BOT_INTERNAL_KEY
 import json
 
@@ -130,12 +130,20 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         services = res.data or []
         category_label = category
     
+    # Get user currency for price display
+    user_res = supabase.table("users").select("currency").eq("telegram_id", update.effective_user.id).single().execute()
+    user_currency = user_res.data.get('currency', 'USD') if user_res.data else 'USD'
+    
     keyboard = []
     for service in services:
         base_price = float(service.get('rate_per_1000_base', 0))
         markup = get_effective_markup(service)
-        price = base_price * (1 + (markup / 100))
-        label = f"{service['name']} - ${price:.2f}/1k"
+        price_usd = base_price * (1 + (markup / 100))
+        
+        # Convert to user currency
+        price_val, price_curr = get_price(price_usd, user_currency)
+        
+        label = f"{service['name']} - {price_curr} {price_val:.2f}/1k"
         keyboard.append([
             InlineKeyboardButton(label, callback_data=f"svc_{service['id']}"),
             InlineKeyboardButton("⭐", callback_data=f"fav_{service['id']}")
@@ -159,6 +167,11 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return SEARCH_QUERY
     res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("name", f"%{q}%").eq("is_active", True).limit(10).execute()
     data = res.data or []
+    
+    # Get user currency for price display
+    user_res = supabase.table("users").select("currency").eq("telegram_id", update.effective_user.id).single().execute()
+    user_currency = user_res.data.get('currency', 'USD') if user_res.data else 'USD'
+    
     # Also search category if name yields too few
     if len(data) < 5:
         cat_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("category", f"%{q}%").eq("is_active", True).limit(10).execute()
@@ -173,9 +186,13 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for svc in data:
         base_price = float(svc.get('rate_per_1000_base', 0))
         markup = get_effective_markup(svc)
-        price = base_price * (1 + (markup / 100))
+        price_usd = base_price * (1 + (markup / 100))
+        
+        # Convert to user currency
+        price_val, price_curr = get_price(price_usd, user_currency)
+        
         plat, sub = parse_category(svc.get('category', ''))
-        label = f"{svc['name']} • {plat}/{sub} • ${price:.2f}/1k"
+        label = f"{svc['name']} • {plat}/{sub} • {price_curr} {price_val:.2f}/1k"
         keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc['id']}")])
     keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -208,7 +225,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Fetch last 5 orders
     orders_res = supabase.table("orders") \
-        .select("id, service_id, link, quantity, status, cost, created_at, services(name)") \
+        .select("id, service_id, link, quantity, status, cost, currency, created_at, services(name)") \
         .eq("user_id", user_id) \
         .order("created_at", ascending=False) \
         .limit(5) \
@@ -243,7 +260,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"🆔 `{order['id'].split('-')[0]}`\n"
                 f"🛒 **{service_name}**\n"
                 f"🔗 {order['link']}\n"
-                f"🔢 {order['quantity']} | 💲 {order['cost']}\n"
+                f"🔢 {order['quantity']} | 💲 {order['currency']} {order['cost']}\n"
                 f"Status: {status_emoji} {order['status'].upper()}\n"
             )
             
@@ -304,24 +321,23 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Compute pricing summary
     user_tg = update.effective_user.id
     user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).single().execute()
-    currency = (user_res.data or {}).get('currency', 'USD')
-    exchange_rate = 1.0
-    if currency != 'USD':
-        fx_res = supabase.table("fx_rates").select("rate").eq("target_currency", currency).single().execute()
-        if fx_res.data and fx_res.data.get('rate'):
-            exchange_rate = float(fx_res.data['rate'])
+    user_currency = (user_res.data or {}).get('currency', 'USD')
+    
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
     qty = int(order['quantity'])
-    cost_user = (effective_rate_usd / 1000.0) * qty * exchange_rate
+    
+    cost_usd = (effective_rate_usd / 1000.0) * qty
+    cost_val, cost_curr = get_price(cost_usd, user_currency)
+    
     text = (
         f"📝 **Reorder Summary**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {order['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{currency} {cost_user:.4f}**\n\n"
+        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n\n"
         f"❓ **Confirm Order?**"
     )
     keyboard = [
@@ -351,23 +367,20 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Fetch user currency and fx rate
     user_tg = update.effective_user.id
     user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).single().execute()
-    currency = (user_res.data or {}).get('currency', 'USD')
-    exchange_rate = 1.0
-    if currency and currency != 'USD':
-        fx_res = supabase.table("fx_rates").select("rate").eq("target_currency", currency).single().execute()
-        if fx_res.data and fx_res.data.get('rate'):
-            exchange_rate = float(fx_res.data['rate'])
-    context.user_data['currency'] = currency
-    context.user_data['exchange_rate'] = exchange_rate
+    user_currency = (user_res.data or {}).get('currency', 'USD')
+    context.user_data['currency'] = user_currency
+    
     # Compute display rate per 1000 considering markup
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
-    effective_rate_user = effective_rate_usd * exchange_rate
+    
+    # Convert to user currency
+    price_val, price_curr = get_price(effective_rate_usd, user_currency)
     
     text = (
         f"✅ **Selected Service:**\n{service['name']}\n\n"
-        f"💰 **Price:** {currency} {effective_rate_user:.4f} per 1000\n"
+        f"💰 **Price:** {price_curr} {price_val:.4f} per 1000\n"
         f"📉 **Min:** {service['min_qty']} | 📈 **Max:** {service['max_qty']}\n\n"
         f"{('🛈 ' + service['eta_hint']) if service.get('eta_hint') else ''}\n"
         f"{('📝 ' + service['description']) if service.get('description') else ''}\n"
@@ -425,9 +438,10 @@ async def enter_quantity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
-    exchange_rate = float(context.user_data.get('exchange_rate', 1.0))
-    currency = context.user_data.get('currency', 'USD')
-    cost_user = (effective_rate_usd / 1000.0) * qty * exchange_rate
+    user_currency = context.user_data.get('currency', 'USD')
+    
+    cost_usd = (effective_rate_usd / 1000.0) * qty
+    cost_val, cost_curr = get_price(cost_usd, user_currency)
     
     text = (
         f"📝 **Order Summary**\n"
@@ -435,7 +449,7 @@ async def enter_quantity(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {context.user_data['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{currency} {cost_user:.4f}**\n\n"
+        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n\n"
         f"❓ **Confirm Order?**"
     )
     
@@ -472,16 +486,16 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
-    exchange_rate = float(context.user_data.get('exchange_rate', 1.0))
-    currency = context.user_data.get('currency', 'USD')
-    cost_user = (effective_rate_usd / 1000.0) * qty * exchange_rate
+    user_currency = context.user_data.get('currency', 'USD')
+    cost_usd = (effective_rate_usd / 1000.0) * qty
+    cost_val, cost_curr = get_price(cost_usd, user_currency)
     text = (
         f"📝 **Order Summary**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {context.user_data['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{currency} {cost_user:.4f}**\n\n"
+        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n\n"
         f"❓ **Confirm Order?**"
     )
     keyboard = [
@@ -600,6 +614,10 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Fetch favorites joined with services and related markup data
     res = supabase.table("favorites").select("service_id, services(*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*))").eq("user_id", user_id).execute()
     
+    # Get user currency for price display
+    user_res_curr = supabase.table("users").select("currency").eq("telegram_id", user_tg).single().execute()
+    user_currency = user_res_curr.data.get('currency', 'USD') if user_res_curr.data else 'USD'
+
     if not res.data:
         text = "⭐ **Your Favorites**\n\nYou haven't added any services to your favorites yet."
         keyboard = [[InlineKeyboardButton("🛍 Browse Services", callback_data="menu_services")],
@@ -612,8 +630,10 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if svc:
                 base_price = float(svc.get('rate_per_1000_base', 0))
                 markup = get_effective_markup(svc)
-                price = base_price * (1 + (markup / 100))
-                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']} - ${price:.2f}/1k", callback_data=f"svc_{svc['id']}")])
+                price_usd = base_price * (1 + (markup / 100))
+                # Convert to user currency
+                price_val, price_curr = get_price(price_usd, user_currency)
+                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']} - {price_curr} {price_val:.2f}/1k", callback_data=f"svc_{svc['id']}")])
         keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
     
     reply_markup = InlineKeyboardMarkup(keyboard)

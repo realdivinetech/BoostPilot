@@ -84,6 +84,26 @@ interface Promo {
 }
 
 export default function MiniAppContent() {
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
+    document.documentElement.classList.toggle('dark', newTheme === 'dark');
+    import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+  };
+
+  const handleAddFunds = async () => {
+    try {
+      const WebApp = (await import('@twa-dev/sdk')).default;
+      WebApp.HapticFeedback.impactOccurred('medium');
+      WebApp.close();
+      // The bot will handle showing the add funds menu when the user returns
+    } catch (error) {
+      console.error('Error closing WebApp:', error);
+    }
+  };
+
   const router = useRouter();
   
   const getEffectiveMarkup = (service: Service) => {
@@ -98,6 +118,49 @@ export default function MiniAppContent() {
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [fxRates, setFxRates] = useState<any[]>([]);
+  const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
+
+  const getPrice = (usdAmount: number) => {
+    if (!user || user.currency === 'USD') return { amount: usdAmount, currency: 'USD' };
+    const rate = fxRates.find(r => r.target_currency === user.currency);
+    if (!rate) return { amount: usdAmount, currency: 'USD' };
+    const converted = usdAmount * rate.rate * (1 + (rate.spread_pct / 100));
+    return { amount: converted, currency: user.currency };
+  };
+
+  const allowedCurrencies = [
+    'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR'
+  ];
+
+  const handleCurrencyChange = async (currency: string) => {
+    if (!user || isUpdatingCurrency) return;
+    setIsUpdatingCurrency(true);
+    try {
+      const WebApp = (await import('@twa-dev/sdk')).default;
+      const res = await fetch('/api/miniapp/user/currency', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify({ currency })
+      });
+
+      if (res.ok) {
+        WebApp.HapticFeedback.notificationOccurred('success');
+        setUser(prev => prev ? { ...prev, currency } : null);
+      } else {
+        const err = await res.json();
+        WebApp.HapticFeedback.notificationOccurred('error');
+        alert(err.error || 'Failed to update currency');
+      }
+    } catch (error) {
+      console.error('Currency update error:', error);
+    } finally {
+      setIsUpdatingCurrency(false);
+    }
+  };
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [promos, setPromos] = useState<Promo[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -117,16 +180,32 @@ export default function MiniAppContent() {
   const calculatedCost = useMemo(() => {
     if (!selectedService) return 0;
     const markup = getEffectiveMarkup(selectedService);
-    const rate = selectedService.rate_per_1000_base * (1 + (markup / 100));
-    return (rate / 1000) * (orderFormData.quantity || 0);
-  }, [selectedService, orderFormData.quantity]);
+    const rateUsd = selectedService.rate_per_1000_base * (1 + (markup / 100));
+    let cost = (rateUsd / 1000) * (orderFormData.quantity || 0);
+
+    // Apply promo discount
+    if (orderFormData.promo_code) {
+      const promo = promos.find(p => p.code === orderFormData.promo_code && p.active);
+      if (promo) {
+        if (promo.discount_type === 'percent') {
+          cost = cost * (1 - (promo.value / 100));
+        } else {
+          cost = Math.max(0, cost - promo.value);
+        }
+      }
+    }
+
+    const price = getPrice(cost);
+    return price.amount;
+  }, [selectedService, orderFormData.quantity, orderFormData.promo_code, promos, getPrice]);
 
   const canPlaceOrder = useMemo(() => {
     if (!selectedService || !user) return false;
-    const hasEnoughBalance = (user.balance || 0) >= calculatedCost;
+    const balanceInCurrency = getPrice(user.balance || 0).amount;
+    const hasEnoughBalance = balanceInCurrency >= calculatedCost;
     const withinLimits = (orderFormData.quantity || 0) >= selectedService.min_qty && (orderFormData.quantity || 0) <= selectedService.max_qty;
     return !isOrdering && hasEnoughBalance && withinLimits;
-  }, [isOrdering, user, calculatedCost, orderFormData.quantity, selectedService]);
+  }, [isOrdering, user, calculatedCost, orderFormData.quantity, selectedService, getPrice]);
 
   useEffect(() => {
     // Dynamically import WebApp only on client side
@@ -150,13 +229,14 @@ export default function MiniAppContent() {
           try {
             const headers = { 'x-telegram-init-data': initData };
             
-            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes] = await Promise.all([
+            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes] = await Promise.all([
               fetch('/api/miniapp/user', { headers }),
               fetch('/api/miniapp/services', { headers }),
               fetch('/api/miniapp/orders', { headers }),
               fetch('/api/miniapp/announcements', { headers }),
               fetch('/api/miniapp/tickets', { headers }),
-              fetch('/api/miniapp/promos', { headers })
+              fetch('/api/miniapp/promos', { headers }),
+              fetch('/api/miniapp/fx', { headers })
             ]);
 
             if (userRes.ok) setUser(await userRes.json());
@@ -165,6 +245,7 @@ export default function MiniAppContent() {
             if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
             if (ticketsRes.ok) setTickets(await ticketsRes.json());
             if (promosRes.ok) setPromos(await promosRes.json());
+            if (fxRes.ok) setFxRates(await fxRes.json());
           } catch (error) {
             console.error('Failed to fetch data:', error);
           } finally {
@@ -183,8 +264,8 @@ export default function MiniAppContent() {
   }, [router]);
 
   const categories = useMemo(() => {
-    const cats = new Set(services.map(s => s.category));
-    return Array.from(cats).sort();
+    const cats = new Set(services.map(s => s.category || s.categories?.name || 'General'));
+    return Array.from(cats).filter(Boolean).sort();
   }, [services]);
 
   const filteredOrders = useMemo(() => {
@@ -194,9 +275,13 @@ export default function MiniAppContent() {
 
   const filteredServices = useMemo(() => {
     return services.filter(s => {
+      const categoryName = s.category || s.categories?.name || 'General';
+      const platformName = s.platforms?.name || '';
       const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          s.description.toLowerCase().includes(searchQuery.toLowerCase());
-      const matchesCategory = !selectedCategory || s.category === selectedCategory;
+                          s.description?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          categoryName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                          platformName.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesCategory = !selectedCategory || categoryName === selectedCategory;
       return matchesSearch && matchesCategory;
     });
   }, [services, searchQuery, selectedCategory]);
@@ -355,7 +440,10 @@ export default function MiniAppContent() {
             <span className="text-[9px] font-black text-white/30 uppercase tracking-widest mb-1">Available Funds</span>
             <div className="flex items-center gap-2 bg-white/5 border border-white/10 px-3 py-1.5 rounded-xl">
               <Wallet className="w-3.5 h-3.5 text-blue-400" />
-              <span className="text-sm font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</span>
+              <span className="text-sm font-black text-white">{(() => {
+                const price = getPrice(user?.balance || 0);
+                return `${price.currency} ${price.amount.toFixed(2)}`;
+              })()}</span>
             </div>
           </div>
         </div>
@@ -417,7 +505,10 @@ export default function MiniAppContent() {
                   <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[8px] font-black">INVESTED</Badge>
                 </div>
                 <span className="text-[9px] font-black text-white/30 uppercase tracking-widest block mb-1">Total Spent</span>
-                <span className="text-2xl font-black text-white">{user?.currency} {user?.spent_balance.toFixed(2)}</span>
+                <span className="text-2xl font-black text-white">{(() => {
+                  const price = getPrice(user?.spent_balance || 0);
+                  return `${price.currency} ${price.amount.toFixed(2)}`;
+                })()}</span>
               </div>
             </div>
 
@@ -483,7 +574,10 @@ export default function MiniAppContent() {
                         <div className="relative z-10 space-y-3">
                           <div className="flex items-center justify-between">
                             <Badge className="bg-blue-600 text-white font-black uppercase text-[8px] tracking-widest px-2 py-1 rounded-lg">
-                              {promo.discount_type === 'percent' ? `${promo.value}% OFF` : `${user?.currency}${promo.value} OFF`}
+                              {promo.discount_type === 'percent' ? `${promo.value}% OFF` : `${(() => {
+                                const price = getPrice(promo.value);
+                                return `${price.currency}${price.amount.toFixed(2)}`;
+                              })()} OFF`}
                             </Badge>
                             <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Ends {new Date(promo.ends_at).toLocaleDateString()}</span>
                           </div>
@@ -702,7 +796,12 @@ export default function MiniAppContent() {
                           <h3 className="font-black text-white text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors">{service.name}</h3>
                         </div>
                         <div className="flex flex-col items-end">
-                          <span className="text-[14px] font-black text-white leading-none">${(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).toFixed(2)}</span>
+                          <span className="text-[14px] font-black text-white leading-none">
+                            {(() => {
+                              const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
+                              return `${price.currency} ${price.amount.toFixed(2)}`;
+                            })()}
+                          </span>
                           <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mt-1">Per 1k</span>
                         </div>
                       </div>
@@ -966,7 +1065,10 @@ export default function MiniAppContent() {
                     </div>
                     <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Balance</span>
                   </div>
-                  <div className="text-2xl font-black text-white">{user?.currency} {user?.balance.toFixed(2)}</div>
+                  <div className="text-2xl font-black text-white">{(() => {
+                    const price = getPrice(user?.balance || 0);
+                    return `${price.currency} ${price.amount.toFixed(2)}`;
+                  })()}</div>
                   <p className="text-[9px] font-bold text-green-500/60 uppercase tracking-widest mt-1">Ready to boost</p>
                 </div>
                 
@@ -977,8 +1079,28 @@ export default function MiniAppContent() {
                     </div>
                     <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Invested</span>
                   </div>
-                  <div className="text-2xl font-black text-white">{user?.currency} {user?.spent_balance?.toFixed(2) || '0.00'}</div>
+                  <div className="text-2xl font-black text-white">{(() => {
+                    const price = getPrice(user?.spent_balance || 0);
+                    return `${price.currency} ${price.amount.toFixed(2)}`;
+                  })()}</div>
                   <p className="text-[9px] font-bold text-white/20 uppercase tracking-widest mt-1">Lifetime value</p>
+                </div>
+              </div>
+
+              {/* Currency Selector */}
+              <div className="space-y-4">
+                <h3 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Display Currency</h3>
+                <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+                  {allowedCurrencies.map(curr => (
+                    <button
+                      key={curr}
+                      onClick={() => handleCurrencyChange(curr)}
+                      disabled={isUpdatingCurrency}
+                      className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${user?.currency === curr ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
+                    >
+                      {curr}
+                    </button>
+                  ))}
                 </div>
               </div>
 
@@ -1196,24 +1318,38 @@ export default function MiniAppContent() {
               <div className="bg-gradient-to-br from-blue-600/10 to-purple-600/10 border border-white/5 p-6 rounded-[32px] space-y-4">
                 <div className="flex justify-between items-center">
                   <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">Service Rate</span>
-                  <span className="text-xs font-black text-white/60">${(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).toFixed(2)} / 1k</span>
+                  <span className="text-xs font-black text-white/60">
+                    {(() => {
+                      const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)));
+                      return `${price.currency} ${price.amount.toFixed(2)}`;
+                    })()} / 1k
+                  </span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">Your Balance</span>
-                  <span className="text-xs font-black text-blue-400">{user?.currency} {user?.balance.toFixed(2)}</span>
+                  <span className="text-xs font-black text-blue-400">{(() => {
+                    const price = getPrice(user?.balance || 0);
+                    return `${price.currency} ${price.amount.toFixed(2)}`;
+                  })()}</span>
                 </div>
                 <div className="pt-4 border-t border-white/5 flex justify-between items-end">
                   <div>
                     <span className="text-[10px] font-black text-white uppercase tracking-[0.3em] block mb-1">Total Payable</span>
                     <span className="text-3xl font-black text-white tracking-tighter">
-                      ${calculatedCost.toFixed(3)}
+                      {user?.currency} {calculatedCost.toFixed(3)}
                     </span>
                   </div>
                   {orderFormData.quantity > 0 && (
                     <div className="text-right">
                       <span className="text-[9px] font-black text-white/20 uppercase tracking-widest block mb-1">After Purchase</span>
-                      <span className={`text-xs font-black ${user && user.balance >= calculatedCost ? 'text-green-500' : 'text-red-500'}`}>
-                        {user?.currency} {( (user?.balance || 0) - calculatedCost).toFixed(2)}
+                      <span className={`text-xs font-black ${(() => {
+                        const balanceInCurrency = getPrice(user?.balance || 0).amount;
+                        return balanceInCurrency >= calculatedCost ? 'text-green-500' : 'text-red-500';
+                      })()}`}>
+                        {user?.currency} {( (() => {
+                          const balanceInCurrency = getPrice(user?.balance || 0).amount;
+                          return balanceInCurrency - calculatedCost;
+                        })()).toFixed(2)}
                       </span>
                     </div>
                   )}

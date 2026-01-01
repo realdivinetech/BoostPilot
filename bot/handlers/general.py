@@ -1,6 +1,6 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
-from database import supabase
+from database import supabase, get_price
 import time
 
 async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -15,19 +15,25 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     user = res.data[0]
+    usd_balance = float(user.get('balance', 0))
+    user_currency = user.get('currency', 'USD')
+    
+    # Convert balance for display
+    balance, currency = get_price(usd_balance, user_currency)
     
     text = (
         f"👤 **Your Profile**\n"
         f"------------------------------\n"
         f"**ID:** `{user['telegram_id']}`\n"
         f"**Username:** @{user['username']}\n"
-        f"**Balance:** {user['currency']} {user['balance']}\n"
+        f"**Balance:** {currency} {balance:.2f}\n"
         f"**Tier:** {user['loyalty_tier'].upper()}\n"
         f"**Referral Code:** `{user['referral_code']}`\n\n"
         f"_Share your referral code to earn bonuses!_"
     )
     
     keyboard = [
+        [InlineKeyboardButton("💱 Change Currency", callback_data="menu_currency")],
         [InlineKeyboardButton("🤝 Referral Program", callback_data="menu_referral")],
         [InlineKeyboardButton("🎁 Redeem Promo", callback_data="promo_redeem")],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
@@ -110,5 +116,43 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         
     elif data == "menu_help":
         await help_command(update, context)
+    
+    elif data == "menu_currency":
+        await currency_menu(update, context)
+    
+    elif data.startswith("set_currency_"):
+        await set_currency_callback(update, context)
+
+async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Shows currency selection menu.
+    """
+    query = update.callback_query
+    currencies = ['USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR']
+    
+    keyboard = []
+    # Create 3 columns
+    for i in range(0, len(currencies), 3):
+        row = [InlineKeyboardButton(curr, callback_data=f"set_currency_{curr}") for curr in currencies[i:i+3]]
+        keyboard.append(row)
+    
+    keyboard.append([InlineKeyboardButton("🔙 Back to Profile", callback_data="menu_profile")])
+    
+    text = "💱 **Select Your Preferred Currency**\n\nAll prices across the bot and mini-app will be shown in your chosen currency."
+    
+    await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode='Markdown')
+
+async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """
+    Updates user currency.
+    """
+    query = update.callback_query
+    currency = query.data.replace("set_currency_", "")
+    user_id = update.effective_user.id
+    
+    supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
+    
+    await query.answer(f"Currency updated to {currency}!")
+    await profile_command(update, context)
 
 # Deprecated: show_main_menu and my_orders are now integrated into start_command and orders.py

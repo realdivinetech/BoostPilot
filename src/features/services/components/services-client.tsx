@@ -199,17 +199,23 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     let val: any = value;
+    
     if (type === 'number') {
-      val = parseFloat(value);
+      // Allow empty string for better UX during typing
+      if (value === '') {
+        val = '';
+      } else {
+        val = parseFloat(value);
+      }
     } else if (type === 'checkbox') {
         // Cast to HTMLInputElement to access checked property
         val = (e.target as HTMLInputElement).checked;
     }
     
     // Handle specific fields that might need parsing
-    if (name === 'provider_id') val = parseInt(value) || null;
-    if (name === 'platform_id') val = parseInt(value) || null;
-    if (name === 'category_id') val = parseInt(value) || null;
+    if (name === 'provider_id' && value !== '') val = parseInt(value) || null;
+    if (name === 'platform_id' && value !== '') val = parseInt(value) || null;
+    if (name === 'category_id' && value !== '') val = parseInt(value) || null;
     if (name === 'provider_id') setSelectedProvider(val);
 
     setFormData(prev => ({ ...prev, [name]: val }));
@@ -607,13 +613,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <div className="relative">
                       <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground text-sm">%</span>
                       <input
-                        type="number"
-                        step="0.01"
-                        name="markup_pct"
-                        value={formData.markup_pct || 0}
-                        onChange={handleChange}
-                        className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
-                      />
+                      type="number"
+                      step="0.01"
+                      name="markup_pct"
+                      value={formData.markup_pct ?? 0}
+                      onChange={handleChange}
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                    />
                     </div>
                   </div>
 
@@ -789,8 +795,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     name="markup_pct"
                     type="number"
                     step="0.01"
-                    value={platformFormData.markup_pct || 0}
-                    onChange={(e) => setPlatformFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
+                    value={platformFormData.markup_pct ?? 0}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? '' : parseFloat(e.target.value);
+                      setPlatformFormData(prev => ({ ...prev, markup_pct: val as any }));
+                    }}
                     required
                     className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                   />
@@ -867,8 +876,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     name="markup_pct"
                     type="number"
                     step="0.01"
-                    value={categoryFormData.markup_pct || 0}
-                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, markup_pct: parseFloat(e.target.value) }))}
+                    value={categoryFormData.markup_pct ?? 0}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? '' : parseFloat(e.target.value);
+                      setCategoryFormData(prev => ({ ...prev, markup_pct: val as any }));
+                    }}
                     required
                     className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                   />

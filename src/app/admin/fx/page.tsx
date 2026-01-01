@@ -2,8 +2,7 @@ import { createClient } from '@/lib/supabase/server';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
-import { Button } from '@/components/ui/button';
-import { RefreshCw } from 'lucide-react';
+import FXRefreshButton from '@/features/fx/components/FXRefreshButton';
 
 export default async function FXPage() {
   const supabase = createClient();
@@ -27,11 +26,7 @@ export default async function FXPage() {
       title="FX Rates"
       subtitle="Manage currency exchange rates and spreads."
       actions={
-        <form action="/api/fx/refresh" method="post">
-          <Button type="submit" size="sm" className="gap-2">
-            <RefreshCw className="h-4 w-4" /> Refresh Rates
-          </Button>
-        </form>
+        <FXRefreshButton />
       }
     >
       <div className="border rounded-xl bg-card overflow-hidden">

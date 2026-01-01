@@ -86,10 +86,13 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             ],
             [
                 InlineKeyboardButton("🎫 Support", callback_data="ticket_menu"),
-                InlineKeyboardButton("❓ Help", callback_data="menu_help"),
+                InlineKeyboardButton("💱 Currency", callback_data="menu_currency"),
             ],
             [
+                InlineKeyboardButton("❓ Help", callback_data="menu_help"),
                 InlineKeyboardButton("🔎 Search", callback_data="svc_search"),
+            ],
+            [
                 InlineKeyboardButton("⭐ Favorites", callback_data="menu_favorites"),
             ]
         ]
