@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart } from 'lucide-react';
+import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send } from 'lucide-react';
 
 interface User {
   id: string;
@@ -315,6 +315,8 @@ export default function MiniAppContent() {
   });
   const [isOrdering, setIsOrdering] = useState(false);
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
+  const [replyMessage, setReplyMessage] = useState('');
+  const [isSendingReply, setIsSendingReply] = useState(false);
   const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -550,7 +552,11 @@ export default function MiniAppContent() {
 
       // Update local state
       setOrders(prev => prev.map(o => 
-        o.id === orderId ? { ...o, refill_status: action === 'refill' ? 'pending' : o.refill_status } : o
+        o.id === orderId ? { 
+          ...o, 
+          status: action === 'cancel' ? 'cancelled' : o.status,
+          refill_status: action === 'refill' ? 'pending' : o.refill_status 
+        } : o
       ));
       
       WebApp.showAlert(result.message || `Order ${action} request submitted!`);
@@ -641,6 +647,50 @@ export default function MiniAppContent() {
       console.error('Ticket error:', error);
     } finally {
       setIsCreatingTicket(false);
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || !replyMessage.trim()) return;
+
+    setIsSendingReply(true);
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch(`/api/miniapp/tickets/${selectedTicket.id}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify({ message: replyMessage })
+      });
+
+      if (res.ok) {
+        const newMessage = await res.json();
+        triggerHaptic('success');
+        setSelectedTicket(prev => prev ? {
+          ...prev,
+          ticket_messages: [...prev.ticket_messages, newMessage],
+          status: prev.status === 'closed' ? 'open' : prev.status
+        } : null);
+        setReplyMessage('');
+        
+        // Update ticket in list
+        setTickets(prev => prev.map(t => 
+          t.id === selectedTicket.id 
+            ? { ...t, ticket_messages: [...t.ticket_messages, newMessage], status: t.status === 'closed' ? 'open' : t.status } 
+            : t
+        ));
+      } else {
+        const err = await res.json();
+        triggerHaptic('error');
+        alert(err.error || 'Failed to send reply');
+      }
+    } catch (error) {
+      console.error('Reply error:', error);
+    } finally {
+      setIsSendingReply(false);
     }
   };
 
@@ -2564,30 +2614,57 @@ export default function MiniAppContent() {
                 ))}
               </div>
 
-              <div className={`p-8 border-t ${
+              <div className={`p-6 border-t ${
                 theme === 'dark' ? 'border-white/5 bg-white/[0.02]' : 'border-gray-100 bg-gray-50/50'
               }`}>
-                <div className="flex flex-col items-center gap-4">
-                  <div className={`flex items-center gap-3 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
-                    <Bell className="w-4 h-4" />
-                    <p className="text-[10px] font-black uppercase tracking-widest text-center">
-                      Replies are sent to your Telegram Bot
-                    </p>
+                <form onSubmit={handleSendReply} className="space-y-4">
+                  <div className="relative">
+                    <textarea
+                      value={replyMessage}
+                      onChange={(e) => setReplyMessage(e.target.value)}
+                      placeholder="Type your reply..."
+                      className={`w-full px-5 py-4 rounded-2xl text-[11px] font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all resize-none uppercase ${
+                        theme === 'dark' 
+                          ? 'bg-white/5 border border-white/10 text-white placeholder:text-white/10' 
+                          : 'bg-white border border-gray-200 text-gray-900 placeholder:text-gray-300 shadow-sm'
+                      }`}
+                      rows={2}
+                    />
+                    <button
+                      type="submit"
+                      disabled={isSendingReply || !replyMessage.trim()}
+                      className={`absolute right-3 bottom-3 p-2 rounded-xl transition-all ${
+                        replyMessage.trim() 
+                          ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20 active:scale-90' 
+                          : theme === 'dark' ? 'bg-white/5 text-white/10' : 'bg-gray-100 text-gray-300'
+                      }`}
+                    >
+                      {isSendingReply ? (
+                        <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        <Send className="w-4 h-4" />
+                      )}
+                    </button>
                   </div>
-                  <button 
-                    onClick={() => {
-                      triggerHaptic('medium');
-                      window.open('https://t.me/BoostPilotBot', '_blank');
-                    }}
-                    className={`w-full py-5 border rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${
-                      theme === 'dark' 
-                        ? 'bg-white/5 hover:bg-white/10 border-white/10 text-white' 
-                        : 'bg-white hover:bg-gray-50 border-gray-200 text-gray-900 shadow-sm'
-                    }`}
-                  >
-                    Open Support Bot <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                  <div className="flex items-center justify-between px-1">
+                    <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`}>
+                      <Bell className="w-3 h-3" />
+                      <span className="text-[8px] font-black uppercase tracking-[0.2em]">Bot notifications enabled</span>
+                    </div>
+                    <button 
+                      type="button"
+                      onClick={() => {
+                        triggerHaptic('medium');
+                        window.open('https://t.me/BoostPilotBot', '_blank');
+                      }}
+                      className={`text-[8px] font-black uppercase tracking-widest flex items-center gap-1.5 transition-colors ${
+                        theme === 'dark' ? 'text-white/20 hover:text-white/40' : 'text-gray-400 hover:text-blue-600'
+                      }`}
+                    >
+                      Support Bot <ExternalLink className="w-2.5 h-2.5" />
+                    </button>
+                  </div>
+                </form>
               </div>
             </div>
           </div>
