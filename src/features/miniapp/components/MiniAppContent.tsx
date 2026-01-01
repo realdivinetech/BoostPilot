@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink } from 'lucide-react';
+import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw } from 'lucide-react';
 
 interface User {
   id: string;
@@ -108,6 +108,15 @@ export default function MiniAppContent() {
     try {
       const WebApp = (await import('@twa-dev/sdk')).default;
       WebApp.HapticFeedback.impactOccurred('medium');
+      
+      // Trigger deposit prompt via API
+      await fetch('/api/miniapp/user/deposit', {
+        method: 'POST',
+        headers: {
+          'x-telegram-init-data': WebApp.initData
+        }
+      });
+
       WebApp.close();
       // The bot will handle showing the add funds menu when the user returns
     } catch (error) {
@@ -185,7 +194,7 @@ export default function MiniAppContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [orderFormData, setOrderFormData] = useState({ link: '', quantity: 0, promo_code: '' });
+  const [orderFormData, setOrderFormData] = useState({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0 });
   const [isOrdering, setIsOrdering] = useState(false);
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
   const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
@@ -196,7 +205,13 @@ export default function MiniAppContent() {
     if (!selectedService) return 0;
     const markup = getEffectiveMarkup(selectedService);
     const rateUsd = selectedService.rate_per_1000_base * (1 + (markup / 100));
-    let cost = (rateUsd / 1000) * (orderFormData.quantity || 0);
+    
+    // For drip-feed, total quantity = runs * quantity_per_run
+    const totalQty = (orderFormData.runs && orderFormData.runs > 0) 
+      ? (orderFormData.quantity || 0) * orderFormData.runs 
+      : (orderFormData.quantity || 0);
+
+    let cost = (rateUsd / 1000) * totalQty;
 
     // Apply promo discount
     if (orderFormData.promo_code) {
@@ -381,14 +396,16 @@ export default function MiniAppContent() {
           serviceId: selectedService.id,
           link: orderFormData.link,
           quantity: orderFormData.quantity,
-          promo_code: orderFormData.promo_code
+          promo_code: orderFormData.promo_code,
+          runs: orderFormData.runs > 0 ? orderFormData.runs : undefined,
+          interval: orderFormData.interval > 0 ? orderFormData.interval : undefined
         })
       });
 
       if (res.ok) {
         WebApp.HapticFeedback.notificationOccurred('success');
         setSelectedService(null);
-        setOrderFormData({ link: '', quantity: 0, promo_code: '' });
+        setOrderFormData({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0 });
         // Refresh data
         const headers = { 'x-telegram-init-data': WebApp.initData };
         const [userRes, ordersRes] = await Promise.all([
@@ -1520,6 +1537,47 @@ export default function MiniAppContent() {
                   />
                 </div>
               </div>
+
+              {/* Drip Feed Section */}
+              {selectedService.has_drip && (
+                <div className="p-5 bg-blue-500/5 border border-blue-500/10 rounded-3xl space-y-4 animate-in slide-in-from-top-4 duration-500">
+                  <div className="flex items-center gap-2 mb-2">
+                    <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></div>
+                    <span className="text-[10px] font-black text-blue-500 uppercase tracking-[0.3em]">Drip-Feed Options</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-3">
+                      <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                        <RefreshCcw className="w-3.5 h-3.5" /> Runs
+                      </label>
+                      <input
+                        type="number"
+                        min="2"
+                        placeholder="2+"
+                        className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                        value={orderFormData.runs || ''}
+                        onChange={(e) => setOrderFormData({ ...orderFormData, runs: parseInt(e.target.value) || 0 })}
+                      />
+                    </div>
+                    <div className="space-y-3">
+                      <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5" /> Interval (min)
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        placeholder="Minutes"
+                        className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                        value={orderFormData.interval || ''}
+                        onChange={(e) => setOrderFormData({ ...orderFormData, interval: parseInt(e.target.value) || 0 })}
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[9px] font-bold text-white/30 uppercase leading-relaxed px-1">
+                    * Total Quantity: {(orderFormData.runs || 1) * (orderFormData.quantity || 0)}
+                  </p>
+                </div>
+              )}
 
               <div className="bg-gradient-to-br from-blue-600/10 to-purple-600/10 border border-white/5 p-6 rounded-[32px] space-y-4">
                 <div className="flex justify-between items-center">

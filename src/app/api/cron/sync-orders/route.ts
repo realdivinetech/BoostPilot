@@ -40,9 +40,10 @@ export async function GET(req: Request) {
       users (
         telegram_id,
         username
-      )
+      ),
+      is_manual_override
     `)
-    .in('status', ['pending', 'processing'])
+    .in('status', ['pending', 'processing', 'in_progress', 'refilling'])
     .not('provider_order_id', 'is', null);
 
   if (ordersError) {
@@ -74,18 +75,27 @@ export async function GET(req: Request) {
         continue;
       }
 
-      const rawStatus = (providerStatus.status || '').toLowerCase();
+      const rawStatus = (providerStatus.status || '').toLowerCase().replace(/[\s_-]/g, '');
       let newStatus = order.status;
 
       // Map provider status to our enum
-      if (['completed', 'complete'].includes(rawStatus)) newStatus = 'complete';
-      else if (['processing', 'inprogress', 'in progress', 'pending'].includes(rawStatus)) {
-        newStatus = rawStatus === 'pending' ? 'pending' : 'processing';
-      }
+      if (['completed', 'complete', 'success'].includes(rawStatus)) newStatus = 'completed';
+      else if (['processing'].includes(rawStatus)) newStatus = 'processing';
+      else if (['pending'].includes(rawStatus)) newStatus = 'pending';
+      else if (['inprogress', 'in_progress', 'delivering'].includes(rawStatus)) newStatus = 'in_progress';
       else if (['partial'].includes(rawStatus)) newStatus = 'partial';
-      else if (['cancelled', 'canceled'].includes(rawStatus)) newStatus = 'cancelled';
+      else if (['cancelled', 'canceled', 'rejected'].includes(rawStatus)) newStatus = 'cancelled';
       else if (['refunded'].includes(rawStatus)) newStatus = 'refunded';
+      else if (['refilling', 'refill'].includes(rawStatus)) newStatus = 'refilling';
       else if (['failed', 'error'].includes(rawStatus)) newStatus = 'failed';
+
+      // Skip update if admin manually set status and provider status hasn't reached a final state
+      // This allows manual overrides to persist while still allowing provider to "finish" the order
+      const isFinalStatus = ['completed', 'partial', 'cancelled', 'refunded', 'failed'].includes(newStatus);
+      if (order.is_manual_override && !isFinalStatus) {
+        results.push({ id: order.id, status: 'skipped', message: 'Manual override active' });
+        continue;
+      }
 
       if (newStatus !== order.status) {
         // Update database
@@ -95,7 +105,9 @@ export async function GET(req: Request) {
             status: newStatus,
             delivered: providerStatus.remains !== undefined ? (order.quantity - Number(providerStatus.remains)) : undefined,
             remaining: providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined,
-            updated_at: new Date().toISOString()
+            updated_at: new Date().toISOString(),
+            // Clear manual override if provider finished the order
+            is_manual_override: isFinalStatus ? false : order.is_manual_override
           })
           .eq('id', order.id);
 
@@ -104,15 +116,18 @@ export async function GET(req: Request) {
           
           // Notify user via Telegram
           const statusEmoji = {
-            'complete': '✅',
+            'pending': '⏳',
+            'processing': '⚙️',
+            'in_progress': '🔄',
+            'completed': '✅',
             'partial': '⚠️',
             'cancelled': '🚫',
+            'refilling': '♻️',
             'refunded': '↩️',
-            'failed': '❌',
-            'processing': '⚙️'
+            'failed': '❌'
           }[newStatus as string] || 'ℹ️';
 
-          const message = newStatus === 'complete'
+          const message = newStatus === 'completed'
             ? `🎉 **Order Completed!**\n\n` +
               `Your order for **${service.name}** is now finished.\n\n` +
               `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
@@ -120,7 +135,7 @@ export async function GET(req: Request) {
               `✅ Status: COMPLETED\n\n` +
               `Thank you for choosing BoostPilot! 🚀`
             : `🔔 **Order Update**\n\n` +
-              `Your order for **${service.name}** has been updated to **${newStatus.toUpperCase()}** ${statusEmoji}\n\n` +
+              `Your order for **${service.name}** has been updated to **${newStatus.toUpperCase().replace('_', ' ')}** ${statusEmoji}\n\n` +
               `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
               `🔢 Quantity: ${order.quantity}\n` +
               `💰 Cost: ${order.currency} ${order.cost}\n\n` +

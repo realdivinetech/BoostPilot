@@ -42,6 +42,32 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const [mode, setMode] = useState<'manual' | 'automatic'>('manual');
   const [providerServices, setProviderServices] = useState<any[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
+  
+  const [sortField, setSortField] = useState<'name' | 'rate' | 'popularity' | 'speed'>('name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+
+  const sortedServices = [...initialServices].sort((a, b) => {
+    let comparison = 0;
+    if (sortField === 'name') {
+      comparison = a.name.localeCompare(b.name);
+    } else if (sortField === 'rate') {
+      const priceA = a.rate_per_1000_base * (1 + getEffectiveMarkup(a).val / 100);
+      const priceB = b.rate_per_1000_base * (1 + getEffectiveMarkup(b).val / 100);
+      comparison = priceA - priceB;
+    }
+    // Popularity and Speed would need actual fields in the database
+    // For now we use rate as a proxy if needed, or just leave as 0
+    return sortOrder === 'asc' ? comparison : -comparison;
+  });
+
+  const toggleSort = (field: 'name' | 'rate') => {
+    if (sortField === field) {
+      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+    } else {
+      setSortField(field);
+      setSortOrder('asc');
+    }
+  };
 
   // Update local state when props change (e.g. after revalidate)
   // Actually, revalidatePath will refresh the server component, which passes new props.
@@ -319,19 +345,36 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 <TableHeader className="bg-muted/50">
                   <TableRow>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID</TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Name</TableHead>
+                    <TableHead 
+                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      onClick={() => toggleSort('name')}
+                    >
+                      Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
+                    </TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Platform/Category</TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Rate (Base)</TableHead>
+                    <TableHead 
+                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      onClick={() => toggleSort('rate')}
+                    >
+                      Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
+                    </TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Markup</TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
                     <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {initialServices.map((svc) => (
+                  {sortedServices.map((svc) => (
                     <TableRow key={svc.id} className="group">
                       <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{svc.id}</TableCell>
-                      <TableCell className="font-bold min-w-[200px]">{svc.name}</TableCell>
+                      <TableCell className="min-w-[200px]">
+                        <div className="flex flex-col">
+                          <span className="font-bold">{svc.name}</span>
+                          <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">
+                            Provider: {providers.find(p => p.id === svc.provider_id)?.name || 'Unknown'}
+                          </span>
+                        </div>
+                      </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col gap-1">
                           <Badge variant="outline" className="uppercase text-[9px] font-black w-fit">

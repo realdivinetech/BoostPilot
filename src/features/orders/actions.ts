@@ -24,8 +24,25 @@ export async function updateOrderStatus(id: string, status: string) {
     // Only update if status changed
     if (order.status === status) return { success: true, message: 'Status already up to date' };
 
-    const { error } = await supabase.from('orders').update({ status }).eq('id', id);
+    // Update order status and set manual override flag
+    const { error } = await supabase
+      .from('orders')
+      .update({ 
+        status, 
+        is_manual_override: true 
+      })
+      .eq('id', id);
+
     if (error) throw error;
+
+    // Log the change for auditing
+    await supabase.from('order_audit_logs').insert({
+      order_id: id,
+      admin_id: (await supabase.auth.getUser()).data.user?.id,
+      old_status: order.status,
+      new_status: status,
+      reason: 'Manual status override via admin dashboard'
+    });
 
     // Send notification to user
     try {
@@ -40,14 +57,16 @@ export async function updateOrderStatus(id: string, status: string) {
         const statusEmoji = {
           'pending': '⏳',
           'processing': '⚙️',
-          'complete': '✅',
+          'in_progress': '🔄',
+          'completed': '✅',
           'partial': '⚠️',
           'cancelled': '🚫',
+          'refilling': '♻️',
           'refunded': '↩️',
           'failed': '❌'
         }[status] || '❓';
 
-        const text = status === 'complete' 
+        const text = status === 'completed' 
           ? `🎉 **Order Completed!**\n\n` +
             `Your order for **${serviceName}** is now finished.\n\n` +
             `🆔 ID: \`${order.id.split('-')[0]}\`\n` +

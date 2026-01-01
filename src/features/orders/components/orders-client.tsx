@@ -17,6 +17,7 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 interface Order {
   id: string;
+  provider_order_id?: string;
   service_id: number;
   link: string;
   quantity: number;
@@ -95,7 +96,8 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Order ID</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Internal ID</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Provider ID</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Service</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden sm:table-cell">Quantity</TableHead>
@@ -107,7 +109,12 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
             <TableBody>
               {filteredOrders.map((order) => (
                 <TableRow key={order.id} className="group">
-                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{order.id.slice(0, 8)}...</TableCell>
+                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
+                    <span title={order.id}>{order.id.slice(0, 8)}...</span>
+                  </TableCell>
+                  <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
+                    {order.provider_order_id || '—'}
+                  </TableCell>
                   <TableCell className="font-bold whitespace-nowrap">@{getUsername(order)}</TableCell>
                   <TableCell>
                     <div className="flex flex-col min-w-[150px]">
@@ -118,13 +125,18 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
                   <TableCell className="text-xs hidden sm:table-cell">{order.quantity.toLocaleString()}</TableCell>
                   <TableCell className="font-bold text-xs whitespace-nowrap">{order.currency} {order.cost.toFixed(2)}</TableCell>
                   <TableCell>
-                    <Badge variant={
-                      order.status === 'complete' ? 'default' : 
-                      order.status === 'processing' ? 'secondary' : 
-                      order.status === 'failed' ? 'destructive' : 'outline'
-                    } className="uppercase text-[9px] font-black">
-                      {order.status}
-                    </Badge>
+                  <Badge variant={
+                    order.status === 'completed' ? 'default' : 
+                    order.status === 'processing' ? 'secondary' : 
+                    order.status === 'in_progress' ? 'secondary' : 
+                    order.status === 'pending' ? 'outline' : 
+                    order.status === 'partial' ? 'secondary' : 
+                    order.status === 'refilling' ? 'secondary' : 
+                    order.status === 'cancelled' ? 'destructive' : 
+                    order.status === 'failed' ? 'destructive' : 'outline'
+                  } className="uppercase text-[9px] font-black">
+                    {order.status}
+                  </Badge>
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
@@ -159,9 +171,12 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
                 >
                   <option value="pending">Pending</option>
                   <option value="processing">Processing</option>
-                  <option value="complete">Complete</option>
-                  <option value="failed">Failed</option>
+                  <option value="in_progress">In Progress</option>
+                  <option value="completed">Completed</option>
+                  <option value="partial">Partial</option>
                   <option value="cancelled">Cancelled</option>
+                  <option value="refilling">Refilling</option>
+                  <option value="failed">Failed</option>
                 </select>
               </div>
               <div className="pt-2">

@@ -195,3 +195,59 @@ export async function orderStatus(meta: ProviderMeta, orderId: string | number):
   } catch {}
   return { error: 'status_unavailable' }
 }
+
+export async function multiOrderStatus(meta: ProviderMeta, orderIds: (string | number)[]): Promise<any> {
+  const url = meta.api_url
+  const body = new URLSearchParams()
+  body.append('key', meta.api_key)
+  body.append('action', 'status')
+  body.append('orders', orderIds.join(','))
+  try {
+    const res = await fetch(url, { method: 'POST', body })
+    const data = await tryJson(res)
+    return data
+  } catch {}
+  return { error: 'status_unavailable' }
+}
+
+export async function cancelOrder(meta: ProviderMeta, orderId: string | number): Promise<any> {
+  const url = meta.api_url
+  const body = new URLSearchParams()
+  body.append('key', meta.api_key)
+  body.append('action', 'cancel')
+  body.append('order', String(orderId))
+  try {
+    const res = await fetch(url, { method: 'POST', body })
+    const data = await tryJson(res)
+    return data
+  } catch {}
+  return { error: 'cancel_unavailable' }
+}
+
+export async function refillOrder(meta: ProviderMeta, orderId: string | number): Promise<any> {
+  const url = meta.api_url
+  const body = new URLSearchParams()
+  body.append('key', meta.api_key)
+  body.append('action', 'refill')
+  body.append('order', String(orderId))
+  try {
+    const res = await fetch(url, { method: 'POST', body })
+    const data = await tryJson(res)
+    return data
+  } catch {}
+  return { error: 'refill_unavailable' }
+}
+
+export async function refillStatus(meta: ProviderMeta, refillId: string | number): Promise<any> {
+  const url = meta.api_url
+  const body = new URLSearchParams()
+  body.append('key', meta.api_key)
+  body.append('action', 'refill_status')
+  body.append('refill', String(refillId))
+  try {
+    const res = await fetch(url, { method: 'POST', body })
+    const data = await tryJson(res)
+    return data
+  } catch {}
+  return { error: 'refill_status_unavailable' }
+}

@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { serviceId, link, quantity, promo_code } = await req.json();
+  const { serviceId, link, quantity, promo_code, runs, interval } = await req.json();
 
   const supabase = createAdminClient();
   
@@ -73,7 +73,9 @@ export async function POST(req: NextRequest) {
       service_id: serviceId,
       link,
       quantity,
-      promo_code
+      promo_code,
+      runs,
+      interval
     },
     headers: {
       'x-bot-key': process.env.BOT_INTERNAL_KEY || ''

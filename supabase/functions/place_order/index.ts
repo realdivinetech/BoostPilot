@@ -23,7 +23,7 @@ serve(async (req) => {
     const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
     const usingBotKey = botKeyHeader && botInternalKey && botKeyHeader === botInternalKey
 
-    const { user_id, service_id, link, quantity, promo_code } = await req.json()
+    const { user_id, service_id, link, quantity, promo_code, runs, interval } = await req.json()
 
     if (!user_id || !service_id || !link || !quantity) {
       throw new Error('Missing required fields')
@@ -48,7 +48,18 @@ serve(async (req) => {
 
     if (serviceError || !service) throw new Error('Service not found')
 
-    // 2. Validate Quantity
+    // 2. Validate Drip-feed
+    if (runs || interval) {
+        if (!service.has_drip) {
+            throw new Error('Drip-feed is not supported for this service')
+        }
+        if (!runs || !interval) {
+            throw new Error('Both runs and interval are required for drip-feed')
+        }
+    }
+
+    // 3. Validate Quantity
+    const totalQuantity = runs ? quantity * runs : quantity
     if (quantity < service.min_qty || quantity > service.max_qty) {
       throw new Error(`Quantity must be between ${service.min_qty} and ${service.max_qty}`)
     }
@@ -96,7 +107,7 @@ serve(async (req) => {
         }
     }
 
-    const costUSD = (rate / 1000) * quantity
+    const costUSD = (rate / 1000) * totalQuantity
     let finalCostUSD = costUSD
     let discountAmountUSD = 0
 
@@ -166,7 +177,7 @@ serve(async (req) => {
         amount: -finalCostRounded,
         currency: user.currency,
         status: 'success',
-        metadata: { service_id, quantity, link, cost_usd: costUSD }
+        metadata: { service_id, quantity, link, cost_usd: costUSD, total_quantity: totalQuantity, runs, interval }
     }).select().single()
 
     if (txError) {
@@ -193,6 +204,8 @@ serve(async (req) => {
             payload.append('service', service.provider_service_id);
             payload.append('link', link);
             payload.append('quantity', quantity.toString());
+            if (runs) payload.append('runs', runs.toString());
+            if (interval) payload.append('interval', interval.toString());
 
             const res = await fetch(apiUrl, {
                 method: 'POST',
@@ -252,13 +265,14 @@ serve(async (req) => {
         user_id,
         service_id,
         link,
-        quantity,
+        quantity: totalQuantity,
         status: orderStatus,
         provider_order_id: providerOrderId,
         cost: finalCostRounded,
         currency: user.currency,
         promo_code: discountAmountUSD > 0 ? promo_code : null,
         discount_amount: discountAmount,
+        drip: runs ? { runs, interval, quantity_per_run: quantity } : null,
         created_at: new Date().toISOString()
     }).select().single()
 
