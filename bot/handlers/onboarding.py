@@ -90,7 +90,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             ],
             [
                 InlineKeyboardButton("❓ Help & FAQ", callback_data="menu_help"),
-                InlineKeyboardButton("⭐ Favorites", callback_data="menu_favorites"),
+                InlineKeyboardButton("⭐ Favorites", web_app={"url": f"{WEB_APP_URL}?startapp=favorites"}), # type: ignore
             ]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)

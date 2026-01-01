@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw } from 'lucide-react';
+import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart } from 'lucide-react';
 
 interface User {
   id: string;
@@ -89,12 +89,7 @@ interface Order {
   details?: Record<string, any>;
   start_count?: number;
   remaining?: number;
-  services: { 
-    name: string;
-    has_refill: boolean;
-    has_cancel: boolean;
-    providers: { name: string };
-  };
+  services: Service;
 }
 
 interface Announcement {
@@ -189,13 +184,13 @@ export default function MiniAppContent() {
     const newTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(newTheme);
     document.documentElement.classList.toggle('dark', newTheme === 'dark');
-    import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+    triggerHaptic('light');
   };
 
   const handleAddFunds = async () => {
     try {
-      const WebApp = (await import('@twa-dev/sdk')).default;
-      WebApp.HapticFeedback.impactOccurred('medium');
+      const WebApp = await getWebApp();
+      triggerHaptic('medium');
       
       // Trigger deposit prompt via API
       await fetch('/api/miniapp/user/deposit', {
@@ -245,7 +240,7 @@ export default function MiniAppContent() {
     if (!user || isUpdatingCurrency) return;
     setIsUpdatingCurrency(true);
     try {
-      const WebApp = (await import('@twa-dev/sdk')).default;
+      const WebApp = await getWebApp();
       const res = await fetch('/api/miniapp/user/currency', {
         method: 'POST',
         headers: {
@@ -256,11 +251,11 @@ export default function MiniAppContent() {
       });
 
       if (res.ok) {
-        WebApp.HapticFeedback.notificationOccurred('success');
+        triggerHaptic('success');
         setUser(prev => prev ? { ...prev, currency } : null);
       } else {
         const err = await res.json();
-        WebApp.HapticFeedback.notificationOccurred('error');
+        triggerHaptic('error');
         alert(err.error || 'Failed to update currency');
       }
     } catch (error) {
@@ -272,18 +267,35 @@ export default function MiniAppContent() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [promos, setPromos] = useState<Promo[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [dbPlatforms, setDbPlatforms] = useState<Platform[]>([]);
   const [dbCategories, setDbCategories] = useState<Category[]>([]);
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills'>('home');
   
+  const getWebApp = useCallback(async () => {
+    const { default: WebApp } = await import('@twa-dev/sdk');
+    return WebApp;
+  }, []);
+
+  const triggerHaptic = async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
+    try {
+      const WebApp = await getWebApp();
+      if (type === 'selection') {
+        WebApp.HapticFeedback.selectionChanged();
+      } else if (['success', 'warning', 'error'].includes(type)) {
+        WebApp.HapticFeedback.notificationOccurred(type as any);
+      } else {
+        WebApp.HapticFeedback.impactOccurred(type as any);
+      }
+    } catch (e) {}
+  };
+
   const handleTabChange = async (tab: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills') => {
     setActiveTab(tab);
-    try {
-      const WebApp = (await import('@twa-dev/sdk')).default;
-      WebApp.HapticFeedback.impactOccurred('light');
-    } catch (e) {}
+    triggerHaptic('light');
   };
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
 
@@ -347,9 +359,12 @@ export default function MiniAppContent() {
     // Dynamically import WebApp only on client side
     const initWebApp = async () => {
       try {
-        const WebApp = (await import('@twa-dev/sdk')).default;
+        const WebApp = await getWebApp();
         WebApp.ready();
         WebApp.expand();
+        
+        // Set header color based on theme
+        WebApp.setHeaderColor(theme === 'dark' ? '#050505' : '#F8FAFC');
         
         // Check for user ID in initDataUnsafe
         const tgUser = WebApp.initDataUnsafe?.user;
@@ -368,6 +383,10 @@ export default function MiniAppContent() {
           else if (startParam === 'tickets') handleTabChange('tickets');
           else if (startParam === 'account') handleTabChange('account');
           else if (startParam === 'refills') handleTabChange('refills');
+          else if (startParam === 'favorites') {
+            handleTabChange('services');
+            setShowFavoritesOnly(true);
+          }
           else if (startParam.startsWith('svc_')) {
             const svcId = parseInt(startParam.replace('svc_', ''));
             if (!isNaN(svcId)) {
@@ -382,7 +401,7 @@ export default function MiniAppContent() {
           try {
             const headers = { 'x-telegram-init-data': initData };
             
-            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes] = await Promise.all([
+            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes, favoritesRes] = await Promise.all([
               fetch('/api/miniapp/user', { headers }),
               fetch('/api/miniapp/services', { headers }),
               fetch('/api/miniapp/orders', { headers }),
@@ -391,7 +410,8 @@ export default function MiniAppContent() {
               fetch('/api/miniapp/promos', { headers }),
               fetch('/api/miniapp/fx', { headers }),
               fetch('/api/miniapp/platforms', { headers }),
-              fetch('/api/miniapp/categories', { headers })
+              fetch('/api/miniapp/categories', { headers }),
+              fetch('/api/miniapp/user/favorites', { headers })
             ]);
 
             if (userRes.ok) setUser(await userRes.json());
@@ -403,6 +423,7 @@ export default function MiniAppContent() {
             if (fxRes.ok) setFxRates(await fxRes.json());
             if (platformsRes.ok) setDbPlatforms(await platformsRes.json());
             if (categoriesRes.ok) setDbCategories(await categoriesRes.json());
+            if (favoritesRes.ok) setFavorites(await favoritesRes.json());
           } catch (error) {
             console.error('Failed to fetch data:', error);
           } finally {
@@ -453,9 +474,10 @@ export default function MiniAppContent() {
                           platformName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesPlatform = !selectedPlatformId || s.platforms?.id === selectedPlatformId;
       const matchesCategory = !selectedCategory || categoryName === selectedCategory;
-      return matchesSearch && matchesPlatform && matchesCategory;
+      const matchesFavorites = !showFavoritesOnly || favorites.includes(s.id);
+      return matchesSearch && matchesPlatform && matchesCategory && matchesFavorites;
     });
-  }, [services, searchQuery, selectedCategory, selectedPlatformId]);
+  }, [services, searchQuery, selectedCategory, selectedPlatformId, showFavoritesOnly, favorites]);
 
   const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed' | 'popularity' | 'default'>('default');
 
@@ -511,9 +533,8 @@ export default function MiniAppContent() {
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     try {
-      const sdk = await import('@twa-dev/sdk');
-      const WebApp = sdk.default;
-      sdk.default.HapticFeedback.impactOccurred('medium');
+      const WebApp = await getWebApp();
+      triggerHaptic('medium');
       
       const response = await fetch(`/api/miniapp/orders/${orderId}/action`, {
         method: 'POST',
@@ -532,10 +553,10 @@ export default function MiniAppContent() {
         o.id === orderId ? { ...o, refill_status: action === 'refill' ? 'pending' : o.refill_status } : o
       ));
       
-      sdk.default.showAlert(result.message || `Order ${action} request submitted!`);
+      WebApp.showAlert(result.message || `Order ${action} request submitted!`);
     } catch (err: any) {
-      const sdk = await import('@twa-dev/sdk');
-      sdk.default.showAlert(err.message);
+      const WebApp = await getWebApp();
+      WebApp.showAlert(err.message);
     }
   };
 
@@ -545,7 +566,7 @@ export default function MiniAppContent() {
     
     setIsOrdering(true);
     try {
-      const WebApp = (await import('@twa-dev/sdk')).default;
+      const WebApp = await getWebApp();
       const res = await fetch('/api/miniapp/orders', {
         method: 'POST',
         headers: {
@@ -564,7 +585,7 @@ export default function MiniAppContent() {
       });
 
       if (res.ok) {
-        WebApp.HapticFeedback.notificationOccurred('success');
+        triggerHaptic('success');
         setSelectedService(null);
         setOrderFormData({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0, details: {} });
         // Refresh data
@@ -577,7 +598,7 @@ export default function MiniAppContent() {
         if (ordersRes.ok) setOrders(await ordersRes.json());
       } else {
         const err = await res.json();
-        WebApp.HapticFeedback.notificationOccurred('error');
+        triggerHaptic('error');
         alert(err.error || 'Failed to place order');
       }
     } catch (error) {
@@ -593,7 +614,7 @@ export default function MiniAppContent() {
     
     setIsCreatingTicket(true);
     try {
-      const WebApp = (await import('@twa-dev/sdk')).default;
+      const WebApp = await getWebApp();
       const res = await fetch('/api/miniapp/tickets', {
         method: 'POST',
         headers: {
@@ -604,7 +625,7 @@ export default function MiniAppContent() {
       });
 
       if (res.ok) {
-        WebApp.HapticFeedback.notificationOccurred('success');
+        triggerHaptic('success');
         setShowTicketModal(false);
         setTicketFormData({ subject: '', message: '', category: 'general' });
         // Refresh tickets
@@ -613,13 +634,45 @@ export default function MiniAppContent() {
         if (ticketsRes.ok) setTickets(await ticketsRes.json());
       } else {
         const err = await res.json();
-        WebApp.HapticFeedback.notificationOccurred('error');
+        triggerHaptic('error');
         alert(err.error || 'Failed to create ticket');
       }
     } catch (error) {
       console.error('Ticket error:', error);
     } finally {
       setIsCreatingTicket(false);
+    }
+  };
+
+  const toggleFavorite = async (serviceId: number) => {
+    if (!user) return;
+    const isFav = favorites.includes(serviceId);
+    const action = isFav ? 'remove' : 'add';
+    
+    // Optimistic update
+    setFavorites(prev => isFav ? prev.filter(id => id !== serviceId) : [...prev, serviceId]);
+    triggerHaptic('selection');
+
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/user/favorites', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify({ serviceId, action })
+      });
+
+      if (!res.ok) {
+        // Rollback
+        setFavorites(prev => isFav ? [...prev, serviceId] : prev.filter(id => id !== serviceId));
+        triggerHaptic('error');
+      }
+    } catch (error) {
+      console.error('Favorite error:', error);
+      // Rollback
+      setFavorites(prev => isFav ? [...prev, serviceId] : prev.filter(id => id !== serviceId));
     }
   };
 
@@ -783,7 +836,7 @@ export default function MiniAppContent() {
                   <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
                     <History className="w-3.5 h-3.5" /> Quick Reorder
                   </h2>
-                  <button onClick={() => setActiveTab('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
+                  <button onClick={() => handleTabChange('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
                 </div>
                 <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
                   {orders.slice(0, 3).map(order => (
@@ -876,7 +929,8 @@ export default function MiniAppContent() {
                           <button 
                             onClick={() => {
                               setOrderFormData(prev => ({ ...prev, promo_code: promo.code }));
-                              setActiveTab('services');
+                              handleTabChange('services');
+                              triggerHaptic('success');
                             }}
                             className={`w-full py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 border ${
                               theme === 'dark' 
@@ -934,7 +988,7 @@ export default function MiniAppContent() {
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
                     <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em]`}>Recent Orders</h2>
-                    <button onClick={() => setActiveTab('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
+                    <button onClick={() => handleTabChange('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
                   </div>
                   <div className="space-y-3">
                     {orders.slice(0, 2).map(order => (
@@ -961,22 +1015,42 @@ export default function MiniAppContent() {
             <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {/* Sticky Search & Sort */}
               <div className={`sticky top-[72px] z-30 -mx-4 px-4 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
-                <div className="relative group">
-                  <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />
-                  <input 
-                    type="text"
-                    placeholder="Search services..."
-                    className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-2xl py-3.5 pl-11 pr-4 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
+                <div className="flex items-center gap-3">
+                  <div className="relative group flex-1">
+                    <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />
+                    <input 
+                      type="text"
+                      placeholder="Search services..."
+                      className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-2xl py-3.5 pl-11 pr-4 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    onClick={() => {
+                      setShowFavoritesOnly(!showFavoritesOnly);
+                      triggerHaptic('selection');
+                    }}
+                    className={`p-3.5 rounded-2xl transition-all border flex items-center justify-center ${
+                      showFavoritesOnly 
+                        ? 'bg-red-500/10 border-red-500/20 text-red-500' 
+                        : theme === 'dark' 
+                          ? 'bg-white/5 border-white/10 text-white/20 hover:bg-white/10' 
+                          : 'bg-white border-gray-200 text-gray-400 hover:bg-gray-50'
+                    }`}
+                  >
+                    <Heart className={`w-4 h-4 ${showFavoritesOnly ? 'fill-current' : ''}`} />
+                  </button>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
                     <select 
                       value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as any)}
+                      onChange={(e) => {
+                        setSortBy(e.target.value as any);
+                        triggerHaptic('selection');
+                      }}
                       className={`bg-transparent text-[10px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} cursor-pointer`}
                     >
                       <option value="default">Default Sort</option>
@@ -1000,6 +1074,7 @@ export default function MiniAppContent() {
                     onClick={() => {
                       setSelectedPlatformId(null);
                       setSelectedCategory(null);
+                      triggerHaptic('light');
                     }}
                     className={`flex flex-col items-center gap-2 p-3 rounded-2xl transition-all border ${
                       !selectedPlatformId 
@@ -1018,7 +1093,7 @@ export default function MiniAppContent() {
                       onClick={() => {
                         setSelectedPlatformId(platform.id);
                         setSelectedCategory(null);
-                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                        triggerHaptic('light');
                       }}
                       className={`flex flex-col items-center gap-2 p-3 rounded-2xl transition-all border ${
                         selectedPlatformId === platform.id 
@@ -1041,7 +1116,10 @@ export default function MiniAppContent() {
                   <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] px-1`}>Categories</h2>
                   <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
                     <button
-                      onClick={() => setSelectedCategory(null)}
+                      onClick={() => {
+                        setSelectedCategory(null);
+                        triggerHaptic('light');
+                      }}
                       className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${
                         !selectedCategory 
                           ? 'bg-blue-600 border-blue-400 text-white' 
@@ -1059,7 +1137,7 @@ export default function MiniAppContent() {
                           key={cat.id}
                           onClick={() => {
                             setSelectedCategory(cat.name);
-                            import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                            triggerHaptic('light');
                           }}
                           className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${
                             selectedCategory === cat.name 
@@ -1096,7 +1174,11 @@ export default function MiniAppContent() {
                       }`}>Try a different search or category</p>
                     </div>
                     <button 
-                      onClick={() => {setSearchQuery(''); setSelectedCategory(null);}}
+                      onClick={() => {
+                        setSearchQuery(''); 
+                        setSelectedCategory(null);
+                        triggerHaptic('medium');
+                      }}
                       className={`text-[10px] font-black uppercase tracking-widest hover:underline px-4 py-2 rounded-xl transition-all ${
                         theme === 'dark' ? 'text-blue-400 bg-blue-500/10 hover:bg-blue-500/20' : 'text-blue-600 bg-blue-50 hover:bg-blue-100'
                       }`}
@@ -1110,7 +1192,7 @@ export default function MiniAppContent() {
                       key={service.id}
                       onClick={() => {
                         setSelectedService(service);
-                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.selectionChanged());
+                        triggerHaptic('selection');
                       }}
                       className={`group relative p-5 rounded-[28px] active:scale-[0.98] transition-all cursor-pointer overflow-hidden border ${
                         theme === 'dark' 
@@ -1225,18 +1307,35 @@ export default function MiniAppContent() {
                             </div>
                           )}
                         </div>
-                        <div className="flex flex-col items-end">
-                          <span className={`text-[14px] font-black leading-none ${
-                            theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>
-                            {(() => {
-                              const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
-                              return `${price.currency} ${price.amount.toFixed(2)}`;
-                            })()}
-                          </span>
-                          <span className={`text-[8px] font-black uppercase tracking-widest mt-1 ${
-                            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                          }`}>Per 1k</span>
+                        <div className="flex flex-col items-end gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite(service.id);
+                            }}
+                            className={`p-2 rounded-xl transition-all ${
+                              favorites.includes(service.id)
+                                ? 'text-red-500 bg-red-500/10'
+                                : theme === 'dark'
+                                  ? 'text-white/20 hover:text-white/40 hover:bg-white/5'
+                                  : 'text-gray-300 hover:text-gray-500 hover:bg-gray-100'
+                            }`}
+                          >
+                            <Heart className={`w-4 h-4 ${favorites.includes(service.id) ? 'fill-current' : ''}`} />
+                          </button>
+                          <div className="flex flex-col items-end">
+                            <span className={`text-[14px] font-black leading-none ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>
+                              {(() => {
+                                const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
+                                return `${price.currency} ${price.amount.toFixed(2)}`;
+                              })()}
+                            </span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest mt-1 ${
+                              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                            }`}>Per 1k</span>
+                          </div>
                         </div>
                       </div>
                       
@@ -1295,7 +1394,7 @@ export default function MiniAppContent() {
                       key={f}
                       onClick={() => {
                         setOrderFilter(f as any);
-                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                        triggerHaptic('light');
                       }}
                       className={`text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-xl border transition-all whitespace-nowrap shadow-sm ${
                         orderFilter === f 
@@ -1444,7 +1543,14 @@ export default function MiniAppContent() {
                               Refill
                             </button>
                           )}
-                          <button className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all group-hover:bg-blue-600 group-hover:text-white ${
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedService(order.services);
+                              setOrderFormData(prev => ({ ...prev, link: order.link, quantity: order.quantity }));
+                              triggerHaptic('light');
+                            }}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all group-hover:bg-blue-600 group-hover:text-white ${
                             theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-500'
                           }`}>
                             Reorder <Plus className="w-3 h-3" />
@@ -1473,7 +1579,7 @@ export default function MiniAppContent() {
                 </div>
                 <button 
                   onClick={() => {
-                    import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                    triggerHaptic('light');
                     setShowTicketModal(true);
                   }}
                   className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-white shadow-xl shadow-blue-600/20 transition-all active:scale-95"
@@ -1512,7 +1618,7 @@ export default function MiniAppContent() {
                     <div 
                       key={ticket.id} 
                       onClick={() => {
-                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
+                        triggerHaptic('medium');
                         setSelectedTicket(ticket);
                       }}
                       className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
@@ -1765,7 +1871,9 @@ export default function MiniAppContent() {
                   theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                 }`}>Management</h3>
                 <div className="grid grid-cols-1 gap-3">
-                  <button className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
+                  <button 
+                    onClick={handleAddFunds}
+                    className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
                     theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                   }`}>
                     <div className="flex items-center gap-4">
@@ -1787,7 +1895,7 @@ export default function MiniAppContent() {
                   </button>
 
                   <button 
-                    onClick={() => setActiveTab('tickets')}
+                    onClick={() => handleTabChange('tickets')}
                     className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
                       theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                     }`}
@@ -1811,7 +1919,7 @@ export default function MiniAppContent() {
                   </button>
 
                   <button 
-                    onClick={() => setActiveTab('history')}
+                    onClick={() => handleTabChange('history')}
                     className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
                       theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                     }`}
@@ -1850,10 +1958,7 @@ export default function MiniAppContent() {
         <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 sm:px-6 pb-6 sm:pb-8 max-w-2xl mx-auto">
           <div className={`${theme === 'dark' ? 'bg-[#0A0A0A]/90 border-white/10 shadow-black' : 'bg-white/90 border-gray-200 shadow-blue-900/10'} backdrop-blur-2xl border rounded-[32px] p-2 flex items-center justify-between shadow-2xl`}>
             <button 
-              onClick={() => {
-                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
-                setActiveTab('home');
-              }}
+              onClick={() => handleTabChange('home')}
               className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'home' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
             >
               <ShoppingCart className="w-5 h-5" />
@@ -1861,10 +1966,7 @@ export default function MiniAppContent() {
             </button>
 
             <button 
-              onClick={() => {
-                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
-                setActiveTab('services');
-              }}
+              onClick={() => handleTabChange('services')}
               className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'services' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
             >
               <Plus className="w-5 h-5" />
@@ -1873,10 +1975,7 @@ export default function MiniAppContent() {
             
             <div className="relative w-16 h-16 -mt-10 mx-2">
               <button
-                onClick={() => {
-                  import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
-                  setActiveTab('history');
-                }}
+                onClick={() => handleTabChange('history')}
                 className={`w-full h-full bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[22px] flex items-center justify-center shadow-xl shadow-blue-600/30 active:scale-90 transition-transform border-4 ${theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'}`}
               >
                 <History className="w-7 h-7 text-white" />
@@ -1884,10 +1983,7 @@ export default function MiniAppContent() {
             </div>
 
             <button 
-              onClick={() => {
-                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
-                setActiveTab('tickets');
-              }}
+              onClick={() => handleTabChange('tickets')}
               className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'tickets' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
             >
               <MessageSquare className="w-5 h-5" />
@@ -1895,10 +1991,7 @@ export default function MiniAppContent() {
             </button>
 
             <button 
-              onClick={() => {
-                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
-                setActiveTab('account');
-              }}
+              onClick={() => handleTabChange('account')}
               className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'account' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
             >
               <UserIcon className="w-5 h-5" />
@@ -1914,7 +2007,10 @@ export default function MiniAppContent() {
             className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
               theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
             }`} 
-            onClick={() => setSelectedService(null)}
+            onClick={() => {
+              setSelectedService(null);
+              triggerHaptic('light');
+            }}
           ></div>
           <div className={`relative w-full max-w-xl border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
@@ -1943,7 +2039,10 @@ export default function MiniAppContent() {
                 }`}>{selectedService.name}</h2>
               </div>
               <button 
-                onClick={() => setSelectedService(null)} 
+                onClick={() => {
+                  setSelectedService(null);
+                  triggerHaptic('light');
+                }} 
                 className={`p-3 rounded-2xl transition-all active:scale-90 ${
                   theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
                 }`}
@@ -2224,7 +2323,6 @@ export default function MiniAppContent() {
               <button
                 type="submit"
                 disabled={!canPlaceOrder}
-                onClick={() => import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.notificationOccurred('success'))}
                 className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100 disabled:grayscale"
               >
                 {isOrdering ? (
@@ -2254,7 +2352,10 @@ export default function MiniAppContent() {
               className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
                 theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
               }`} 
-              onClick={() => setShowTicketModal(false)}
+              onClick={() => {
+                setShowTicketModal(false);
+                triggerHaptic('light');
+              }}
             ></div>
             <div className={`relative w-full max-w-xl border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
               theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
@@ -2280,7 +2381,10 @@ export default function MiniAppContent() {
                   }`}>Our team typically responds within 2-4 hours</p>
                 </div>
                 <button 
-                  onClick={() => setShowTicketModal(false)} 
+                  onClick={() => {
+                    setShowTicketModal(false);
+                    triggerHaptic('light');
+                  }} 
                   className={`p-3 rounded-2xl transition-all active:scale-90 ${
                     theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
                   }`}
@@ -2321,7 +2425,10 @@ export default function MiniAppContent() {
                       <button
                         key={cat}
                         type="button"
-                        onClick={() => setTicketFormData({ ...ticketFormData, category: cat })}
+                        onClick={() => {
+                          setTicketFormData({ ...ticketFormData, category: cat });
+                          triggerHaptic('selection');
+                        }}
                         className={`py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${
                           ticketFormData.category === cat 
                             ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
@@ -2359,7 +2466,7 @@ export default function MiniAppContent() {
                 <button
                   type="submit"
                   disabled={isCreatingTicket}
-                  onClick={() => import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.notificationOccurred('success'))}
+                  onClick={() => triggerHaptic('success')}
                   className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100"
                 >
                   {isCreatingTicket ? (
@@ -2383,7 +2490,10 @@ export default function MiniAppContent() {
               className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
                 theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
               }`} 
-              onClick={() => setSelectedTicket(null)}
+              onClick={() => {
+                setSelectedTicket(null);
+                triggerHaptic('light');
+              }}
             ></div>
             <div className={`relative w-full max-w-xl border-t rounded-t-[40px] flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] ${
               theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
@@ -2415,7 +2525,7 @@ export default function MiniAppContent() {
                 </div>
                 <button 
                   onClick={() => {
-                    import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                    triggerHaptic('light');
                     setSelectedTicket(null);
                   }}
                   className={`p-3 rounded-2xl transition-all active:scale-90 ${
@@ -2466,7 +2576,7 @@ export default function MiniAppContent() {
                   </div>
                   <button 
                     onClick={() => {
-                      import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
+                      triggerHaptic('medium');
                       window.open('https://t.me/BoostPilotBot', '_blank');
                     }}
                     className={`w-full py-5 border rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${

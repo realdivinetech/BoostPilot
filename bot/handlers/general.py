@@ -59,7 +59,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     
     keyboard = [
-        [InlineKeyboardButton("🎫 Open Ticket", callback_data="ticket_create")],
+        [InlineKeyboardButton("🎫 Open Ticket", web_app={"url": f"{WEB_APP_URL}?startapp=tickets"})], # type: ignore
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
