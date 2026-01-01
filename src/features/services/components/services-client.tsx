@@ -363,6 +363,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     >
                       Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
+                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Provider</TableHead>
                     <TableHead 
                       className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('rate')}
@@ -386,12 +387,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <TableRow key={svc.id} className="group">
                       <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{svc.id}</TableCell>
                       <TableCell className="min-w-[200px]">
-                        <div className="flex flex-col">
-                          <span className="font-bold">{svc.name}</span>
-                          <span className="text-[9px] text-muted-foreground uppercase font-black tracking-widest">
-                            Provider: {providers.find(p => p.id === svc.provider_id)?.name || 'Unknown'}
-                          </span>
-                        </div>
+                        <span className="font-bold">{svc.name}</span>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col gap-1">
@@ -402,6 +398,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                             {localCategories.find(c => c.id === svc.category_id)?.name || svc.category || 'No Category'}
                           </span>
                         </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary" className="uppercase text-[9px] font-black whitespace-nowrap">
+                          {providers.find(p => p.id === svc.provider_id)?.name || 'Unknown'}
+                        </Badge>
                       </TableCell>
                       <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
                       <TableCell className="font-bold whitespace-nowrap text-xs text-center">{svc.popularity || 0}</TableCell>
