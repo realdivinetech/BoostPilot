@@ -84,6 +84,7 @@ export interface Category {
   name: string;
   markup_pct: number;
   is_active: boolean;
+  default_sort?: string;
   created_at?: string;
 }
 

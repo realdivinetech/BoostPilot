@@ -26,6 +26,22 @@ interface User {
   currency: string;
 }
 
+interface Platform {
+  id: number;
+  name: string;
+  markup_pct: number;
+  is_active: boolean;
+}
+
+interface Category {
+  id: number;
+  platform_id: number;
+  name: string;
+  markup_pct: number;
+  is_active: boolean;
+  default_sort?: string;
+}
+
 interface Service {
   id: number;
   name: string;
@@ -256,9 +272,12 @@ export default function MiniAppContent() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [promos, setPromos] = useState<Promo[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [dbPlatforms, setDbPlatforms] = useState<Platform[]>([]);
+  const [dbCategories, setDbCategories] = useState<Category[]>([]);
+  const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills'>('home');
-  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'complete' | 'failed' | 'cancelled' | 'in_progress' | 'refilling'>('all');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
 
   const refills = useMemo(() => {
     return orders.filter(o => o.refill_status && o.refill_status !== 'none');
@@ -338,14 +357,16 @@ export default function MiniAppContent() {
           try {
             const headers = { 'x-telegram-init-data': initData };
             
-            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes] = await Promise.all([
+            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes] = await Promise.all([
               fetch('/api/miniapp/user', { headers }),
               fetch('/api/miniapp/services', { headers }),
               fetch('/api/miniapp/orders', { headers }),
               fetch('/api/miniapp/announcements', { headers }),
               fetch('/api/miniapp/tickets', { headers }),
               fetch('/api/miniapp/promos', { headers }),
-              fetch('/api/miniapp/fx', { headers })
+              fetch('/api/miniapp/fx', { headers }),
+              fetch('/api/miniapp/platforms', { headers }),
+              fetch('/api/miniapp/categories', { headers })
             ]);
 
             if (userRes.ok) setUser(await userRes.json());
@@ -355,6 +376,8 @@ export default function MiniAppContent() {
             if (ticketsRes.ok) setTickets(await ticketsRes.json());
             if (promosRes.ok) setPromos(await promosRes.json());
             if (fxRes.ok) setFxRates(await fxRes.json());
+            if (platformsRes.ok) setDbPlatforms(await platformsRes.json());
+            if (categoriesRes.ok) setDbCategories(await categoriesRes.json());
           } catch (error) {
             console.error('Failed to fetch data:', error);
           } finally {
@@ -384,7 +407,15 @@ export default function MiniAppContent() {
 
   const filteredOrders = useMemo(() => {
     if (orderFilter === 'all') return orders;
-    return orders.filter(o => o.status === orderFilter);
+    if (orderFilter === 'refills') return orders.filter(o => o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
+    return orders.filter(o => {
+      const status = o.status.toLowerCase();
+      const filter = orderFilter.toLowerCase();
+      if (filter === 'completed') return status === 'completed' || status === 'complete';
+      if (filter === 'in_progress') return status === 'in_progress' || status === 'inprogress' || status === 'processing';
+      if (filter === 'canceled') return status === 'canceled' || status === 'cancelled';
+      return status === filter;
+    });
   }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
@@ -395,16 +426,36 @@ export default function MiniAppContent() {
                           (s.description && s.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
                           categoryName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           platformName.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesPlatform = !selectedPlatformId || s.platforms?.id === selectedPlatformId;
       const matchesCategory = !selectedCategory || categoryName === selectedCategory;
-      return matchesSearch && matchesCategory;
+      return matchesSearch && matchesPlatform && matchesCategory;
     });
-  }, [services, searchQuery, selectedCategory]);
+  }, [services, searchQuery, selectedCategory, selectedPlatformId]);
 
-  const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed' | 'popularity'>('id');
+  const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed' | 'popularity' | 'default'>('default');
+
+  const getPlatformIcon = (name: string) => {
+    const n = name.toLowerCase();
+    if (n.includes('instagram')) return '📸';
+    if (n.includes('telegram')) return '✈️';
+    if (n.includes('twitter') || n.includes(' x ')) return '🐦';
+    if (n.includes('youtube')) return '📺';
+    if (n.includes('tiktok')) return '🎵';
+    if (n.includes('facebook')) return '👥';
+    if (n.includes('spotify')) return '🎧';
+    if (n.includes('discord')) return '🎮';
+    if (n.includes('linkedin')) return '💼';
+    return '🌟';
+  };
 
   const sortedServices = useMemo(() => {
     let sorted = [...filteredServices];
-    switch (sortBy) {
+    
+    // Get default sort for current category
+    const currentCatObj = services.find(s => (s.categories?.name || s.category) === selectedCategory)?.categories as any;
+    const effectiveSort = sortBy === 'default' ? (currentCatObj?.default_sort || 'id') : sortBy;
+
+    switch (effectiveSort) {
       case 'price_asc':
         sorted.sort((a, b) => {
           const priceA = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
@@ -423,14 +474,15 @@ export default function MiniAppContent() {
         sorted.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
         break;
       case 'speed':
-        // Sort by delivery speed if available, or name as fallback
         sorted.sort((a, b) => (a.eta_hint || '').localeCompare(b.eta_hint || ''));
         break;
+      case 'id':
       default:
         sorted.sort((a, b) => a.id - b.id);
+        break;
     }
     return sorted;
-  }, [filteredServices, sortBy]);
+  }, [filteredServices, sortBy, selectedCategory, services]);
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     try {
@@ -567,7 +619,7 @@ export default function MiniAppContent() {
               <div className={`w-48 h-1 ${theme === 'dark' ? 'bg-white/5' : 'bg-gray-200'} rounded-full overflow-hidden`}>
                 <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-[loading_2s_infinite]"></div>
               </div>
-              <span className={`${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} text-[8px] font-black uppercase tracking-[0.4em] ml-1`}>Initializing System...</span>
+              <span className={`${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} text-[8px] font-black uppercase tracking-[0.4em]`}>Initializing System...</span>
             </div>
           </div>
         </div>
@@ -584,7 +636,7 @@ export default function MiniAppContent() {
 
   // If we reach here, user is authenticated
   return (
-    <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505]' : 'bg-gray-50'} ${theme === 'dark' ? 'text-white' : 'text-gray-900'} pb-24 overflow-x-hidden selection:bg-blue-500/20 transition-colors duration-300`}>
+    <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505]' : 'bg-[#F8FAFC]'} ${theme === 'dark' ? 'text-white' : 'text-[#1E293B]'} pb-24 overflow-x-hidden selection:bg-blue-500/20 transition-colors duration-300`}>
       {/* Background Glows */}
       <div className={`fixed top-0 left-0 right-0 h-[500px] bg-gradient-to-b ${theme === 'dark' ? 'from-blue-600/20' : 'from-blue-600/10'} to-transparent pointer-events-none z-0`}></div>
       <div className={`fixed -top-24 -left-24 w-96 h-96 ${theme === 'dark' ? 'bg-purple-600/10' : 'bg-purple-600/5'} rounded-full blur-[120px] pointer-events-none z-0`}></div>
@@ -607,10 +659,10 @@ export default function MiniAppContent() {
               </div>
             )}
             <div>
-              <h1 className={`text-base font-black tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'} leading-none mb-1`}>
+              <h1 className={`text-base font-black tracking-tight ${theme === 'dark' ? 'text-white' : 'text-[#1E293B]'} leading-none mb-1`}>
                 {user?.first_name || user?.username || 'BOOSTPILOT'}
               </h1>
-              <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest">
+              <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">
                 ID: {user?.telegram_id}
               </span>
             </div>
@@ -618,15 +670,15 @@ export default function MiniAppContent() {
           <div className="flex items-center gap-4">
             <button 
               onClick={toggleTheme}
-              className={`p-2 rounded-xl ${theme === 'dark' ? 'bg-white/5 border-white/10 text-blue-400' : 'bg-gray-100 border-gray-200 text-blue-600'} border transition-all`}
+              className={`p-2.5 rounded-2xl ${theme === 'dark' ? 'bg-white/5 border-white/10 text-blue-400 hover:bg-white/10' : 'bg-white border-gray-200 text-blue-600 shadow-sm hover:bg-gray-50'} border transition-all active:scale-90`}
             >
               {theme === 'dark' ? '🌙' : '☀️'}
             </button>
             <div className="flex flex-col items-end">
               <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest mb-1`}>Available Funds</span>
-              <div className={`flex items-center gap-2 ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'} border px-3 py-1.5 rounded-xl`}>
+              <div className={`flex items-center gap-2 ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-200 shadow-sm'} border px-3 py-1.5 rounded-xl`}>
                 <Wallet className="w-3.5 h-3.5 text-blue-400" />
-                <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{(() => {
+                <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-[#1E293B]'}`}>{(() => {
                   const price = getPrice(user?.balance || 0);
                   return `${price.currency} ${price.amount.toFixed(2)}`;
                 })()}</span>
@@ -660,7 +712,7 @@ export default function MiniAppContent() {
                   </button>
                   <button 
                     onClick={handleAddFunds}
-                    className="px-6 py-3.5 bg-blue-500/20 text-white border border-white/20 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-500/30 transition-all active:scale-95"
+                    className="px-6 py-3.5 bg-white/10 text-white border border-white/20 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-white/20 transition-all active:scale-95"
                   >
                     Add Funds
                   </button>
@@ -668,7 +720,7 @@ export default function MiniAppContent() {
               </div>
               {/* Decorative Elements */}
               <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-              <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-48 h-48 bg-indigo-400/20 rounded-full blur-3xl"></div>
+              <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-48 h-48 bg-white/5 rounded-full blur-3xl"></div>
               <ShoppingCart className="absolute -right-4 -bottom-4 w-32 h-32 text-white/5 -rotate-12" />
             </div>
 
@@ -758,14 +810,22 @@ export default function MiniAppContent() {
               {promos.length > 0 && (
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
-                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                    <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
+                      theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                    }`}>
                       <ShoppingCart className="w-3 h-3" /> Active Offers
                     </h2>
                   </div>
                   <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
                     {promos.map(promo => (
-                      <div key={promo.code} className="flex-shrink-0 w-64 bg-gradient-to-br from-blue-600/20 to-purple-600/20 border border-blue-500/30 rounded-[24px] p-5 relative overflow-hidden group">
-                        <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity">
+                      <div key={promo.code} className={`flex-shrink-0 w-64 border rounded-[24px] p-5 relative overflow-hidden group ${
+                        theme === 'dark' 
+                          ? 'bg-gradient-to-br from-blue-600/20 to-purple-600/20 border-blue-500/30' 
+                          : 'bg-white border-gray-100 shadow-sm'
+                      }`}>
+                        <div className={`absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity ${
+                          theme === 'dark' ? 'text-white' : 'text-blue-600'
+                        }`}>
                           <ShoppingCart className="w-12 h-12" />
                         </div>
                         <div className="relative z-10 space-y-3">
@@ -776,18 +836,28 @@ export default function MiniAppContent() {
                                 return `${price.currency}${price.amount.toFixed(2)}`;
                               })()} OFF`}
                             </Badge>
-                            <span className="text-[8px] font-black text-white/40 uppercase tracking-widest">Ends {new Date(promo.ends_at).toLocaleDateString()}</span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest ${
+                              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                            }`}>Ends {new Date(promo.ends_at).toLocaleDateString()}</span>
                           </div>
                           <div className="space-y-1">
-                            <h3 className="text-sm font-black text-white uppercase tracking-tight">Code: {promo.code}</h3>
-                            <p className="text-[10px] text-white/40 font-bold uppercase tracking-widest">Apply at checkout</p>
+                            <h3 className={`text-sm font-black uppercase tracking-tight ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>Code: {promo.code}</h3>
+                            <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                            }`}>Apply at checkout</p>
                           </div>
                           <button 
                             onClick={() => {
                               setOrderFormData(prev => ({ ...prev, promo_code: promo.code }));
                               setActiveTab('services');
                             }}
-                            className="w-full py-2.5 bg-white/10 hover:bg-white/20 border border-white/10 rounded-xl text-[10px] font-black text-white uppercase tracking-widest transition-all active:scale-95"
+                            className={`w-full py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 border ${
+                              theme === 'dark' 
+                                ? 'bg-white/10 hover:bg-white/20 border-white/10 text-white' 
+                                : 'bg-gray-100 hover:bg-gray-200 border-gray-200 text-gray-700'
+                            }`}
                           >
                             Use Code
                           </button>
@@ -802,7 +872,9 @@ export default function MiniAppContent() {
               {announcements.length > 0 && (
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
-                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                    <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
+                      theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                    }`}>
                       <Bell className="w-3 h-3" /> Latest Updates
                     </h2>
                   </div>
@@ -811,17 +883,21 @@ export default function MiniAppContent() {
                       <div key={ann.id} className={`p-4 rounded-2xl border ${
                         ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
                         ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
-                        'bg-white/5 border-white/10'
+                        theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
                       }`}>
                         <div className="flex items-center gap-2 mb-1">
                           <div className={`w-1.5 h-1.5 rounded-full ${
                             ann.type === 'promotion' ? 'bg-blue-500' : 
                             ann.type === 'warning' ? 'bg-amber-500' :
-                            'bg-white/40'
+                            theme === 'dark' ? 'bg-white/40' : 'bg-blue-500/40'
                           }`} />
-                          <h3 className="text-xs font-black text-white uppercase tracking-tight">{ann.title}</h3>
+                          <h3 className={`text-xs font-black uppercase tracking-tight ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>{ann.title}</h3>
                         </div>
-                        <p className="text-[10px] text-white/40 leading-relaxed line-clamp-2">{ann.content}</p>
+                        <p className={`text-[10px] leading-relaxed line-clamp-2 ${
+                          theme === 'dark' ? 'text-white/40' : 'text-gray-500'
+                        }`}>{ann.content}</p>
                       </div>
                     ))}
                   </div>
@@ -832,15 +908,15 @@ export default function MiniAppContent() {
               {orders.length > 0 && (
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
-                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Recent Orders</h2>
+                    <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em]`}>Recent Orders</h2>
                     <button onClick={() => setActiveTab('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
                   </div>
                   <div className="space-y-3">
                     {orders.slice(0, 2).map(order => (
-                      <div key={order.id} className="bg-white/5 border border-white/10 p-4 rounded-2xl flex items-center justify-between">
+                      <div key={order.id} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-2xl flex items-center justify-between border`}>
                         <div className="space-y-1">
-                          <h4 className="text-[11px] font-black text-white line-clamp-1 uppercase">{order.services.name}</h4>
-                          <span className="text-[9px] font-bold text-white/20 uppercase">{new Date(order.created_at).toLocaleDateString()}</span>
+                          <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase`}>{order.services.name}</h4>
+                          <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{new Date(order.created_at).toLocaleDateString()}</span>
                         </div>
                         <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-lg ${
                           order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
@@ -858,134 +934,147 @@ export default function MiniAppContent() {
 
           {activeTab === 'services' && (
             <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              {/* Announcements */}
-              {announcements.length > 0 && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between px-1">
-                    <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
-                      <Bell className="w-3.5 h-3.5 text-blue-400" /> System Broadcasts
-                    </h2>
-                  </div>
-                  <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
-                    {announcements.map(ann => (
-                      <div key={ann.id} className={`flex-shrink-0 w-72 p-4 rounded-2xl border backdrop-blur-md relative overflow-hidden group ${
-                        ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
-                        ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
-                        'bg-white/5 border-white/10'
-                      }`}>
-                        <div className="relative z-10">
-                          <div className="flex items-center gap-2 mb-2">
-                            <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest ${
-                              ann.type === 'promotion' ? 'text-blue-400 border-blue-500/20' : 
-                              ann.type === 'warning' ? 'text-amber-400 border-amber-500/20' :
-                              'text-white/40 border-white/10'
-                            }`}>
-                              {ann.type}
-                            </Badge>
-                            <span className="text-[9px] font-bold text-white/20 uppercase">{new Date(ann.created_at).toLocaleDateString()}</span>
-                          </div>
-                          <h3 className="text-xs font-black text-white uppercase tracking-tight mb-1">{ann.title}</h3>
-                          <p className="text-[10px] text-white/40 leading-relaxed line-clamp-2">{ann.content}</p>
-                        </div>
-                        <div className="absolute -right-4 -bottom-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                          <Bell className="w-16 h-16" />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Search and Filter */}
-              <div className="space-y-4">
+              {/* Sticky Search & Sort */}
+              <div className={`sticky top-[72px] z-30 -mx-4 px-4 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
                 <div className="relative group">
-                  <Search className="absolute left-4 sm:left-5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/20 group-focus-within:text-blue-500 transition-colors" />
+                  <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />
                   <input 
                     type="text"
-                    placeholder="Search premium services..."
-                    className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 sm:py-5 pl-12 sm:pl-14 pr-4 sm:pr-6 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:text-white/10"
+                    placeholder="Search services..."
+                    className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-2xl py-3.5 pl-11 pr-4 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
 
-                {/* Popular Quick-Select */}
-                <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
-                  {platforms.length > 0 ? (
-                    platforms.map(platform => (
-                      <button
-                        key={platform}
-                        onClick={() => {
-                          setSearchQuery(platform!);
-                          import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
-                        }}
-                        className={`flex-shrink-0 px-4 py-2 border rounded-full text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 ${
-                          searchQuery === platform 
-                            ? 'bg-blue-600 border-blue-400 text-white' 
-                            : theme === 'dark' 
-                              ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10 hover:text-white' 
-                              : 'bg-white border-gray-200 text-gray-400 hover:bg-gray-50 hover:text-gray-600 shadow-sm'
-                        }`}
-                      >
-                        {platform}
-                      </button>
-                    ))
-                  ) : (
-                    <span className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`}>
-                      No Platforms Available
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Categories Navigation */}
-                <div className="flex items-center justify-between px-1">
-                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Categories</h2>
-                  <div className="flex items-center gap-4">
-                    <span className="text-[10px] font-black text-blue-400/40 uppercase tracking-widest">{filteredServices.length} Services</span>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1">
                     <select 
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value as any)}
-                      className={`bg-transparent text-[10px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}
+                      className={`bg-transparent text-[10px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} cursor-pointer`}
                     >
-                      <option value="id">Default</option>
+                      <option value="default">Default Sort</option>
                       <option value="price_asc">Price Low-High</option>
                       <option value="price_desc">Price High-Low</option>
                       <option value="popularity">Popularity</option>
                       <option value="speed">Speed</option>
                     </select>
                   </div>
+                  <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-blue-400/40' : 'text-blue-600/40'} uppercase tracking-widest`}>
+                    {sortedServices.length} Services
+                  </span>
                 </div>
-                <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4">
+              </div>
+
+              {/* Platforms Grid */}
+              <div className="space-y-4">
+                <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] px-1`}>Platforms</h2>
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
                   <button
-                    onClick={() => setSelectedCategory(null)}
-                    className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${!selectedCategory ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
+                    onClick={() => {
+                      setSelectedPlatformId(null);
+                      setSelectedCategory(null);
+                    }}
+                    className={`flex flex-col items-center gap-2 p-3 rounded-2xl transition-all border ${
+                      !selectedPlatformId 
+                        ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
+                        : theme === 'dark' 
+                          ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
+                          : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50 shadow-sm'
+                    }`}
                   >
-                    All Access
+                    <div className="text-xl">🚀</div>
+                    <span className="text-[9px] font-black uppercase tracking-tight">All</span>
                   </button>
-                  {categories.map(cat => (
+                  {dbPlatforms.map(platform => (
                     <button
-                      key={cat}
-                      onClick={() => setSelectedCategory(cat)}
-                      className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${selectedCategory === cat ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
+                      key={platform.id}
+                      onClick={() => {
+                        setSelectedPlatformId(platform.id);
+                        setSelectedCategory(null);
+                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                      }}
+                      className={`flex flex-col items-center gap-2 p-3 rounded-2xl transition-all border ${
+                        selectedPlatformId === platform.id 
+                          ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
+                          : theme === 'dark' 
+                            ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
+                            : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50 shadow-sm'
+                      }`}
                     >
-                      {cat}
+                      <div className="text-xl">{getPlatformIcon(platform.name)}</div>
+                      <span className="text-[9px] font-black uppercase tracking-tight truncate w-full text-center">{platform.name}</span>
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* Categories Pills */}
+              {(selectedPlatformId || dbCategories.length > 0) && (
+                <div className="space-y-4">
+                  <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] px-1`}>Categories</h2>
+                  <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+                    <button
+                      onClick={() => setSelectedCategory(null)}
+                      className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${
+                        !selectedCategory 
+                          ? 'bg-blue-600 border-blue-400 text-white' 
+                          : theme === 'dark' 
+                            ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
+                            : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                      }`}
+                    >
+                      All Categories
+                    </button>
+                    {dbCategories
+                      .filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId)
+                      .map(cat => (
+                        <button
+                          key={cat.id}
+                          onClick={() => {
+                            setSelectedCategory(cat.name);
+                            import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                          }}
+                          className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${
+                            selectedCategory === cat.name 
+                              ? 'bg-blue-600 border-blue-400 text-white' 
+                              : theme === 'dark' 
+                                ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
+                                : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                          }`}
+                        >
+                          {cat.name}
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
 
               {/* Enhanced Services Grid */}
               <div className="grid grid-cols-1 gap-4">
                 {sortedServices.length === 0 ? (
-                  <div className="py-20 text-center space-y-4 bg-white/5 rounded-[32px] border border-dashed border-white/10">
-                    <Search className="w-12 h-12 text-white/5 mx-auto" />
+                  <div className={`py-20 text-center space-y-4 rounded-[32px] border border-dashed ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                  }`}>
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
+                      theme === 'dark' ? 'bg-white/5' : 'bg-white shadow-sm border border-gray-100'
+                    }`}>
+                      <Search className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
+                    </div>
                     <div className="space-y-1">
-                      <p className="text-sm font-black text-white uppercase tracking-tight">No Services Found</p>
-                      <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Try a different search or category</p>
+                      <p className={`text-sm font-black uppercase tracking-tight ${
+                        theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>No Services Found</p>
+                      <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>Try a different search or category</p>
                     </div>
                     <button 
                       onClick={() => {setSearchQuery(''); setSelectedCategory(null);}}
-                      className="text-xs font-black text-blue-400 uppercase tracking-widest hover:underline"
+                      className={`text-[10px] font-black uppercase tracking-widest hover:underline px-4 py-2 rounded-xl transition-all ${
+                        theme === 'dark' ? 'text-blue-400 bg-blue-500/10 hover:bg-blue-500/20' : 'text-blue-600 bg-blue-50 hover:bg-blue-100'
+                      }`}
                     >
                       Clear All Filters
                     </button>
@@ -998,19 +1087,29 @@ export default function MiniAppContent() {
                         setSelectedService(service);
                         import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.selectionChanged());
                       }}
-                      className="group relative bg-white/5 border border-white/10 p-5 rounded-[28px] active:scale-[0.98] transition-all hover:bg-white/[0.08] hover:border-white/20 cursor-pointer overflow-hidden"
+                      className={`group relative p-5 rounded-[28px] active:scale-[0.98] transition-all cursor-pointer overflow-hidden border ${
+                        theme === 'dark' 
+                          ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
+                          : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
+                      }`}
                     >
                       {/* Highlight Glow */}
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 blur-3xl -translate-y-1/2 translate-x-1/2 group-hover:bg-blue-600/10 transition-colors"></div>
+                      <div className={`absolute top-0 right-0 w-32 h-32 blur-3xl -translate-y-1/2 translate-x-1/2 transition-colors ${
+                        theme === 'dark' ? 'bg-blue-600/5 group-hover:bg-blue-600/10' : 'bg-blue-600/10 group-hover:bg-blue-600/20'
+                      }`}></div>
                       
                       <div className="relative z-10 flex justify-between items-start mb-4">
                         <div className="space-y-1">
                           <div className="flex items-center gap-2">
-                            <Badge variant="outline" className="text-[8px] font-black text-blue-400 border-blue-500/20 uppercase tracking-widest px-2 py-0.5">
+                            <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 ${
+                              theme === 'dark' ? 'text-blue-400 border-blue-500/20' : 'text-blue-600 border-blue-200 bg-blue-50/50'
+                            }`}>
                               {service.categories?.name || service.category || 'General'}
                             </Badge>
                             {service.providers?.name && (
-                              <Badge variant="outline" className="text-[8px] font-black text-white/20 border-white/5 uppercase tracking-widest px-2 py-0.5">
+                              <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 ${
+                                theme === 'dark' ? 'text-white/20 border-white/5' : 'text-gray-400 border-gray-100'
+                              }`}>
                                 {service.providers.name}
                               </Badge>
                             )}
@@ -1023,24 +1122,28 @@ export default function MiniAppContent() {
                             {/* Health Badge */}
                             <div className="flex items-center gap-1.5 ml-auto">
                               {service.health_status === 'Good' && (
-                                <Badge className="bg-green-500/10 text-green-500 border-green-500/20 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
-                                  <span className="w-1 h-1 bg-green-500 rounded-full"></span> Good
-                                </Badge>
+                                <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-green-500/10 border-green-500/20' : 'bg-green-50 border-green-100'}`}>
+                                  <div className="w-1 h-1 bg-green-500 rounded-full"></div>
+                                  <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-green-500' : 'text-green-600'} uppercase tracking-widest`}>Good</span>
+                                </div>
                               )}
                               {service.health_status === 'Fair' && (
-                                <Badge className="bg-amber-500/10 text-amber-500 border-amber-500/20 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
-                                  <span className="w-1 h-1 bg-amber-500 rounded-full"></span> Fair
-                                </Badge>
+                                <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-amber-500/10 border-amber-500/20' : 'bg-amber-50 border-amber-100'}`}>
+                                  <div className="w-1 h-1 bg-amber-500 rounded-full"></div>
+                                  <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-amber-500' : 'text-amber-600'} uppercase tracking-widest`}>Fair</span>
+                                </div>
                               )}
                               {service.health_status === 'Poor' && (
-                                <Badge className="bg-red-500/10 text-red-500 border-red-500/20 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
-                                  <span className="w-1 h-1 bg-red-500 rounded-full"></span> Poor
-                                </Badge>
+                                <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-red-500/10 border-red-500/20' : 'bg-red-50 border-red-100'}`}>
+                                  <div className="w-1 h-1 bg-red-500 rounded-full"></div>
+                                  <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-red-500' : 'text-red-600'} uppercase tracking-widest`}>Poor</span>
+                                </div>
                               )}
                               {(!service.health_status || service.health_status === 'Unknown') && (
-                                <Badge className="bg-white/5 text-white/30 border-white/10 text-[7px] font-black uppercase tracking-widest px-1.5 py-0.5 flex items-center gap-1">
-                                  <span className="w-1 h-1 bg-white/20 rounded-full"></span> Unknown
-                                </Badge>
+                                <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-100'}`}>
+                                  <div className={`w-1 h-1 ${theme === 'dark' ? 'bg-white/20' : 'bg-gray-300'} rounded-full`}></div>
+                                  <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest`}>Unknown</span>
+                                </div>
                               )}
                             </div>
                           </div>
@@ -1055,16 +1158,22 @@ export default function MiniAppContent() {
                               <Badge className="bg-blue-500/10 text-blue-500 border-none text-[7px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5">Drip</Badge>
                             )}
                           </div>
-                          <h3 className="font-black text-white text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors">{service.name}</h3>
+                          <h3 className={`font-black text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>{service.name}</h3>
                           
                           {/* Health Metrics Tooltip (Simplified for MiniApp) */}
                           {service.health_status !== 'Unknown' && service.health_metrics && (
                             <div className="mt-1 flex items-center gap-3">
-                              <span className="text-[7px] font-black text-white/20 uppercase tracking-widest">
+                              <span className={`text-[7px] font-black uppercase tracking-widest ${
+                                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                              }`}>
                                 Success: {Math.round(service.health_metrics.success_rate)}%
                               </span>
                               {service.health_metrics.avg_completion_time > 0 && (
-                                <span className="text-[7px] font-black text-white/20 uppercase tracking-widest">
+                                <span className={`text-[7px] font-black uppercase tracking-widest ${
+                                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                                }`}>
                                   Avg: {Math.round(service.health_metrics.avg_completion_time)}m
                                 </span>
                               )}
@@ -1073,14 +1182,18 @@ export default function MiniAppContent() {
 
                           {/* Guidance Message */}
                           {service.health_status === 'Poor' && (
-                            <div className="mt-2 py-1 px-2 bg-red-500/10 border border-red-500/20 rounded-lg">
+                            <div className={`mt-2 py-1 px-2 border rounded-lg ${
+                              theme === 'dark' ? 'bg-red-500/10 border-red-500/20' : 'bg-red-50 border-red-100'
+                            }`}>
                               <p className="text-[8px] font-black text-red-500 uppercase tracking-widest">
                                 Warning: Frequent issues detected.
                               </p>
                             </div>
                           )}
                           {service.health_status === 'Good' && (
-                            <div className="mt-2 py-1 px-2 bg-green-500/10 border border-green-500/20 rounded-lg">
+                            <div className={`mt-2 py-1 px-2 border rounded-lg ${
+                              theme === 'dark' ? 'bg-green-500/10 border-green-500/20' : 'bg-green-50 border-green-100'
+                            }`}>
                               <p className="text-[8px] font-black text-green-500 uppercase tracking-widest">
                                 Reassurance: Performing reliably.
                               </p>
@@ -1088,32 +1201,50 @@ export default function MiniAppContent() {
                           )}
                         </div>
                         <div className="flex flex-col items-end">
-                          <span className="text-[14px] font-black text-white leading-none">
+                          <span className={`text-[14px] font-black leading-none ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>
                             {(() => {
                               const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
                               return `${price.currency} ${price.amount.toFixed(2)}`;
                             })()}
                           </span>
-                          <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mt-1">Per 1k</span>
+                          <span className={`text-[8px] font-black uppercase tracking-widest mt-1 ${
+                            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                          }`}>Per 1k</span>
                         </div>
                       </div>
                       
-                      <p className="relative z-10 text-white/40 text-[11px] leading-relaxed mb-6 line-clamp-2 font-medium">
+                      <p className={`relative z-10 text-[11px] leading-relaxed mb-6 line-clamp-2 font-medium ${
+                        theme === 'dark' ? 'text-white/40' : 'text-gray-500'
+                      }`}>
                         {service.description || "Premium quality growth service with high retention and fast delivery."}
                       </p>
                       
-                      <div className="relative z-10 flex items-center justify-between pt-5 border-t border-white/5">
+                      <div className={`relative z-10 flex items-center justify-between pt-5 border-t ${
+                        theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                      }`}>
                         <div className="flex gap-6">
                           <div className="flex flex-col">
-                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Min Order</span>
-                            <span className="text-xs font-black text-white/60">{service.min_qty.toLocaleString()}</span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
+                              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                            }`}>Min Order</span>
+                            <span className={`text-xs font-black ${
+                              theme === 'dark' ? 'text-white/60' : 'text-gray-700'
+                            }`}>{service.min_qty.toLocaleString()}</span>
                           </div>
                           <div className="flex flex-col">
-                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Max Order</span>
-                            <span className="text-xs font-black text-white/60">{service.max_qty.toLocaleString()}</span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
+                              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                            }`}>Max Order</span>
+                            <span className={`text-xs font-black ${
+                              theme === 'dark' ? 'text-white/60' : 'text-gray-700'
+                            }`}>{service.max_qty.toLocaleString()}</span>
                           </div>
                         </div>
-                        <div className="w-10 h-10 rounded-2xl bg-white/5 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all group-hover:shadow-lg group-hover:shadow-blue-600/20">
+                        <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all group-hover:bg-blue-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-blue-600/20 ${
+                          theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-400'
+                        }`}>
                           <Plus className="w-4 h-4" />
                         </div>
                       </div>
@@ -1128,21 +1259,28 @@ export default function MiniAppContent() {
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
                 <div className="space-y-1">
-                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Order Archives</h2>
+                  <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>Order Archives</h2>
                   <p className="text-[9px] font-bold text-blue-400/40 uppercase tracking-widest">{filteredOrders.length} records found</p>
                 </div>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar max-w-[180px]">
-                  {['all', 'pending', 'processing', 'in_progress', 'complete', 'refilling', 'failed', 'cancelled'].map((f) => (
+                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
+                  {['all', 'pending', 'processing', 'in_progress', 'completed', 'partial', 'canceled', 'refills'].map((f) => (
                     <button
                       key={f}
-                      onClick={() => setOrderFilter(f as any)}
-                      className={`text-[8px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap ${
+                      onClick={() => {
+                        setOrderFilter(f as any);
+                        import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                      }}
+                      className={`text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-xl border transition-all whitespace-nowrap shadow-sm ${
                         orderFilter === f 
-                          ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
-                          : 'bg-white/5 border-white/10 text-white/40'
+                          ? 'bg-blue-600 border-blue-400 text-white shadow-blue-600/20' 
+                          : theme === 'dark' 
+                            ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'
+                            : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
                       }`}
                     >
-                      {f}
+                      {f.replace('_', ' ')}
                     </button>
                   ))}
                 </div>
@@ -1150,13 +1288,21 @@ export default function MiniAppContent() {
 
               <div className="grid grid-cols-1 gap-4">
                 {filteredOrders.length === 0 ? (
-                  <div className="py-24 text-center space-y-4 bg-white/5 rounded-[40px] border border-dashed border-white/10">
-                    <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto">
-                      <History className="w-8 h-8 text-white/10" />
+                  <div className={`py-24 text-center space-y-4 rounded-[40px] border border-dashed ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                  }`}>
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
+                      theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
+                    }`}>
+                      <History className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
                     </div>
                     <div className="space-y-1">
-                      <p className="text-sm font-black text-white uppercase tracking-tight">Empty Archives</p>
-                      <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
+                      <p className={`text-sm font-black uppercase tracking-tight ${
+                        theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>Empty Archives</p>
+                      <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
                     </div>
                   </div>
                 ) : (
@@ -1177,47 +1323,73 @@ export default function MiniAppContent() {
                           });
                         }
                       }}
-                      className="group bg-white/5 border border-white/10 p-5 rounded-[32px] hover:bg-white/[0.08] hover:border-white/20 transition-all active:scale-[0.98] cursor-pointer"
+                      className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
+                        theme === 'dark' 
+                          ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
+                          : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
+                      }`}
                     >
                       <div className="flex justify-between items-start mb-5">
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">#{order.id.slice(0, 8)}</span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest ${
+                              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                            }`}>#{order.id.slice(0, 8)}</span>
                             {order.provider_order_id && (
-                              <span className="text-[8px] font-black text-blue-400/20 uppercase tracking-widest">PID: {order.provider_order_id}</span>
+                              <span className={`text-[8px] font-black uppercase tracking-widest ${
+                                theme === 'dark' ? 'text-blue-400/20' : 'text-blue-600/40'
+                              }`}>PID: {order.provider_order_id}</span>
                             )}
                             <Badge className={`
                               uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
-                              ${order.status === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                                order.status === 'pending' || order.status === 'processing' || order.status === 'in_progress' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
-                                order.status === 'refilling' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                              ${order.status.toLowerCase() === 'completed' || order.status.toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                                ['pending', 'processing', 'in_progress', 'inprogress'].includes(order.status.toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
+                                order.status.toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                                 'bg-red-500/10 text-red-500 border border-red-500/20'}
                             `}>
                               {order.status}
                             </Badge>
                           </div>
-                          <h3 className="font-black text-white text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors">{order.services.name}</h3>
-                          <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">{order.services.providers?.name}</span>
+                          <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>{order.services.name}</h3>
+                          <span className={`text-[8px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                          }`}>{order.services.providers?.name}</span>
                         </div>
                         <div className="text-right">
-                          <span className="text-sm font-black text-white">{(() => {
+                          <span className={`text-sm font-black ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>{(() => {
                             const price = getPrice(order.charge);
                             return `${price.currency} ${price.amount.toFixed(2)}`;
                           })()}</span>
-                          <span className="text-[8px] font-black text-white/20 uppercase tracking-widest block mt-1">{new Date(order.created_at).toLocaleDateString()}</span>
+                          <span className={`text-[8px] font-black uppercase tracking-widest block mt-1 ${
+                            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                          }`}>{new Date(order.created_at).toLocaleDateString()}</span>
                         </div>
                       </div>
                       
-                      <div className="flex items-center justify-between pt-4 border-t border-white/5">
+                      <div className={`flex items-center justify-between pt-4 border-t ${
+                        theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                      }`}>
                         <div className="flex flex-col gap-1">
                           <div className="flex gap-4">
                             <div className="flex flex-col">
-                              <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Quantity</span>
-                              <span className="text-xs font-black text-white/60">{order.quantity.toLocaleString()}</span>
+                              <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
+                                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                              }`}>Quantity</span>
+                              <span className={`text-xs font-black ${
+                                theme === 'dark' ? 'text-white/60' : 'text-gray-700'
+                              }`}>{order.quantity.toLocaleString()}</span>
                             </div>
                             <div className="flex flex-col">
-                              <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Type</span>
-                              <span className="text-xs font-black text-white/60 uppercase">Growth</span>
+                              <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
+                                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                              }`}>Type</span>
+                              <span className={`text-xs font-black uppercase ${
+                                theme === 'dark' ? 'text-white/60' : 'text-gray-700'
+                              }`}>Growth</span>
                             </div>
                           </div>
                           {order.refill_status && order.refill_status !== 'none' && (
@@ -1247,7 +1419,9 @@ export default function MiniAppContent() {
                               Refill
                             </button>
                           )}
-                          <button className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-xl text-[9px] font-black uppercase tracking-widest text-white/40 group-hover:bg-blue-600 group-hover:text-white transition-all">
+                          <button className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all group-hover:bg-blue-600 group-hover:text-white ${
+                            theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-500'
+                          }`}>
                             Reorder <Plus className="w-3 h-3" />
                           </button>
                         </div>
@@ -1263,10 +1437,14 @@ export default function MiniAppContent() {
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
                 <div className="space-y-1">
-                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                  <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>
                     <MessageSquare className="w-3.5 h-3.5" /> Support Center
                   </h2>
-                  <p className="text-[9px] font-bold text-white/20 uppercase tracking-widest">Active Tickets: {tickets.length}</p>
+                  <p className={`text-[9px] font-bold uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Active Tickets: {tickets.length}</p>
                 </div>
                 <button 
                   onClick={() => {
@@ -1281,13 +1459,21 @@ export default function MiniAppContent() {
 
               <div className="grid grid-cols-1 gap-4">
                 {tickets.length === 0 ? (
-                  <div className="py-20 text-center space-y-4 bg-white/5 rounded-[32px] border border-dashed border-white/10">
-                    <div className="w-16 h-16 bg-white/5 rounded-full flex items-center justify-center mx-auto">
-                      <MessageSquare className="w-8 h-8 text-white/10" />
+                  <div className={`py-20 text-center space-y-4 rounded-[32px] border border-dashed ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                  }`}>
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
+                      theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
+                    }`}>
+                      <MessageSquare className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
                     </div>
                     <div className="space-y-1">
-                      <p className="text-sm font-black text-white uppercase tracking-tight">No Tickets Yet</p>
-                      <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Need help? We&apos;re here for you.</p>
+                      <p className={`text-sm font-black uppercase tracking-tight ${
+                        theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>No Tickets Yet</p>
+                      <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>Need help? We&apos;re here for you.</p>
                     </div>
                     <button 
                       onClick={() => setShowTicketModal(true)}
@@ -1304,42 +1490,58 @@ export default function MiniAppContent() {
                         import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
                         setSelectedTicket(ticket);
                       }}
-                      className="group bg-white/5 border border-white/10 p-5 rounded-[32px] hover:bg-white/[0.08] hover:border-white/20 transition-all active:scale-[0.98] cursor-pointer"
+                      className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
+                        theme === 'dark' 
+                          ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
+                          : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
+                      }`}
                     >
                       <div className="flex justify-between items-start mb-4">
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest bg-blue-400/10 px-2 py-0.5 rounded-md">{ticket.category}</span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${
+                              theme === 'dark' ? 'text-blue-400 bg-blue-400/10' : 'text-blue-600 bg-blue-50 border border-blue-100'
+                            }`}>{ticket.category}</span>
                             <Badge className={`
                               uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
                               ${ticket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                                 ticket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
-                                'bg-white/10 text-white/40 border border-white/10'}
+                                theme === 'dark' ? 'bg-white/10 text-white/40 border border-white/10' : 'bg-gray-100 text-gray-500 border border-gray-200'}
                             `}>
                               {ticket.status}
                             </Badge>
                           </div>
-                          <h3 className="font-black text-white text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors line-clamp-1">{ticket.subject}</h3>
+                          <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors line-clamp-1 ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>{ticket.subject}</h3>
                         </div>
-                        <div className="bg-white/5 p-2 rounded-xl text-white/20 group-hover:text-blue-400 group-hover:bg-blue-400/10 transition-all">
+                        <div className={`p-2 rounded-xl transition-all group-hover:text-blue-400 group-hover:bg-blue-400/10 ${
+                          theme === 'dark' ? 'bg-white/5 text-white/20' : 'bg-gray-100 text-gray-400'
+                        }`}>
                           <ChevronRight className="w-4 h-4" />
                         </div>
                       </div>
                       
-                      <div className="flex items-center justify-between pt-4 border-t border-white/5">
-                        <div className="flex items-center gap-2 text-white/20">
+                      <div className={`flex items-center justify-between pt-4 border-t ${
+                        theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                      }`}>
+                        <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
                           <History className="w-3 h-3" />
                           <span className="text-[9px] font-black uppercase tracking-widest">{new Date(ticket.created_at).toLocaleDateString()}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="flex -space-x-2">
                             {ticket.ticket_messages.slice(0, 3).map((_, i) => (
-                              <div key={i} className="w-5 h-5 rounded-full border-2 border-[#0A0A0A] bg-gradient-to-tr from-blue-600 to-purple-600 flex items-center justify-center">
+                              <div key={i} className={`w-5 h-5 rounded-full border-2 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-purple-600 ${
+                                theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'
+                              }`}>
                                 <UserIcon className="w-2 h-2 text-white" />
                               </div>
                             ))}
                           </div>
-                          <span className="text-[9px] font-black text-white/40 uppercase tracking-widest">{ticket.ticket_messages.length} messages</span>
+                          <span className={`text-[9px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'text-white/40' : 'text-gray-500'
+                          }`}>{ticket.ticket_messages.length} messages</span>
                         </div>
                       </div>
                     </div>
@@ -1353,35 +1555,51 @@ export default function MiniAppContent() {
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
                 <div className="space-y-1">
-                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                  <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>
                     <History className="w-3.5 h-3.5" /> Refill History
                   </h2>
-                  <p className="text-[9px] font-bold text-white/20 uppercase tracking-widest">{refills.length} active refills</p>
+                  <p className={`text-[9px] font-bold uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>{refills.length} active refills</p>
                 </div>
               </div>
 
               <div className="grid grid-cols-1 gap-4">
                 {refills.length === 0 ? (
-                  <div className="py-20 text-center space-y-4 bg-white/5 rounded-[32px] border border-dashed border-white/10">
-                    <History className="w-8 h-8 text-white/10 mx-auto" />
-                    <p className="text-sm font-black text-white uppercase">No Refills Found</p>
+                  <div className={`py-20 text-center space-y-4 rounded-[32px] border border-dashed ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                  }`}>
+                    <History className={`w-8 h-8 mx-auto ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
+                    <p className={`text-sm font-black uppercase ${
+                      theme === 'dark' ? 'text-white' : 'text-gray-900'
+                    }`}>No Refills Found</p>
                   </div>
                 ) : (
                   refills.map(order => (
-                    <div key={order.id} className="bg-white/5 border border-white/10 p-5 rounded-[32px]">
+                    <div key={order.id} className={`p-5 rounded-[32px] border ${
+                      theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
+                    }`}>
                       <div className="flex justify-between items-start mb-4">
                         <div className="space-y-1">
-                          <h3 className="font-black text-white text-sm uppercase">{order.services.name}</h3>
+                          <h3 className={`font-black text-sm uppercase ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>{order.services.name}</h3>
                           <Badge className="bg-amber-500/10 text-amber-500 text-[8px] uppercase tracking-widest">{order.refill_status}</Badge>
                         </div>
-                        <span className="text-[8px] font-black text-white/20 uppercase">#{order.id.slice(0, 8)}</span>
+                        <span className={`text-[8px] font-black uppercase ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>#{order.id.slice(0, 8)}</span>
                       </div>
                       {order.refill_history && order.refill_history.length > 0 && (
-                        <div className="space-y-2 mt-4 pt-4 border-t border-white/5">
+                        <div className={`space-y-2 mt-4 pt-4 border-t ${
+                          theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                        }`}>
                           {order.refill_history.map((h: any, i: number) => (
                             <div key={i} className="flex justify-between items-center text-[9px] font-bold uppercase tracking-widest">
-                              <span className="text-white/40">{new Date(h.time).toLocaleDateString()}</span>
-                              <span className={h.status === 'completed' ? 'text-green-500' : 'text-white/20'}>{h.status}</span>
+                              <span className={theme === 'dark' ? 'text-white/40' : 'text-gray-500'}>{new Date(h.time).toLocaleDateString()}</span>
+                              <span className={h.status === 'completed' ? 'text-green-500' : theme === 'dark' ? 'text-white/20' : 'text-gray-300'}>{h.status}</span>
                             </div>
                           ))}
                         </div>
@@ -1410,22 +1628,32 @@ export default function MiniAppContent() {
                         alt="Profile" 
                         width={96} 
                         height={96} 
-                        className="w-24 h-24 rounded-[32px] border-4 border-white/20 shadow-2xl mx-auto object-cover" 
+                        className={`w-24 h-24 rounded-[32px] border-4 shadow-2xl mx-auto object-cover ${
+                          theme === 'dark' ? 'border-white/20' : 'border-white shadow-blue-900/10'
+                        }`} 
                       />
                     ) : (
-                      <div className="w-24 h-24 bg-white/10 backdrop-blur-md rounded-[32px] flex items-center justify-center mx-auto border-4 border-white/20 shadow-2xl">
-                        <UserIcon className="w-12 h-12 text-white" />
+                      <div className={`w-24 h-24 backdrop-blur-md rounded-[32px] flex items-center justify-center mx-auto border-4 shadow-2xl ${
+                        theme === 'dark' ? 'bg-white/10 border-white/20' : 'bg-white border-white shadow-blue-900/10'
+                      }`}>
+                        <UserIcon className={`w-12 h-12 ${theme === 'dark' ? 'text-white' : 'text-gray-400'}`} />
                       </div>
                     )}
-                    <div className="absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 rounded-full border-4 border-[#0A0A0A] shadow-lg"></div>
+                    <div className={`absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 rounded-full border-4 shadow-lg ${
+                      theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'
+                    }`}></div>
                   </div>
                   
                   <div className="space-y-1">
-                    <h2 className="text-2xl font-black text-white uppercase tracking-tight">
+                    <h2 className={`text-2xl font-black uppercase tracking-tight ${
+                      theme === 'dark' ? 'text-white' : 'text-gray-900'
+                    }`}>
                       {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
                     </h2>
                     <div className="flex items-center justify-center gap-2">
-                      <Badge className="bg-white/10 hover:bg-white/20 text-white/80 border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
+                      <Badge className={`border-none text-[9px] font-black uppercase tracking-widest px-3 py-1 ${
+                        theme === 'dark' ? 'bg-white/10 hover:bg-white/20 text-white/80' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+                      }`}>
                         ID: {user?.telegram_id}
                       </Badge>
                       <Badge className="bg-blue-400 text-blue-900 border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
@@ -1438,45 +1666,67 @@ export default function MiniAppContent() {
 
               {/* Stats Grid */}
               <div className="grid grid-cols-2 gap-4">
-                <div className="bg-white/5 border border-white/10 p-6 rounded-[32px] backdrop-blur-md">
+                <div className={`p-6 rounded-[32px] border backdrop-blur-md ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
+                }`}>
                   <div className="flex items-center gap-3 mb-3">
                     <div className="w-8 h-8 bg-blue-500/10 rounded-xl flex items-center justify-center">
                       <Wallet className="w-4 h-4 text-blue-400" />
                     </div>
-                    <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Balance</span>
+                    <span className={`text-[10px] font-black uppercase tracking-widest ${
+                      theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                    }`}>Balance</span>
                   </div>
-                  <div className="text-2xl font-black text-white">{(() => {
+                  <div className={`text-2xl font-black ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>{(() => {
                     const price = getPrice(user?.balance || 0);
                     return `${price.currency} ${price.amount.toFixed(2)}`;
                   })()}</div>
                   <p className="text-[9px] font-bold text-green-500/60 uppercase tracking-widest mt-1">Ready to boost</p>
                 </div>
                 
-                <div className="bg-white/5 border border-white/10 p-6 rounded-[32px] backdrop-blur-md">
+                <div className={`p-6 rounded-[32px] border backdrop-blur-md ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
+                }`}>
                   <div className="flex items-center gap-3 mb-3">
                     <div className="w-8 h-8 bg-purple-500/10 rounded-xl flex items-center justify-center">
                       <ShoppingCart className="w-4 h-4 text-purple-400" />
                     </div>
-                    <span className="text-[10px] font-black text-white/20 uppercase tracking-widest">Invested</span>
+                    <span className={`text-[10px] font-black uppercase tracking-widest ${
+                      theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                    }`}>Invested</span>
                   </div>
-                  <div className="text-2xl font-black text-white">{(() => {
+                  <div className={`text-2xl font-black ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>{(() => {
                     const price = getPrice(user?.spent_balance || 0);
                     return `${price.currency} ${price.amount.toFixed(2)}`;
                   })()}</div>
-                  <p className="text-[9px] font-bold text-white/20 uppercase tracking-widest mt-1">Lifetime value</p>
+                  <p className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Lifetime value</p>
                 </div>
               </div>
 
               {/* Currency Selector */}
               <div className="space-y-4">
-                <h3 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Display Currency</h3>
+                <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Display Currency</h3>
                 <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
                   {allowedCurrencies.map(curr => (
                     <button
                       key={curr}
                       onClick={() => handleCurrencyChange(curr)}
                       disabled={isUpdatingCurrency}
-                      className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${user?.currency === curr ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}
+                      className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${
+                        user?.currency === curr 
+                          ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                          : theme === 'dark' 
+                            ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'
+                            : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                      }`}
                     >
                       {curr}
                     </button>
@@ -1486,58 +1736,86 @@ export default function MiniAppContent() {
 
               {/* Quick Actions */}
               <div className="space-y-4">
-                <h3 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] px-1">Management</h3>
+                <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Management</h3>
                 <div className="grid grid-cols-1 gap-3">
-                  <button className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/10 transition-all active:scale-[0.98] group">
+                  <button className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
+                  }`}>
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-blue-500/10 rounded-2xl flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all">
-                        <Plus className="w-5 h-5 text-blue-500 group-hover:text-white" />
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
+                        theme === 'dark' ? 'bg-blue-500/10 text-blue-500 group-hover:bg-blue-600 group-hover:text-white' : 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white'
+                      }`}>
+                        <Plus className="w-5 h-5" />
                       </div>
                       <div className="text-left">
-                        <span className="text-sm font-black text-white uppercase tracking-tight block">Add Funds</span>
-                        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">Instant top-up via bot</span>
+                        <span className={`text-sm font-black uppercase tracking-tight block ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>Add Funds</span>
+                        <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>Instant top-up via bot</span>
                       </div>
                     </div>
-                    <ExternalLink className="w-5 h-5 text-white/10 group-hover:text-white/40 transition-colors" />
+                    <ExternalLink className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10 group-hover:text-white/40' : 'text-gray-200 group-hover:text-gray-400'}`} />
                   </button>
 
                   <button 
                     onClick={() => setActiveTab('tickets')}
-                    className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/10 transition-all active:scale-[0.98] group"
+                    className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
+                      theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
+                    }`}
                   >
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-purple-500/10 rounded-2xl flex items-center justify-center group-hover:bg-purple-600 group-hover:text-white transition-all">
-                        <MessageSquare className="w-5 h-5 text-purple-500 group-hover:text-white" />
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
+                        theme === 'dark' ? 'bg-purple-500/10 text-purple-500 group-hover:bg-purple-600 group-hover:text-white' : 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white'
+                      }`}>
+                        <MessageSquare className="w-5 h-5" />
                       </div>
                       <div className="text-left">
-                        <span className="text-sm font-black text-white uppercase tracking-tight block">Support Center</span>
-                        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">{tickets.length} Active tickets</span>
+                        <span className={`text-sm font-black uppercase tracking-tight block ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>Support Center</span>
+                        <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>{tickets.length} Active tickets</span>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-white/10 group-hover:text-white/40 transition-colors" />
+                    <ChevronRight className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10 group-hover:text-white/40' : 'text-gray-200 group-hover:text-gray-400'}`} />
                   </button>
 
                   <button 
                     onClick={() => setActiveTab('history')}
-                    className="flex items-center justify-between w-full bg-white/5 border border-white/10 p-5 rounded-[24px] hover:bg-white/10 transition-all active:scale-[0.98] group"
+                    className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
+                      theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
+                    }`}
                   >
                     <div className="flex items-center gap-4">
-                      <div className="w-12 h-12 bg-amber-500/10 rounded-2xl flex items-center justify-center group-hover:bg-amber-600 group-hover:text-white transition-all">
-                        <History className="w-5 h-5 text-amber-500 group-hover:text-white" />
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
+                        theme === 'dark' ? 'bg-amber-500/10 text-amber-500 group-hover:bg-amber-600 group-hover:text-white' : 'bg-amber-50 text-amber-600 group-hover:bg-amber-600 group-hover:text-white'
+                      }`}>
+                        <History className="w-5 h-5" />
                       </div>
                       <div className="text-left">
-                        <span className="text-sm font-black text-white uppercase tracking-tight block">Order History</span>
-                        <span className="text-[10px] font-bold text-white/20 uppercase tracking-widest">{orders.length} Total orders</span>
+                        <span className={`text-sm font-black uppercase tracking-tight block ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>Order History</span>
+                        <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>{orders.length} Total orders</span>
                       </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-white/10 group-hover:text-white/40 transition-colors" />
+                    <ChevronRight className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10 group-hover:text-white/40' : 'text-gray-200 group-hover:text-gray-400'}`} />
                   </button>
                 </div>
               </div>
 
               {/* System Info */}
               <div className="pt-4 text-center">
-                <p className="text-[8px] font-black text-white/10 uppercase tracking-[0.4em]">BoostPilot v2.0.0 • Mobile First Experience</p>
+                <p className={`text-[8px] font-black uppercase tracking-[0.4em] ${
+                  theme === 'dark' ? 'text-white/10' : 'text-gray-300'
+                }`}>BoostPilot v2.0.0 • Mobile First Experience</p>
               </div>
             </div>
           )}
@@ -1545,50 +1823,38 @@ export default function MiniAppContent() {
 
         {/* Bottom Navigation */}
         <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 sm:px-6 pb-6 sm:pb-8 max-w-2xl mx-auto">
-          <div className="bg-[#0A0A0A]/90 backdrop-blur-2xl border border-white/10 rounded-2xl sm:rounded-[32px] p-1.5 sm:p-2 flex items-center justify-between shadow-2xl shadow-black">
+          <div className={`${theme === 'dark' ? 'bg-[#0A0A0A]/90 border-white/10 shadow-black' : 'bg-white/90 border-gray-200 shadow-blue-900/10'} backdrop-blur-2xl border rounded-[32px] p-2 flex items-center justify-between shadow-2xl`}>
+            <button 
+              onClick={() => {
+                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                setActiveTab('home');
+              }}
+              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'home' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
+            >
+              <ShoppingCart className="w-5 h-5" />
+              <span className="text-[8px] font-black uppercase tracking-widest">Home</span>
+            </button>
+
             <button 
               onClick={() => {
                 import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
                 setActiveTab('services');
               }}
-              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'services' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
+              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'services' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
             >
-              <ShoppingCart className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Store</span>
-            </button>
-
-            <button 
-              onClick={() => {
-                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
-                setActiveTab('history');
-              }}
-              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'history' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
-            >
-              <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Orders</span>
-            </button>
-
-            <button 
-              onClick={() => {
-                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
-                setActiveTab('refills');
-              }}
-              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'refills' ? 'text-amber-500 bg-white/5' : 'text-white/20'}`}
-            >
-              <History className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Refills</span>
+              <Plus className="w-5 h-5" />
+              <span className="text-[8px] font-black uppercase tracking-widest">Store</span>
             </button>
             
-            <div className="relative w-14 h-14 sm:w-16 sm:h-16 -mt-8 sm:-mt-10 mx-2">
+            <div className="relative w-16 h-16 -mt-10 mx-2">
               <button
                 onClick={() => {
                   import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
-                  setActiveTab('services');
-                  if (services.length > 0) setSelectedService(services[0]);
+                  setActiveTab('history');
                 }}
-                className="w-full h-full bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-xl shadow-blue-600/30 active:scale-90 transition-transform border border-white/20"
+                className={`w-full h-full bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[22px] flex items-center justify-center shadow-xl shadow-blue-600/30 active:scale-90 transition-transform border-4 ${theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'}`}
               >
-                <Plus className="w-6 h-6 sm:w-7 sm:h-7 text-white" />
+                <History className="w-7 h-7 text-white" />
               </button>
             </div>
 
@@ -1597,10 +1863,10 @@ export default function MiniAppContent() {
                 import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
                 setActiveTab('tickets');
               }}
-              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'tickets' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
+              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'tickets' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
             >
-              <TicketIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Support</span>
+              <MessageSquare className="w-5 h-5" />
+              <span className="text-[8px] font-black uppercase tracking-widest">Support</span>
             </button>
 
             <button 
@@ -1608,10 +1874,10 @@ export default function MiniAppContent() {
                 import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
                 setActiveTab('account');
               }}
-              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'account' ? 'text-blue-500 bg-white/5' : 'text-white/20'}`}
+              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'account' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
             >
-              <UserIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Account</span>
+              <UserIcon className="w-5 h-5" />
+              <span className="text-[8px] font-black uppercase tracking-widest">Account</span>
             </button>
           </div>
         </nav>
@@ -1620,16 +1886,24 @@ export default function MiniAppContent() {
       {selectedService && (
         <div className="fixed inset-0 z-[100] flex items-end justify-center">
           <div 
-            className="absolute inset-0 bg-[#050505]/80 backdrop-blur-md animate-in fade-in duration-300" 
+            className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
+              theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
+            }`} 
             onClick={() => setSelectedService(null)}
           ></div>
-          <div className="relative w-full max-w-xl bg-[#0A0A0A] border-t border-white/10 rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar">
-            <div className="w-12 h-1.5 bg-white/10 rounded-full mx-auto mb-8"></div>
+          <div className={`relative w-full max-w-xl border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
+            theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
+          }`}>
+            <div className={`w-12 h-1.5 rounded-full mx-auto mb-8 ${
+              theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+            }`}></div>
             
             <div className="flex justify-between items-start mb-8">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-[10px] font-black text-blue-400 border-blue-500/20 uppercase tracking-[0.2em] px-2.5 py-1">
+                  <Badge variant="outline" className={`text-[10px] font-black uppercase tracking-[0.2em] px-2.5 py-1 ${
+                    theme === 'dark' ? 'text-blue-400 border-blue-500/20' : 'text-blue-600 border-blue-200 bg-blue-50/50'
+                  }`}>
                     {selectedService.category}
                   </Badge>
                   {selectedService.eta_hint && (
@@ -1639,18 +1913,26 @@ export default function MiniAppContent() {
                     </span>
                   )}
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight tracking-tight uppercase">{selectedService.name}</h2>
+                <h2 className={`text-2xl sm:text-3xl font-black leading-tight tracking-tight uppercase ${
+                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                }`}>{selectedService.name}</h2>
               </div>
               <button 
                 onClick={() => setSelectedService(null)} 
-                className="p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+                className={`p-3 rounded-2xl transition-all active:scale-90 ${
+                  theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+                }`}
               >
-                <X className="w-6 h-6 text-white/40" />
+                <X className="w-6 h-6" />
               </button>
             </div>
 
-            <div className="bg-white/5 border border-white/10 rounded-3xl p-5 mb-8">
-              <p className="text-xs text-white/40 font-bold leading-relaxed uppercase tracking-tight">
+            <div className={`border rounded-3xl p-5 mb-8 ${
+              theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+            }`}>
+              <p className={`text-xs font-bold leading-relaxed uppercase tracking-tight ${
+                theme === 'dark' ? 'text-white/40' : 'text-gray-500'
+              }`}>
                 {selectedService.description || "Premium quality service with high retention and fast delivery. Guaranteed results for your profile growth."}
               </p>
             </div>
@@ -1693,10 +1975,14 @@ export default function MiniAppContent() {
                     return (
                       <div key={field.key} className="space-y-3">
                         <div className="flex justify-between items-center px-1">
-                          <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] flex items-center gap-2">
+                          <label className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
+                            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                          }`}>
                             <Plus className="w-3.5 h-3.5" /> {field.label}
                           </label>
-                          <span className="text-[9px] font-black text-blue-400/40 uppercase tracking-widest">
+                          <span className={`text-[9px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'text-blue-400/40' : 'text-blue-500/60'
+                          }`}>
                             Min: {selectedService.min_qty.toLocaleString()}
                           </span>
                         </div>
@@ -1706,7 +1992,11 @@ export default function MiniAppContent() {
                           min={selectedService.min_qty}
                           max={selectedService.max_qty}
                           placeholder={`e.g. ${selectedService.min_qty}`}
-                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                          className={`w-full px-6 py-5 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
+                            theme === 'dark' 
+                              ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                          }`}
                           value={orderFormData.quantity || ''}
                           onChange={(e) => setOrderFormData({ ...orderFormData, quantity: parseInt(e.target.value) || 0 })}
                         />
@@ -1716,27 +2006,37 @@ export default function MiniAppContent() {
 
                   return (
                     <div key={field.key} className="space-y-3">
-                      <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                      <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>
                         {field.key === 'link' ? <ExternalLink className="w-3.5 h-3.5" /> : <Plus className="w-3.5 h-3.5" />} {field.label}
                       </label>
                       {field.type === 'textarea' ? (
                         <textarea
                           required={selectedService.required_fields?.includes(field.key)}
                           placeholder={field.placeholder}
-                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 min-h-[120px] resize-none"
+                          className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all min-h-[120px] resize-none ${
+                            theme === 'dark' 
+                              ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                          }`}
                           value={value}
                           onChange={(e) => onChange(e.target.value)}
                         />
                       ) : field.type === 'select' ? (
                         <select
                           required={selectedService.required_fields?.includes(field.key)}
-                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all appearance-none"
+                          className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all appearance-none ${
+                            theme === 'dark' 
+                              ? 'bg-white/5 border-white/10 text-white' 
+                              : 'bg-white border-gray-200 text-gray-900 shadow-sm'
+                          }`}
                           value={value}
                           onChange={(e) => onChange(e.target.value)}
                         >
-                          <option value="">Select {field.label}</option>
+                          <option value="" className={theme === 'dark' ? 'bg-[#1A1A1A]' : 'bg-white'}>Select {field.label}</option>
                           {(field as any).options?.map((opt: string) => (
-                            <option key={opt} value={opt}>{opt}</option>
+                            <option key={opt} value={opt} className={theme === 'dark' ? 'bg-[#1A1A1A]' : 'bg-white'}>{opt}</option>
                           ))}
                         </select>
                       ) : (
@@ -1744,13 +2044,19 @@ export default function MiniAppContent() {
                           required={selectedService.required_fields?.includes(field.key) || field.key === 'link'}
                           type={field.type}
                           placeholder={field.placeholder}
-                          className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                          className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
+                            theme === 'dark' 
+                              ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                              : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                          }`}
                           value={value}
                           onChange={(e) => onChange(field.type === 'number' ? parseInt(e.target.value) || 0 : e.target.value)}
                         />
                       )}
                       {selectedService.field_descriptions?.[field.key] && (
-                        <p className="text-[9px] font-medium text-white/20 px-4">
+                        <p className={`text-[9px] font-medium px-4 ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>
                           {selectedService.field_descriptions[field.key]}
                         </p>
                       )}
@@ -1760,13 +2066,19 @@ export default function MiniAppContent() {
               })()}
 
               <div className="space-y-3">
-                <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                }`}>
                   <TicketIcon className="w-3.5 h-3.5" /> Promo Code
                 </label>
                 <input
                   type="text"
                   placeholder="OPTIONAL"
-                  className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 uppercase"
+                  className={`w-full px-6 py-5 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+                    theme === 'dark' 
+                      ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                      : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                  }`}
                   value={orderFormData.promo_code}
                   onChange={(e) => setOrderFormData({ ...orderFormData, promo_code: e.target.value.toUpperCase() })}
                 />
@@ -1774,49 +2086,69 @@ export default function MiniAppContent() {
 
               {/* Drip Feed Section */}
               {selectedService.has_drip && (
-                <div className="p-5 bg-blue-500/5 border border-blue-500/10 rounded-3xl space-y-4 animate-in slide-in-from-top-4 duration-500">
+                <div className={`p-5 border rounded-3xl space-y-4 animate-in slide-in-from-top-4 duration-500 ${
+                  theme === 'dark' ? 'bg-blue-500/5 border-blue-500/10' : 'bg-blue-50 border-blue-100'
+                }`}>
                   <div className="flex items-center gap-2 mb-2">
                     <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></div>
                     <span className="text-[10px] font-black text-blue-500 uppercase tracking-[0.3em]">Drip-Feed Options</span>
                   </div>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-3">
-                      <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                      <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>
                         <RefreshCcw className="w-3.5 h-3.5" /> Runs
                       </label>
                       <input
                         type="number"
                         min="2"
                         placeholder="2+"
-                        className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                        className={`w-full px-6 py-5 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
+                          theme === 'dark' 
+                            ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                            : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                        }`}
                         value={orderFormData.runs || ''}
                         onChange={(e) => setOrderFormData({ ...orderFormData, runs: parseInt(e.target.value) || 0 })}
                       />
                     </div>
                     <div className="space-y-3">
-                      <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                      <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>
                         <Clock className="w-3.5 h-3.5" /> Interval (min)
                       </label>
                       <input
                         type="number"
                         min="1"
                         placeholder="Minutes"
-                        className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5"
+                        className={`w-full px-6 py-5 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
+                          theme === 'dark' 
+                            ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                            : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                        }`}
                         value={orderFormData.interval || ''}
                         onChange={(e) => setOrderFormData({ ...orderFormData, interval: parseInt(e.target.value) || 0 })}
                       />
                     </div>
                   </div>
-                  <p className="text-[9px] font-bold text-white/30 uppercase leading-relaxed px-1">
+                  <p className={`text-[9px] font-bold uppercase leading-relaxed px-1 ${
+                    theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                  }`}>
                     * Total Quantity: {(orderFormData.runs || 1) * (orderFormData.quantity || 0)}
                   </p>
                 </div>
               )}
 
-              <div className="bg-gradient-to-br from-blue-600/10 to-purple-600/10 border border-white/5 p-6 rounded-[32px] space-y-4">
+              <div className={`border p-6 rounded-[32px] space-y-4 ${
+                theme === 'dark' ? 'bg-gradient-to-br from-blue-600/10 to-purple-600/10 border-white/5' : 'bg-gray-50 border-gray-200 shadow-sm'
+              }`}>
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">Service Rate</span>
-                  <span className="text-xs font-black text-white/60">
+                  <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${
+                    theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                  }`}>Service Rate</span>
+                  <span className={`text-xs font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-600'}`}>
                     {(() => {
                       const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)));
                       return `${price.currency} ${price.amount.toFixed(2)}`;
@@ -1824,22 +2156,32 @@ export default function MiniAppContent() {
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-[10px] font-black text-white/30 uppercase tracking-[0.2em]">Your Balance</span>
-                  <span className="text-xs font-black text-blue-400">{(() => {
+                  <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${
+                    theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                  }`}>Your Balance</span>
+                  <span className="text-xs font-black text-blue-500">{(() => {
                     const price = getPrice(user?.balance || 0);
                     return `${price.currency} ${price.amount.toFixed(2)}`;
                   })()}</span>
                 </div>
-                <div className="pt-4 border-t border-white/5 flex justify-between items-end">
+                <div className={`pt-4 border-t flex justify-between items-end ${
+                  theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                }`}>
                   <div>
-                    <span className="text-[10px] font-black text-white uppercase tracking-[0.3em] block mb-1">Total Payable</span>
-                    <span className="text-3xl font-black text-white tracking-tighter">
+                    <span className={`text-[10px] font-black uppercase tracking-[0.3em] block mb-1 ${
+                      theme === 'dark' ? 'text-white' : 'text-gray-900'
+                    }`}>Total Payable</span>
+                    <span className={`text-3xl font-black tracking-tighter ${
+                      theme === 'dark' ? 'text-white' : 'text-gray-900'
+                    }`}>
                       {user?.currency} {calculatedCost.toFixed(3)}
                     </span>
                   </div>
                   {orderFormData.quantity > 0 && (
                     <div className="text-right">
-                      <span className="text-[9px] font-black text-white/20 uppercase tracking-widest block mb-1">After Purchase</span>
+                      <span className={`text-[9px] font-black uppercase tracking-widest block mb-1 ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>After Purchase</span>
                       <span className={`text-xs font-black ${(() => {
                         const balanceInCurrency = getPrice(user?.balance || 0).amount;
                         return balanceInCurrency >= calculatedCost ? 'text-green-500' : 'text-red-500';
@@ -1884,47 +2226,69 @@ export default function MiniAppContent() {
         {showTicketModal && (
           <div className="fixed inset-0 z-[100] flex items-end justify-center">
             <div 
-              className="absolute inset-0 bg-[#050505]/80 backdrop-blur-md animate-in fade-in duration-300" 
+              className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
+                theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
+              }`} 
               onClick={() => setShowTicketModal(false)}
             ></div>
-            <div className="relative w-full max-w-xl bg-[#0A0A0A] border-t border-white/10 rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar">
-              <div className="w-12 h-1.5 bg-white/10 rounded-full mx-auto mb-8"></div>
+            <div className={`relative w-full max-w-xl border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
+              theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
+            }`}>
+              <div className={`w-12 h-1.5 rounded-full mx-auto mb-8 ${
+                theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+              }`}></div>
               
               <div className="flex justify-between items-start mb-8">
                 <div className="space-y-2">
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="text-[10px] font-black text-blue-400 border-blue-500/20 uppercase tracking-[0.2em] px-2.5 py-1">
+                    <Badge variant="outline" className={`text-[10px] font-black uppercase tracking-[0.2em] px-2.5 py-1 ${
+                      theme === 'dark' ? 'text-blue-400 border-blue-500/20' : 'text-blue-600 border-blue-200 bg-blue-50/50'
+                    }`}>
                       Support Request
                     </Badge>
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight tracking-tight uppercase">Create Ticket</h2>
-                  <p className="text-[10px] text-white/20 font-bold uppercase tracking-widest">Our team typically responds within 2-4 hours</p>
+                  <h2 className={`text-2xl sm:text-3xl font-black leading-tight tracking-tight uppercase ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>Create Ticket</h2>
+                  <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Our team typically responds within 2-4 hours</p>
                 </div>
                 <button 
                   onClick={() => setShowTicketModal(false)} 
-                  className="p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+                  className={`p-3 rounded-2xl transition-all active:scale-90 ${
+                    theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+                  }`}
                 >
-                  <X className="w-6 h-6 text-white/40" />
+                  <X className="w-6 h-6" />
                 </button>
               </div>
 
               <form onSubmit={handleCreateTicket} className="space-y-6">
                 <div className="space-y-3">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                  <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>
                     <MessageSquare className="w-3.5 h-3.5" /> Subject
                   </label>
                   <input
                     required
                     type="text"
                     placeholder="E.G. ORDER #12345 NOT DELIVERED"
-                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 uppercase"
+                    className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+                      theme === 'dark' 
+                        ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                        : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                    }`}
                     value={ticketFormData.subject}
                     onChange={(e) => setTicketFormData({ ...ticketFormData, subject: e.target.value })}
                   />
                 </div>
 
                 <div className="space-y-3">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                  <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>
                     <History className="w-3.5 h-3.5" /> Category
                   </label>
                   <div className="grid grid-cols-2 gap-3">
@@ -1936,7 +2300,9 @@ export default function MiniAppContent() {
                         className={`py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${
                           ticketFormData.category === cat 
                             ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
-                            : 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'
+                            : theme === 'dark'
+                              ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'
+                              : 'bg-white border-gray-200 text-gray-400 hover:bg-gray-50 shadow-sm'
                         }`}
                       >
                         {cat}
@@ -1946,14 +2312,20 @@ export default function MiniAppContent() {
                 </div>
 
                 <div className="space-y-3">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.3em] px-1 flex items-center gap-2">
+                  <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>
                     <MessageSquare className="w-3.5 h-3.5" /> Message
                   </label>
                   <textarea
                     required
                     rows={4}
                     placeholder="DESCRIBE YOUR ISSUE IN DETAIL..."
-                    className="w-full px-6 py-5 bg-white/5 border border-white/10 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all placeholder:text-white/5 resize-none uppercase"
+                    className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all resize-none uppercase ${
+                      theme === 'dark' 
+                        ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                        : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                    }`}
                     value={ticketFormData.message}
                     onChange={(e) => setTicketFormData({ ...ticketFormData, message: e.target.value })}
                   />
@@ -1983,35 +2355,49 @@ export default function MiniAppContent() {
         {selectedTicket && (
           <div className="fixed inset-0 z-[100] flex items-end justify-center">
             <div 
-              className="absolute inset-0 bg-[#050505]/80 backdrop-blur-md animate-in fade-in duration-300" 
+              className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
+                theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
+              }`} 
               onClick={() => setSelectedTicket(null)}
             ></div>
-            <div className="relative w-full max-w-xl bg-[#0A0A0A] border-t border-white/10 rounded-t-[40px] flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh]">
-              <div className="w-12 h-1.5 bg-white/10 rounded-full mx-auto my-4 flex-shrink-0"></div>
+            <div className={`relative w-full max-w-xl border-t rounded-t-[40px] flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] ${
+              theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
+            }`}>
+              <div className={`w-12 h-1.5 rounded-full mx-auto my-4 flex-shrink-0 ${
+                theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+              }`}></div>
               
-              <div className="p-6 sm:p-8 border-b border-white/5 flex justify-between items-center">
+              <div className={`p-6 sm:p-8 border-b flex justify-between items-center ${
+                theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+              }`}>
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <span className="text-[8px] font-black text-blue-400 uppercase tracking-widest bg-blue-400/10 px-2 py-0.5 rounded-md">{selectedTicket.category}</span>
+                    <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${
+                      theme === 'dark' ? 'text-blue-400 bg-blue-400/10' : 'text-blue-600 bg-blue-50'
+                    }`}>{selectedTicket.category}</span>
                     <Badge className={`
                       uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
                       ${selectedTicket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                         selectedTicket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
-                        'bg-white/10 text-white/40 border border-white/10'}
+                        theme === 'dark' ? 'bg-white/10 text-white/40 border border-white/10' : 'bg-gray-100 text-gray-400 border border-gray-200'}
                     `}>
                       {selectedTicket.status}
                     </Badge>
                   </div>
-                  <h3 className="text-lg font-black text-white uppercase tracking-tight leading-tight">{selectedTicket.subject}</h3>
+                  <h3 className={`text-lg font-black uppercase tracking-tight leading-tight ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>{selectedTicket.subject}</h3>
                 </div>
                 <button 
                   onClick={() => {
                     import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
                     setSelectedTicket(null);
                   }}
-                  className="p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90"
+                  className={`p-3 rounded-2xl transition-all active:scale-90 ${
+                    theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+                  }`}
                 >
-                  <X className="w-6 h-6 text-white/40" />
+                  <X className="w-6 h-6" />
                 </button>
               </div>
 
@@ -2021,7 +2407,9 @@ export default function MiniAppContent() {
                     <div className={`max-w-[85%] p-5 rounded-[24px] text-xs font-bold leading-relaxed uppercase tracking-tight ${
                       msg.sender === 'user' 
                         ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-tr-none shadow-lg shadow-blue-600/10' 
-                        : 'bg-white/5 text-white/60 border border-white/10 rounded-tl-none'
+                        : theme === 'dark'
+                          ? 'bg-white/5 text-white/60 border border-white/10 rounded-tl-none'
+                          : 'bg-gray-50 text-gray-600 border border-gray-200 rounded-tl-none'
                     }`}>
                       {msg.message}
                     </div>
@@ -2031,7 +2419,9 @@ export default function MiniAppContent() {
                           <UserIcon className="w-2 h-2 text-white" />
                         </div>
                       )}
-                      <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">
+                      <span className={`text-[8px] font-black uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>
                         {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       </span>
                     </div>
@@ -2039,9 +2429,11 @@ export default function MiniAppContent() {
                 ))}
               </div>
 
-              <div className="p-8 border-t border-white/5 bg-white/[0.02]">
+              <div className={`p-8 border-t ${
+                theme === 'dark' ? 'border-white/5 bg-white/[0.02]' : 'border-gray-100 bg-gray-50/50'
+              }`}>
                 <div className="flex flex-col items-center gap-4">
-                  <div className="flex items-center gap-3 text-white/20">
+                  <div className={`flex items-center gap-3 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
                     <Bell className="w-4 h-4" />
                     <p className="text-[10px] font-black uppercase tracking-widest text-center">
                       Replies are sent to your Telegram Bot
@@ -2052,7 +2444,11 @@ export default function MiniAppContent() {
                       import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('medium'));
                       window.open('https://t.me/BoostPilotBot', '_blank');
                     }}
-                    className="w-full py-5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-2xl text-[10px] font-black uppercase tracking-widest text-white transition-all flex items-center justify-center gap-2"
+                    className={`w-full py-5 border rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 ${
+                      theme === 'dark' 
+                        ? 'bg-white/5 hover:bg-white/10 border-white/10 text-white' 
+                        : 'bg-white hover:bg-gray-50 border-gray-200 text-gray-900 shadow-sm'
+                    }`}
                   >
                     Open Support Bot <ExternalLink className="w-3.5 h-3.5" />
                   </button>

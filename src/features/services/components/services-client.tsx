@@ -147,6 +147,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       name: '', 
       markup_pct: 0, 
       is_active: true, 
+      default_sort: 'id',
       platform_id: localPlatforms.length > 0 ? localPlatforms[0].id : undefined 
     });
     setIsCategoryModalOpen(true);
@@ -1108,6 +1109,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                   />
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Sort</label>
+                <select
+                  name="default_sort"
+                  value={categoryFormData.default_sort || 'id'}
+                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, default_sort: e.target.value }))}
+                  required
+                  className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
+                >
+                  <option value="id">Default (ID)</option>
+                  <option value="price_asc">Price: Low to High</option>
+                  <option value="price_desc">Price: High to Low</option>
+                  <option value="popularity">Popularity</option>
+                </select>
               </div>
               <div className="pt-4 flex gap-3">
                 <Button 
