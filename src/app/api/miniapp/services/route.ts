@@ -17,7 +17,8 @@ export async function GET(req: NextRequest) {
   const { data: services, error } = await supabase
     .from('services')
     .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
-    .eq('is_active', true);
+    .eq('is_active', true)
+    .order('id');
 
   if (error) {
     console.error('Database error fetching services:', error);

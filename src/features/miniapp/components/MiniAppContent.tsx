@@ -36,6 +36,9 @@ interface Service {
   description: string;
   eta_hint?: string;
   markup_pct: number;
+  has_refill: boolean;
+  has_cancel: boolean;
+  has_drip: boolean;
   categories?: { id: number; name: string; markup_pct: number };
   platforms?: { id: number; name: string; markup_pct: number };
   providers?: { id: number; name: string; markup_pct: number };
@@ -47,10 +50,18 @@ interface Order {
   link: string;
   quantity: number;
   status: string;
+  provider_order_id?: string;
+  refill_status?: string;
+  refill_history?: any[];
   cost: number;
   currency: string;
   created_at: string;
-  services: { name: string };
+  services: { 
+    name: string;
+    has_refill: boolean;
+    has_cancel: boolean;
+    providers: { name: string };
+  };
 }
 
 interface Announcement {
@@ -165,8 +176,12 @@ export default function MiniAppContent() {
   const [promos, setPromos] = useState<Promo[]>([]);
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account'>('home');
-  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'complete' | 'failed' | 'cancelled'>('all');
+  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills'>('home');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'complete' | 'failed' | 'cancelled' | 'in_progress' | 'refilling'>('all');
+
+  const refills = useMemo(() => {
+    return orders.filter(o => o.refill_status && o.refill_status !== 'none');
+  }, [orders]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
@@ -290,6 +305,64 @@ export default function MiniAppContent() {
       return matchesSearch && matchesCategory;
     });
   }, [services, searchQuery, selectedCategory]);
+
+  const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed'>('id');
+
+  const sortedServices = useMemo(() => {
+    let sorted = [...filteredServices];
+    switch (sortBy) {
+      case 'price_asc':
+        sorted.sort((a, b) => {
+          const priceA = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
+          const priceB = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+          return priceA - priceB;
+        });
+        break;
+      case 'price_desc':
+        sorted.sort((a, b) => {
+          const priceA = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
+          const priceB = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+          return priceB - priceA;
+        });
+        break;
+      case 'speed':
+        // Sort by delivery speed if available, or name as fallback
+        sorted.sort((a, b) => (a.eta_hint || '').localeCompare(b.eta_hint || ''));
+        break;
+      default:
+        sorted.sort((a, b) => a.id - b.id);
+    }
+    return sorted;
+  }, [filteredServices, sortBy]);
+
+  const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
+    try {
+      const sdk = await import('@twa-dev/sdk');
+      sdk.default.HapticFeedback.impactOccurred('medium');
+      
+      const response = await fetch(`/api/miniapp/orders/${orderId}/action`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ action })
+      });
+
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Action failed');
+
+      // Update local state
+      setOrders(prev => prev.map(o => 
+        o.id === orderId ? { ...o, refill_status: action === 'refill' ? 'pending' : o.refill_status } : o
+      ));
+      
+      sdk.default.showAlert(result.message || `Order ${action} request submitted!`);
+    } catch (err: any) {
+      const sdk = await import('@twa-dev/sdk');
+      sdk.default.showAlert(err.message);
+    }
+  };
 
   const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -755,10 +828,21 @@ export default function MiniAppContent() {
               </div>
 
               {/* Categories Navigation */}
-              <div className="space-y-4">
                 <div className="flex items-center justify-between px-1">
                   <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Categories</h2>
-                  <span className="text-[10px] font-black text-blue-400/40 uppercase tracking-widest">{filteredServices.length} Services</span>
+                  <div className="flex items-center gap-4">
+                    <span className="text-[10px] font-black text-blue-400/40 uppercase tracking-widest">{filteredServices.length} Services</span>
+                    <select 
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as any)}
+                      className={`bg-transparent text-[10px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}
+                    >
+                      <option value="id">Default</option>
+                      <option value="price_asc">Price Low-High</option>
+                      <option value="price_desc">Price High-Low</option>
+                      <option value="speed">Speed</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="flex gap-2 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4">
                   <button
@@ -781,7 +865,7 @@ export default function MiniAppContent() {
 
               {/* Enhanced Services Grid */}
               <div className="grid grid-cols-1 gap-4">
-                {filteredServices.length === 0 ? (
+                {sortedServices.length === 0 ? (
                   <div className="py-20 text-center space-y-4 bg-white/5 rounded-[32px] border border-dashed border-white/10">
                     <Search className="w-12 h-12 text-white/5 mx-auto" />
                     <div className="space-y-1">
@@ -796,7 +880,7 @@ export default function MiniAppContent() {
                     </button>
                   </div>
                 ) : (
-                  filteredServices.map(service => (
+                  sortedServices.map(service => (
                     <div 
                       key={service.id}
                       onClick={() => {
@@ -814,6 +898,11 @@ export default function MiniAppContent() {
                             <Badge variant="outline" className="text-[8px] font-black text-blue-400 border-blue-500/20 uppercase tracking-widest px-2 py-0.5">
                               {service.categories?.name || service.category || 'General'}
                             </Badge>
+                            {service.providers?.name && (
+                              <Badge variant="outline" className="text-[8px] font-black text-white/20 border-white/5 uppercase tracking-widest px-2 py-0.5">
+                                {service.providers.name}
+                              </Badge>
+                            )}
                             {service.eta_hint && (
                               <span className="text-[8px] font-black text-green-500/60 uppercase tracking-widest flex items-center gap-1">
                                 <span className="w-1 h-1 bg-green-500 rounded-full animate-pulse"></span>
@@ -868,7 +957,7 @@ export default function MiniAppContent() {
                   <p className="text-[9px] font-bold text-blue-400/40 uppercase tracking-widest">{filteredOrders.length} records found</p>
                 </div>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar max-w-[180px]">
-                  {['all', 'pending', 'complete'].map((f) => (
+                  {['all', 'pending', 'processing', 'in_progress', 'complete', 'refilling', 'failed', 'cancelled'].map((f) => (
                     <button
                       key={f}
                       onClick={() => setOrderFilter(f as any)}
@@ -912,16 +1001,21 @@ export default function MiniAppContent() {
                         <div className="space-y-1.5">
                           <div className="flex items-center gap-2">
                             <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">#{order.id.slice(0, 8)}</span>
+                            {order.provider_order_id && (
+                              <span className="text-[8px] font-black text-blue-400/20 uppercase tracking-widest">PID: {order.provider_order_id}</span>
+                            )}
                             <Badge className={`
                               uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
                               ${order.status === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                                order.status === 'pending' || order.status === 'processing' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
+                                order.status === 'pending' || order.status === 'processing' || order.status === 'in_progress' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
+                                order.status === 'refilling' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                                 'bg-red-500/10 text-red-500 border border-red-500/20'}
                             `}>
                               {order.status}
                             </Badge>
                           </div>
                           <h3 className="font-black text-white text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors">{order.services.name}</h3>
+                          <span className="text-[8px] font-black text-white/20 uppercase tracking-widest">{order.services.providers?.name}</span>
                         </div>
                         <div className="text-right">
                           <span className="text-sm font-black text-white">{order.currency} {order.cost.toFixed(2)}</span>
@@ -930,19 +1024,48 @@ export default function MiniAppContent() {
                       </div>
                       
                       <div className="flex items-center justify-between pt-4 border-t border-white/5">
-                        <div className="flex gap-6">
-                          <div className="flex flex-col">
-                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Quantity</span>
-                            <span className="text-xs font-black text-white/60">{order.quantity.toLocaleString()}</span>
+                        <div className="flex flex-col gap-1">
+                          <div className="flex gap-4">
+                            <div className="flex flex-col">
+                              <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Quantity</span>
+                              <span className="text-xs font-black text-white/60">{order.quantity.toLocaleString()}</span>
+                            </div>
+                            <div className="flex flex-col">
+                              <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Type</span>
+                              <span className="text-xs font-black text-white/60 uppercase">Growth</span>
+                            </div>
                           </div>
-                          <div className="flex flex-col">
-                            <span className="text-[8px] font-black text-white/20 uppercase tracking-widest mb-1">Type</span>
-                            <span className="text-xs font-black text-white/60 uppercase">Growth</span>
-                          </div>
+                          {order.refill_status && order.refill_status !== 'none' && (
+                            <span className="text-[8px] font-black text-amber-500 uppercase tracking-widest">Refill: {order.refill_status}</span>
+                          )}
                         </div>
-                        <button className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-xl text-[9px] font-black uppercase tracking-widest text-white/40 group-hover:bg-blue-600 group-hover:text-white transition-all">
-                          Reorder <Plus className="w-3 h-3" />
-                        </button>
+                        <div className="flex gap-2">
+                          {order.services.has_cancel && (order.status === 'pending' || order.status === 'processing') && (
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOrderAction(order.id, 'cancel');
+                              }}
+                              className="px-3 py-1.5 bg-red-500/10 text-red-500 rounded-lg text-[8px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all"
+                            >
+                              Cancel
+                            </button>
+                          )}
+                          {order.services.has_refill && order.status === 'complete' && (!order.refill_status || order.refill_status === 'none' || order.refill_status === 'failed') && (
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOrderAction(order.id, 'refill');
+                              }}
+                              className="px-3 py-1.5 bg-amber-500/10 text-amber-500 rounded-lg text-[8px] font-black uppercase tracking-widest hover:bg-amber-500 hover:text-white transition-all"
+                            >
+                              Refill
+                            </button>
+                          )}
+                          <button className="flex items-center gap-2 px-4 py-2 bg-white/5 rounded-xl text-[9px] font-black uppercase tracking-widest text-white/40 group-hover:bg-blue-600 group-hover:text-white transition-all">
+                            Reorder <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   ))
@@ -1034,6 +1157,50 @@ export default function MiniAppContent() {
                           <span className="text-[9px] font-black text-white/40 uppercase tracking-widest">{ticket.ticket_messages.length} messages</span>
                         </div>
                       </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'refills' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              <div className="flex items-center justify-between px-1">
+                <div className="space-y-1">
+                  <h2 className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em] flex items-center gap-2">
+                    <History className="w-3.5 h-3.5" /> Refill History
+                  </h2>
+                  <p className="text-[9px] font-bold text-white/20 uppercase tracking-widest">{refills.length} active refills</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4">
+                {refills.length === 0 ? (
+                  <div className="py-20 text-center space-y-4 bg-white/5 rounded-[32px] border border-dashed border-white/10">
+                    <History className="w-8 h-8 text-white/10 mx-auto" />
+                    <p className="text-sm font-black text-white uppercase">No Refills Found</p>
+                  </div>
+                ) : (
+                  refills.map(order => (
+                    <div key={order.id} className="bg-white/5 border border-white/10 p-5 rounded-[32px]">
+                      <div className="flex justify-between items-start mb-4">
+                        <div className="space-y-1">
+                          <h3 className="font-black text-white text-sm uppercase">{order.services.name}</h3>
+                          <Badge className="bg-amber-500/10 text-amber-500 text-[8px] uppercase tracking-widest">{order.refill_status}</Badge>
+                        </div>
+                        <span className="text-[8px] font-black text-white/20 uppercase">#{order.id.slice(0, 8)}</span>
+                      </div>
+                      {order.refill_history && order.refill_history.length > 0 && (
+                        <div className="space-y-2 mt-4 pt-4 border-t border-white/5">
+                          {order.refill_history.map((h: any, i: number) => (
+                            <div key={i} className="flex justify-between items-center text-[9px] font-bold uppercase tracking-widest">
+                              <span className="text-white/40">{new Date(h.time).toLocaleDateString()}</span>
+                              <span className={h.status === 'completed' ? 'text-green-500' : 'text-white/20'}>{h.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   ))
                 )}
@@ -1214,6 +1381,17 @@ export default function MiniAppContent() {
             >
               <History className="w-4 h-4 sm:w-5 sm:h-5" />
               <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Orders</span>
+            </button>
+
+            <button 
+              onClick={() => {
+                import('@twa-dev/sdk').then(sdk => sdk.default.HapticFeedback.impactOccurred('light'));
+                setActiveTab('refills');
+              }}
+              className={`flex-1 flex flex-col items-center gap-1 py-2 sm:py-3 rounded-xl sm:rounded-2xl transition-all ${activeTab === 'refills' ? 'text-amber-500 bg-white/5' : 'text-white/20'}`}
+            >
+              <History className="w-4 h-4 sm:w-5 sm:h-5" />
+              <span className="text-[7px] sm:text-[8px] font-black uppercase tracking-widest">Refills</span>
             </button>
             
             <div className="relative w-14 h-14 sm:w-16 sm:h-16 -mt-8 sm:-mt-10 mx-2">

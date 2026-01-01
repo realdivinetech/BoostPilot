@@ -16,7 +16,7 @@ if _webhook_url and not _webhook_url.startswith(("http://", "https://")):
 else:
     WEBHOOK_URL = _webhook_url
 
-PORT = int(os.getenv("PORT", "8080"))
+PORT = int(os.getenv("PORT", "9000"))
 
 if not TELEGRAM_TOKEN:
     raise ValueError("TELEGRAM_TOKEN is not set")
