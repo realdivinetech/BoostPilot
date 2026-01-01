@@ -31,7 +31,35 @@ export interface Service {
   has_refill?: boolean;
   has_cancel?: boolean;
   has_drip?: boolean;
+  type?: string;
+  extra_parameters?: Record<string, any>;
+  field_labels?: Record<string, string>;
+  field_descriptions?: Record<string, string>;
+  required_fields?: string[];
   created_at?: string;
+}
+
+export interface Order {
+  id: string;
+  user_id: string;
+  service_id: number;
+  link: string;
+  quantity: number;
+  status: string;
+  provider_order_id?: string;
+  cost: number;
+  charge?: number;
+  currency: string;
+  drip?: any;
+  details?: Record<string, any>;
+  start_count?: number;
+  remaining?: number;
+  notes?: string;
+  refill_status?: string;
+  created_at: string;
+  updated_at: string;
+  service?: Service;
+  users?: { username: string } | { username: string }[];
 }
 
 export interface Platform {
