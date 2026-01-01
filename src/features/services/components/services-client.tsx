@@ -543,7 +543,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-w-2xl sm:rounded-[32px] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-5xl sm:rounded-[32px] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
             <div className="flex justify-between items-center p-6 sm:p-8 border-b border-white/5 bg-muted/30">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">{currentService ? 'Edit Service' : 'Add Service'}</h2>
@@ -970,7 +970,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <Button
                       type="submit"
                       disabled={loading}
-                      className="flex-2 sm:flex-none h-14 px-12 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
+                      className="flex-1 sm:flex-none h-14 px-12 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
                     >
                       {loading ? 'Saving...' : currentService ? 'Update Service' : 'Create Service'}
                     </Button>
@@ -985,7 +985,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {/* Platform Modal */}
       {isPlatformModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-md overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-lg overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
             <div className="flex justify-between items-center p-8 border-b border-white/5 bg-muted/30">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
@@ -1033,14 +1033,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsPlatformModalOpen(false)} 
-                  className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest"
+                  className="flex-1 sm:flex-none h-14 rounded-2xl font-black uppercase tracking-widest"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-2 h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
+                  className="flex-1 sm:flex-none h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
                 >
                   {loading ? 'Saving...' : 'Save Platform'}
                 </Button>
@@ -1053,7 +1053,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {/* Category Modal */}
       {isCategoryModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-md overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-lg overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
             <div className="flex justify-between items-center p-8 border-b border-white/5 bg-muted/30">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
@@ -1114,14 +1114,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsCategoryModalOpen(false)} 
-                  className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest"
+                  className="flex-1 sm:flex-none h-14 rounded-2xl font-black uppercase tracking-widest"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-2 h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
+                  className="flex-1 sm:flex-none h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
                 >
                   {loading ? 'Saving...' : 'Save Category'}
                 </Button>

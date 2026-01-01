@@ -15,7 +15,7 @@ export async function refreshFXRates() {
     
     // List of currencies requested by user
     const targetCurrencies = [
-      'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR'
+      'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
     ];
 
     // Using exchangerate-api.com which is generally reliable for free tier

@@ -86,7 +86,6 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
           >
             <option value="open">Open</option>
             <option value="pending">Pending</option>
-            <option value="resolved">Resolved</option>
             <option value="closed">Closed</option>
           </select>
         </div>
