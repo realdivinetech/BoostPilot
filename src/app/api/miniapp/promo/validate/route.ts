@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { validateTelegramInitData, parseTelegramInitData } from '@/lib/telegram/auth';
+import { validateTelegramInitData, parseTelegramInitData } from '@/lib/telegram';
 
 export async function POST(req: Request) {
   const initData = req.headers.get('x-telegram-init-data');

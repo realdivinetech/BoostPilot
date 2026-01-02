@@ -209,14 +209,14 @@ export default function MiniAppContent() {
 
   const router = useRouter();
   
-  const getEffectiveMarkup = (service: Service) => {
+  const getEffectiveMarkup = useCallback((service: Service) => {
     if (!service) return 0;
     if (service.markup_pct > 0) return service.markup_pct;
     if (service.categories?.markup_pct && service.categories.markup_pct > 0) return service.categories.markup_pct;
     if (service.platforms?.markup_pct && service.platforms.markup_pct > 0) return service.platforms.markup_pct;
     if (service.providers?.markup_pct && service.providers.markup_pct > 0) return service.providers.markup_pct;
     return 0;
-  };
+  }, []);
 
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
@@ -280,7 +280,7 @@ export default function MiniAppContent() {
     return WebApp;
   }, []);
 
-  const triggerHaptic = async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
+  const triggerHaptic = useCallback(async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
     try {
       const WebApp = await getWebApp();
       if (type === 'selection') {
@@ -291,12 +291,12 @@ export default function MiniAppContent() {
         WebApp.HapticFeedback.impactOccurred(type as any);
       }
     } catch (e) {}
-  };
+  }, [getWebApp]);
 
-  const handleTabChange = async (tab: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills') => {
+  const handleTabChange = useCallback(async (tab: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills') => {
     setActiveTab(tab);
     triggerHaptic('light');
-  };
+  }, [triggerHaptic]);
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
 
   const refills = useMemo(() => {
@@ -354,7 +354,7 @@ export default function MiniAppContent() {
 
     const price = getPrice(cost);
     return price.amount;
-  }, [selectedService, orderFormData.quantity, orderFormData.runs, orderFormData.promo_code, promos, getPrice]);
+  }, [selectedService, orderFormData.quantity, orderFormData.runs, orderFormData.promo_code, promos, getPrice, appliedPromo, getEffectiveMarkup]);
 
   const canPlaceOrder = useMemo(() => {
     if (!selectedService || !user) return false;
@@ -458,7 +458,7 @@ export default function MiniAppContent() {
     };
 
     initWebApp();
-  }, [router]);
+  }, [router, theme, getWebApp, handleTabChange]);
 
   const categories = useMemo(() => {
     const cats = new Set(services.map(s => s.categories?.name || s.category || 'General'));
@@ -548,7 +548,7 @@ export default function MiniAppContent() {
         break;
     }
     return sorted;
-  }, [filteredServices, sortBy, selectedCategory, services]);
+  }, [filteredServices, sortBy, selectedCategory, services, getEffectiveMarkup]);
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     try {

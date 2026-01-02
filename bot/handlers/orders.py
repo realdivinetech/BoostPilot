@@ -8,7 +8,7 @@ import json
 logger = logging.getLogger(__name__)
 
 # Stages
-SELECT_SERVICE, ENTER_LINK, ENTER_QUANTITY, CONFIRM_ORDER, SEARCH_QUERY = range(5)
+SELECT_SERVICE, ENTER_LINK, ENTER_QUANTITY, ENTER_PROMO, CONFIRM_ORDER, SEARCH_QUERY = range(6)
 
 def parse_category(cat: str):
     """
@@ -457,12 +457,14 @@ async def enter_quantity(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {context.user_data['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n\n"
-        f"❓ **Confirm Order?**"
+        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n"
+        + (f"🎁 Promo: `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
+        f"\n❓ **Confirm Order?**"
     )
     
     keyboard = [
         [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
+        [InlineKeyboardButton("🎁 " + ("Change" if context.user_data.get("promo_code") else "Apply") + " Promo Code", callback_data="order_promo")],
         [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -503,11 +505,126 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {context.user_data['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n\n"
-        f"❓ **Confirm Order?**"
+        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n"
+        + (f"🎁 Promo: `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
+        f"\n❓ **Confirm Order?**"
     )
     keyboard = [
         [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
+        [InlineKeyboardButton("🎁 " + ("Change" if context.user_data.get("promo_code") else "Apply") + " Promo Code", callback_data="order_promo")],
+        [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    return CONFIRM_ORDER
+
+async def order_promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    await query.edit_message_text(
+        "🎁 **Apply Promo Code**\n\n"
+        "Enter your promo code below:",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="back_to_summary")]]),
+        parse_mode='Markdown'
+    )
+    return ENTER_PROMO
+
+async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    promo_code = update.message.text.strip().upper()
+    
+    # Optional: Basic validation here or just let the edge function handle it
+    # For better UX, let's at least check if it exists and is active
+    promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("active", True).execute()
+    
+    if not promo_res.data:
+        await update.message.reply_text(
+            "❌ **Invalid or inactive promo code.**\nTry again or skip:",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Skip", callback_data="back_to_summary")]]),
+            parse_mode='Markdown'
+        )
+        return ENTER_PROMO
+    
+    context.user_data['promo_code'] = promo_code
+    
+    # Recalculate summary
+    service = context.user_data['service']
+    qty = context.user_data['quantity']
+    user_currency = context.user_data.get('currency', 'USD')
+    
+    base_rate = float(service.get('rate_per_1000_base', 0))
+    markup_pct = get_effective_markup(service)
+    effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
+    
+    cost_usd = (effective_rate_usd / 1000.0) * qty
+    
+    # Apply discount for display purposes
+    promo = promo_res.data[0]
+    discount_amount = 0
+    if promo['discount_type'] == 'percent':
+        discount_amount = cost_usd * (promo['value'] / 100)
+    elif promo['discount_type'] == 'fixed':
+        discount_amount = min(cost_usd, promo['value'])
+    
+    final_cost_usd = cost_usd - discount_amount
+    cost_val, cost_curr = get_price(final_cost_usd, user_currency)
+    
+    text = (
+        f"✅ **Promo Applied: {promo_code}**\n"
+        f"------------------------\n"
+        f"🛒 Service: {service['name']}\n"
+        f"🔗 Link: {context.user_data['link']}\n"
+        f"🔢 Quantity: {qty}\n"
+        f"💲 Final Cost: **{cost_curr} {cost_val:.4f}**\n\n"
+        f"❓ **Confirm Order?**"
+    )
+    
+    keyboard = [
+        [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
+        [InlineKeyboardButton("🎁 Change Promo", callback_data="order_promo")],
+        [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
+    ]
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    return CONFIRM_ORDER
+
+async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    await query.answer()
+    
+    service = context.user_data['service']
+    qty = context.user_data['quantity']
+    user_currency = context.user_data.get('currency', 'USD')
+    
+    base_rate = float(service.get('rate_per_1000_base', 0))
+    markup_pct = get_effective_markup(service)
+    effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
+    cost_usd = (effective_rate_usd / 1000.0) * qty
+    
+    # Check if promo was already applied
+    promo_code = context.user_data.get('promo_code')
+    if promo_code:
+        promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("active", True).execute()
+        if promo_res.data:
+            promo = promo_res.data[0]
+            discount = (cost_usd * (promo['value'] / 100)) if promo['discount_type'] == 'percent' else min(cost_usd, promo['value'])
+            cost_usd -= discount
+
+    cost_val, cost_curr = get_price(cost_usd, user_currency)
+    
+    text = (
+        f"📝 **Order Summary**\n"
+        f"------------------------\n"
+        f"🛒 Service: {service['name']}\n"
+        f"🔗 Link: {context.user_data['link']}\n"
+        f"🔢 Quantity: {qty}\n"
+        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n"
+        + (f"🎁 Promo: `{promo_code}`\n" if promo_code else "") +
+        f"\n❓ **Confirm Order?**"
+    )
+    
+    keyboard = [
+        [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
+        [InlineKeyboardButton("🎁 " + ("Change" if promo_code else "Apply") + " Promo Code", callback_data="order_promo")],
         [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -532,7 +649,8 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "user_id": user_uuid,
         "service_id": context.user_data['service_id'],
         "link": context.user_data['link'],
-        "quantity": context.user_data['quantity']
+        "quantity": context.user_data['quantity'],
+        "promo_code": context.user_data.get('promo_code')
     }
     
     await query.edit_message_text("⏳ **Placing order...**", parse_mode='Markdown')
@@ -590,7 +708,15 @@ order_conv_handler = ConversationHandler(
             MessageHandler(filters.TEXT & ~filters.COMMAND, enter_quantity),
             CallbackQueryHandler(qty_adjust, pattern="^qty_"),
         ],
-        CONFIRM_ORDER: [CallbackQueryHandler(confirm_order)]
+        ENTER_PROMO: [
+            MessageHandler(filters.TEXT & ~filters.COMMAND, order_promo_input),
+            CallbackQueryHandler(back_to_summary, pattern="^back_to_summary$"),
+        ],
+        CONFIRM_ORDER: [
+            CallbackQueryHandler(confirm_order, pattern="^confirm_order$"),
+            CallbackQueryHandler(order_promo_entry, pattern="^order_promo$"),
+            CallbackQueryHandler(cancel_conv_order, pattern="^cancel_order$"),
+        ]
     },
     fallbacks=[
         CommandHandler("cancel", cancel_conv_order),

@@ -59,7 +59,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     
     keyboard = [
-        [InlineKeyboardButton("🎫 Open Ticket", web_app={"url": f"{WEB_APP_URL}?startapp=tickets"})], # type: ignore
+        [InlineKeyboardButton("🎫 Support Center", callback_data="ticket_menu")],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -116,6 +116,10 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         
     elif data == "menu_help":
         await help_command(update, context)
+    
+    elif data == "ticket_menu":
+        from handlers.tickets import ticket_menu
+        await ticket_menu(update, context)
     
     elif data == "menu_currency":
         await currency_menu(update, context)

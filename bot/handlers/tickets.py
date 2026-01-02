@@ -72,10 +72,54 @@ async def enter_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.message.text
-    subject = context.user_data.get('ticket_subject', 'No Subject')
     user = update.effective_user
     
-    # Get User UUID
+    # Check if this is a reply or a new ticket
+    reply_ticket_id = context.user_data.get('reply_ticket_id')
+    
+    if reply_ticket_id:
+        # It's a reply
+        try:
+            supabase.table("ticket_messages").insert({
+                "ticket_id": reply_ticket_id,
+                "sender": "user",
+                "message": message
+            }).execute()
+            
+            # Re-open if closed
+            supabase.table("tickets").update({"status": "open"}).eq("id", reply_ticket_id).execute()
+            
+            context.user_data.pop('reply_ticket_id', None)
+            
+            keyboard = [
+                [InlineKeyboardButton("🎫 View Ticket", callback_data=f"ticket_view_{reply_ticket_id}")],
+                [InlineKeyboardButton("🔙 Back to List", callback_data="ticket_list")]
+            ]
+            reply_markup = InlineKeyboardMarkup(keyboard)
+            
+            await update.message.reply_text("✅ Reply sent successfully!", reply_markup=reply_markup)
+            
+            # Update current view if user is in one
+            context.user_data['view_ticket_id'] = reply_ticket_id
+            
+            # Notify Admin
+            if ADMIN_TELEGRAM_ID:
+                try:
+                    await context.bot.send_message(
+                        chat_id=ADMIN_TELEGRAM_ID,
+                        text=f"💬 **New Reply on Ticket #{str(reply_ticket_id)[:8]}**\nUser: @{user.username}\nMessage: {message}",
+                        parse_mode='Markdown'
+                    )
+                except Exception: pass
+                
+        except Exception as e:
+            logger.error(f"Error sending reply: {e}")
+            await update.message.reply_text("❌ Failed to send reply.")
+            
+        return ConversationHandler.END
+
+    # New Ticket Flow
+    subject = context.user_data.get('ticket_subject', 'No Subject')
     try:
         user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
         if not user_res.data:
@@ -166,16 +210,21 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         if not tickets_res.data:
             text = "📂 **My Tickets**\n\nYou have no support tickets."
+            keyboard = [
+                [InlineKeyboardButton("➕ Open New Ticket", callback_data="ticket_create")],
+                [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
+            ]
         else:
-            text = "📂 **My Tickets (Last 5)**\n\n"
+            text = "📂 **My Tickets (Last 5)**\n\nSelect a ticket to view messages or reply:"
+            keyboard = []
             for t in tickets_res.data:
                 status_emoji = "🟢" if t['status'] == 'open' else "🔴" if t['status'] == 'closed' else "🟡"
-                text += f"`#{str(t['id'])[:8]}` - {status_emoji} {t['status'].upper()}\n{t['subject']}\n\n"
+                label = f"{status_emoji} {t['subject'][:20]}... ({t['status'].upper()})"
+                keyboard.append([InlineKeyboardButton(label, callback_data=f"ticket_view_{t['id']}")])
+            
+            keyboard.append([InlineKeyboardButton("➕ Open New Ticket", callback_data="ticket_create")])
+            keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
                 
-        keyboard = [
-            [InlineKeyboardButton("➕ Open New Ticket", callback_data="ticket_create")],
-            [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
-        ]
         reply_markup = InlineKeyboardMarkup(keyboard)
         
         if query:
@@ -185,12 +234,100 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
     except Exception as e:
         logger.error(f"Error listing tickets: {e}")
+
+async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """View ticket details and messages."""
+    query = update.callback_query
+    if query:
+        await query.answer()
+    
+    # Try to get ticket_id from context if not in callback_data (for coming back from reply)
+    if query and query.data.startswith("ticket_view_"):
+        ticket_id = query.data.split("_")[-1]
+    else:
+        ticket_id = context.user_data.get('view_ticket_id')
+        
+    if not ticket_id:
+        if query: await query.edit_message_text("❌ Ticket ID missing.")
+        return
+
+    context.user_data['view_ticket_id'] = ticket_id
+    
+    # Fetch ticket and messages
+    ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).single().execute()
+    if not ticket_res.data:
+        if query: await query.edit_message_text("❌ Ticket not found.")
+        return
+    
+    t = ticket_res.data
+    messages = sorted(t.get('ticket_messages', []), key=lambda x: x['created_at'])
+    
+    status_emoji = "🟢" if t['status'] == 'open' else "🔴" if t['status'] == 'closed' else "🟡"
+    text = (
+        f"🎫 **Ticket Detail**\n"
+        f"------------------------\n"
+        f"**Subject:** {t['subject']}\n"
+        f"**Status:** {status_emoji} {t['status'].upper()}\n"
+        f"**ID:** `{str(t['id'])[:8]}`\n\n"
+        f"**Messages:**\n"
+    )
+    
+    for m in messages:
+        sender = "👤 You" if m['sender'] == 'user' else "👨‍💻 Admin"
+        msg_date = m['created_at'].split('T')[0] if 'T' in m['created_at'] else ''
+        text += f"**{sender}** ({msg_date}):\n{m['message']}\n\n"
+        
+    keyboard = [
+        [InlineKeyboardButton("💬 Reply", callback_data=f"ticket_reply_{t['id']}")],
+        [InlineKeyboardButton("🔙 Back to List", callback_data="ticket_list")]
+    ]
+    
+    # Allow closing if open
+    if t['status'] != 'closed':
+        keyboard.insert(1, [InlineKeyboardButton("🔒 Close Ticket", callback_data=f"ticket_close_{t['id']}")])
+        
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    
+    if query:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    else:
+        await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+
+async def ticket_reply_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Entry for replying to a ticket."""
+    query = update.callback_query
+    await query.answer()
+    
+    ticket_id = query.data.split("_")[-1]
+    context.user_data['reply_ticket_id'] = ticket_id
+    
+    await query.edit_message_text(
+        "💬 **Send Reply**\n\nPlease enter your message below:",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Cancel", callback_data=f"ticket_view_{ticket_id}")]]),
+        parse_mode='Markdown'
+    )
+    return MESSAGE # Reuse MESSAGE state from creation flow if appropriate or define REPLY
+
+async def ticket_close(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Close a ticket."""
+    query = update.callback_query
+    await query.answer()
+    
+    ticket_id = query.data.split("_")[-1]
+    supabase.table("tickets").update({"status": "closed"}).eq("id", ticket_id).execute()
+    
+    await query.answer("Ticket closed.")
+    await ticket_view(update, context)
         
 def get_ticket_handler():
     return ConversationHandler(
         entry_points=[
             CommandHandler("ticket", ticket_create_entry),
-            CallbackQueryHandler(ticket_create_entry, pattern="^ticket_create$")
+            CallbackQueryHandler(ticket_create_entry, pattern="^ticket_create$"),
+            CallbackQueryHandler(ticket_reply_entry, pattern="^ticket_reply_"),
+            CallbackQueryHandler(ticket_view, pattern="^ticket_view_"),
+            CallbackQueryHandler(ticket_list, pattern="^ticket_list$"),
+            CallbackQueryHandler(ticket_close, pattern="^ticket_close_")
         ],
         states={
             SUBJECT: [MessageHandler(filters.TEXT & ~filters.COMMAND, enter_subject)],
