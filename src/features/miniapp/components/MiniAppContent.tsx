@@ -305,6 +305,7 @@ export default function MiniAppContent() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
   const [orderFormData, setOrderFormData] = useState({ 
     link: '', 
     quantity: 0, 
@@ -317,6 +318,9 @@ export default function MiniAppContent() {
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
   const [replyMessage, setReplyMessage] = useState('');
   const [isSendingReply, setIsSendingReply] = useState(false);
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<Promo | null>(null);
   const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
@@ -335,7 +339,10 @@ export default function MiniAppContent() {
 
     // Apply promo discount
     if (orderFormData.promo_code) {
-      const promo = promos.find(p => p.code === orderFormData.promo_code && p.active);
+      const promo = appliedPromo?.code === orderFormData.promo_code 
+        ? appliedPromo 
+        : promos.find(p => p.code === orderFormData.promo_code && p.active);
+        
       if (promo) {
         if (promo.discount_type === 'percent') {
           cost = cost * (1 - (promo.value / 100));
@@ -356,6 +363,16 @@ export default function MiniAppContent() {
     const withinLimits = (orderFormData.quantity || 0) >= selectedService.min_qty && (orderFormData.quantity || 0) <= selectedService.max_qty;
     return !isOrdering && hasEnoughBalance && withinLimits;
   }, [isOrdering, user, calculatedCost, orderFormData.quantity, selectedService, getPrice]);
+
+  useEffect(() => {
+    if (selectedServiceId && services.length > 0) {
+      const service = services.find(s => s.id === selectedServiceId);
+      if (service) {
+        setSelectedService(service);
+        setSelectedServiceId(null); // Reset after selecting
+      }
+    }
+  }, [selectedServiceId, services]);
 
   useEffect(() => {
     // Dynamically import WebApp only on client side
@@ -691,6 +708,39 @@ export default function MiniAppContent() {
       console.error('Reply error:', error);
     } finally {
       setIsSendingReply(false);
+    }
+  };
+
+  const handleApplyPromo = async () => {
+    if (!orderFormData.promo_code.trim() || isValidatingPromo) return;
+
+    setIsValidatingPromo(true);
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/promo/validate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify({ code: orderFormData.promo_code })
+      });
+
+      if (res.ok) {
+        const promo = await res.json();
+        setAppliedPromo(promo);
+        triggerHaptic('success');
+        WebApp.showAlert(`Promo code applied! You get a ${promo.discount_type === 'percent' ? promo.value + '%' : '$' + promo.value} discount.`);
+      } else {
+        const err = await res.json();
+        setAppliedPromo(null);
+        triggerHaptic('error');
+        WebApp.showAlert(err.error || 'Invalid promo code');
+      }
+    } catch (error) {
+      console.error('Promo validation error:', error);
+    } finally {
+      setIsValidatingPromo(false);
     }
   };
 
@@ -2245,17 +2295,43 @@ export default function MiniAppContent() {
                 }`}>
                   <TicketIcon className="w-3.5 h-3.5" /> Promo Code
                 </label>
-                <input
-                  type="text"
-                  placeholder="OPTIONAL"
-                  className={`w-full px-6 py-5 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
-                    theme === 'dark' 
-                      ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
-                      : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
-                  }`}
-                  value={orderFormData.promo_code}
-                  onChange={(e) => setOrderFormData({ ...orderFormData, promo_code: e.target.value.toUpperCase() })}
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    placeholder="OPTIONAL"
+                    className={`w-full px-6 py-5 rounded-[24px] text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+                      theme === 'dark' 
+                        ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                        : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                    }`}
+                    value={orderFormData.promo_code}
+                    onChange={(e) => {
+                      setOrderFormData({ ...orderFormData, promo_code: e.target.value.toUpperCase() });
+                      if (appliedPromo) setAppliedPromo(null);
+                    }}
+                  />
+                  {orderFormData.promo_code && !appliedPromo && (
+                    <button
+                      onClick={handleApplyPromo}
+                      disabled={isValidatingPromo}
+                      className={`absolute right-3 top-1/2 -translate-y-1/2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                        isValidatingPromo 
+                          ? 'opacity-50 cursor-not-allowed' 
+                          : 'hover:scale-105 active:scale-95'
+                      } ${
+                        theme === 'dark' ? 'bg-blue-500 text-white' : 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
+                      }`}
+                    >
+                      {isValidatingPromo ? '...' : 'Apply'}
+                    </button>
+                  )}
+                  {appliedPromo && appliedPromo.code === orderFormData.promo_code && (
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                      <span className="text-[10px] font-black text-green-500 uppercase">Applied</span>
+                      <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Drip Feed Section */}

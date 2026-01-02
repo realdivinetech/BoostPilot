@@ -140,21 +140,24 @@ serve(async (req) => {
             const endsAt = promo.ends_at ? new Date(promo.ends_at).toISOString() : null
 
             if ((!startsAt || now >= startsAt) && (!endsAt || now <= endsAt)) {
-                // Check usage limits
-                const { count: uses } = await supabaseClient
-                    .from('orders')
-                    .select('id', { count: 'exact', head: true })
-                    .eq('promo_code', promo_code)
+                // Check usage limits (both promo_usages table and orders table for legacy)
+                const [{ count: usesUsages }, { count: usesOrders }] = await Promise.all([
+                    supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code),
+                    supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code)
+                ])
                 
-                if (!promo.max_uses || (uses || 0) < promo.max_uses) {
+                const totalUses = (usesUsages || 0) + (usesOrders || 0)
+                
+                if (!promo.max_uses || totalUses < promo.max_uses) {
                     // Check per-user limit
-                    const { count: userUses } = await supabaseClient
-                        .from('orders')
-                        .select('id', { count: 'exact', head: true })
-                        .eq('user_id', user_id)
-                        .eq('promo_code', promo_code)
+                    const [{ count: userUsesUsages }, { count: userUsesOrders }] = await Promise.all([
+                        supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_code', promo_code),
+                        supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_code', promo_code)
+                    ])
                     
-                    if (!promo.per_user_limit || (userUses || 0) < promo.per_user_limit) {
+                    const totalUserUses = (userUsesUsages || 0) + (userUsesOrders || 0)
+                    
+                    if (!promo.per_user_limit || totalUserUses < promo.per_user_limit) {
                         if (promo.discount_type === 'percent') {
                             discountAmountUSD = costUSD * (promo.value / 100)
                         } else if (promo.discount_type === 'fixed') {
@@ -318,6 +321,15 @@ serve(async (req) => {
     }).select().single()
 
     if (orderError) throw orderError
+
+    // 10. Log Promo Usage if applied
+    if (discountAmountUSD > 0 && promo_code) {
+        await supabaseClient.from('promo_usages').insert({
+            promo_code: promo_code,
+            user_id: user_id,
+            order_id: order.id
+        });
+    }
 
     return new Response(
       JSON.stringify({ success: true, order }),

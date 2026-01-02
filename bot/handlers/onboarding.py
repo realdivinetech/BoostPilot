@@ -24,6 +24,22 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Upsert user
     try:
+        # Check for deep link or referral in args
+        start_param = context.args[0] if context.args else None
+        referrer_id = None
+        
+        if start_param:
+            # Check if it's a referral code (usually just a string or number, not starting with svc_, ticket_, etc.)
+            is_deep_link = any(start_param.startswith(prefix) for prefix in ['svc_', 'ticket_', 'history', 'refills', 'account', 'favorites', 'services'])
+            
+            if not is_deep_link:
+                try:
+                    ref_res = supabase.table("users").select("id").eq("referral_code", start_param).execute()
+                    if ref_res.data:
+                        referrer_id = ref_res.data[0]['id']
+                except Exception as e:
+                    logger.error(f"Error resolving referral code: {e}")
+
         data = {
             "telegram_id": telegram_id,
             "username": username,
@@ -37,17 +53,6 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         is_new_user = not existing_user.data
 
         if is_new_user:
-            # Check for referral
-            referrer_id = None
-            if context.args:
-                ref_code = context.args[0]
-                try:
-                    ref_res = supabase.table("users").select("id").eq("referral_code", ref_code).execute()
-                    if ref_res.data:
-                        referrer_id = ref_res.data[0]['id']
-                except Exception as e:
-                    logger.error(f"Error resolving referral code: {e}")
-
             if referrer_id:
                 data["referred_by"] = referrer_id
             
@@ -71,10 +76,15 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             logger.info(f"User returned: {telegram_id} ({username})")
             welcome_text = f"👋 **Welcome back, {first_name}!** 🚀\n\nReady to boost your presence today?"
 
+        # Adjust Launch URL if there's a deep link parameter
+        launch_url = WEB_APP_URL
+        if start_param and any(start_param.startswith(prefix) for prefix in ['svc_', 'ticket_', 'history', 'refills', 'account', 'favorites', 'services']):
+            launch_url = f"{WEB_APP_URL}?startapp={start_param}"
+
         # Main Menu Keyboard
         keyboard = [
             [
-                InlineKeyboardButton("🛒 Launch Mini App", web_app={"url": WEB_APP_URL}), # type: ignore
+                InlineKeyboardButton("🛒 Launch Mini App", web_app={"url": launch_url}), # type: ignore
             ],
             [
                 InlineKeyboardButton("🛍 Browse Services", web_app={"url": f"{WEB_APP_URL}?startapp=services"}), # type: ignore
