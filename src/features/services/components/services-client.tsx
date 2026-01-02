@@ -45,6 +45,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   
   const [sortField, setSortField] = useState<'name' | 'rate' | 'popularity' | 'speed'>('name');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const sortedServices = [...initialServices].sort((a, b) => {
     let comparison = 0;
@@ -808,90 +809,6 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Form Type</label>
-                    <select
-                      name="type"
-                      value={formData.type || 'Default'}
-                      onChange={handleChange}
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
-                    >
-                      {[
-                        'Default',
-                        'Custom Comments',
-                        'Mentions Hashtag',
-                        'Mentions User Followers',
-                        'Mentions Media Likers',
-                        'SEO',
-                        'Subscriptions',
-                        'Polls',
-                        'Web Traffic'
-                      ].map(t => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Required Fields (comma-separated)</label>
-                    <input
-                      type="text"
-                      name="required_fields"
-                      value={formData.required_fields?.join(', ') || ''}
-                      onChange={(e) => setFormData({ ...formData, required_fields: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
-                      placeholder="e.g. link, quantity, comments"
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
-                    />
-                  </div>
-
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Extra Parameters (JSON)</label>
-                    <textarea
-                      name="extra_parameters"
-                      value={JSON.stringify(formData.extra_parameters || {}, null, 2)}
-                      onChange={(e) => {
-                        try {
-                          const val = JSON.parse(e.target.value);
-                          setFormData({ ...formData, extra_parameters: val });
-                        } catch (e) {}
-                      }}
-                      rows={4}
-                      className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
-                    />
-                  </div>
-
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Field Labels (JSON)</label>
-                    <textarea
-                      name="field_labels"
-                      value={JSON.stringify(formData.field_labels || {}, null, 2)}
-                      onChange={(e) => {
-                        try {
-                          const val = JSON.parse(e.target.value);
-                          setFormData({ ...formData, field_labels: val });
-                        } catch (e) {}
-                      }}
-                      rows={3}
-                      className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
-                    />
-                  </div>
-
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Field Descriptions (JSON)</label>
-                    <textarea
-                      name="field_descriptions"
-                      value={JSON.stringify(formData.field_descriptions || {}, null, 2)}
-                      onChange={(e) => {
-                        try {
-                          const val = JSON.parse(e.target.value);
-                          setFormData({ ...formData, field_descriptions: val });
-                        } catch (e) {}
-                      }}
-                      rows={3}
-                      className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
-                    />
-                  </div>
-
                   <div className="col-span-1 sm:col-span-2 space-y-2">
                     <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Description</label>
                     <textarea
@@ -903,6 +820,115 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
                     />
                   </div>
+
+                  <div className="col-span-1 sm:col-span-2 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvanced(!showAdvanced)}
+                      className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-white transition-colors group"
+                    >
+                      <Settings className={`w-3 h-3 transition-transform duration-300 ${showAdvanced ? 'rotate-90' : ''}`} />
+                      Advanced Configuration
+                      <div className="flex-1 h-px bg-white/5 ml-2" />
+                    </button>
+                  </div>
+
+                  {showAdvanced && (
+                    <>
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Form Type</label>
+                        <select
+                          name="type"
+                          value={formData.type || 'Default'}
+                          onChange={handleChange}
+                          className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
+                        >
+                          {[
+                            'Default',
+                            'Custom Comments',
+                            'Mentions Hashtag',
+                            'Mentions User Followers',
+                            'Mentions Media Likers',
+                            'SEO',
+                            'Subscriptions',
+                            'Polls',
+                            'Web Traffic'
+                          ].map(t => (
+                            <option key={t} value={t}>{t}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="col-span-1 sm:col-span-2 space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Required Fields (comma-separated)</label>
+                        <input
+                          type="text"
+                          name="required_fields"
+                          value={formData.required_fields?.join(', ') || ''}
+                          onChange={(e) => setFormData({ ...formData, required_fields: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
+                          placeholder="e.g. link, quantity, comments"
+                          className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                        />
+                      </div>
+
+                      <div className="col-span-1 sm:col-span-2 space-y-2">
+                        <div className="flex items-center justify-between ml-1">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Extra Parameters (JSON)</label>
+                          <span className="text-[9px] text-muted-foreground/50 font-mono">{"{ \"key\": \"value\" }"}</span>
+                        </div>
+                        <textarea
+                          name="extra_parameters"
+                          value={JSON.stringify(formData.extra_parameters || {}, null, 2)}
+                          onChange={(e) => {
+                            try {
+                              const val = JSON.parse(e.target.value);
+                              setFormData({ ...formData, extra_parameters: val });
+                            } catch (e) {}
+                          }}
+                          rows={4}
+                          className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                        />
+                      </div>
+
+                      <div className="col-span-1 sm:col-span-2 space-y-2">
+                        <div className="flex items-center justify-between ml-1">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Field Labels (JSON)</label>
+                          <span className="text-[9px] text-muted-foreground/50 font-mono">{"{ \"field\": \"Label\" }"}</span>
+                        </div>
+                        <textarea
+                          name="field_labels"
+                          value={JSON.stringify(formData.field_labels || {}, null, 2)}
+                          onChange={(e) => {
+                            try {
+                              const val = JSON.parse(e.target.value);
+                              setFormData({ ...formData, field_labels: val });
+                            } catch (e) {}
+                          }}
+                          rows={3}
+                          className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                        />
+                      </div>
+
+                      <div className="col-span-1 sm:col-span-2 space-y-2">
+                        <div className="flex items-center justify-between ml-1">
+                          <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Field Descriptions (JSON)</label>
+                          <span className="text-[9px] text-muted-foreground/50 font-mono">{"{ \"field\": \"Description...\" }"}</span>
+                        </div>
+                        <textarea
+                          name="field_descriptions"
+                          value={JSON.stringify(formData.field_descriptions || {}, null, 2)}
+                          onChange={(e) => {
+                            try {
+                              const val = JSON.parse(e.target.value);
+                              setFormData({ ...formData, field_descriptions: val });
+                            } catch (e) {}
+                          }}
+                          rows={3}
+                          className="w-full bg-muted/50 border border-white/5 rounded-[24px] p-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-4 border-t border-white/5">
