@@ -3,7 +3,6 @@ import { createClient } from '@/lib/supabase/server';
 export const dynamic = 'force-dynamic';
 
 import { getAdminContext, canAccess } from '@/lib/auth';
-import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import PromotionsClient from '@/features/promotions/components/promotions-client';
 
 export default async function PromotionsPage() {
@@ -24,11 +23,6 @@ export default async function PromotionsPage() {
     .order('created_at', { ascending: false });
 
   return (
-    <AdminPageShell
-      title="Promotions"
-      subtitle="Create and manage discount codes and special offers."
-    >
-      <PromotionsClient initialPromos={promos || []} />
-    </AdminPageShell>
+    <PromotionsClient initialPromos={promos || []} />
   );
 }
