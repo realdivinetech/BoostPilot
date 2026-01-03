@@ -34,7 +34,12 @@ const mockInitialServices = [
     platform_id: 1,
     category_id: 1,
     sort_order: 1,
-    icon: '🔥'
+    icon: '🔥',
+    provider_id: 1,
+    provider_service_id: '101',
+    markup_pct: 10,
+    eta_hint: '1-2 hours',
+    delivery_time: '2 hours'
   }
 ];
 

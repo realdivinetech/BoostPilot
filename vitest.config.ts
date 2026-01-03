@@ -13,8 +13,9 @@ export default defineConfig({
     },
     maxConcurrency: 1,
     fileParallelism: false,
+    pool: 'forks',
     forks: {
-      execArgv: ['--max-old-space-size=4096'],
+      execArgv: ['--max-old-space-size=8192'],
       singleFork: true,
     },
   },

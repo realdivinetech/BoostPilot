@@ -310,7 +310,6 @@ export default function MiniAppContent() {
 
             if (servicesRes?.ok) {
               const servicesData = await servicesRes.json();
-              console.log(`Loaded ${servicesData.length} services`);
               setServices(servicesData);
             } else {
               console.error('Failed to fetch services:', servicesRes?.status);
@@ -1197,7 +1196,6 @@ export default function MiniAppContent() {
 
               {/* Enhanced Services Grid */}
               <div className="grid grid-cols-1 gap-4">
-                {console.log(`MiniAppContent Render: sortedServices.length = ${sortedServices.length}`)}
                 {sortedServices.length === 0 ? (
                   <div className={`py-20 text-center space-y-4 rounded-[32px] border border-dashed ${
                     theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'

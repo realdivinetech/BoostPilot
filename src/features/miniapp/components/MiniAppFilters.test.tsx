@@ -60,7 +60,7 @@ describe('MiniAppContent Logic - Icons and Filters', () => {
 
     await waitFor(() => {
       expect(screen.getByText('📸')).toBeInTheDocument();
-    }, { timeout: 15000 });
+    }, { timeout: 5000 });
   });
 
   it('filters services by search query', async () => {
@@ -88,6 +88,6 @@ describe('MiniAppContent Logic - Icons and Filters', () => {
     await waitFor(() => {
       expect(screen.getByText('TikTok Likes')).toBeInTheDocument();
       expect(screen.queryByText('Instagram Followers')).not.toBeInTheDocument();
-    }, { timeout: 15000 });
+    }, { timeout: 5000 });
   });
 });
