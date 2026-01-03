@@ -56,7 +56,7 @@ export interface Service {
     sample_size: number;
     last_updated: string;
   };
-  categories?: { id: number; name: string; markup_pct: number; icon?: string; sort_order?: number };
+  categories?: { id: number; name: string; markup_pct: number; icon?: string; sort_order?: number; default_sort?: string };
   platforms?: { id: number; name: string; markup_pct: number; icon?: string; sort_order?: number };
   providers?: { id: number; name: string; markup_pct: number };
   icon?: string;

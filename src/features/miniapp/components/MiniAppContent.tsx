@@ -473,6 +473,7 @@ export default function MiniAppContent() {
     if (orderFilter === 'all') return orders;
     if (orderFilter === 'refills') return orders.filter(o => o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
     return orders.filter(o => {
+      if (!o || !o.status) return false;
       const status = o.status.toLowerCase();
       const filter = orderFilter.toLowerCase();
       if (filter === 'completed') return status === 'completed' || status === 'complete';
@@ -484,10 +485,14 @@ export default function MiniAppContent() {
 
   const filteredServices = useMemo(() => {
     const filtered = services.filter(s => {
+      if (!s) return false;
       const categoryName = s.categories?.name || s.category || 'General';
       const platformName = s.platforms?.name || '';
-      const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          (s.description && s.description.toLowerCase().includes(searchQuery.toLowerCase())) ||
+      const serviceName = s.name || '';
+      const serviceDesc = s.description || '';
+      
+      const matchesSearch = serviceName.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          serviceDesc.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           categoryName.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           platformName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesPlatform = !selectedPlatformId || s.platforms?.id === selectedPlatformId;
@@ -520,6 +525,7 @@ export default function MiniAppContent() {
     // If no search query, apply grouping logic
     if (!searchQuery) {
       sorted.sort((a, b) => {
+        if (!a || !b) return 0;
         // 1. Group by platform sort_order, then name
         const sortA = a.platforms?.sort_order ?? 0;
         const sortB = b.platforms?.sort_order ?? 0;
@@ -539,17 +545,17 @@ export default function MiniAppContent() {
         if (catA !== catB) return catA.localeCompare(catB);
 
         // 3. Apply selected sort within category
-        const currentCatObj = a.categories as any;
+        const currentCatObj = a.categories;
         const effectiveSort = sortBy === 'default' ? (currentCatObj?.default_sort || 'default') : sortBy;
 
         switch (effectiveSort) {
           case 'price_asc':
-            const priceA = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
-            const priceB = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+            const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+            const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
             return priceA - priceB;
           case 'price_desc':
-            const priceA_desc = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
-            const priceB_desc = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+            const priceA_desc = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+            const priceB_desc = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
             return priceB_desc - priceA_desc;
           case 'popularity':
             return (b.popularity || 0) - (a.popularity || 0);
@@ -569,36 +575,50 @@ export default function MiniAppContent() {
       return sorted;
     }
 
-    // If searching, use the selected sort but prioritize search relevance (default sort in filteredServices handles some of this)
+    // If searching, use the selected sort but prioritize search relevance
     const effectiveSort = sortBy === 'default' ? 'default' : sortBy;
 
     switch (effectiveSort) {
       case 'price_asc':
         sorted.sort((a, b) => {
-          const priceA = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
-          const priceB = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+          if (!a || !b) return 0;
+          const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+          const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
           return priceA - priceB;
         });
         break;
       case 'price_desc':
         sorted.sort((a, b) => {
-          const priceA = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
-          const priceB = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+          if (!a || !b) return 0;
+          const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+          const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
           return priceB - priceA;
         });
         break;
       case 'popularity':
-        sorted.sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          return (b.popularity || 0) - (a.popularity || 0);
+        });
         break;
       case 'speed':
-        sorted.sort((a, b) => (a.eta_hint || '').localeCompare(b.eta_hint || ''));
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          return (a.eta_hint || '').localeCompare(b.eta_hint || '');
+        });
         break;
       case 'default':
-        sorted.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          return (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id;
+        });
         break;
       case 'id':
       default:
-        sorted.sort((a, b) => a.id - b.id);
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          return a.id - b.id;
+        });
         break;
     }
     return sorted;
@@ -1026,7 +1046,7 @@ export default function MiniAppContent() {
                           {order.status}
                         </Badge>
                       </div>
-                      <h4 className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-1`}>{order.services.name}</h4>
+                      <h4 className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-1`}>{order.services?.name || 'Unknown Service'}</h4>
                       <p className={`text-[10px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-4`}>{order.link}</p>
                       <div className={`flex items-center justify-between pt-4 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
                         <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{order.quantity.toLocaleString()} units</span>
@@ -1073,7 +1093,7 @@ export default function MiniAppContent() {
                             </Badge>
                             <span className={`text-[8px] font-black uppercase tracking-widest ${
                               theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                            }`}>Ends {new Date(promo.ends_at).toLocaleDateString()}</span>
+                            }`}>Ends {promo.ends_at ? new Date(promo.ends_at).toLocaleDateString() : 'Never'}</span>
                           </div>
                           <div className="space-y-1">
                             <h3 className={`text-sm font-black uppercase tracking-tight ${
@@ -1151,7 +1171,7 @@ export default function MiniAppContent() {
                     {orders.slice(0, 2).map(order => (
                       <div key={order.id} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-2xl flex items-center justify-between border`}>
                         <div className="space-y-1">
-                          <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase`}>{order.services.name}</h4>
+                          <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase`}>{order.services?.name || 'Unknown Service'}</h4>
                           <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{new Date(order.created_at).toLocaleDateString()}</span>
                         </div>
                         <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-lg ${
@@ -1647,10 +1667,10 @@ export default function MiniAppContent() {
                           </div>
                           <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>{order.services.name}</h3>
+                          }`}>{order.services?.name || 'Unknown Service'}</h3>
                           <span className={`text-[8px] font-black uppercase tracking-widest ${
                             theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                          }`}>{order.services.providers?.name}</span>
+                          }`}>{order.services?.providers?.name || ''}</span>
                         </div>
                         <div className="text-right">
                           <span className={`text-sm font-black ${
@@ -1692,7 +1712,7 @@ export default function MiniAppContent() {
                           )}
                         </div>
                         <div className="flex gap-2">
-                          {order.services.has_cancel && (order.status === 'pending' || order.status === 'processing') && (
+                          {order.services?.has_cancel && (order.status === 'pending' || order.status === 'processing') && (
                             <button 
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1703,7 +1723,7 @@ export default function MiniAppContent() {
                               Cancel
                             </button>
                           )}
-                          {order.services.has_refill && order.status === 'complete' && (!order.refill_status || order.refill_status === 'none' || order.refill_status === 'failed') && (
+                          {order.services?.has_refill && order.status === 'complete' && (!order.refill_status || order.refill_status === 'none' || order.refill_status === 'failed') && (
                             <button 
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -1717,9 +1737,11 @@ export default function MiniAppContent() {
                           <button 
                             onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedService(order.services);
-                              setOrderFormData(prev => ({ ...prev, link: order.link, quantity: order.quantity }));
-                              triggerHaptic('light');
+                              if (order.services) {
+                                setSelectedService(order.services);
+                                setOrderFormData(prev => ({ ...prev, link: order.link, quantity: order.quantity }));
+                                triggerHaptic('light');
+                              }
                             }}
                             className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all group-hover:bg-blue-600 group-hover:text-white ${
                             theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-500'
@@ -1836,7 +1858,7 @@ export default function MiniAppContent() {
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="flex -space-x-2">
-                            {ticket.ticket_messages.slice(0, 3).map((_, i) => (
+                            {(ticket.ticket_messages || []).slice(0, 3).map((_, i) => (
                               <div key={i} className={`w-5 h-5 rounded-full border-2 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-purple-600 ${
                                 theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'
                               }`}>
@@ -1846,7 +1868,7 @@ export default function MiniAppContent() {
                           </div>
                           <span className={`text-[9px] font-black uppercase tracking-widest ${
                             theme === 'dark' ? 'text-white/40' : 'text-gray-500'
-                          }`}>{ticket.ticket_messages.length} messages</span>
+                          }`}>{ticket.ticket_messages?.length || 0} messages</span>
                         </div>
                       </div>
                     </div>
@@ -1893,7 +1915,7 @@ export default function MiniAppContent() {
                         <div className="space-y-1">
                           <h3 className={`font-black text-sm uppercase ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>{order.services.name}</h3>
+                          }`}>{order.services?.name || 'Unknown Service'}</h3>
                           <Badge className="bg-amber-500/10 text-amber-500 text-[8px] uppercase tracking-widest">{order.refill_status}</Badge>
                         </div>
                         <span className={`text-[8px] font-black uppercase ${
