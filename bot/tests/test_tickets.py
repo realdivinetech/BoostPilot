@@ -82,3 +82,67 @@ async def test_enter_message_new_ticket():
         update.message.reply_text.assert_called_once()
         assert "Ticket Created Successfully" in update.message.reply_text.call_args[0][0]
         context.bot.send_message.assert_called_once()
+
+@pytest.mark.asyncio
+async def test_ticket_list():
+    update = AsyncMock()
+    update.effective_user.id = 12345678
+    update.callback_query = AsyncMock()
+    update.callback_query.edit_message_text = AsyncMock()
+    context = MagicMock()
+    
+    mock_user_data = {'id': 'user-uuid'}
+    mock_tickets_data = [
+        {'id': 1, 'subject': 'Issue 1', 'status': 'open', 'created_at': '2024-01-01'},
+        {'id': 2, 'subject': 'Issue 2', 'status': 'closed', 'created_at': '2024-01-02'}
+    ]
+    
+    with patch('handlers.tickets.supabase') as mock_supabase:
+        mock_table = MagicMock()
+        mock_supabase.table.return_value = mock_table
+        
+        # Mock user fetch
+        mock_table.select().eq().single().execute.return_value = MagicMock(data=mock_user_data)
+        # Mock tickets fetch
+        mock_table.select().eq().order().execute.return_value = MagicMock(data=mock_tickets_data)
+        
+        from handlers.tickets import ticket_list
+        await ticket_list(update, context)
+        
+        update.callback_query.edit_message_text.assert_called_once()
+        args, kwargs = update.callback_query.edit_message_text.call_args
+        assert "My Tickets" in args[0]
+        assert "Issue 1" in args[0]
+        assert "Issue 2" in args[0]
+
+@pytest.mark.asyncio
+async def test_ticket_view():
+    update = AsyncMock()
+    update.callback_query.data = "ticket_view_1"
+    update.callback_query.edit_message_text = AsyncMock()
+    context = MagicMock()
+    
+    mock_ticket_data = {'id': 1, 'subject': 'Issue 1', 'status': 'open'}
+    mock_messages_data = [
+        {'sender': 'user', 'message': 'Help me', 'created_at': '2024-01-01T10:00:00'},
+        {'sender': 'admin', 'message': 'Sure', 'created_at': '2024-01-01T11:00:00'}
+    ]
+    
+    with patch('handlers.tickets.supabase') as mock_supabase:
+        mock_table = MagicMock()
+        mock_supabase.table.return_value = mock_table
+        
+        # Mock ticket fetch
+        mock_table.select().eq().single().execute.return_value = MagicMock(data=mock_ticket_data)
+        # Mock messages fetch
+        mock_table.select().eq().order().execute.return_value = MagicMock(data=mock_messages_data)
+        
+        from handlers.tickets import ticket_view
+        await ticket_view(update, context)
+        
+        update.callback_query.edit_message_text.assert_called_once()
+        args, kwargs = update.callback_query.edit_message_text.call_args
+        assert "Ticket Detail" in args[0]
+        assert "Issue 1" in args[0]
+        assert "Help me" in args[0]
+        assert "Sure" in args[0]

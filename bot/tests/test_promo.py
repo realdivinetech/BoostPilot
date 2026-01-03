@@ -99,11 +99,40 @@ async def test_process_promo_redemption_success():
             mock_exec.insert().execute.return_value = MagicMock(data=None)
             return mock_exec
 
+@pytest.mark.asyncio
+async def test_referral_dashboard():
+    update = AsyncMock()
+    update.effective_user.id = 12345678
+    update.callback_query = AsyncMock()
+    update.callback_query.edit_message_text = AsyncMock()
+    context = MagicMock()
+    context.bot.username = "BoostPilotBot"
+    
+    mock_user_data = {
+        'id': 'user-uuid',
+        'referral_code': 'REF123'
+    }
+    
+    with patch('handlers.promo.supabase') as mock_supabase:
+        mock_table = MagicMock()
+        mock_supabase.table.return_value = mock_table
+        
+        # Mock user fetch
+        mock_table.select().eq().single().execute.return_value = MagicMock(data=mock_user_data)
+        # Mock referral count
+        mock_table.select().eq().execute.return_value = MagicMock(count=5)
+        
+        from handlers.promo import referral_dashboard
+        await referral_dashboard(update, context)
+        
+        update.callback_query.edit_message_text.assert_called_once()
+        args, kwargs = update.callback_query.edit_message_text.call_args
+        assert "Referral Program" in args[0]
+        assert "REF123" in args[0]
+        assert "t.me/BoostPilotBot?start=REF123" in args[0]
+        assert "Referrals:** 5" in args[0]
+        def table_side_effect(table_name):
         mock_supabase.table.side_effect = table_side_effect
-        
-        # Mock increment_balance RPC
-        mock_supabase.rpc().execute.return_value = MagicMock(data=None)
-        
         result = await process_promo_redemption(user, "SAVE10")
         
         assert "✅" in result
