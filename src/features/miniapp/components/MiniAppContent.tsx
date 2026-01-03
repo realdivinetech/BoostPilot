@@ -82,37 +82,6 @@ export default function MiniAppContent() {
 
   const router = useRouter();
   
-  const getEffectiveMarkup = useCallback((service: Service) => {
-    if (!service) return 0;
-    if (service.markup_pct > 0) return service.markup_pct;
-    if (service.categories?.markup_pct && service.categories.markup_pct > 0) return service.categories.markup_pct;
-    if (service.platforms?.markup_pct && service.platforms.markup_pct > 0) return service.platforms.markup_pct;
-    if (service.providers?.markup_pct && service.providers.markup_pct > 0) return service.providers.markup_pct;
-    return 0;
-  }, []);
-
-  const getServiceIcon = useCallback((service: Service) => {
-    if (!service) return '✨';
-    if (service.icon) return service.icon;
-    if (service.categories?.icon) return service.categories.icon;
-    if (service.platforms?.icon) return service.platforms.icon;
-    
-    // Fallback based on name if no icon is set in DB
-    const name = (service.platforms?.name || service.category || '').toLowerCase();
-    if (name.includes('instagram')) return '📸';
-    if (name.includes('tiktok')) return '🎵';
-    if (name.includes('youtube')) return '🎥';
-    if (name.includes('telegram')) return '✈️';
-    if (name.includes('twitter') || name.includes(' x')) return '🐦';
-    if (name.includes('facebook')) return '📘';
-    if (name.includes('snapchat')) return '👻';
-    if (name.includes('linkedin')) return '💼';
-    if (name.includes('discord')) return '🎮';
-    if (name.includes('spotify')) return '🎼';
-    
-    return '✨'; // Generic default
-  }, []);
-
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -316,15 +285,10 @@ export default function MiniAppContent() {
         }
 
         const fetchData = async () => {
-          console.log('MiniAppContent: fetchData called');
           const initData = WebApp.initData;
-          if (!initData) {
-            console.warn('No initData found. If you are testing outside of Telegram, API calls will fail.');
-          }
           
           try {
             const headers = { 'x-telegram-init-data': initData };
-            console.log('Fetching MiniApp data...');
             
             const results = await Promise.allSettled([
               fetch('/api/miniapp/user', { headers }),
@@ -414,7 +378,6 @@ export default function MiniAppContent() {
       const matchesFavorites = !showFavoritesOnly || favorites.includes(s.id);
       return matchesSearch && matchesPlatform && matchesCategory && matchesFavorites;
     });
-    console.log(`MiniAppContent: filtered to ${filtered.length} services`);
     return filtered;
   }, [services, searchQuery, selectedCategory, selectedPlatformId, showFavoritesOnly, favorites]);
 
@@ -1234,6 +1197,7 @@ export default function MiniAppContent() {
 
               {/* Enhanced Services Grid */}
               <div className="grid grid-cols-1 gap-4">
+                {console.log(`MiniAppContent Render: sortedServices.length = ${sortedServices.length}`)}
                 {sortedServices.length === 0 ? (
                   <div className={`py-20 text-center space-y-4 rounded-[32px] border border-dashed ${
                     theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'

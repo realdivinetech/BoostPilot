@@ -46,25 +46,20 @@ describe('MiniAppContent Interactions', () => {
   it('opens order modal when a service is clicked', async () => {
     render(<MiniAppContent />);
     
-    console.log('Waiting for Available Funds...');
     await screen.findByText(/Available Funds/i);
-    console.log('Available Funds found');
 
-    console.log('Finding services tab...');
     const servicesTab = await screen.findByRole('button', { name: /services/i });
-    console.log('Services tab found, clicking...');
     fireEvent.click(servicesTab);
     
-    console.log('Waiting for Instagram Followers...');
-    const serviceCard = await screen.findByText('Instagram Followers', {}, { timeout: 15000 });
-    console.log('Instagram Followers found, clicking...');
+    const serviceCards = await screen.findAllByText('Instagram Followers', {}, { timeout: 15000 });
+    
+    // Click the one that is likely the h3 (the name)
+    const serviceCard = serviceCards.find(el => el.tagName === 'H3') || serviceCards[0];
     fireEvent.click(serviceCard);
     
-    console.log('Waiting for Min Order...');
     await waitFor(() => {
       expect(screen.getByText('Min Order')).toBeInTheDocument();
       expect(screen.getByPlaceholderText(/e.g. 10/)).toBeInTheDocument();
     }, { timeout: 10000 });
-    console.log('Order modal verified');
   }, 30000); // Increase test timeout to 30s
 });
