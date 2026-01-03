@@ -11,11 +11,15 @@ async def test_start_command():
     update.effective_user.first_name = "Test"
     update.effective_user.last_name = "User"
     update.message.reply_text = AsyncMock()
-    
+    update.callback_query = None
+
     context = MagicMock()
     
     # Mock supabase
     with patch('handlers.onboarding.supabase') as mock_supabase:
+        # Mock the select for existing user check
+        mock_supabase.table().select().eq().execute.return_value = MagicMock(data=[])
+        # Mock the upsert
         mock_supabase.table().upsert().execute = MagicMock(return_value=MagicMock(data=[{"id": 1}]))
         
         await start_command(update, context)

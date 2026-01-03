@@ -74,7 +74,7 @@ describe('ServicesClient', () => {
     expect(screen.getByText('Configure your new service')).toBeInTheDocument();
   });
 
-  it('switches between tabs', () => {
+  it('opens edit service modal', () => {
     render(
       <ServicesClient 
         initialServices={mockInitialServices} 
@@ -84,10 +84,64 @@ describe('ServicesClient', () => {
       />
     );
     
+    // Find the pencil icon button (edit button)
+    // The component uses lucide-react icons, we can find it by its parent button or some other way.
+    // Let's use the first button in the first row of the table.
+    const editButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-pencil'));
+    fireEvent.click(editButtons[0]);
+    
+    expect(screen.getByText('Edit Service')).toBeInTheDocument();
+    // In edit mode, it should have the service name in the input
+    expect(screen.getByDisplayValue('Service 1')).toBeInTheDocument();
+  });
+
+  it('calls deleteService when delete button is clicked', async () => {
+    const { deleteService } = await import('@/features/services/actions');
+    
+    // Mock window.confirm
+    const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => true);
+    
+    render(
+      <ServicesClient 
+        initialServices={mockInitialServices} 
+        providers={mockProviders} 
+        platforms={mockPlatforms} 
+        categories={mockCategories} 
+      />
+    );
+    
+    const deleteButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-trash2'));
+    fireEvent.click(deleteButtons[0]);
+    
+    expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to delete this service?');
+    expect(deleteService).toHaveBeenCalledWith(1);
+    
+    confirmSpy.mockRestore();
+  });
+
+  it('switches between tabs and shows correct content', () => {
+    render(
+      <ServicesClient 
+        initialServices={mockInitialServices} 
+        providers={mockProviders} 
+        platforms={mockPlatforms} 
+        categories={mockCategories} 
+      />
+    );
+    
+    // Services tab is default
+    expect(screen.getByText('Service 1')).toBeInTheDocument();
+
+    // Switch to Platforms
     const platformsTab = screen.getByText('Platforms');
     fireEvent.click(platformsTab);
-    
     expect(screen.getByText('Platform 1')).toBeInTheDocument();
     expect(screen.getByText('🌐')).toBeInTheDocument();
+
+    // Switch to Categories
+    const categoriesTab = screen.getByText('Categories');
+    fireEvent.click(categoriesTab);
+    expect(screen.getByText('Cat 1')).toBeInTheDocument();
+    expect(screen.getByText('📂')).toBeInTheDocument();
   });
 });
