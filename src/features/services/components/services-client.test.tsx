@@ -89,15 +89,7 @@ describe('ServicesClient', () => {
       />
     );
     
-    // Debug: print button roles and their content
-    const buttons = screen.getAllByRole('button');
-    console.log('Total buttons found:', buttons.length);
-    buttons.forEach((btn, i) => {
-      console.log(`Button ${i} html:`, btn.innerHTML);
-    });
-
     const editButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-pencil'));
-    console.log('Edit buttons found:', editButtons.length);
     fireEvent.click(editButtons[0]);
     
     expect(screen.getByText('Edit Service')).toBeInTheDocument();
