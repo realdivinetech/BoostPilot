@@ -13,175 +13,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send, Home, FileText, LifeBuoy } from 'lucide-react';
-
-interface User {
-  id: string;
-  telegram_id: number;
-  username: string;
-  first_name: string;
-  last_name: string;
-  photo_url: string;
-  balance: number;
-  spent_balance: number;
-  currency: string;
-}
-
-interface Platform {
-  id: number;
-  name: string;
-  markup_pct: number;
-  is_active: boolean;
-  icon?: string;
-  sort_order?: number;
-}
-
-interface Category {
-  id: number;
-  platform_id: number;
-  name: string;
-  markup_pct: number;
-  is_active: boolean;
-  default_sort?: string;
-  icon?: string;
-  sort_order?: number;
-}
-
-interface Service {
-  id: number;
-  name: string;
-  category: string;
-  rate_per_1000_base: number;
-  min_qty: number;
-  max_qty: number;
-  description: string;
-  eta_hint?: string;
-  markup_pct: number;
-  has_refill: boolean;
-  has_cancel: boolean;
-  has_drip: boolean;
-  type?: string;
-  extra_parameters?: Record<string, any>;
-  field_labels?: Record<string, string>;
-  field_descriptions?: Record<string, string>;
-  required_fields?: string[];
-  popularity?: number;
-  health_status?: 'Good' | 'Fair' | 'Poor' | 'Unknown';
-  health_metrics?: {
-    avg_completion_time: number;
-    success_rate: number;
-    sample_size: number;
-    last_updated: string;
-  };
-  categories?: { id: number; name: string; markup_pct: number; icon?: string; sort_order?: number };
-  platforms?: { id: number; name: string; markup_pct: number; icon?: string; sort_order?: number };
-  providers?: { id: number; name: string; markup_pct: number };
-  icon?: string;
-  sort_order?: number;
-}
-
-interface Order {
-  id: string;
-  service_id: number;
-  link: string;
-  quantity: number;
-  status: string;
-  provider_order_id?: string;
-  refill_status?: string;
-  refill_history?: any[];
-  cost: number;
-  charge: number;
-  currency: string;
-  created_at: string;
-  details?: Record<string, any>;
-  start_count?: number;
-  remaining?: number;
-  services: Service;
-}
-
-interface Announcement {
-  id: string;
-  title: string;
-  content: string;
-  type: 'info' | 'warning' | 'success' | 'promotion';
-  created_at: string;
-}
-
-interface Ticket {
-  id: string;
-  subject: string;
-  status: string;
-  category: string;
-  created_at: string;
-  ticket_messages: {
-    id: string;
-    sender: 'user' | 'admin';
-    message: string;
-    created_at: string;
-  }[];
-}
-
-interface Promo {
-  code: string;
-  discount_type: 'percent' | 'fixed';
-  value: number;
-  ends_at: string;
-  active: boolean;
-}
-
-const SERVICE_TYPE_FIELDS: Record<string, { label: string; key: string; type: string; placeholder?: string; options?: any }[]> = {
-  'Default': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' }
-  ],
-  'Custom Comments': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
-    { label: 'Comments (one per line)', key: 'comments', type: 'textarea', placeholder: 'Enter comments...' }
-  ],
-  'Mentions Hashtag': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
-    { label: 'Hashtag', key: 'hashtag', type: 'text', placeholder: 'Enter hashtag' }
-  ],
-  'Mentions User Followers': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
-    { label: 'Username', key: 'username', type: 'text', placeholder: 'Enter username' }
-  ],
-  'Mentions Media Likers': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
-    { label: 'Media Link', key: 'media', type: 'url', placeholder: 'Enter media link' }
-  ],
-  'SEO': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
-    { label: 'Keywords (one per line)', key: 'keywords', type: 'textarea', placeholder: 'Enter keywords...' }
-  ],
-  'Subscriptions': [
-    { label: 'Username', key: 'username', type: 'text', placeholder: 'Enter username' },
-    { label: 'Min Quantity', key: 'min', type: 'number', placeholder: 'Min' },
-    { label: 'Max Quantity', key: 'max', type: 'number', placeholder: 'Max' },
-    { label: 'Delay (minutes)', key: 'delay', type: 'number', placeholder: 'Delay' },
-    { label: 'Expiry Date', key: 'expiry', type: 'date', placeholder: 'Expiry' },
-    { label: 'Posts Count', key: 'posts', type: 'number', placeholder: 'Posts' },
-    { label: 'Old Posts', key: 'old_posts', type: 'number', placeholder: 'Old posts' }
-  ],
-  'Polls': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
-    { label: 'Answer Number', key: 'answer_number', type: 'number', placeholder: 'Answer number' }
-  ],
-  'Web Traffic': [
-    { label: 'Target Link', key: 'link', type: 'url', placeholder: 'https://...' },
-    { label: 'Quantity', key: 'quantity', type: 'number', placeholder: 'Enter quantity' },
-    { label: 'Device', key: 'device', type: 'select', options: ['Desktop', 'Mobile', 'Tablet'] },
-    { label: 'Country', key: 'country', type: 'text', placeholder: 'e.g. USA' },
-    { label: 'Type of Traffic', key: 'type_of_traffic', type: 'text', placeholder: 'e.g. Social' },
-    { label: 'Referring URL', key: 'referring_url', type: 'url', placeholder: 'https://...' },
-    { label: 'Google Keyword', key: 'google_keyword', type: 'text', placeholder: 'Enter keyword' }
-  ]
-};
+import { User, Platform, Category, Service, Order, Announcement, Ticket, Promo, TabType, SERVICE_TYPE_FIELDS } from '../types';
+import { getEffectiveMarkup, getServiceIcon, getPlatformIcon } from '../utils';
 
 interface NavItemProps {
   id: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills';
@@ -568,7 +401,8 @@ export default function MiniAppContent() {
   }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
-    return services.filter(s => {
+    console.log(`MiniAppContent: filtering ${services.length} services`);
+    const filtered = services.filter(s => {
       const categoryName = s.categories?.name || s.category || 'General';
       const platformName = s.platforms?.name || '';
       const matchesSearch = s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -580,6 +414,8 @@ export default function MiniAppContent() {
       const matchesFavorites = !showFavoritesOnly || favorites.includes(s.id);
       return matchesSearch && matchesPlatform && matchesCategory && matchesFavorites;
     });
+    console.log(`MiniAppContent: filtered to ${filtered.length} services`);
+    return filtered;
   }, [services, searchQuery, selectedCategory, selectedPlatformId, showFavoritesOnly, favorites]);
 
   const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed' | 'popularity' | 'default'>('default');
