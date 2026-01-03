@@ -61,11 +61,17 @@ vi.mock('lucide-react', async (importOriginal) => {
   for (const key of Object.keys(actual)) {
     // Return an svg with the expected class name so querySelector('svg.lucide-...') works
     const className = `lucide lucide-${key.toLowerCase()}`;
-    mocked[key] = (props: any) => (
-      <svg className={`${className} ${props.className || ''}`} {...props}>
-        <rect />
-      </svg>
-    );
+    mocked[key] = (props: any) => {
+      const { className: propsClassName, ...rest } = props;
+      return (
+        <svg 
+          className={`${className} ${propsClassName || ''}`} 
+          {...rest}
+        >
+          <rect />
+        </svg>
+      );
+    };
   }
   return mocked;
 });
