@@ -54,12 +54,18 @@ vi.mock('next/image', () => ({
   default: (props: any) => <img {...props} />,
 }));
 
-// Mock lucide-react to save memory in tests
+// Mock lucide-react to save memory in tests while keeping class names for selectors
 vi.mock('lucide-react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('lucide-react')>();
   const mocked: any = {};
   for (const key of Object.keys(actual)) {
-    mocked[key] = () => null;
+    // Return an svg with the expected class name so querySelector('svg.lucide-...') works
+    const className = `lucide lucide-${key.toLowerCase()}`;
+    mocked[key] = (props: any) => (
+      <svg className={`${className} ${props.className || ''}`} {...props}>
+        <rect />
+      </svg>
+    );
   }
   return mocked;
 });

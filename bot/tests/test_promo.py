@@ -89,15 +89,22 @@ async def test_process_promo_redemption_success():
             if table_name == "promos":
                 mock_exec.select().eq().single().execute.return_value = MagicMock(data=promo_data)
             elif table_name == "promo_usages":
-                # This mock needs to handle both select().eq().execute and select().eq().eq().execute
+                # Handle nested calls like select().eq().execute() and select().eq().eq().execute()
                 mock_exec.select().eq().execute.return_value = MagicMock(count=0)
                 mock_exec.select().eq().eq().execute.return_value = MagicMock(count=0)
             elif table_name == "users":
                 mock_exec.select().eq().single().execute.return_value = MagicMock(data=user_db_data)
             
-            # Ensure insert().execute() returns something valid
             mock_exec.insert().execute.return_value = MagicMock(data=None)
             return mock_exec
+            
+        mock_supabase.table.side_effect = table_side_effect
+        
+        result = await process_promo_redemption(user, "SAVE10")
+        
+        assert "✅" in result
+        assert "10.0" in result
+        mock_supabase.rpc.assert_called_with("increment_balance", {"p_user_id": "user-uuid", "p_amount": 10.0})
 
 @pytest.mark.asyncio
 async def test_referral_dashboard():
@@ -131,10 +138,3 @@ async def test_referral_dashboard():
         assert "REF123" in args[0]
         assert "t.me/BoostPilotBot?start=REF123" in args[0]
         assert "Referrals:** 5" in args[0]
-        def table_side_effect(table_name):
-        mock_supabase.table.side_effect = table_side_effect
-        result = await process_promo_redemption(user, "SAVE10")
-        
-        assert "✅" in result
-        assert "10.0" in result
-        mock_supabase.rpc.assert_called_with("increment_balance", {"p_user_id": "user-uuid", "p_amount": 10.0})
