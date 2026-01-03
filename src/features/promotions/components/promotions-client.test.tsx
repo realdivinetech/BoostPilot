@@ -62,6 +62,7 @@ describe('PromotionsClient', () => {
 
   it('calls deletePromotion when delete button is clicked', async () => {
     const { deletePromotion } = await import('../actions');
+    (deletePromotion as any).mockResolvedValue({ success: true });
     window.confirm = vi.fn(() => true);
     
     render(<PromotionsClient initialPromos={mockPromos} />);
