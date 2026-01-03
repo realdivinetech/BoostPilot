@@ -218,7 +218,7 @@ export default function MiniAppContent() {
 
     const price = getPrice(cost);
     return price.amount;
-  }, [selectedService, orderFormData.quantity, orderFormData.runs, orderFormData.promo_code, promos, getPrice, appliedPromo, getEffectiveMarkup]);
+  }, [selectedService, orderFormData.quantity, orderFormData.runs, orderFormData.promo_code, promos, getPrice, appliedPromo]);
 
   const canPlaceOrder = useMemo(() => {
     if (!selectedService || !user) return false;
@@ -484,7 +484,7 @@ export default function MiniAppContent() {
         break;
     }
     return sorted;
-  }, [filteredServices, sortBy, services, getEffectiveMarkup, searchQuery]);
+  }, [filteredServices, sortBy, searchQuery]);
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     try {

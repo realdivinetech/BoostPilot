@@ -1,6 +1,6 @@
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from handlers.orders import services_list, search_input, SEARCH_QUERY
+from handlers.orders import services_list, search_input, SEARCH_QUERY, confirm_order
 from telegram.ext import ConversationHandler
 
 @pytest.mark.asyncio
@@ -64,3 +64,36 @@ async def test_search_input():
         assert "Results" in args[0]
         reply_markup = kwargs.get('reply_markup')
         assert "Instagram Followers" in reply_markup.inline_keyboard[0][0].text
+
+@pytest.mark.asyncio
+async def test_confirm_order():
+    update = AsyncMock()
+    update.effective_user.id = 12345678
+    update.callback_query = AsyncMock()
+    update.callback_query.data = "confirm_order"
+    
+    context = MagicMock()
+    context.user_data = {
+        'service_id': 1,
+        'link': 'https://instagram.com/test',
+        'quantity': 100,
+        'promo_code': None
+    }
+    
+    with patch('handlers.orders.supabase') as mock_supabase:
+        # Mock user UUID fetch
+        mock_supabase.table().select().eq().single().execute.return_value = MagicMock(data={'id': 'user-uuid'})
+        
+        # Mock edge function invocation
+        mock_supabase.functions.invoke.return_value = MagicMock(data={
+            'success': True,
+            'order': {'id': 'order-123'}
+        })
+        
+        result = await confirm_order(update, context)
+        
+        assert result == ConversationHandler.END
+        assert update.callback_query.edit_message_text.called
+        args, kwargs = update.callback_query.edit_message_text.call_args
+        assert "Order Placed Successfully" in args[0]
+        assert "order-123" in args[0]
