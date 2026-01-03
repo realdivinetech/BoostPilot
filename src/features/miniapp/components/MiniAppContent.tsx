@@ -637,134 +637,6 @@ export default function MiniAppContent() {
     }
   };
 
-  const handlePlaceOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedService || !user) return;
-    
-    setIsOrdering(true);
-    try {
-      const WebApp = await getWebApp();
-      const res = await fetch('/api/miniapp/orders', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp.initData
-        },
-        body: JSON.stringify({
-          serviceId: selectedService.id,
-          link: orderFormData.link,
-          quantity: orderFormData.quantity,
-          promo_code: orderFormData.promo_code,
-          runs: orderFormData.runs > 0 ? orderFormData.runs : undefined,
-          interval: orderFormData.interval > 0 ? orderFormData.interval : undefined,
-          details: orderFormData.details
-        })
-      });
-
-      if (res.ok) {
-        triggerHaptic('success');
-        setSelectedService(null);
-        setOrderFormData({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0, details: {} });
-        // Refresh data
-        const headers = { 'x-telegram-init-data': WebApp.initData };
-        const [userRes, ordersRes] = await Promise.all([
-          fetch('/api/miniapp/user', { headers }),
-          fetch('/api/miniapp/orders', { headers })
-        ]);
-        if (userRes.ok) setUser(await userRes.json());
-        if (ordersRes.ok) setOrders(await ordersRes.json());
-      } else {
-        const err = await res.json();
-        triggerHaptic('error');
-        alert(err.error || 'Failed to place order');
-      }
-    } catch (error) {
-      console.error('Order error:', error);
-    } finally {
-      setIsOrdering(false);
-    }
-  };
-
-  const handleCreateTicket = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!user) return;
-    
-    setIsCreatingTicket(true);
-    try {
-      const WebApp = await getWebApp();
-      const res = await fetch('/api/miniapp/tickets', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp.initData
-        },
-        body: JSON.stringify(ticketFormData)
-      });
-
-      if (res.ok) {
-        triggerHaptic('success');
-        setShowTicketModal(false);
-        setTicketFormData({ subject: '', message: '', category: 'general' });
-        // Refresh tickets
-        const headers = { 'x-telegram-init-data': WebApp.initData };
-        const ticketsRes = await fetch('/api/miniapp/tickets', { headers });
-        if (ticketsRes.ok) setTickets(await ticketsRes.json());
-      } else {
-        const err = await res.json();
-        triggerHaptic('error');
-        alert(err.error || 'Failed to create ticket');
-      }
-    } catch (error) {
-      console.error('Ticket error:', error);
-    } finally {
-      setIsCreatingTicket(false);
-    }
-  };
-
-  const handleSendReply = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedTicket || !replyMessage.trim()) return;
-
-    setIsSendingReply(true);
-    try {
-      const WebApp = await getWebApp();
-      const res = await fetch(`/api/miniapp/tickets/${selectedTicket.id}/messages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp.initData
-        },
-        body: JSON.stringify({ message: replyMessage })
-      });
-
-      if (res.ok) {
-        const newMessage = await res.json();
-        triggerHaptic('success');
-        setSelectedTicket(prev => prev ? {
-          ...prev,
-          ticket_messages: [...prev.ticket_messages, newMessage],
-          status: prev.status === 'closed' ? 'open' : prev.status
-        } : null);
-        setReplyMessage('');
-        
-        // Update ticket in list
-        setTickets(prev => prev.map(t => 
-          t.id === selectedTicket.id 
-            ? { ...t, ticket_messages: [...t.ticket_messages, newMessage], status: t.status === 'closed' ? 'open' : t.status } 
-            : t
-        ));
-      } else {
-        const err = await res.json();
-        triggerHaptic('error');
-        alert(err.error || 'Failed to send reply');
-      }
-    } catch (error) {
-      console.error('Reply error:', error);
-    } finally {
-      setIsSendingReply(false);
-    }
-  };
-
   const handleApplyPromo = async () => {
     if (!orderFormData.promo_code.trim() || isValidatingPromo) return;
 
@@ -795,6 +667,141 @@ export default function MiniAppContent() {
       console.error('Promo validation error:', error);
     } finally {
       setIsValidatingPromo(false);
+    }
+  };
+
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || !replyMessage.trim() || isSendingReply) return;
+
+    setIsSendingReply(true);
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch(`/api/miniapp/tickets/${selectedTicket.id}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify({ message: replyMessage })
+      });
+
+      if (res.ok) {
+        const newMessage = await res.json();
+        triggerHaptic('success');
+        
+        const updateTicket = (t: any) => ({
+          ...t,
+          ticket_messages: [...t.ticket_messages, newMessage],
+          status: t.status === 'closed' ? 'open' : t.status,
+          updated_at: new Date().toISOString()
+        });
+
+        setSelectedTicket(prev => prev ? updateTicket(prev) : null);
+        setTickets(prev => prev.map(t => t.id === selectedTicket.id ? updateTicket(t) : t));
+        setReplyMessage('');
+      } else {
+        const err = await res.json();
+        triggerHaptic('error');
+        alert(err.error || 'Failed to send reply');
+      }
+    } catch (error) {
+      console.error('Reply error:', error);
+      triggerHaptic('error');
+    } finally {
+      setIsSendingReply(false);
+    }
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isCreatingTicket) return;
+
+    setIsCreatingTicket(true);
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/tickets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify(ticketFormData)
+      });
+
+      if (res.ok) {
+        const newTicket = await res.json();
+        setTickets(prev => [newTicket, ...prev]);
+        setShowTicketModal(false);
+        setTicketFormData({ subject: '', message: '', category: 'general' });
+        triggerHaptic('success');
+      } else {
+        const err = await res.json();
+        triggerHaptic('error');
+        alert(err.error || 'Failed to create ticket');
+      }
+    } catch (error) {
+      console.error('Error creating ticket:', error);
+      triggerHaptic('error');
+    } finally {
+      setIsCreatingTicket(false);
+    }
+  };
+
+  const handlePlaceOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canPlaceOrder) return;
+
+    setIsOrdering(true);
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/orders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp.initData
+        },
+        body: JSON.stringify({
+          serviceId: selectedService?.id,
+          link: orderFormData.link,
+          quantity: orderFormData.quantity,
+          promo_code: orderFormData.promo_code,
+          runs: orderFormData.runs > 0 ? orderFormData.runs : undefined,
+          interval: orderFormData.interval > 0 ? orderFormData.interval : undefined,
+          details: orderFormData.details
+        })
+      });
+
+      if (res.ok) {
+        const result = await res.json();
+        setOrders(prev => [result.order, ...prev]);
+        setSelectedService(null);
+        setOrderFormData({ 
+          link: '', 
+          quantity: 0, 
+          promo_code: '', 
+          runs: 0, 
+          interval: 0,
+          details: {}
+        });
+        
+        // Refresh user data to update balance
+        const headers = { 'x-telegram-init-data': WebApp.initData };
+        const userRes = await fetch('/api/miniapp/user', { headers });
+        if (userRes.ok) setUser(await userRes.json());
+        
+        triggerHaptic('success');
+        WebApp.showAlert('Order placed successfully!');
+      } else {
+        const err = await res.json();
+        triggerHaptic('error');
+        WebApp.showAlert(err.error || 'Failed to place order');
+      }
+    } catch (error) {
+      console.error('Order error:', error);
+      triggerHaptic('error');
+    } finally {
+      setIsOrdering(false);
     }
   };
 
@@ -2117,17 +2124,17 @@ export default function MiniAppContent() {
                 </div>
               </div>
 
-              {/* System Info */}
               <div className="pt-4 text-center">
                 <p className={`text-[8px] font-black uppercase tracking-[0.4em] ${
                   theme === 'dark' ? 'text-white/10' : 'text-gray-300'
                 }`}>BoostPilot v2.0.0 • Mobile First Experience</p>
               </div>
             </div>
-          ))}
-        </main>
+          )
+        )}
+      </main>
 
-        {/* Bottom Navigation */}
+      {/* Bottom Navigation */}
         <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-6 max-w-2xl mx-auto">
           <div className={`${
             theme === 'dark' 
