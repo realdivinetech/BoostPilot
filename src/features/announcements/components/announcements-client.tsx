@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Bell, Plus, Trash2, Edit, Megaphone, X, Check } from 'lucide-react';
+import { Bell, Plus, Trash2, Pencil, Megaphone, X, Check } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/features/announcements/actions';
@@ -142,7 +142,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
               </div>
               <div className="flex items-center gap-2 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity justify-end border-t sm:border-t-0 pt-2 sm:pt-0">
                 <Button onClick={() => handleOpenEdit(ann)} variant="ghost" size="icon" className="h-8 w-8">
-                  <Edit className="h-4 w-4" />
+                  <Pencil className="h-4 w-4" />
                 </Button>
                 <Button onClick={() => handleDelete(ann.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600 hover:bg-red-500/10">
                   <Trash2 className="h-4 w-4" />

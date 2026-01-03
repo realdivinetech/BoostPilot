@@ -11,7 +11,8 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
-    pool: 'forks',
+    maxConcurrency: 1,
+    fileParallelism: false,
     forks: {
       execArgv: ['--max-old-space-size=4096'],
       singleFork: true,

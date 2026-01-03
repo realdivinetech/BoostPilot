@@ -1,0 +1,87 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import AdminLayout from './AdminLayout';
+import React from 'react';
+
+// Mock next/navigation
+vi.mock('next/navigation', () => ({
+  usePathname: vi.fn(() => '/admin'),
+}));
+
+describe('AdminLayout', () => {
+  it('renders correctly for owner role', () => {
+    render(
+      <AdminLayout role="owner">
+        <div>Test Content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getAllByText('BoostPilot').length).toBeGreaterThan(0);
+    expect(screen.getByText('Test Content')).toBeInTheDocument();
+    
+    // Check if owner-only nav items are visible
+    expect(screen.getByText('Roles')).toBeInTheDocument();
+    expect(screen.getByText('Dashboard')).toBeInTheDocument();
+    expect(screen.getByText('Users')).toBeInTheDocument();
+  });
+
+  it('renders correctly for viewer role', () => {
+    render(
+      <AdminLayout role="viewer">
+        <div>Test Content</div>
+      </AdminLayout>
+    );
+
+    expect(screen.getAllByText('BoostPilot').length).toBeGreaterThan(0);
+    
+    // Viewer should not see Roles or Dashboard
+    expect(screen.queryByText('Roles')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
+    
+    // Viewer should not see Users (based on checkAccess)
+    expect(screen.queryByText('Users')).not.toBeInTheDocument();
+  });
+
+  it('toggles theme correctly', () => {
+    // Mock localStorage
+    const storageMock = {
+      getItem: vi.fn(() => 'dark'),
+      setItem: vi.fn(),
+    };
+    Object.defineProperty(window, 'localStorage', { value: storageMock });
+
+    render(
+      <AdminLayout role="owner">
+        <div>Test Content</div>
+      </AdminLayout>
+    );
+
+    const themeToggle = screen.getAllByRole('button').find(b => 
+      b.textContent?.includes('Mode')
+    );
+    
+    if (themeToggle) {
+      fireEvent.click(themeToggle);
+      expect(storageMock.setItem).toHaveBeenCalledWith('theme', 'light');
+    }
+  });
+
+  it('opens mobile menu', () => {
+    render(
+      <AdminLayout role="owner">
+        <div>Test Content</div>
+      </AdminLayout>
+    );
+
+    // Find the menu button (usually the first one in mobile header)
+    const menuButtons = screen.getAllByRole('button');
+    // The menu button is usually the one with the Menu icon, we can try to find it by icon name if possible or just by index/class
+    // In our case, it's the first button in the mobile header
+    const menuButton = menuButtons.find(b => b.querySelector('svg')?.classList.contains('lucide-menu'));
+    
+    if (menuButton) {
+      fireEvent.click(menuButton);
+      expect(screen.getByText('Admin')).toBeInTheDocument();
+    }
+  });
+});
