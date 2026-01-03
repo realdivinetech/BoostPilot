@@ -50,6 +50,10 @@ vi.mock('@/components/ui/badge', () => ({
   Badge: ({ children }: any) => <span>{children}</span>,
 }));
 
+vi.mock('next/image', () => ({
+  default: (props: any) => <img {...props} />,
+}));
+
 // Mock lucide-react to save memory in tests
 vi.mock('lucide-react', async (importOriginal) => {
   const actual = await importOriginal<typeof import('lucide-react')>();
