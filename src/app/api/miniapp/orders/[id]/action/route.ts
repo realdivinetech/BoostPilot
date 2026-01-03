@@ -1,18 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyTelegramInitData } from '@/lib/telegram';
+import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData) {
-    return NextResponse.json({ error: 'Missing initData' }, { status: 401 });
-  }
-
-  const user = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
-  if (!user) {
+  const telegramUser = getTelegramUser(req);
+  if (!telegramUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -20,15 +16,9 @@ export async function POST(
   const orderId = params.id;
 
   const supabase = createAdminClient();
-  
-  // Get user UUID
-  const { data: dbUser } = await supabase
-    .from('users')
-    .select('id')
-    .eq('telegram_id', user.id)
-    .single();
+  const user = await getOrCreateUser(supabase, telegramUser);
 
-  if (!dbUser) {
+  if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
@@ -37,7 +27,7 @@ export async function POST(
     .from('orders')
     .select('*, services(*)')
     .eq('id', orderId)
-    .eq('user_id', dbUser.id)
+    .eq('user_id', user.id)
     .single();
 
   if (!order) {

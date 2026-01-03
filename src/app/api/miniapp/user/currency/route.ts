@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createAdminClient, getOrCreateUser } from '@/lib/supabase/admin';
 
 export async function POST(req: NextRequest) {
-  const user = getTelegramUser(req);
-  if (!user) {
+  const telegramUser = getTelegramUser(req);
+  if (!telegramUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -15,6 +15,11 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = createAdminClient();
+    const user = await getOrCreateUser(supabase, telegramUser);
+
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
     
     // Validate currency against allowed list
     const allowedCurrencies = [
@@ -28,7 +33,7 @@ export async function POST(req: NextRequest) {
     const { error } = await supabase
       .from('users')
       .update({ currency })
-      .eq('telegram_id', user.id);
+      .eq('id', user.id);
 
     if (error) throw error;
 

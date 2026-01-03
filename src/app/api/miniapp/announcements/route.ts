@@ -1,14 +1,21 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getTelegramUser } from '@/lib/telegram';
+import { getOrCreateUser } from '@/lib/supabase/user';
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
-  const user = getTelegramUser(req);
-  if (!user) {
+  const tgUser = getTelegramUser(req);
+  if (!tgUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const supabase = createAdminClient();
+  const user = await getOrCreateUser(supabase, tgUser);
+
+  if (!user) {
+    return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  }
+
   const { data: announcements, error } = await supabase
     .from('announcements')
     .select('*')
