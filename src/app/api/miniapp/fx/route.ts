@@ -23,5 +23,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  return NextResponse.json(fxRates);
+  const ratesMap: Record<string, number> = { 'USD': 1 };
+  fxRates?.forEach(row => {
+    ratesMap[row.target_currency] = row.rate;
+  });
+
+  return NextResponse.json(ratesMap);
 }

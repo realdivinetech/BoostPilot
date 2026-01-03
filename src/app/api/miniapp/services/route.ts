@@ -8,10 +8,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Missing initData' }, { status: 401 });
   }
 
-  const user = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
+  if (!process.env.BOT_TOKEN) {
+    console.error('MiniApp: BOT_TOKEN is missing in environment variables!');
+    return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+  }
+
+  const user = verifyTelegramInitData(initData, process.env.BOT_TOKEN);
   if (!user) {
+    console.error('MiniApp: Unauthorized access attempt with initData:', initData.substring(0, 50) + '...');
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
+
+  console.log('MiniApp: Authorized user:', user.username || user.id);
 
   const supabase = createAdminClient();
   const { data: services, error } = await supabase

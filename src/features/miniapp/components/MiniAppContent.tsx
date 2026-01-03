@@ -417,10 +417,15 @@ export default function MiniAppContent() {
 
         const fetchData = async () => {
           const initData = WebApp.initData;
+          if (!initData) {
+            console.warn('No initData found. If you are testing outside of Telegram, API calls will fail.');
+          }
+          
           try {
             const headers = { 'x-telegram-init-data': initData };
+            console.log('Fetching MiniApp data...');
             
-            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes, favoritesRes] = await Promise.all([
+            const results = await Promise.allSettled([
               fetch('/api/miniapp/user', { headers }),
               fetch('/api/miniapp/services', { headers }),
               fetch('/api/miniapp/orders', { headers }),
@@ -433,16 +438,27 @@ export default function MiniAppContent() {
               fetch('/api/miniapp/user/favorites', { headers })
             ]);
 
-            if (userRes.ok) setUser(await userRes.json());
-            if (servicesRes.ok) setServices(await servicesRes.json());
-            if (ordersRes.ok) setOrders(await ordersRes.json());
-            if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
-            if (ticketsRes.ok) setTickets(await ticketsRes.json());
-            if (promosRes.ok) setPromos(await promosRes.json());
-            if (fxRes.ok) setFxRates(await fxRes.json());
-            if (platformsRes.ok) setDbPlatforms(await platformsRes.json());
-            if (categoriesRes.ok) setDbCategories(await categoriesRes.json());
-            if (favoritesRes.ok) setFavorites(await favoritesRes.json());
+            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes, favoritesRes] = results.map(r => r.status === 'fulfilled' ? r.value : null);
+
+            if (userRes?.ok) setUser(await userRes.json());
+            else console.error('Failed to fetch user:', userRes?.status);
+
+            if (servicesRes?.ok) {
+              const servicesData = await servicesRes.json();
+              console.log(`Loaded ${servicesData.length} services`);
+              setServices(servicesData);
+            } else {
+              console.error('Failed to fetch services:', servicesRes?.status);
+            }
+
+            if (ordersRes?.ok) setOrders(await ordersRes.json());
+            if (announcementsRes?.ok) setAnnouncements(await announcementsRes.json());
+            if (ticketsRes?.ok) setTickets(await ticketsRes.json());
+            if (promosRes?.ok) setPromos(await promosRes.json());
+            if (fxRes?.ok) setFxRates(await fxRes.json());
+            if (platformsRes?.ok) setDbPlatforms(await platformsRes.json());
+            if (categoriesRes?.ok) setDbCategories(await categoriesRes.json());
+            if (favoritesRes?.ok) setFavorites(await favoritesRes.json());
           } catch (error) {
             console.error('Failed to fetch data:', error);
           } finally {

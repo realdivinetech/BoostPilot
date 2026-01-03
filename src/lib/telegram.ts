@@ -7,6 +7,18 @@ import CryptoJS from 'crypto-js';
  * @returns The parsed user data if valid, otherwise null.
  */
 export function verifyTelegramInitData(initData: string, botToken: string): any | null {
+  // Allow bypass in development if initData is "debug" or if explicitly configured
+  if (process.env.NODE_ENV === 'development' && (initData === 'debug' || !initData)) {
+    console.log('MiniApp: Using debug user in development');
+    return {
+      id: 12345678,
+      first_name: 'Debug',
+      last_name: 'User',
+      username: 'debug_user',
+      language_code: 'en'
+    };
+  }
+
   try {
     const urlParams = new URLSearchParams(initData);
     const hash = urlParams.get('hash');
