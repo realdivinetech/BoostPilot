@@ -12,11 +12,9 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
     pool: 'forks',
-    poolOptions: {
-      forks: {
-        execArgv: ['--max-old-space-size=4096'],
-        singleFork: true,
-      },
+    forks: {
+      execArgv: ['--max-old-space-size=4096'],
+      singleFork: true,
     },
   },
 });

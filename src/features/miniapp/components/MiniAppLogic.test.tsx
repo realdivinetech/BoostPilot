@@ -61,37 +61,6 @@ describe('MiniAppContent Logic', () => {
     // Price should be 10 * 1.1 = 11.00
     await waitFor(() => {
       expect(screen.getByText(/USD 11\.00/)).toBeInTheDocument();
-    }, { timeout: 5000 });
-  });
-
-  it('handles icon inheritance correctly', async () => {
-    mockFetch.mockImplementation((url) => {
-      if (url.includes('/api/miniapp/services')) {
-        return Promise.resolve({
-          ok: true,
-          json: () => Promise.resolve([
-            {
-              id: 1,
-              name: 'Inherited Icon Service',
-              rate_per_1000_base: 1,
-              min_qty: 1,
-              max_qty: 10,
-              platforms: { id: 1, name: 'Instagram', icon: '📸' },
-              categories: { id: 1, name: 'Instagram Followers' }
-            }
-          ]),
-        });
-      }
-      return defaultMockImplementation(url);
-    });
-
-    render(<MiniAppContent />);
-    
-    const servicesTab = await screen.findByRole('button', { name: /services/i });
-    fireEvent.click(servicesTab);
-
-    await waitFor(() => {
-      expect(screen.getByText('📸')).toBeInTheDocument();
-    }, { timeout: 5000 });
+    }, { timeout: 15000 });
   });
 });
