@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import FXRefreshButton from './FXRefreshButton';
+import FXRefreshButton from '../components/FXRefreshButton';
 import React from 'react';
 
 // Mock server actions

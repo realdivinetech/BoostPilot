@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import TicketDetail from './TicketDetail';
+import TicketDetail from '../components/TicketDetail';
 import React from 'react';
 
 // Mock server actions

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import PromotionsClient from './promotions-client';
+import PromotionsClient from '../components/promotions-client';
 import React from 'react';
 
 // Mock next/navigation

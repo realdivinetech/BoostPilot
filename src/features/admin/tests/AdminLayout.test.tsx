@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import AdminLayout from './AdminLayout';
+import AdminLayout from '../components/AdminLayout';
 import React from 'react';
 
 // Mock next/navigation

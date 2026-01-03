@@ -364,7 +364,6 @@ export default function MiniAppContent() {
   }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
-    console.log(`MiniAppContent: filtering ${services.length} services`);
     const filtered = services.filter(s => {
       const categoryName = s.categories?.name || s.category || 'General';
       const platformName = s.platforms?.name || '';

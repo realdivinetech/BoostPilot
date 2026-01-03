@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import ProvidersClient from './providers-client';
+import ProvidersClient from '../components/providers-client';
 import React from 'react';
 
 // Mock server actions
