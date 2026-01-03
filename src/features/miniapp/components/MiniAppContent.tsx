@@ -1458,22 +1458,22 @@ export default function MiniAppContent() {
                           </div>
                           
                           {/* Health Metrics Tooltip (Simplified for MiniApp) */}
-                          {service.health_status !== 'Unknown' && service.health_metrics && (
-                            <div className="mt-1 flex items-center gap-3">
-                              <span className={`text-[7px] font-black uppercase tracking-widest ${
-                                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                              }`}>
-                                Success: {Math.round(service.health_metrics.success_rate)}%
-                              </span>
-                              {service.health_metrics.avg_completion_time > 0 && (
+                            {service.health_status !== 'Unknown' && service.health_metrics && (
+                              <div className="mt-1 flex items-center gap-3">
                                 <span className={`text-[7px] font-black uppercase tracking-widest ${
                                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                                 }`}>
-                                  Avg: {Math.round(service.health_metrics.avg_completion_time)}m
+                                  Success: {Math.round(service.health_metrics.success_rate || 0)}%
                                 </span>
-                              )}
-                            </div>
-                          )}
+                                {(service.health_metrics.avg_completion_time || 0) > 0 && (
+                                  <span className={`text-[7px] font-black uppercase tracking-widest ${
+                                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                                  }`}>
+                                    Avg: {Math.round(service.health_metrics.avg_completion_time)}m
+                                  </span>
+                                )}
+                              </div>
+                            )}
 
                           {/* Guidance Message */}
                           {service.health_status === 'Poor' && (
@@ -1543,7 +1543,7 @@ export default function MiniAppContent() {
                             }`}>Min Order</span>
                             <span className={`text-xs font-black ${
                               theme === 'dark' ? 'text-white/60' : 'text-gray-700'
-                            }`}>{service.min_qty.toLocaleString()}</span>
+                            }`}>{ (service.min_qty || 0).toLocaleString()}</span>
                           </div>
                           <div className="flex flex-col">
                             <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
@@ -1551,7 +1551,7 @@ export default function MiniAppContent() {
                             }`}>Max Order</span>
                             <span className={`text-xs font-black ${
                               theme === 'dark' ? 'text-white/60' : 'text-gray-700'
-                            }`}>{service.max_qty.toLocaleString()}</span>
+                            }`}>{ (service.max_qty || 0).toLocaleString()}</span>
                           </div>
                         </div>
                         <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-all group-hover:bg-blue-600 group-hover:text-white group-hover:shadow-lg group-hover:shadow-blue-600/20 ${
@@ -1696,7 +1696,7 @@ export default function MiniAppContent() {
                               }`}>Quantity</span>
                               <span className={`text-xs font-black ${
                                 theme === 'dark' ? 'text-white/60' : 'text-gray-700'
-                              }`}>{order.quantity.toLocaleString()}</span>
+                              }`}>{ (order.quantity || 0).toLocaleString()}</span>
                             </div>
                             <div className="flex flex-col">
                               <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
