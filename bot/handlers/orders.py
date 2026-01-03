@@ -444,13 +444,14 @@ async def enter_quantity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     text = (
         f"📝 **Order Summary**\n"
-        f"------------------------\n"
-        f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {context.user_data['link']}\n"
-        f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n"
-        + (f"🎁 Promo: `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
-        f"\n❓ **Confirm Order?**"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🛒 **Service:** {service['name']}\n"
+        f"🔗 **Link:** `{context.user_data['link']}`\n"
+        f"🔢 **Quantity:** {qty:,}\n"
+        f"💰 **Est. Cost:** {cost_curr} {cost_val:.2f}\n"
+        + (f"🎁 **Promo:** `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"❓ **Confirm this order?**"
     )
     
     keyboard = [
@@ -668,10 +669,11 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         order_id = resp_data.get('order', {}).get('id', 'N/A')
         
         success_text = (
-            f"✅ **Order Placed Successfully!**\n\n"
-            f"🆔 ID: `{order_id}`\n"
-            f"🚀 Promotion has started!\n\n"
-            f"You can track status in 'My Orders'."
+            f"✅ **Order Placed Successfully!**\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
+            f"🆔 **Order ID:** `{order_id}`\n"
+            f"🚀 **Promotion has started!**\n\n"
+            f"You can track the status of your order in the **Mini App** or via the **My Orders** button below."
         )
         
         await query.edit_message_text(success_text, parse_mode='Markdown', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📦 My Orders", callback_data="menu_orders"), InlineKeyboardButton("🏠 Home", callback_data="menu_start")]]))

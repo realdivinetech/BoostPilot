@@ -49,18 +49,22 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
-        "❓ **Help Center**\n\n"
+        "🚀 **BoostPilot Help Center**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n\n"
         "**🛍 How to Order:**\n"
-        "1. Click **Services**\n"
-        "2. Choose a category & service\n"
-        "3. Enter the link & quantity\n\n"
-        "**💰 Add Funds:**\n"
-        "Click **Add Funds** and choose an amount. Payments are automatic.\n\n"
+        "1️⃣ Open the **Mini App** from the menu below.\n"
+        "2️⃣ Browse through our extensive list of services.\n"
+        "3️⃣ Select your target platform and service.\n"
+        "4️⃣ Enter your link and quantity, then confirm!\n\n"
+        "**💰 Adding Funds:**\n"
+        "Tap **Add Funds** in the menu or within the Mini App. We support various automatic payment methods with instant delivery.\n\n"
         "**🎫 Support:**\n"
-        "If you face any issues, please open a ticket."
+        "Face an issue? Our team is ready to help! Open a support ticket via the button below or in the Mini App's Account tab.\n\n"
+        "💡 *Tip: The Mini App provides the most features and best experience!*"
     )
     
     keyboard = [
+        [InlineKeyboardButton("📂 Open Mini App", web_app={"url": f"https://{context.bot.username}.t.me"})],
         [InlineKeyboardButton("🎫 Support Center", callback_data="ticket_menu")],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
     ]

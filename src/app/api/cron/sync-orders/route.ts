@@ -146,18 +146,21 @@ export async function GET(req: Request) {
           }
 
           const message = newStatus === 'completed'
-            ? `🎉 **Order Completed!**\n\n` +
+            ? `🎉 **Order Completed!**\n` +
+              `━━━━━━━━━━━━━━━━━━━━━━\n\n` +
               `Your order for **${service.name}** is now finished.\n\n` +
-              `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-              `🔢 Quantity: ${order.quantity}\n` +
-              `✅ Status: COMPLETED\n\n` +
+              `🆔 **Order ID:** \`${order.id.split('-')[0]}\`\n` +
+              `🔢 **Quantity:** ${order.quantity.toLocaleString()}\n` +
+              `✅ **Status:** COMPLETED\n\n` +
               `Thank you for choosing BoostPilot! 🚀`
-            : `🔔 **Order Update**\n\n` +
-              `Your order for **${service.name}** has been updated to **${newStatus.toUpperCase().replace('_', ' ')}** ${statusEmoji}\n\n` +
-              `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
-              `🔢 Quantity: ${order.quantity}\n` +
-              `💰 Cost: ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
-              `Check details in the Mini App!`;
+            : `🔔 **Order Update**\n` +
+              `━━━━━━━━━━━━━━━━━━━━━━\n\n` +
+              `Your order for **${service.name}** has been updated.\n\n` +
+              `🆔 **Order ID:** \`${order.id.split('-')[0]}\`\n` +
+              `✅ **New Status:** ${newStatus.toUpperCase().replace('_', ' ')} ${statusEmoji}\n` +
+              `🔢 **Quantity:** ${order.quantity.toLocaleString()}\n` +
+              `💰 **Cost:** ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
+              `Check details in the **Mini App**!`;
 
           await sendTelegramMessage(user.telegram_id, message);
           

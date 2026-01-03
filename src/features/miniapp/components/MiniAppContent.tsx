@@ -849,19 +849,12 @@ export default function MiniAppContent() {
             <h2 className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase tracking-[0.3em] animate-pulse`}>BoostPilot</h2>
             <div className="flex flex-col items-center gap-2">
               <div className={`w-48 h-1 ${theme === 'dark' ? 'bg-white/5' : 'bg-gray-200'} rounded-full overflow-hidden`}>
-                <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-[loading_2s_infinite]"></div>
+                <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-loading"></div>
               </div>
               <span className={`${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} text-[8px] font-black uppercase tracking-[0.4em]`}>Initializing System...</span>
             </div>
           </div>
         </div>
-
-        <style jsx>{`
-          @keyframes loading {
-            0% { transform: translateX(-100%); }
-            100% { transform: translateX(300%); }
-          }
-        `}</style>
       </div>
     );
   }

@@ -158,8 +158,10 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             await update.message.reply_text(
                 f"✅ **Ticket Created Successfully!**\n"
-                f"Ticket ID: `#{str(ticket_id)[:8]}`\n\n"
-                f"We have received your request and will respond shortly.",
+                f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
+                f"🆔 **Ticket ID:** `#{str(ticket_id)[:8]}`\n"
+                f"💬 **Subject:** {subject}\n\n"
+                f"We have received your request and our support team will respond within 2-4 hours. You'll receive a notification here when we reply.",
                 reply_markup=reply_markup,
                 parse_mode='Markdown'
             )
