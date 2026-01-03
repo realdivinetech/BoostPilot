@@ -35,3 +35,13 @@ vi.mock('next/navigation', () => ({
     prefetch: vi.fn(),
   }),
 }));
+
+// Mock lucide-react to save memory in tests
+vi.mock('lucide-react', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('lucide-react')>();
+  const mocked: any = {};
+  for (const key of Object.keys(actual)) {
+    mocked[key] = () => null;
+  }
+  return mocked;
+});
