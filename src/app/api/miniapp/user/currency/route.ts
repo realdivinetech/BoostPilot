@@ -1,14 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyTelegramInitData } from '@/lib/telegram';
+import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export async function POST(req: NextRequest) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData) {
-    return NextResponse.json({ error: 'Missing initData' }, { status: 401 });
-  }
-
-  const user = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
+  const user = getTelegramUser(req);
   if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }

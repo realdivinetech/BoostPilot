@@ -1,3 +1,4 @@
+import { NextRequest } from 'next/server';
 import CryptoJS from 'crypto-js';
 
 /**
@@ -7,17 +8,26 @@ import CryptoJS from 'crypto-js';
  * @returns The parsed user data if valid, otherwise null.
  */
 export function verifyTelegramInitData(initData: string, botToken: string): any | null {
-  // Allow bypass in development if initData is "debug" or if explicitly configured
-  if (process.env.NODE_ENV === 'development' && (initData === 'debug' || !initData)) {
-    console.log('MiniApp: Using debug user in development');
-    return {
-      id: 12345678,
-      first_name: 'Debug',
-      last_name: 'User',
-      username: 'debug_user',
-      language_code: 'en'
-    };
+  // Allow bypass in development if explicitly configured or if initData is missing/debug
+  if (process.env.NODE_ENV === 'development') {
+    if (!initData || initData === 'debug' || !botToken) {
+      console.log('MiniApp: Using debug user in development (bypass)');
+      return {
+        id: 12345678,
+        first_name: 'Debug',
+        last_name: 'User',
+        username: 'debug_user',
+        language_code: 'en'
+      };
+    }
   }
+
+  if (!botToken) {
+    console.error('MiniApp: BOT_TOKEN is missing');
+    return null;
+  }
+
+  if (!initData) return null;
 
   try {
     const urlParams = new URLSearchParams(initData);
@@ -37,6 +47,7 @@ export function verifyTelegramInitData(initData: string, botToken: string): any 
     const calculatedHash = CryptoJS.HmacSHA256(params, CryptoJS.enc.Hex.parse(secretKey)).toString(CryptoJS.enc.Hex);
 
     if (calculatedHash !== hash) {
+      console.error('MiniApp: Hash mismatch', { calculated: calculatedHash, received: hash });
       return null;
     }
 
@@ -48,6 +59,23 @@ export function verifyTelegramInitData(initData: string, botToken: string): any 
     console.error('Error verifying Telegram initData:', error);
     return null;
   }
+}
+
+/**
+ * Extract and verify telegram user from request headers.
+ */
+export function getTelegramUser(req: NextRequest): any | null {
+  const initData = req.headers.get('x-telegram-init-data') || '';
+  const botToken = process.env.BOT_TOKEN;
+  
+  console.log('MiniApp Auth: Header present?', !!initData);
+  console.log('MiniApp Auth: BOT_TOKEN present?', !!botToken);
+  console.log('MiniApp Auth: NODE_ENV:', process.env.NODE_ENV);
+
+  const user = verifyTelegramInitData(initData, botToken || '');
+  console.log('MiniApp Auth: User result?', !!user);
+  
+  return user;
 }
 
 /**

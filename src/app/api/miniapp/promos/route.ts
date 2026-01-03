@@ -1,10 +1,10 @@
 import { createAdminClient } from '@/lib/supabase/admin';
-import { validateTelegramInitData } from '@/lib/telegram';
-import { NextResponse } from 'next/server';
+import { getTelegramUser } from '@/lib/telegram';
+import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET(req: Request) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData || !validateTelegramInitData(initData)) {
+export async function GET(req: NextRequest) {
+  const user = getTelegramUser(req);
+  if (!user) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 

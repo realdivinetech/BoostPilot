@@ -389,9 +389,14 @@ export default function MiniAppContent() {
         const tgUser = WebApp.initDataUnsafe?.user;
         
         if (!tgUser || !tgUser.id) {
-          // If no user ID, redirect to access-denied
-          router.push('/access-denied');
-          return;
+          // If no user ID, check if we are in development mode
+          if (process.env.NODE_ENV === 'development') {
+            console.log('MiniApp: No Telegram user found, but allowing access in development mode');
+          } else {
+            // If no user ID and not in development, redirect to access-denied
+            router.push('/access-denied');
+            return;
+          }
         }
 
         // Check for start_param (deep linking)
@@ -416,6 +421,7 @@ export default function MiniAppContent() {
         }
 
         const fetchData = async () => {
+          console.log('MiniAppContent: fetchData called');
           const initData = WebApp.initData;
           if (!initData) {
             console.warn('No initData found. If you are testing outside of Telegram, API calls will fail.');

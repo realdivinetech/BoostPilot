@@ -1,24 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyTelegramInitData } from '@/lib/telegram';
+import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
 
 export async function GET(req: NextRequest) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData) return NextResponse.json({ error: 'Missing initData' }, { status: 401 });
-
-  const tgUser = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
+  const tgUser = getTelegramUser(req);
   if (!tgUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const supabase = createAdminClient();
-  
-  // Get user's UUID from telegram_id
-  const { data: user, error: userError } = await supabase
-    .from('users')
-    .select('id')
-    .eq('telegram_id', tgUser.id)
-    .single();
+  const user = await getOrCreateUser(supabase, tgUser);
 
-  if (userError || !user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
   const { data: favorites, error } = await supabase
     .from('favorites')
@@ -31,25 +23,16 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData) return NextResponse.json({ error: 'Missing initData' }, { status: 401 });
-
-  const tgUser = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
+  const tgUser = getTelegramUser(req);
   if (!tgUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { serviceId, action } = await req.json();
   if (!serviceId) return NextResponse.json({ error: 'Missing serviceId' }, { status: 400 });
 
   const supabase = createAdminClient();
-  
-  // Get user's UUID
-  const { data: user, error: userError } = await supabase
-    .from('users')
-    .select('id')
-    .eq('telegram_id', tgUser.id)
-    .single();
+  const user = await getOrCreateUser(supabase, tgUser);
 
-  if (userError || !user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
   if (action === 'add') {
     const { error } = await supabase

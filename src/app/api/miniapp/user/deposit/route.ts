@@ -1,28 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyTelegramInitData, sendTelegramMessage } from '@/lib/telegram';
+import { getTelegramUser, sendTelegramMessage } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
 
 export async function POST(req: NextRequest) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData) {
-    return NextResponse.json({ error: 'Missing initData' }, { status: 401 });
-  }
-
-  const tgUser = verifyTelegramInitData(initData, process.env.BOT_TOKEN!);
+  const tgUser = getTelegramUser(req);
   if (!tgUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const supabase = createAdminClient();
-  
-  // Get user's currency
-  const { data: dbUser, error: userError } = await supabase
-    .from('users')
-    .select('currency')
-    .eq('telegram_id', tgUser.id)
-    .single();
+  const dbUser = await getOrCreateUser(supabase, tgUser);
 
-  if (userError || !dbUser) {
+  if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 

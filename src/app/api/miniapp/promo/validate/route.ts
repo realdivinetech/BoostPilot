@@ -1,18 +1,12 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { validateTelegramInitData, parseTelegramInitData } from '@/lib/telegram';
+import { getTelegramUser } from '@/lib/telegram';
+import { getOrCreateUser } from '@/lib/supabase/user';
 
-export async function POST(req: Request) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData || !validateTelegramInitData(initData)) {
+export async function POST(req: NextRequest) {
+  const telegramUser = getTelegramUser(req);
+  if (!telegramUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  const telegramUser = parseTelegramInitData(initData);
-  const telegramId = telegramUser?.id;
-
-  if (!telegramId) {
-    return NextResponse.json({ error: 'Invalid telegram data' }, { status: 400 });
   }
 
   const body = await req.json();
@@ -23,13 +17,7 @@ export async function POST(req: Request) {
   }
 
   const supabase = createAdminClient();
-  
-  // Get user
-  const { data: user } = await supabase
-    .from('users')
-    .select('id')
-    .eq('telegram_id', telegramId)
-    .single();
+  const user = await getOrCreateUser(supabase, telegramUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });

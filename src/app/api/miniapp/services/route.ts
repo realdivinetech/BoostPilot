@@ -1,21 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verifyTelegramInitData } from '@/lib/telegram';
+import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export async function GET(req: NextRequest) {
-  const initData = req.headers.get('x-telegram-init-data');
-  if (!initData) {
-    return NextResponse.json({ error: 'Missing initData' }, { status: 401 });
-  }
-
-  if (!process.env.BOT_TOKEN) {
-    console.error('MiniApp: BOT_TOKEN is missing in environment variables!');
-    return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
-  }
-
-  const user = verifyTelegramInitData(initData, process.env.BOT_TOKEN);
+  const user = getTelegramUser(req);
   if (!user) {
-    console.error('MiniApp: Unauthorized access attempt with initData:', initData.substring(0, 50) + '...');
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
