@@ -162,12 +162,14 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         ref_link = f"https://t.me/{bot_username}?start={referral_code}"
         
         text = (
-            "🤝 **Referral Program**\n\n"
-            f"Invite friends and earn rewards!\n\n"
-            f"**Your Code:** `{referral_code}`\n"
-            f"**Your Link:** `{ref_link}`\n\n"
-            f"👥 **Referrals:** {ref_count}\n"
-            f"💰 **Earnings:** $0.00 (Coming Soon)\n"
+            "🤝 **Referral Program**\n"
+            "━━━━━━━━━━━━━━━━━━━━━━\n"
+            "Share your link with friends and earn rewards for every deposit they make!\n\n"
+            f"🔗 **Your Referral Link:**\n`{ref_link}`\n\n"
+            f"📊 **Your Statistics:**\n"
+            f"• 👥 **Total Referrals:** {ref_count}\n"
+            f"• 💰 **Total Earnings:** $0.00\n\n"
+            "✨ _Bonus: You get 5% of all their deposits!_"
         )
         
         keyboard = [

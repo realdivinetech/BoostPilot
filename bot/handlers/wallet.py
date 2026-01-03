@@ -51,10 +51,12 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     text = (
         f"💰 **Wallet Balance**\n"
-        f"------------------------------\n"
-        f"Current Balance: **{currency} {balance:.2f}**\n\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"Current Balance: **{currency} {balance:.2f}**\n"
+        f"Loyalty Tier: **{user.get('loyalty_tier', 'basic').upper()}**\n\n"
         f"📜 **Recent Transactions:**\n"
-        f"{tx_text}"
+        f"{tx_text}\n\n"
+        f"💡 _Add funds to keep your growth active!_"
     )
     
     keyboard = [

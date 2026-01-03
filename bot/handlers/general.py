@@ -2,6 +2,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from database import supabase, get_price
 import time
+from datetime import datetime
 
 async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
@@ -22,14 +23,15 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     balance, currency = get_price(usd_balance, user_currency)
     
     text = (
-        f"👤 **Your Profile**\n"
-        f"------------------------------\n"
+        f"👤 **Your Pilot Profile**\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"**ID:** `{user['telegram_id']}`\n"
         f"**Username:** @{user['username']}\n"
         f"**Balance:** {currency} {balance:.2f}\n"
-        f"**Tier:** {user['loyalty_tier'].upper()}\n"
-        f"**Referral Code:** `{user['referral_code']}`\n\n"
-        f"_Share your referral code to earn bonuses!_"
+        f"**Loyalty Tier:** {user['loyalty_tier'].upper()}\n"
+        f"**Member Since:** {datetime.fromisoformat(user['created_at'].replace('Z', '+00:00')).strftime('%b %d, %Y')}\n\n"
+        f"🎁 **Referral Code:** `{user['referral_code']}`\n\n"
+        f"💡 _Share your code to earn 5% commission on every friend's deposit!_"
     )
     
     keyboard = [

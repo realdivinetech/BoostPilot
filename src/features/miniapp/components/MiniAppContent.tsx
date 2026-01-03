@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send, Home, FileText, LifeBuoy } from 'lucide-react';
+import { Skeleton } from "@/components/ui/skeleton";
 import { User, Platform, Category, Service, Order, Announcement, Ticket, Promo, TabType, SERVICE_TYPE_FIELDS } from '../types';
 import { getEffectiveMarkup, getServiceIcon, getPlatformIcon } from '../utils';
 
@@ -49,6 +50,122 @@ const NavItem = ({ id, label, icon: Icon, isActive, onClick, theme }: NavItemPro
     </button>
   );
 };
+
+const HomeSkeleton = ({ theme }: { theme: 'light' | 'dark' }) => (
+  <div className="space-y-8 animate-in fade-in duration-500">
+    {/* Hero Skeleton */}
+    <Skeleton className="h-[200px] w-full rounded-[32px]" />
+    
+    {/* Stats Skeleton */}
+    <div className="grid grid-cols-2 gap-4">
+      <Skeleton className="h-[120px] rounded-[24px]" />
+      <Skeleton className="h-[120px] rounded-[24px]" />
+    </div>
+
+    {/* Quick Reorder Skeleton */}
+    <div className="space-y-4">
+      <div className="flex justify-between items-center px-1">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-4 w-12" />
+      </div>
+      <div className="flex gap-4 overflow-x-hidden -mx-4 px-4">
+        <Skeleton className="h-[160px] w-[280px] flex-shrink-0 rounded-[24px]" />
+        <Skeleton className="h-[160px] w-[280px] flex-shrink-0 rounded-[24px]" />
+      </div>
+    </div>
+  </div>
+);
+
+const ServicesSkeleton = () => (
+  <div className="space-y-6 animate-in fade-in duration-500">
+    {/* Search & Filter Skeleton */}
+    <div className="space-y-4">
+      <Skeleton className="h-12 w-full rounded-2xl" />
+      <div className="flex gap-2 overflow-x-hidden">
+        {[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-10 w-24 flex-shrink-0 rounded-xl" />)}
+      </div>
+    </div>
+
+    {/* Services List Skeleton */}
+    <div className="space-y-3">
+       {[1, 2, 3, 4, 5].map(i => (
+         <Skeleton key={i} className="h-24 w-full rounded-2xl" />
+       ))}
+     </div>
+   </div>
+ );
+ 
+ const HistorySkeleton = () => (
+   <div className="space-y-6 animate-in fade-in duration-500">
+     <div className="flex justify-between items-center px-1">
+       <div className="space-y-2">
+         <Skeleton className="h-3 w-24" />
+         <Skeleton className="h-2 w-16" />
+       </div>
+       <div className="flex gap-2">
+         {[1, 2, 3].map(i => <Skeleton key={i} className="h-8 w-16 rounded-xl" />)}
+       </div>
+     </div>
+     <div className="space-y-4">
+       {[1, 2, 3, 4].map(i => (
+         <Skeleton key={i} className="h-32 w-full rounded-[32px]" />
+       ))}
+     </div>
+   </div>
+ );
+ 
+ const TicketsSkeleton = () => (
+   <div className="space-y-6 animate-in fade-in duration-500">
+     <div className="flex justify-between items-center px-1">
+       <div className="space-y-2">
+         <Skeleton className="h-3 w-24" />
+         <Skeleton className="h-2 w-16" />
+       </div>
+       <Skeleton className="h-10 w-32 rounded-2xl" />
+     </div>
+     <div className="space-y-4">
+       {[1, 2, 3].map(i => (
+         <Skeleton key={i} className="h-24 w-full rounded-[32px]" />
+       ))}
+     </div>
+   </div>
+ );
+ 
+ const RefillsSkeleton = () => (
+   <div className="space-y-6 animate-in fade-in duration-500">
+     <div className="flex justify-between items-center px-1">
+       <div className="space-y-2">
+         <Skeleton className="h-3 w-24" />
+         <Skeleton className="h-2 w-16" />
+       </div>
+     </div>
+     <div className="space-y-4">
+       {[1, 2, 3].map(i => (
+         <Skeleton key={i} className="h-32 w-full rounded-[32px]" />
+       ))}
+     </div>
+   </div>
+ );
+
+const AccountSkeleton = ({ theme }: { theme: 'light' | 'dark' }) => (
+  <div className="space-y-8 animate-in fade-in duration-500">
+    {/* Profile Card Skeleton */}
+    <Skeleton className="h-[300px] w-full rounded-[40px]" />
+    
+    {/* Settings Grid Skeleton */}
+    <div className="grid grid-cols-2 gap-4">
+      {[1, 2, 3, 4].map(i => (
+        <Skeleton key={i} className="h-24 rounded-[24px]" />
+      ))}
+    </div>
+
+    {/* Footer Skeleton */}
+    <div className="flex flex-col items-center gap-2 py-4">
+      <Skeleton className="h-4 w-32" />
+      <Skeleton className="h-3 w-24" />
+    </div>
+  </div>
+);
 
 export default function MiniAppContent() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -137,6 +254,7 @@ export default function MiniAppContent() {
   const [dbCategories, setDbCategories] = useState<Category[]>([]);
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills'>('home');
   
   const getWebApp = useCallback(async () => {
@@ -327,6 +445,7 @@ export default function MiniAppContent() {
             console.error('Failed to fetch data:', error);
           } finally {
             setLoading(false);
+            setIsInitialLoading(false);
           }
         };
 
@@ -711,7 +830,7 @@ export default function MiniAppContent() {
     }
   };
 
-  if (loading) {
+  if (isInitialLoading) {
     return (
       <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505]' : 'bg-gray-50'} flex items-center justify-center relative overflow-hidden transition-colors duration-300`}>
         {/* Background Glows */}
@@ -803,8 +922,11 @@ export default function MiniAppContent() {
 
       <main className="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 pt-6 pb-20">
         {activeTab === 'home' && (
-          <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-            {/* Hero Section */}
+          loading ? (
+            <HomeSkeleton theme={theme} />
+          ) : (
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+              {/* Hero Section */}
             <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-600/20 border border-white/10">
               <div className="relative z-10 space-y-5">
                 <div className="space-y-2">
@@ -1044,9 +1166,13 @@ export default function MiniAppContent() {
                 </div>
               )}
             </div>
-          )}
+          )
+        )}
 
-          {activeTab === 'services' && (
+        {activeTab === 'services' && (
+          loading ? (
+            <ServicesSkeleton />
+          ) : (
             <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {/* Sticky Search & Sort */}
               <div className={`sticky top-[72px] z-30 -mx-4 px-4 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
@@ -1419,9 +1545,12 @@ export default function MiniAppContent() {
                 )}
               </div>
             </div>
-          )}
+          ))}
 
           {activeTab === 'history' && (
+          loading ? (
+            <HistorySkeleton />
+          ) : (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
                 <div className="space-y-1">
@@ -1604,9 +1733,12 @@ export default function MiniAppContent() {
                 )}
               </div>
             </div>
-          )}
+          ))}
 
           {activeTab === 'tickets' && (
+          loading ? (
+            <TicketsSkeleton />
+          ) : (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
                 <div className="space-y-1">
@@ -1722,9 +1854,12 @@ export default function MiniAppContent() {
                 )}
               </div>
             </div>
-          )}
+          ))}
 
           {activeTab === 'refills' && (
+          loading ? (
+            <RefillsSkeleton />
+          ) : (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
                 <div className="space-y-1">
@@ -1782,9 +1917,12 @@ export default function MiniAppContent() {
                 )}
               </div>
             </div>
-          )}
+          ))}
 
           {activeTab === 'account' && (
+          loading ? (
+            <AccountSkeleton theme={theme} />
+          ) : (
             <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {/* Profile Card */}
               <div className="relative bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[40px] p-8 text-center overflow-hidden shadow-2xl shadow-blue-600/20 border border-white/10">
@@ -1993,7 +2131,7 @@ export default function MiniAppContent() {
                 }`}>BoostPilot v2.0.0 • Mobile First Experience</p>
               </div>
             </div>
-          )}
+          ))}
         </main>
 
         {/* Bottom Navigation */}

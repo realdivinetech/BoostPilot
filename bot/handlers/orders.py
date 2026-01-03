@@ -231,11 +231,15 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         .limit(5) \
         .execute()
         
-    header = "📦 **Recent Orders**\n\n"
+    header = (
+        "📦 **Your Orders**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+    )
     
     if not orders_res.data:
-        text = header + "_You haven't placed any orders yet._"
-        keyboard = [[InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]]
+        text = header + "_You haven't placed any orders yet. Start growing today!_"
+        keyboard = [[InlineKeyboardButton("� Browse Services", callback_data="menu_services")]]
+        keyboard.append([InlineKeyboardButton("� Back to Menu", callback_data="menu_start")])
         reply_markup = InlineKeyboardMarkup(keyboard)
         if query: await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
         else: await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
@@ -244,48 +248,35 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user_res_curr = supabase.table("users").select("currency").eq("id", user_id).single().execute()
         user_currency = user_res_curr.data.get('currency', 'USD')
 
-        # Send header first if not callback
-        if not query:
-            await update.message.reply_text(header, parse_mode='Markdown')
-        
+        order_list_text = header
         for order in orders_res.data:
-            service_name = order['services']['name'] if order.get('services') else f"Service #{order['service_id']}"
-            status_emoji = {
-                'pending': '⏳',
-                'processing': '⚙️',
-                'complete': '✅',
-                'partial': '⚠️',
-                'cancelled': '🚫',
-                'refunded': '↩️',
-                'failed': '❌'
-            }.get(order['status'], '❓')
+            status_emoji = "⏳" if order['status'] == 'pending' else \
+                          "🟢" if order['status'] in ['completed', 'partial'] else \
+                          "🔴" if order['status'] in ['canceled', 'error'] else "🔵"
             
-            # Convert charge (USD) to user's preferred currency
-            charge_usd = float(order.get('charge', 0))
-            display_val, display_curr = get_price(charge_usd, user_currency)
-
-            order_text = (
-                f"🆔 `{order['id'].split('-')[0]}`\n"
-                f"🛒 **{service_name}**\n"
-                f"🔗 {order['link']}\n"
-                f"🔢 {order['quantity']} | 💲 {display_curr} {display_val:.2f}\n"
-                f"Status: {status_emoji} {order['status'].upper()}\n"
+            service_name = order.get('services', {}).get('name', 'Unknown Service')
+            # Truncate service name for list view
+            display_name = (service_name[:30] + '..') if len(service_name) > 30 else service_name
+            
+            # Convert charge to user currency
+            charge_val, display_curr = get_price(float(order['charge'] or 0), user_currency)
+            
+            order_list_text += (
+                f"{status_emoji} **{display_name}**\n"
+                f"└ ID: `{str(order['id'])[:8]}` • {display_curr} {charge_val:.2f}\n\n"
             )
-            
-            reply_markup = InlineKeyboardMarkup([[InlineKeyboardButton("♻️ Reorder", callback_data=f"reorder_{order['id']}")]])
-            
-            # If callback, we can only edit the ONE message. This is tricky for multiple orders.
-            # We'll just send new messages for now, or edit the first one with the first order.
-            if query and order == orders_res.data[0]:
-                await query.edit_message_text(order_text, reply_markup=reply_markup, parse_mode='Markdown')
-            else:
-                msg_target = query.message if query else update.message
-                await msg_target.reply_text(order_text, reply_markup=reply_markup, parse_mode='Markdown')
 
-        # Final back button
-        back_kb = [[InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]]
-        msg_target = query.message if query else update.message
-        await msg_target.reply_text("------------------------", reply_markup=InlineKeyboardMarkup(back_kb))
+        keyboard = [
+            [InlineKeyboardButton("🔄 Refresh Status", callback_data="menu_orders")],
+            [InlineKeyboardButton("🛍 New Order", callback_data="menu_services")],
+            [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
+        ]
+        reply_markup = InlineKeyboardMarkup(keyboard)
+
+        if query:
+            await query.edit_message_text(order_list_text, reply_markup=reply_markup, parse_mode='Markdown')
+        else:
+            await update.message.reply_text(order_list_text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query

@@ -62,19 +62,25 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             logger.info(f"New user created: {telegram_id} ({username})")
             
             welcome_text = (
-                f"👋 **Welcome to BoostPilot, {first_name}!** 🚀\n\n"
-                "I am your personal social media growth assistant.\n\n"
-                "🔥 **What can I do?**\n"
-                "• Boost Likes, Followers, Views\n"
-                "• Instant Delivery\n"
-                "• 24/7 Support\n\n"
-                "👇 **Get Started by adding funds or browsing services:**"
+                f"👋 **Welcome to BoostPilot, {first_name}!** 🚀\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"I am your personal **Social Media Growth Assistant**. I'll help you boost your online presence instantly and safely!\n\n"
+                f"🔥 **Why Choose BoostPilot?**\n"
+                f"• ⚡ **Instant Delivery** on most services\n"
+                f"• 💎 **Premium Quality** high-retention users\n"
+                f"• 💰 **Best Prices** in the market\n"
+                f"• 🛠 **24/7 Support** via our ticket system\n\n"
+                f"👇 **Select an option below to get started:**"
             )
         else:
             # For returning users, just update their details and last_seen
             supabase.table("users").upsert(data, on_conflict="telegram_id").execute()
             logger.info(f"User returned: {telegram_id} ({username})")
-            welcome_text = f"👋 **Welcome back, {first_name}!** 🚀\n\nReady to boost your presence today?"
+            welcome_text = (
+                f"👋 **Welcome back, {first_name}!** 🚀\n"
+                f"━━━━━━━━━━━━━━━━━━━━━━\n"
+                f"Ready to skyrocket your social media today? Your assistant is active and ready to serve!"
+            )
 
         # Adjust Launch URL if there's a deep link parameter
         launch_url = WEB_APP_URL
@@ -97,6 +103,9 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [
                 InlineKeyboardButton("🎫 Support", callback_data="ticket_menu"),
                 InlineKeyboardButton("🎁 Promo", callback_data="menu_referral"),
+            ],
+            [
+                InlineKeyboardButton("❓ Help Center", callback_data="menu_help"),
             ],
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)

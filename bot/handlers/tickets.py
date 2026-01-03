@@ -44,8 +44,13 @@ async def ticket_create_entry(update: Update, context: ContextTypes.DEFAULT_TYPE
     reply_markup = InlineKeyboardMarkup(keyboard)
     
     text = (
-        "📝 **New Support Ticket**\n\n"
-        "Please enter a **Subject** for your ticket (e.g., 'Order not started'):"
+        "📝 **New Support Ticket**\n"
+        "━━━━━━━━━━━━━━━━━━━━━━\n"
+        "Please enter a **Subject** for your ticket.\n\n"
+        "Examples:\n"
+        "• _Order #123 not started_\n"
+        "• _Payment issue_\n"
+        "• _General inquiry_"
     )
     
     if query:
@@ -209,17 +214,27 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         tickets_res = supabase.table("tickets").select("*").eq("user_id", user_uuid).order("created_at", ascending=False).limit(5).execute()
         
         if not tickets_res.data:
-            text = "📂 **My Tickets**\n\nYou have no support tickets."
+            text = (
+                "📂 **My Tickets**\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                "You haven't opened any support tickets yet."
+            )
             keyboard = [
                 [InlineKeyboardButton("➕ Open New Ticket", callback_data="ticket_create")],
                 [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
             ]
         else:
-            text = "📂 **My Tickets (Last 5)**\n\nSelect a ticket to view messages or reply:"
+            text = (
+                "📂 **Your Support Tickets**\n"
+                "━━━━━━━━━━━━━━━━━━━━━━\n"
+                "Select a ticket to view messages or send a reply:"
+            )
             keyboard = []
             for t in tickets_res.data:
                 status_emoji = "🟢" if t['status'] == 'open' else "🔴" if t['status'] == 'closed' else "🟡"
-                label = f"{status_emoji} {t['subject'][:20]}... ({t['status'].upper()})"
+                # Subject truncation for cleaner list
+                display_subject = (t['subject'][:25] + '..') if len(t['subject']) > 25 else t['subject']
+                label = f"{status_emoji} {display_subject} ({t['status'].upper()})"
                 keyboard.append([InlineKeyboardButton(label, callback_data=f"ticket_view_{t['id']}")])
             
             keyboard.append([InlineKeyboardButton("➕ Open New Ticket", callback_data="ticket_create")])
@@ -265,17 +280,26 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     status_emoji = "🟢" if t['status'] == 'open' else "🔴" if t['status'] == 'closed' else "🟡"
     text = (
         f"🎫 **Ticket Detail**\n"
-        f"------------------------\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"**Subject:** {t['subject']}\n"
         f"**Status:** {status_emoji} {t['status'].upper()}\n"
         f"**ID:** `{str(t['id'])[:8]}`\n\n"
-        f"**Messages:**\n"
+        f"💬 **Conversation:**\n"
     )
     
     for m in messages:
-        sender = "👤 You" if m['sender'] == 'user' else "👨‍💻 Admin"
-        msg_date = m['created_at'].split('T')[0] if 'T' in m['created_at'] else ''
-        text += f"**{sender}** ({msg_date}):\n{m['message']}\n\n"
+        sender = "👤 **You**" if m['sender'] == 'user' else "👨‍💻 **Support**"
+        # Format date nicely
+        try:
+            from datetime import datetime
+            dt = datetime.fromisoformat(m['created_at'].replace('Z', '+00:00'))
+            msg_date = dt.strftime('%b %d, %H:%M')
+        except Exception:
+            msg_date = m['created_at'].split('T')[0]
+
+        text += f"{sender} • _{msg_date}_\n{m['message']}\n\n"
+    
+    text += "━━━━━━━━━━━━━━━━━━━━━━"
         
     keyboard = [
         [InlineKeyboardButton("💬 Reply", callback_data=f"ticket_reply_{t['id']}")],
