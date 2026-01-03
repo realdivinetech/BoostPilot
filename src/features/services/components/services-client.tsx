@@ -43,7 +43,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const [providerServices, setProviderServices] = useState<any[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
   
-  const [sortField, setSortField] = useState<'name' | 'rate' | 'popularity' | 'speed'>('name');
+  const [sortField, setSortField] = useState<'name' | 'rate' | 'popularity' | 'speed' | 'sort_order'>('sort_order');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
@@ -59,11 +59,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       comparison = (a.eta_hint || '').localeCompare(b.eta_hint || '');
     } else if (sortField === 'popularity') {
       comparison = (a.popularity || 0) - (b.popularity || 0);
+    } else if (sortField === 'sort_order') {
+      comparison = (a.sort_order || 0) - (b.sort_order || 0);
     }
     return sortOrder === 'asc' ? comparison : -comparison;
   });
 
-  const toggleSort = (field: 'name' | 'rate' | 'speed' | 'popularity') => {
+  const toggleSort = (field: 'name' | 'rate' | 'speed' | 'popularity' | 'sort_order') => {
     if (sortField === field) {
       setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
     } else {
@@ -120,6 +122,8 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       category_id: null,
       delivery_time: '',
       popularity: 0,
+      icon: '',
+      sort_order: 0,
       has_refill: false,
       has_cancel: false,
       has_drip: false
@@ -132,7 +136,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const handleOpenPlatformAdd = () => {
     setCurrentPlatform(null);
-    setPlatformFormData({ name: '', markup_pct: 0, is_active: true });
+    setPlatformFormData({ name: '', markup_pct: 0, is_active: true, icon: '', sort_order: 0 });
     setIsPlatformModalOpen(true);
   };
 
@@ -148,7 +152,9 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       name: '', 
       markup_pct: 0, 
       is_active: true, 
-      default_sort: 'id',
+      default_sort: 'default',
+      icon: '',
+      sort_order: 0,
       platform_id: localPlatforms.length > 0 ? localPlatforms[0].id : undefined 
     });
     setIsCategoryModalOpen(true);
@@ -352,7 +358,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID</TableHead>
+                    <TableHead 
+                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      onClick={() => toggleSort('sort_order')}
+                    >
+                      Order {sortField === 'sort_order' && (sortOrder === 'asc' ? '↑' : '↓')}
+                    </TableHead>
                     <TableHead 
                       className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('name')}
@@ -387,9 +398,17 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 <TableBody>
                   {sortedServices.map((svc) => (
                     <TableRow key={svc.id} className="group">
-                      <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{svc.id}</TableCell>
+                      <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-blue-500">#{svc.sort_order || 0}</span>
+                          <span className="text-[8px]">ID: {svc.id}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="min-w-[200px]">
-                        <span className="font-bold">{svc.name}</span>
+                        <div className="flex items-center gap-2">
+                          {svc.icon && <span className="text-lg">{svc.icon}</span>}
+                          <span className="font-bold">{svc.name}</span>
+                        </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col gap-1">
@@ -476,15 +495,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest w-16">Order</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest">Name</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest">Default Markup</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {localPlatforms.map((p) => (
+                {[...localPlatforms].sort((a,b) => (a.sort_order || 0) - (b.sort_order || 0)).map((p) => (
                   <TableRow key={p.id}>
-                    <TableCell className="font-bold">{p.name}</TableCell>
+                    <TableCell className="font-mono text-xs text-blue-500 font-bold">#{p.sort_order || 0}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{p.icon || '✨'}</span>
+                        <span className="font-bold">{p.name}</span>
+                      </div>
+                    </TableCell>
                     <TableCell className="font-bold text-green-600">+{p.markup_pct}%</TableCell>
                     <TableCell className="text-right">
                       <div className="flex justify-end gap-1">
@@ -508,6 +534,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
+                  <TableHead className="font-black uppercase text-[10px] tracking-widest w-16">Order</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest">Name</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest">Platform</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest">Default Markup</TableHead>
@@ -515,9 +542,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {localCategories.map((c) => (
+                {[...localCategories]
+                  .sort((a,b) => {
+                    const platA = localPlatforms.find(p => p.id === a.platform_id)?.name || '';
+                    const platB = localPlatforms.find(p => p.id === b.platform_id)?.name || '';
+                    if (platA !== platB) return platA.localeCompare(platB);
+                    return (a.sort_order || 0) - (b.sort_order || 0);
+                  })
+                  .map((c) => (
                   <TableRow key={c.id}>
-                    <TableCell className="font-bold">{c.name}</TableCell>
+                    <TableCell className="font-mono text-xs text-blue-500 font-bold">#{c.sort_order || 0}</TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{c.icon || '✨'}</span>
+                        <span className="font-bold">{c.name}</span>
+                      </div>
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className="uppercase text-[9px] font-black">
                         {localPlatforms.find(p => p.id === c.platform_id)?.name || 'N/A'}
@@ -714,6 +754,29 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                     />
                     </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Icon (Emoji)</label>
+                    <input
+                      name="icon"
+                      value={formData.icon || ''}
+                      onChange={handleChange}
+                      placeholder="e.g. 🔥"
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-lg focus:ring-2 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Order</label>
+                    <input
+                      type="number"
+                      name="sort_order"
+                      value={formData.sort_order || 0}
+                      onChange={handleChange}
+                      placeholder="e.g. 10"
+                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                    />
                   </div>
 
                   <div className="space-y-2">
@@ -1037,6 +1100,50 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none"
                 />
               </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Icon (Emoji)</label>
+                  <input
+                    name="icon"
+                    value={platformFormData.icon || ''}
+                    onChange={(e) => setPlatformFormData(prev => ({ ...prev, icon: e.target.value }))}
+                    placeholder="e.g. 📸"
+                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-lg focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Order</label>
+                  <input
+                    name="sort_order"
+                    type="number"
+                    value={platformFormData.sort_order || 0}
+                    onChange={(e) => setPlatformFormData(prev => ({ ...prev, sort_order: parseInt(e.target.value) || 0 }))}
+                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Icon (Emoji)</label>
+                  <input
+                    name="icon"
+                    value={categoryFormData.icon || ''}
+                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, icon: e.target.value }))}
+                    placeholder="e.g. 💎"
+                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-lg focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Order</label>
+                  <input
+                    name="sort_order"
+                    type="number"
+                    value={categoryFormData.sort_order || 0}
+                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, sort_order: parseInt(e.target.value) || 0 }))}
+                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono focus:ring-2 focus:ring-blue-500 transition-all outline-none"
+                  />
+                </div>
+              </div>
               <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
                 <div className="relative">
@@ -1141,12 +1248,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Sort</label>
                 <select
                   name="default_sort"
-                  value={categoryFormData.default_sort || 'id'}
+                  value={categoryFormData.default_sort || 'default'}
                   onChange={(e) => setCategoryFormData(prev => ({ ...prev, default_sort: e.target.value }))}
                   required
                   className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
                 >
-                  <option value="id">Default (ID)</option>
+                  <option value="default">Default (Sort Order)</option>
+                  <option value="id">Service ID</option>
                   <option value="price_asc">Price: Low to High</option>
                   <option value="price_desc">Price: High to Low</option>
                   <option value="popularity">Popularity</option>

@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send } from 'lucide-react';
+import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send, Home, FileText, LifeBuoy } from 'lucide-react';
 
 interface User {
   id: string;
@@ -31,6 +31,8 @@ interface Platform {
   name: string;
   markup_pct: number;
   is_active: boolean;
+  icon?: string;
+  sort_order?: number;
 }
 
 interface Category {
@@ -40,6 +42,8 @@ interface Category {
   markup_pct: number;
   is_active: boolean;
   default_sort?: string;
+  icon?: string;
+  sort_order?: number;
 }
 
 interface Service {
@@ -68,9 +72,11 @@ interface Service {
     sample_size: number;
     last_updated: string;
   };
-  categories?: { id: number; name: string; markup_pct: number };
-  platforms?: { id: number; name: string; markup_pct: number };
+  categories?: { id: number; name: string; markup_pct: number; icon?: string; sort_order?: number };
+  platforms?: { id: number; name: string; markup_pct: number; icon?: string; sort_order?: number };
   providers?: { id: number; name: string; markup_pct: number };
+  icon?: string;
+  sort_order?: number;
 }
 
 interface Order {
@@ -177,6 +183,40 @@ const SERVICE_TYPE_FIELDS: Record<string, { label: string; key: string; type: st
   ]
 };
 
+interface NavItemProps {
+  id: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills';
+  label: string;
+  icon: any;
+  isActive: boolean;
+  onClick: (id: any) => void;
+  theme: 'light' | 'dark';
+}
+
+const NavItem = ({ id, label, icon: Icon, isActive, onClick, theme }: NavItemProps) => {
+  return (
+    <button 
+      onClick={() => onClick(id)}
+      className={`flex-1 flex flex-col items-center gap-1.5 py-2.5 rounded-2xl transition-all duration-300 active:scale-95 ${
+        isActive 
+          ? 'text-[#007BFF]' 
+          : theme === 'dark' ? 'text-[#888888]' : 'text-gray-400'
+      }`}
+    >
+      <div className={`relative transition-all duration-300 ${isActive ? 'scale-110' : 'scale-100'}`}>
+        <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5px]' : 'stroke-[2px]'}`} />
+        {isActive && (
+          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-1 h-1 bg-[#007BFF] rounded-full shadow-[0_0_8px_rgba(0,123,255,0.5)]"></div>
+        )}
+      </div>
+      <span className={`text-[9px] font-black uppercase tracking-[0.1em] transition-all duration-300 ${
+        isActive ? 'opacity-100 font-bold' : 'opacity-60 font-medium'
+      }`}>
+        {label}
+      </span>
+    </button>
+  );
+};
+
 export default function MiniAppContent() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
 
@@ -216,6 +256,28 @@ export default function MiniAppContent() {
     if (service.platforms?.markup_pct && service.platforms.markup_pct > 0) return service.platforms.markup_pct;
     if (service.providers?.markup_pct && service.providers.markup_pct > 0) return service.providers.markup_pct;
     return 0;
+  }, []);
+
+  const getServiceIcon = useCallback((service: Service) => {
+    if (!service) return '✨';
+    if (service.icon) return service.icon;
+    if (service.categories?.icon) return service.categories.icon;
+    if (service.platforms?.icon) return service.platforms.icon;
+    
+    // Fallback based on name if no icon is set in DB
+    const name = (service.platforms?.name || service.category || '').toLowerCase();
+    if (name.includes('instagram')) return '📸';
+    if (name.includes('tiktok')) return '🎵';
+    if (name.includes('youtube')) return '🎥';
+    if (name.includes('telegram')) return '✈️';
+    if (name.includes('twitter') || name.includes(' x')) return '🐦';
+    if (name.includes('facebook')) return '📘';
+    if (name.includes('snapchat')) return '👻';
+    if (name.includes('linkedin')) return '💼';
+    if (name.includes('discord')) return '🎮';
+    if (name.includes('spotify')) return '🎼';
+    
+    return '✨'; // Generic default
   }, []);
 
   const [user, setUser] = useState<User | null>(null);
@@ -539,9 +601,60 @@ export default function MiniAppContent() {
   const sortedServices = useMemo(() => {
     let sorted = [...filteredServices];
     
-    // Get default sort for current category
-    const currentCatObj = services.find(s => (s.categories?.name || s.category) === selectedCategory)?.categories as any;
-    const effectiveSort = sortBy === 'default' ? (currentCatObj?.default_sort || 'id') : sortBy;
+    // If no search query, apply grouping logic
+    if (!searchQuery) {
+      sorted.sort((a, b) => {
+        // 1. Group by platform sort_order, then name
+        const sortA = a.platforms?.sort_order ?? 0;
+        const sortB = b.platforms?.sort_order ?? 0;
+        if (sortA !== sortB) return sortA - sortB;
+        
+        const platA = a.platforms?.name || '';
+        const platB = b.platforms?.name || '';
+        if (platA !== platB) return platA.localeCompare(platB);
+
+        // 2. Group by category sort_order, then name
+        const cSortA = a.categories?.sort_order ?? 0;
+        const cSortB = b.categories?.sort_order ?? 0;
+        if (cSortA !== cSortB) return cSortA - cSortB;
+
+        const catA = a.categories?.name || a.category || '';
+        const catB = b.categories?.name || b.category || '';
+        if (catA !== catB) return catA.localeCompare(catB);
+
+        // 3. Apply selected sort within category
+        const currentCatObj = a.categories as any;
+        const effectiveSort = sortBy === 'default' ? (currentCatObj?.default_sort || 'default') : sortBy;
+
+        switch (effectiveSort) {
+          case 'price_asc':
+            const priceA = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
+            const priceB = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+            return priceA - priceB;
+          case 'price_desc':
+            const priceA_desc = a.rate_per_1000_base * (1 + (getEffectiveMarkup(a) / 100));
+            const priceB_desc = b.rate_per_1000_base * (1 + (getEffectiveMarkup(b) / 100));
+            return priceB_desc - priceA_desc;
+          case 'popularity':
+            return (b.popularity || 0) - (a.popularity || 0);
+          case 'speed':
+            return (a.eta_hint || '').localeCompare(b.eta_hint || '');
+          case 'default':
+            // Use service's own sort_order if available
+            const sSortA = a.sort_order ?? 0;
+            const sSortB = b.sort_order ?? 0;
+            if (sSortA !== sSortB) return sSortA - sSortB;
+            return a.id - b.id;
+          case 'id':
+          default:
+            return a.id - b.id;
+        }
+      });
+      return sorted;
+    }
+
+    // If searching, use the selected sort but prioritize search relevance (default sort in filteredServices handles some of this)
+    const effectiveSort = sortBy === 'default' ? 'default' : sortBy;
 
     switch (effectiveSort) {
       case 'price_asc':
@@ -564,13 +677,16 @@ export default function MiniAppContent() {
       case 'speed':
         sorted.sort((a, b) => (a.eta_hint || '').localeCompare(b.eta_hint || ''));
         break;
+      case 'default':
+        sorted.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id);
+        break;
       case 'id':
       default:
         sorted.sort((a, b) => a.id - b.id);
         break;
     }
     return sorted;
-  }, [filteredServices, sortBy, selectedCategory, services, getEffectiveMarkup]);
+  }, [filteredServices, sortBy, services, getEffectiveMarkup, searchQuery]);
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     try {
@@ -1209,7 +1325,9 @@ export default function MiniAppContent() {
                     <div className="text-xl">🚀</div>
                     <span className="text-[9px] font-black uppercase tracking-tight">All</span>
                   </button>
-                  {dbPlatforms.map(platform => (
+                  {[...dbPlatforms]
+                    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name))
+                    .map(platform => (
                     <button
                       key={platform.id}
                       onClick={() => {
@@ -1225,7 +1343,7 @@ export default function MiniAppContent() {
                             : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50 shadow-sm'
                       }`}
                     >
-                      <div className="text-xl">{getPlatformIcon(platform.name)}</div>
+                      <div className="text-xl">{platform.icon || getPlatformIcon(platform.name)}</div>
                       <span className="text-[9px] font-black uppercase tracking-tight truncate w-full text-center">{platform.name}</span>
                     </button>
                   ))}
@@ -1242,7 +1360,7 @@ export default function MiniAppContent() {
                         setSelectedCategory(null);
                         triggerHaptic('light');
                       }}
-                      className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${
+                      className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border flex items-center gap-2 ${
                         !selectedCategory 
                           ? 'bg-blue-600 border-blue-400 text-white' 
                           : theme === 'dark' 
@@ -1250,10 +1368,11 @@ export default function MiniAppContent() {
                             : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
                       }`}
                     >
-                      All Categories
+                      <span>📂</span> All Categories
                     </button>
-                    {dbCategories
+                    {[...dbCategories]
                       .filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId)
+                      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name))
                       .map(cat => (
                         <button
                           key={cat.id}
@@ -1261,7 +1380,7 @@ export default function MiniAppContent() {
                             setSelectedCategory(cat.name);
                             triggerHaptic('light');
                           }}
-                          className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border ${
+                          className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border flex items-center gap-2 ${
                             selectedCategory === cat.name 
                               ? 'bg-blue-600 border-blue-400 text-white' 
                               : theme === 'dark' 
@@ -1269,6 +1388,7 @@ export default function MiniAppContent() {
                                 : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
                           }`}
                         >
+                          {cat.icon && <span>{cat.icon}</span>}
                           {cat.name}
                         </button>
                       ))}
@@ -1387,9 +1507,12 @@ export default function MiniAppContent() {
                               <Badge className="bg-blue-500/10 text-blue-500 border-none text-[7px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5">Drip</Badge>
                             )}
                           </div>
-                          <h3 className={`font-black text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors ${
-                            theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>{service.name}</h3>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xl">{getServiceIcon(service)}</span>
+                            <h3 className={`font-black text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>{service.name}</h3>
+                          </div>
                           
                           {/* Health Metrics Tooltip (Simplified for MiniApp) */}
                           {service.health_status !== 'Unknown' && service.health_metrics && (
@@ -2077,48 +2200,57 @@ export default function MiniAppContent() {
         </main>
 
         {/* Bottom Navigation */}
-        <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 sm:px-6 pb-6 sm:pb-8 max-w-2xl mx-auto">
-          <div className={`${theme === 'dark' ? 'bg-[#0A0A0A]/90 border-white/10 shadow-black' : 'bg-white/90 border-gray-200 shadow-blue-900/10'} backdrop-blur-2xl border rounded-[32px] p-2 flex items-center justify-between shadow-2xl`}>
-            <button 
-              onClick={() => handleTabChange('home')}
-              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'home' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
-            >
-              <ShoppingCart className="w-5 h-5" />
-              <span className="text-[8px] font-black uppercase tracking-widest">Home</span>
-            </button>
-
-            <button 
-              onClick={() => handleTabChange('services')}
-              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'services' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
-            >
-              <Plus className="w-5 h-5" />
-              <span className="text-[8px] font-black uppercase tracking-widest">Store</span>
-            </button>
+        <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-6 max-w-2xl mx-auto">
+          <div className={`${
+            theme === 'dark' 
+              ? 'bg-[#0A0A0A]/95 border-white/5 shadow-black/40' 
+              : 'bg-white/95 border-gray-100 shadow-blue-900/5'
+          } backdrop-blur-xl border rounded-[28px] p-1.5 flex items-center justify-between shadow-2xl transition-all duration-500`}>
             
-            <div className="relative w-16 h-16 -mt-10 mx-2">
-              <button
-                onClick={() => handleTabChange('history')}
-                className={`w-full h-full bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[22px] flex items-center justify-center shadow-xl shadow-blue-600/30 active:scale-90 transition-transform border-4 ${theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'}`}
-              >
-                <History className="w-7 h-7 text-white" />
-              </button>
-            </div>
+            <NavItem 
+              id="home" 
+              label="Home" 
+              icon={Home} 
+              isActive={activeTab === 'home'} 
+              onClick={handleTabChange} 
+              theme={theme} 
+            />
+            
+            <NavItem 
+              id="services" 
+              label="Services" 
+              icon={ShoppingCart} 
+              isActive={activeTab === 'services'} 
+              onClick={handleTabChange} 
+              theme={theme} 
+            />
 
-            <button 
-              onClick={() => handleTabChange('tickets')}
-              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'tickets' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
-            >
-              <MessageSquare className="w-5 h-5" />
-              <span className="text-[8px] font-black uppercase tracking-widest">Support</span>
-            </button>
+            <NavItem 
+              id="history" 
+              label="Orders" 
+              icon={FileText} 
+              isActive={activeTab === 'history'} 
+              onClick={handleTabChange} 
+              theme={theme} 
+            />
 
-            <button 
-              onClick={() => handleTabChange('account')}
-              className={`flex-1 flex flex-col items-center gap-1 py-3 rounded-2xl transition-all ${activeTab === 'account' ? 'text-blue-500 bg-blue-500/10' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}
-            >
-              <UserIcon className="w-5 h-5" />
-              <span className="text-[8px] font-black uppercase tracking-widest">Account</span>
-            </button>
+            <NavItem 
+              id="tickets" 
+              label="Support" 
+              icon={LifeBuoy} 
+              isActive={activeTab === 'tickets'} 
+              onClick={handleTabChange} 
+              theme={theme} 
+            />
+
+            <NavItem 
+              id="account" 
+              label="Account" 
+              icon={UserIcon} 
+              isActive={activeTab === 'account'} 
+              onClick={handleTabChange} 
+              theme={theme} 
+            />
           </div>
         </nav>
 
@@ -2156,9 +2288,12 @@ export default function MiniAppContent() {
                     </span>
                   )}
                 </div>
-                <h2 className={`text-2xl sm:text-3xl font-black leading-tight tracking-tight uppercase ${
+                <h2 className={`text-2xl sm:text-3xl font-black leading-tight tracking-tight uppercase flex items-center gap-3 ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
-                }`}>{selectedService.name}</h2>
+                }`}>
+                  <span className="text-3xl sm:text-4xl flex-shrink-0">{getServiceIcon(selectedService)}</span>
+                  <span className="truncate">{selectedService.name}</span>
+                </h2>
               </div>
               <button 
                 onClick={() => {

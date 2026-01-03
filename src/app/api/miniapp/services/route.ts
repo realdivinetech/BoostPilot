@@ -1,21 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
 
 export async function GET(req: NextRequest) {
-  const user = getTelegramUser(req);
-  if (!user) {
+  const telegramUser = getTelegramUser(req);
+  if (!telegramUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  console.log('MiniApp: Authorized user:', user.username || user.id);
+  console.log('MiniApp: Authorized user:', telegramUser.username || telegramUser.id);
 
   const supabase = createAdminClient();
+  
+  // Ensure user exists (for tracking/consistency)
+  await getOrCreateUser(supabase, telegramUser);
+
   const { data: services, error } = await supabase
     .from('services')
     .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
     .eq('is_active', true)
-    .order('id');
+    .order('sort_order', { ascending: true })
+    .order('id', { ascending: true });
 
   if (error) {
     console.error('Database error fetching services:', error);

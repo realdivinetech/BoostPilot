@@ -1,14 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
 
 export async function GET(req: NextRequest) {
-  const user = getTelegramUser(req);
-  if (!user) {
+  const telegramUser = getTelegramUser(req);
+  if (!telegramUser) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const supabase = createAdminClient();
+  
+  // Ensure user exists (for tracking/consistency)
+  await getOrCreateUser(supabase, telegramUser);
+
   const { data: fxRates, error } = await supabase
     .from('fx_rates')
     .select('*');

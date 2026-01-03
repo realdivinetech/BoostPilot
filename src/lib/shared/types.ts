@@ -26,6 +26,8 @@ export interface Service {
   delivery_time: string | null;
   platform_id: number | null;
   category_id: number | null;
+  icon?: string;
+  sort_order?: number;
   description?: string;
   popularity?: number;
   has_refill?: boolean;
@@ -75,6 +77,8 @@ export interface Platform {
   name: string;
   markup_pct: number;
   is_active: boolean;
+  icon?: string;
+  sort_order?: number;
   created_at?: string;
 }
 
@@ -84,6 +88,8 @@ export interface Category {
   name: string;
   markup_pct: number;
   is_active: boolean;
+  icon?: string;
+  sort_order?: number;
   default_sort?: string;
   created_at?: string;
 }

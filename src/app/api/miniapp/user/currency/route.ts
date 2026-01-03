@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createAdminClient, getOrCreateUser } from '@/lib/supabase/admin';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
 
 export async function POST(req: NextRequest) {
   const telegramUser = getTelegramUser(req);
