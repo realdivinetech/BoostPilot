@@ -168,12 +168,40 @@ const AccountSkeleton = ({ theme }: { theme: 'light' | 'dark' }) => (
 );
 
 export default function MiniAppContent() {
+  const [mounted, setMounted] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+
+  useEffect(() => {
+    setMounted(true);
+    
+    // Global error capture for Telegram WebView
+    if (typeof window !== "undefined") {
+      window.onerror = function (msg, url, line, col, error) {
+        // You could also send this to your backend
+        console.error('MiniApp Error:', { msg, url, line, col, error });
+        // alert(`Error: ${msg}`); // Only for debugging
+      };
+
+      // Check for stored theme
+      try {
+        const stored = localStorage.getItem('bp_theme');
+        if (stored === 'light' || stored === 'dark') {
+          setTheme(stored);
+          document.documentElement.classList.toggle('dark', stored === 'dark');
+        }
+      } catch (e) {}
+    }
+  }, []);
 
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
     setTheme(newTheme);
-    document.documentElement.classList.toggle('dark', newTheme === 'dark');
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle('dark', newTheme === 'dark');
+      try {
+        localStorage.setItem('bp_theme', newTheme);
+      } catch (e) {}
+    }
     triggerHaptic('light');
   };
 
@@ -207,9 +235,10 @@ export default function MiniAppContent() {
 
   const getPrice = useCallback((usdAmount: number) => {
     if (!user || user.currency === 'USD') return { amount: usdAmount, currency: 'USD' };
-    const rate = fxRates.find(r => r.target_currency === user.currency);
+    const rates = Array.isArray(fxRates) ? fxRates : [];
+    const rate = rates.find(r => r && r.target_currency === user.currency);
     if (!rate) return { amount: usdAmount, currency: 'USD' };
-    const converted = usdAmount * rate.rate * (1 + (rate.spread_pct / 100));
+    const converted = usdAmount * (rate.rate || 1) * (1 + ((rate.spread_pct || 0) / 100));
     return { amount: converted, currency: user.currency };
   }, [user, fxRates]);
 
@@ -258,19 +287,24 @@ export default function MiniAppContent() {
   const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills'>('home');
   
   const getWebApp = useCallback(async () => {
-    const { default: WebApp } = await import('@twa-dev/sdk');
-    return WebApp;
+    if (typeof window !== "undefined") {
+      const { default: WebApp } = await import('@twa-dev/sdk');
+      return WebApp;
+    }
+    return null;
   }, []);
 
   const triggerHaptic = useCallback(async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
     try {
       const WebApp = await getWebApp();
-      if (type === 'selection') {
-        WebApp.HapticFeedback.selectionChanged();
-      } else if (['success', 'warning', 'error'].includes(type)) {
-        WebApp.HapticFeedback.notificationOccurred(type as any);
-      } else {
-        WebApp.HapticFeedback.impactOccurred(type as any);
+      if (WebApp && WebApp.HapticFeedback) {
+        if (type === 'selection') {
+          WebApp.HapticFeedback.selectionChanged();
+        } else if (['success', 'warning', 'error'].includes(type)) {
+          WebApp.HapticFeedback.notificationOccurred(type as any);
+        } else {
+          WebApp.HapticFeedback.impactOccurred(type as any);
+        }
       }
     } catch (e) {}
   }, [getWebApp]);
@@ -282,7 +316,7 @@ export default function MiniAppContent() {
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
 
   const refills = useMemo(() => {
-    return orders.filter(o => o.refill_status && o.refill_status !== 'none');
+    return Array.isArray(orders) ? orders.filter(o => o && o.refill_status && o.refill_status !== 'none') : [];
   }, [orders]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -321,9 +355,10 @@ export default function MiniAppContent() {
 
     // Apply promo discount
     if (orderFormData.promo_code) {
+      const activePromos = Array.isArray(promos) ? promos : [];
       const promo = appliedPromo?.code === orderFormData.promo_code 
         ? appliedPromo 
-        : promos.find(p => p.code === orderFormData.promo_code && p.active);
+        : activePromos.find(p => p && p.code === orderFormData.promo_code && p.active);
         
       if (promo) {
         if (promo.discount_type === 'percent') {
@@ -361,11 +396,18 @@ export default function MiniAppContent() {
     const initWebApp = async () => {
       try {
         const WebApp = await getWebApp();
+        if (!WebApp) {
+          console.error('WebApp not found');
+          return;
+        }
+
         WebApp.ready();
         WebApp.expand();
         
         // Set header color based on theme
-        WebApp.setHeaderColor(theme === 'dark' ? '#050505' : '#F8FAFC');
+        try {
+          WebApp.setHeaderColor(theme === 'dark' ? '#050505' : '#F8FAFC');
+        } catch (e) {}
         
         // Check for user ID in initDataUnsafe
         const tgUser = WebApp.initDataUnsafe?.user;
@@ -379,6 +421,15 @@ export default function MiniAppContent() {
             router.push('/access-denied');
             return;
           }
+        }
+
+        // Apply theme from Telegram themeParams if available
+        if (WebApp.themeParams) {
+          const tgTheme = WebApp.colorScheme || (WebApp.themeParams.bg_color ? (
+            // Simple logic to detect if bg_color is dark or light
+            WebApp.themeParams.bg_color.startsWith('#0') || WebApp.themeParams.bg_color.startsWith('#1') ? 'dark' : 'light'
+          ) : 'dark');
+          // We could use tgTheme here if we want to sync with Telegram theme
         }
 
         // Check for start_param (deep linking)
@@ -403,7 +454,7 @@ export default function MiniAppContent() {
         }
 
         const fetchData = async () => {
-          const initData = WebApp.initData;
+          const initData = WebApp.initData || '';
           
           try {
             const headers = { 'x-telegram-init-data': initData };
@@ -424,23 +475,44 @@ export default function MiniAppContent() {
             const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes, favoritesRes] = results.map(r => r.status === 'fulfilled' ? r.value : null);
 
             if (userRes?.ok) setUser(await userRes.json());
-            else console.error('Failed to fetch user:', userRes?.status);
-
+            
             if (servicesRes?.ok) {
               const servicesData = await servicesRes.json();
-              setServices(servicesData);
-            } else {
-              console.error('Failed to fetch services:', servicesRes?.status);
+              setServices(Array.isArray(servicesData) ? servicesData.filter(Boolean) : []);
             }
 
-            if (ordersRes?.ok) setOrders(await ordersRes.json());
-            if (announcementsRes?.ok) setAnnouncements(await announcementsRes.json());
-            if (ticketsRes?.ok) setTickets(await ticketsRes.json());
-            if (promosRes?.ok) setPromos(await promosRes.json());
-            if (fxRes?.ok) setFxRates(await fxRes.json());
-            if (platformsRes?.ok) setDbPlatforms(await platformsRes.json());
-            if (categoriesRes?.ok) setDbCategories(await categoriesRes.json());
-            if (favoritesRes?.ok) setFavorites(await favoritesRes.json());
+            if (ordersRes?.ok) {
+              const ordersData = await ordersRes.json();
+              setOrders(Array.isArray(ordersData) ? ordersData.filter(Boolean) : []);
+            }
+            if (announcementsRes?.ok) {
+              const annData = await announcementsRes.json();
+              setAnnouncements(Array.isArray(annData) ? annData.filter(Boolean) : []);
+            }
+            if (ticketsRes?.ok) {
+              const ticketsData = await ticketsRes.json();
+              setTickets(Array.isArray(ticketsData) ? ticketsData.filter(Boolean) : []);
+            }
+            if (promosRes?.ok) {
+              const promosData = await promosRes.json();
+              setPromos(Array.isArray(promosData) ? promosData.filter(Boolean) : []);
+            }
+            if (fxRes?.ok) {
+              const fxData = await fxRes.json();
+              setFxRates(Array.isArray(fxData) ? fxData.filter(Boolean) : []);
+            }
+            if (platformsRes?.ok) {
+              const platformsData = await platformsRes.json();
+              setDbPlatforms(Array.isArray(platformsData) ? platformsData.filter(Boolean) : []);
+            }
+            if (categoriesRes?.ok) {
+              const categoriesData = await categoriesRes.json();
+              setDbCategories(Array.isArray(categoriesData) ? categoriesData.filter(Boolean) : []);
+            }
+            if (favoritesRes?.ok) {
+              const favoritesData = await favoritesRes.json();
+              setFavorites(Array.isArray(favoritesData) ? favoritesData.filter(Boolean) : []);
+            }
           } catch (error) {
             console.error('Failed to fetch data:', error);
           } finally {
@@ -452,7 +524,13 @@ export default function MiniAppContent() {
         fetchData();
       } catch (err) {
         console.error('Error initializing WebApp:', err);
-        router.push('/access-denied');
+        // Fallback for development or if outside Telegram
+        if (process.env.NODE_ENV !== 'development') {
+          router.push('/access-denied');
+        } else {
+          setLoading(false);
+          setIsInitialLoading(false);
+        }
       }
     };
 
@@ -460,18 +538,21 @@ export default function MiniAppContent() {
   }, [router, theme, getWebApp, handleTabChange]);
 
   const categories = useMemo(() => {
-    const cats = new Set(services.map(s => s.categories?.name || s.category || 'General'));
+    if (!Array.isArray(services)) return [];
+    const cats = new Set(services.filter(Boolean).map(s => s.categories?.name || s.category || 'General'));
     return Array.from(cats).filter(Boolean).sort();
   }, [services]);
 
   const platforms = useMemo(() => {
-    const plats = new Set(services.map(s => s.platforms?.name).filter(Boolean));
+    if (!Array.isArray(services)) return [];
+    const plats = new Set(services.filter(Boolean).map(s => s.platforms?.name).filter(Boolean));
     return Array.from(plats).sort();
   }, [services]);
 
   const filteredOrders = useMemo(() => {
-    if (orderFilter === 'all') return orders;
-    if (orderFilter === 'refills') return orders.filter(o => o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
+    if (!Array.isArray(orders)) return [];
+    if (orderFilter === 'all') return orders.filter(Boolean);
+    if (orderFilter === 'refills') return orders.filter(o => o && o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
     return orders.filter(o => {
       if (!o || !o.status) return false;
       const status = o.status.toLowerCase();
@@ -484,6 +565,7 @@ export default function MiniAppContent() {
   }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
+    if (!Array.isArray(services)) return [];
     const filtered = services.filter(s => {
       if (!s) return false;
       const categoryName = s.categories?.name || s.category || 'General';
@@ -497,7 +579,7 @@ export default function MiniAppContent() {
                           platformName.toLowerCase().includes(searchQuery.toLowerCase());
       const matchesPlatform = !selectedPlatformId || s.platforms?.id === selectedPlatformId;
       const matchesCategory = !selectedCategory || categoryName === selectedCategory;
-      const matchesFavorites = !showFavoritesOnly || favorites.includes(s.id);
+      const matchesFavorites = !showFavoritesOnly || (Array.isArray(favorites) && favorites.includes(s.id));
       return matchesSearch && matchesPlatform && matchesCategory && matchesFavorites;
     });
     return filtered;
@@ -857,6 +939,8 @@ export default function MiniAppContent() {
     }
   };
 
+  if (!mounted) return null;
+
   if (isInitialLoading) {
     return (
       <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505]' : 'bg-gray-50'} flex items-center justify-center relative overflow-hidden transition-colors duration-300`}>
@@ -989,7 +1073,7 @@ export default function MiniAppContent() {
                   <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[8px] font-black">LIFETIME</Badge>
                 </div>
                 <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1`}>Total Orders</span>
-                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{orders.length}</span>
+                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{Array.isArray(orders) ? orders.length : 0}</span>
               </div>
               <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] backdrop-blur-md group transition-colors border`}>
                 <div className="flex justify-between items-start mb-2">
@@ -1007,7 +1091,7 @@ export default function MiniAppContent() {
             </div>
 
             {/* Quick Reorder */}
-            {orders.length > 0 && (
+            {Array.isArray(orders) && orders.filter(Boolean).length > 0 && (
               <div className="space-y-4">
                 <div className="flex justify-between items-center px-1">
                   <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
@@ -1016,16 +1100,17 @@ export default function MiniAppContent() {
                   <button onClick={() => handleTabChange('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
                 </div>
                 <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-                  {orders.slice(0, 3).map(order => (
+                  {orders.filter(Boolean).slice(0, 3).map(order => (
                     <div 
-                      key={order.id} 
+                      key={order.id || Math.random()} 
                       onClick={() => {
-                        const svc = services.find(s => s.id === order.service_id);
+                        if (!order) return;
+                        const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
                         if (svc) {
                           setSelectedService(svc);
                           setOrderFormData({ 
-                            link: order.link, 
-                            quantity: order.quantity, 
+                            link: order.link || '', 
+                            quantity: order.quantity || 0, 
                             promo_code: '',
                             runs: 0,
                             interval: 0,
@@ -1043,15 +1128,15 @@ export default function MiniAppContent() {
                           order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
                           'bg-blue-500/10 text-blue-500'
                         }`}>
-                          {order.status}
+                          {order.status || 'unknown'}
                         </Badge>
                       </div>
                       <h4 className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-1`}>{order.services?.name || 'Unknown Service'}</h4>
-                      <p className={`text-[10px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-4`}>{order.link}</p>
+                      <p className={`text-[10px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-4`}>{order.link || 'No link'}</p>
                       <div className={`flex items-center justify-between pt-4 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
-                        <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{order.quantity.toLocaleString()} units</span>
+                        <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
                         <span className="text-xs font-black text-blue-400">{(() => {
-                          const price = getPrice(order.charge);
+                          const price = getPrice(order.charge || 0);
                           return `${price.currency} ${price.amount.toFixed(2)}`;
                         })()}</span>
                       </div>
@@ -1062,7 +1147,7 @@ export default function MiniAppContent() {
             )}
 
               {/* Promo Codes Section */}
-              {promos.length > 0 && (
+              {Array.isArray(promos) && promos.filter(Boolean).length > 0 && (
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
                     <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
@@ -1072,8 +1157,8 @@ export default function MiniAppContent() {
                     </h2>
                   </div>
                   <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
-                    {promos.map(promo => (
-                      <div key={promo.code} className={`flex-shrink-0 w-64 border rounded-[24px] p-5 relative overflow-hidden group ${
+                    {promos.filter(Boolean).map((promo, idx) => (
+                      <div key={promo.code || `promo-${idx}`} className={`flex-shrink-0 w-64 border rounded-[24px] p-5 relative overflow-hidden group ${
                         theme === 'dark' 
                           ? 'bg-gradient-to-br from-blue-600/20 to-purple-600/20 border-blue-500/30' 
                           : 'bg-white border-gray-100 shadow-sm'
@@ -1087,7 +1172,7 @@ export default function MiniAppContent() {
                           <div className="flex items-center justify-between">
                             <Badge className="bg-blue-600 text-white font-black uppercase text-[8px] tracking-widest px-2 py-1 rounded-lg">
                               {promo.discount_type === 'percent' ? `${promo.value}% OFF` : `${(() => {
-                                const price = getPrice(promo.value);
+                                const price = getPrice(promo.value || 0);
                                 return `${price.currency}${price.amount.toFixed(2)}`;
                               })()} OFF`}
                             </Badge>
@@ -1098,13 +1183,14 @@ export default function MiniAppContent() {
                           <div className="space-y-1">
                             <h3 className={`text-sm font-black uppercase tracking-tight ${
                               theme === 'dark' ? 'text-white' : 'text-gray-900'
-                            }`}>Code: {promo.code}</h3>
+                            }`}>Code: {promo.code || 'N/A'}</h3>
                             <p className={`text-[10px] font-bold uppercase tracking-widest ${
                               theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                             }`}>Apply at checkout</p>
                           </div>
                           <button 
                             onClick={() => {
+                              if (!promo.code) return;
                               setOrderFormData(prev => ({ ...prev, promo_code: promo.code }));
                               handleTabChange('services');
                               triggerHaptic('success');
@@ -1125,7 +1211,7 @@ export default function MiniAppContent() {
               )}
 
               {/* Announcements Section */}
-              {announcements.length > 0 && (
+              {Array.isArray(announcements) && announcements.filter(Boolean).length > 0 && (
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
                     <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
@@ -1135,8 +1221,8 @@ export default function MiniAppContent() {
                     </h2>
                   </div>
                   <div className="grid gap-3">
-                    {announcements.slice(0, 3).map(ann => (
-                      <div key={ann.id} className={`p-4 rounded-2xl border ${
+                    {announcements.filter(Boolean).slice(0, 3).map(ann => (
+                      <div key={ann.id || Math.random()} className={`p-4 rounded-2xl border ${
                         ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
                         ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
                         theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
@@ -1149,11 +1235,11 @@ export default function MiniAppContent() {
                           }`} />
                           <h3 className={`text-xs font-black uppercase tracking-tight ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>{ann.title}</h3>
+                          }`}>{ann.title || 'No Title'}</h3>
                         </div>
                         <p className={`text-[10px] leading-relaxed line-clamp-2 ${
                           theme === 'dark' ? 'text-white/40' : 'text-gray-500'
-                        }`}>{ann.content}</p>
+                        }`}>{ann.content || 'No Content'}</p>
                       </div>
                     ))}
                   </div>
@@ -1161,24 +1247,24 @@ export default function MiniAppContent() {
               )}
 
               {/* Recent Orders Shortcut */}
-              {orders.length > 0 && (
+              {Array.isArray(orders) && orders.filter(Boolean).length > 0 && (
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
                     <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em]`}>Recent Orders</h2>
                     <button onClick={() => handleTabChange('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
                   </div>
                   <div className="space-y-3">
-                    {orders.slice(0, 2).map(order => (
-                      <div key={order.id} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-2xl flex items-center justify-between border`}>
+                    {orders.filter(Boolean).slice(0, 2).map(order => (
+                      <div key={order.id || Math.random()} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-2xl flex items-center justify-between border`}>
                         <div className="space-y-1">
                           <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase`}>{order.services?.name || 'Unknown Service'}</h4>
-                          <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{new Date(order.created_at).toLocaleDateString()}</span>
+                          <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                         </div>
                         <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-lg ${
                           order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
                           'bg-blue-500/10 text-blue-500'
                         }`}>
-                          {order.status}
+                          {order.status || 'unknown'}
                         </Badge>
                       </div>
                     ))}
@@ -1268,8 +1354,8 @@ export default function MiniAppContent() {
                     <div className="text-xl">🚀</div>
                     <span className="text-[9px] font-black uppercase tracking-tight">All</span>
                   </button>
-                  {[...dbPlatforms]
-                    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name))
+                  {[...(dbPlatforms || [])]
+                    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.name || '').localeCompare(b.name || ''))
                     .map(platform => (
                     <button
                       key={platform.id}
@@ -1313,9 +1399,9 @@ export default function MiniAppContent() {
                     >
                       <span>📂</span> All Categories
                     </button>
-                    {[...dbCategories]
+                    {[...(dbCategories || [])]
                       .filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId)
-                      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.name.localeCompare(b.name))
+                      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.name || '').localeCompare(b.name || ''))
                       .map(cat => (
                         <button
                           key={cat.id}
@@ -1649,7 +1735,7 @@ export default function MiniAppContent() {
                           <div className="flex items-center gap-2">
                             <span className={`text-[8px] font-black uppercase tracking-widest ${
                               theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                            }`}>#{order.id.slice(0, 8)}</span>
+                            }`}>#{String(order.id || '').slice(0, 8)}</span>
                             {order.provider_order_id && (
                               <span className={`text-[8px] font-black uppercase tracking-widest ${
                                 theme === 'dark' ? 'text-blue-400/20' : 'text-blue-600/40'
@@ -1657,12 +1743,12 @@ export default function MiniAppContent() {
                             )}
                             <Badge className={`
                               uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
-                              ${order.status.toLowerCase() === 'completed' || order.status.toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                                ['pending', 'processing', 'in_progress', 'inprogress'].includes(order.status.toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
-                                order.status.toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                              ${(order.status || '').toLowerCase() === 'completed' || (order.status || '').toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                                ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
+                                (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                                 'bg-red-500/10 text-red-500 border border-red-500/20'}
                             `}>
-                              {order.status}
+                              {order.status || 'unknown'}
                             </Badge>
                           </div>
                           <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
@@ -1676,12 +1762,12 @@ export default function MiniAppContent() {
                           <span className={`text-sm font-black ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
                           }`}>{(() => {
-                            const price = getPrice(order.charge);
+                            const price = getPrice(order.charge || 0);
                             return `${price.currency} ${price.amount.toFixed(2)}`;
                           })()}</span>
                           <span className={`text-[8px] font-black uppercase tracking-widest block mt-1 ${
                             theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                          }`}>{new Date(order.created_at).toLocaleDateString()}</span>
+                          }`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'N/A'}</span>
                         </div>
                       </div>
                       
@@ -1854,7 +1940,7 @@ export default function MiniAppContent() {
                       }`}>
                         <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
                           <History className="w-3 h-3" />
-                          <span className="text-[9px] font-black uppercase tracking-widest">{new Date(ticket.created_at).toLocaleDateString()}</span>
+                          <span className="text-[9px] font-black uppercase tracking-widest">{ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : 'N/A'}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <div className="flex -space-x-2">
@@ -1920,16 +2006,16 @@ export default function MiniAppContent() {
                         </div>
                         <span className={`text-[8px] font-black uppercase ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                        }`}>#{order.id.slice(0, 8)}</span>
+                        }`}>#{order.id ? String(order.id).slice(0, 8) : 'unknown'}</span>
                       </div>
-                      {order.refill_history && order.refill_history.length > 0 && (
+                      {Array.isArray(order.refill_history) && order.refill_history.length > 0 && (
                         <div className={`space-y-2 mt-4 pt-4 border-t ${
                           theme === 'dark' ? 'border-white/5' : 'border-gray-100'
                         }`}>
-                          {order.refill_history.map((h: any, i: number) => (
+                          {order.refill_history.filter(Boolean).map((h: any, i: number) => (
                             <div key={i} className="flex justify-between items-center text-[9px] font-bold uppercase tracking-widest">
-                              <span className={theme === 'dark' ? 'text-white/40' : 'text-gray-500'}>{new Date(h.time).toLocaleDateString()}</span>
-                              <span className={h.status === 'completed' ? 'text-green-500' : theme === 'dark' ? 'text-white/20' : 'text-gray-300'}>{h.status}</span>
+                              <span className={theme === 'dark' ? 'text-white/40' : 'text-gray-500'}>{h.time ? new Date(h.time).toLocaleDateString() : 'N/A'}</span>
+                              <span className={h.status === 'completed' ? 'text-green-500' : theme === 'dark' ? 'text-white/20' : 'text-gray-300'}>{h.status || 'unknown'}</span>
                             </div>
                           ))}
                         </div>
@@ -2114,7 +2200,7 @@ export default function MiniAppContent() {
                         }`}>Support Center</span>
                         <span className={`text-[10px] font-bold uppercase tracking-widest ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                        }`}>{tickets.length} Active tickets</span>
+                        }`}>{(tickets || []).length} Active tickets</span>
                       </div>
                     </div>
                     <ChevronRight className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10 group-hover:text-white/40' : 'text-gray-200 group-hover:text-gray-400'}`} />
@@ -2138,7 +2224,7 @@ export default function MiniAppContent() {
                         }`}>Order History</span>
                         <span className={`text-[10px] font-bold uppercase tracking-widest ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                        }`}>{orders.length} Total orders</span>
+                        }`}>{(orders || []).length} Total orders</span>
                       </div>
                     </div>
                     <ChevronRight className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10 group-hover:text-white/40' : 'text-gray-200 group-hover:text-gray-400'}`} />
@@ -2373,7 +2459,7 @@ export default function MiniAppContent() {
                           onChange={(e) => onChange(e.target.value)}
                         >
                           <option value="" className={theme === 'dark' ? 'bg-[#1A1A1A]' : 'bg-white'}>Select {field.label}</option>
-                          {(field as any).options?.map((opt: string) => (
+                          {Array.isArray((field as any).options) && (field as any).options.map((opt: string) => (
                             <option key={opt} value={opt} className={theme === 'dark' ? 'bg-[#1A1A1A]' : 'bg-white'}>{opt}</option>
                           ))}
                         </select>
@@ -2395,7 +2481,7 @@ export default function MiniAppContent() {
                         <p className={`text-[9px] font-medium px-4 ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                         }`}>
-                          {selectedService.field_descriptions[field.key]}
+                          {selectedService.field_descriptions?.[field.key]}
                         </p>
                       )}
                     </div>
@@ -2777,7 +2863,7 @@ export default function MiniAppContent() {
               </div>
 
               <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 no-scrollbar">
-                {selectedTicket.ticket_messages.map(msg => (
+                {(selectedTicket.ticket_messages || []).map(msg => (
                   <div key={msg.id} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
                     <div className={`max-w-[85%] p-5 rounded-[24px] text-xs font-bold leading-relaxed uppercase tracking-tight ${
                       msg.sender === 'user' 
@@ -2797,7 +2883,7 @@ export default function MiniAppContent() {
                       <span className={`text-[8px] font-black uppercase tracking-widest ${
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                       }`}>
-                        {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
                       </span>
                     </div>
                   </div>
