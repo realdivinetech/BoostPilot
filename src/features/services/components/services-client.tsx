@@ -321,120 +321,120 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       title="Services & Structure" 
       subtitle="Manage services, platforms, and categories."
     >
-      <Tabs defaultValue="services" className="space-y-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <TabsList className="bg-muted/50 p-1 h-12 rounded-xl">
-            <TabsTrigger value="services" className="rounded-lg px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Box className="h-4 w-4 mr-2" /> Services
+      <Tabs defaultValue="services" className="space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+          <TabsList className="bg-muted/50 p-1 h-8 rounded-md">
+            <TabsTrigger value="services" className="rounded-sm px-4 h-6 text-[11px] data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Box className="h-3 w-3 mr-1.5" /> Services
             </TabsTrigger>
-            <TabsTrigger value="platforms" className="rounded-lg px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Layers className="h-4 w-4 mr-2" /> Platforms
+            <TabsTrigger value="platforms" className="rounded-sm px-4 h-6 text-[11px] data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Layers className="h-3 w-3 mr-1.5" /> Platforms
             </TabsTrigger>
-            <TabsTrigger value="categories" className="rounded-lg px-6 data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Settings className="h-4 w-4 mr-2" /> Categories
+            <TabsTrigger value="categories" className="rounded-sm px-4 h-6 text-[11px] data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Settings className="h-3 w-3 mr-1.5" /> Categories
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="services" className="mt-0">
-            <Button onClick={handleOpenAdd} className="gap-2 h-12 px-6 rounded-xl font-black uppercase tracking-widest">
-              <Plus className="h-4 w-4" /> Add Service
+            <Button onClick={handleOpenAdd} className="gap-1.5 h-8 px-3 rounded-md font-bold uppercase tracking-widest text-[10px]">
+              <Plus className="h-3.5 w-3.5" /> Add Service
             </Button>
           </TabsContent>
           <TabsContent value="platforms" className="mt-0">
-            <Button onClick={handleOpenPlatformAdd} className="gap-2 h-12 px-6 rounded-xl font-black uppercase tracking-widest">
-              <Plus className="h-4 w-4" /> Add Platform
+            <Button onClick={handleOpenPlatformAdd} className="gap-1.5 h-8 px-3 rounded-md font-bold uppercase tracking-widest text-[10px]">
+              <Plus className="h-3.5 w-3.5" /> Add Platform
             </Button>
           </TabsContent>
           <TabsContent value="categories" className="mt-0">
-            <Button onClick={handleOpenCategoryAdd} className="gap-2 h-12 px-6 rounded-xl font-black uppercase tracking-widest">
-              <Plus className="h-4 w-4" /> Add Category
+            <Button onClick={handleOpenCategoryAdd} className="gap-1.5 h-8 px-3 rounded-md font-bold uppercase tracking-widest text-[10px]">
+              <Plus className="h-3.5 w-3.5" /> Add Category
             </Button>
           </TabsContent>
         </div>
 
         <TabsContent value="services">
-          <div className="border rounded-xl bg-card overflow-hidden">
+          <div className="border rounded-lg bg-card overflow-hidden">
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>
                     <TableHead 
-                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('sort_order')}
                     >
                       Order {sortField === 'sort_order' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('name')}
                     >
                       Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('speed')}
                     >
                       Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Provider</TableHead>
+                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Provider</TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('rate')}
                     >
                       Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
                       onClick={() => toggleSort('popularity')}
                     >
                       Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Health</TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Markup</TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
-                    <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
+                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Health</TableHead>
+                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Markup</TableHead>
+                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Status</TableHead>
+                    <TableHead className="font-bold uppercase text-[9px] tracking-widest text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {sortedServices.map((svc) => (
                     <TableRow key={svc.id} className="group">
-                      <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">
+                      <TableCell className="font-mono text-[9px] text-muted-foreground whitespace-nowrap">
                         <div className="flex flex-col">
                           <span className="font-bold text-blue-500">#{svc.sort_order || 0}</span>
-                          <span className="text-[8px]">ID: {svc.id}</span>
+                          <span className="text-[7px]">ID: {svc.id}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="min-w-[200px]">
-                        <div className="flex items-center gap-2">
-                          {svc.icon && <span className="text-lg">{svc.icon}</span>}
-                          <span className="font-bold">{svc.name}</span>
+                      <TableCell className="min-w-[180px]">
+                        <div className="flex items-center gap-1.5">
+                          {svc.icon && <span className="text-base">{svc.icon}</span>}
+                          <span className="font-bold text-[11px]">{svc.name}</span>
                         </div>
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
-                        <div className="flex flex-col gap-1">
-                          <Badge variant="outline" className="uppercase text-[9px] font-black w-fit">
+                        <div className="flex flex-col gap-0.5">
+                          <Badge variant="outline" className="uppercase text-[8px] font-bold w-fit px-1.5 py-0 h-4">
                             {localPlatforms.find(p => p.id === svc.platform_id)?.name || 'No Platform'}
                           </Badge>
-                          <span className="text-[10px] text-muted-foreground">
+                          <span className="text-[9px] text-muted-foreground">
                             {localCategories.find(c => c.id === svc.category_id)?.name || svc.category || 'No Category'}
                           </span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="uppercase text-[9px] font-black whitespace-nowrap">
+                        <Badge variant="secondary" className="uppercase text-[8px] font-bold whitespace-nowrap px-1.5 py-0 h-4">
                           {providers.find(p => p.id === svc.provider_id)?.name || 'Unknown'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-bold whitespace-nowrap text-xs">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
-                      <TableCell className="font-bold whitespace-nowrap text-xs text-center">{svc.popularity || 0}</TableCell>
+                      <TableCell className="font-bold whitespace-nowrap text-[11px]">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
+                      <TableCell className="font-bold whitespace-nowrap text-[11px] text-center">{svc.popularity || 0}</TableCell>
                       <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <div className="flex items-center gap-1.5">
-                            {svc.health_status === 'Good' && <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]" />}
-                            {svc.health_status === 'Fair' && <div className="w-2 h-2 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.4)]" />}
-                            {svc.health_status === 'Poor' && <div className="w-2 h-2 rounded-full bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.4)]" />}
-                            {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-2 h-2 rounded-full bg-muted-foreground/30" />}
-                            <span className={`text-[9px] font-black uppercase tracking-widest ${
+                        <div className="flex flex-col gap-0.5">
+                          <div className="flex items-center gap-1">
+                            {svc.health_status === 'Good' && <div className="w-1.5 h-1.5 rounded-full bg-green-500" />}
+                            {svc.health_status === 'Fair' && <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
+                            {svc.health_status === 'Poor' && <div className="w-1.5 h-1.5 rounded-full bg-red-500" />}
+                            {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />}
+                            <span className={`text-[8px] font-bold uppercase tracking-widest ${
                               svc.health_status === 'Good' ? 'text-green-500' :
                               svc.health_status === 'Fair' ? 'text-amber-500' :
                               svc.health_status === 'Poor' ? 'text-red-500' :
@@ -444,11 +444,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                             </span>
                           </div>
                           {svc.health_metrics && svc.health_metrics.sample_size > 0 && (
-                            <div className="flex flex-col gap-0.5">
-                              <span className="text-[8px] text-muted-foreground font-black uppercase tracking-widest">
+                            <div className="flex flex-col gap-0">
+                              <span className="text-[7px] text-muted-foreground font-bold uppercase tracking-widest">
                                 Success: {Math.round(svc.health_metrics.success_rate)}%
                               </span>
-                              <span className="text-[8px] text-muted-foreground font-black uppercase tracking-widest">
+                              <span className="text-[7px] text-muted-foreground font-bold uppercase tracking-widest">
                                 Avg: {Math.round(svc.health_metrics.avg_completion_time)}m
                               </span>
                             </div>
@@ -457,9 +457,9 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         <div className="flex flex-col">
-                          <span className="font-bold text-xs text-green-600">+{getEffectiveMarkup(svc).val}%</span>
+                          <span className="font-bold text-[11px] text-green-600">+{getEffectiveMarkup(svc).val}%</span>
                           {getEffectiveMarkup(svc).source !== 'service' && (
-                            <span className="text-[9px] text-muted-foreground uppercase font-medium">
+                            <span className="text-[8px] text-muted-foreground uppercase font-medium">
                               via {getEffectiveMarkup(svc).source}
                             </span>
                           )}
@@ -467,18 +467,18 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       </TableCell>
                       <TableCell>
                         {svc.is_active ? (
-                          <Badge variant="default" className="uppercase text-[9px] font-black bg-green-500 hover:bg-green-600">Active</Badge>
+                          <Badge variant="default" className="uppercase text-[8px] font-bold px-1.5 py-0 h-4 bg-green-500 hover:bg-green-600">Active</Badge>
                         ) : (
-                          <Badge variant="secondary" className="uppercase text-[9px] font-black">Inactive</Badge>
+                          <Badge variant="secondary" className="uppercase text-[8px] font-bold px-1.5 py-0 h-4">Inactive</Badge>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-8 w-8">
-                            <Pencil className="h-4 w-4" />
+                        <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-7 w-7">
+                            <Pencil className="h-3.5 w-3.5" />
                           </Button>
-                          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-8 w-8 text-red-500 hover:text-red-600">
-                            <Trash2 className="h-4 w-4" />
+                          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600">
+                            <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </TableCell>
@@ -491,12 +491,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
         </TabsContent>
 
         <TabsContent value="platforms">
-          <div className="border rounded-xl bg-card overflow-hidden">
+          <div className="border rounded-lg bg-card overflow-hidden">
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest w-16">Order</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest">Name</TableHead>
+                  <TableHead className="font-bold uppercase text-[9px] tracking-widest w-16">Order</TableHead>
+                  <TableHead className="font-bold uppercase text-[9px] tracking-widest">Name</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest">Default Markup</TableHead>
                   <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
                 </TableRow>
