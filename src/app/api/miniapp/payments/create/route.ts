@@ -1,0 +1,120 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getTelegramUser } from '@/lib/telegram';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
+import crypto from 'crypto';
+import { v4 as uuidv4 } from 'uuid';
+
+const HELEKET_API_KEY = process.env.HELEKET_API_KEY;
+const HELEKET_SHOP_ID = process.env.HELEKET_SHOP_ID;
+const HELEKET_BASE_URL = "https://api.heleket.com/v1";
+const WEBHOOK_URL = process.env.WEBHOOK_URL;
+
+export async function POST(req: NextRequest) {
+  try {
+    const tgUser = getTelegramUser(req);
+    if (!tgUser) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    const { amountUSD, gateway } = await req.json();
+
+    if (!amountUSD || isNaN(amountUSD) || amountUSD < 1) {
+      return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
+    }
+
+    if (gateway !== 'heleket') {
+      return NextResponse.json({ error: 'Invalid gateway' }, { status: 400 });
+    }
+
+    const supabase = createAdminClient();
+    const dbUser = await getOrCreateUser(supabase, tgUser);
+
+    if (!dbUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Check if gateway is enabled
+    const { data: settings } = await supabase
+      .from('settings')
+      .select('value')
+      .eq('key', 'gateways')
+      .single();
+    
+    const gatewaysConfig = settings?.value || {};
+    if (!gatewaysConfig.heleket?.enabled) {
+      return NextResponse.json({ error: 'Payment gateway is currently disabled' }, { status: 403 });
+    }
+
+    if (!HELEKET_API_KEY || !HELEKET_SHOP_ID) {
+      console.error('Heleket config missing');
+      return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
+    }
+
+    const orderId = uuidv4();
+    const amtStr = parseFloat(amountUSD).toFixed(2);
+    
+    const data = {
+      amount: amtStr,
+      currency: "USD",
+      order_id: orderId,
+      is_payment_multiple: true,
+      lifetime: 3600,
+      additional_data: `Add funds to BoostPilot wallet - User ${tgUser.id}`,
+      url_callback: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined
+    };
+
+    const payload = JSON.stringify(data).replace(/\//g, '\\/'); // Match Python's json.dumps behavior if needed
+    // Actually, Python's json.dumps(data, separators=(",", ":")) is what we need
+    const compactPayload = JSON.stringify(data);
+    
+    const b64Text = Buffer.from(compactPayload).toString('base64');
+    const sign = crypto.createHash('md5').update(b64Text + HELEKET_API_KEY).digest('hex');
+
+    const response = await fetch(`${HELEKET_BASE_URL}/payment`, {
+      method: 'POST',
+      headers: {
+        'merchant': HELEKET_SHOP_ID,
+        'Content-Type': 'application/json',
+        'sign': sign
+      },
+      body: compactPayload
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      console.error('Heleket API Error:', result);
+      return NextResponse.json({ error: result.message || 'Failed to create invoice' }, { status: 500 });
+    }
+
+    const invoiceId = result.result?.merchant_payment_uuid || result.merchant_payment_uuid || result.uuid || result.invoice_id;
+    const paymentUrl = result.result?.payment_url || result.result?.url || result.url || result.payment_url;
+
+    // Save Transaction
+    await supabase.from('transactions').insert({
+      user_id: dbUser.id,
+      type: 'add_fund',
+      amount: amountUSD,
+      currency: 'USD',
+      reference: orderId,
+      status: 'pending',
+      metadata: {
+        invoice_id: invoiceId,
+        gateway: 'heleket',
+        user_currency: dbUser.currency || 'USD'
+      }
+    });
+
+    return NextResponse.json({ 
+      success: true, 
+      paymentUrl, 
+      orderId,
+      invoiceId 
+    });
+
+  } catch (error: any) {
+    console.error('Payment Creation Error:', error);
+    return NextResponse.json({ error: error.message || 'Internal server error' }, { status: 500 });
+  }
+}

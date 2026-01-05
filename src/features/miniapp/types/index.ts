@@ -90,6 +90,32 @@ export interface Announcement {
   content: string;
   type: 'info' | 'warning' | 'success' | 'promotion';
   created_at: string;
+
+export interface Ticket {
+  id: string;
+  subject: string;
+  status: string;
+  category: string;
+  created_at: string;
+}
+
+export interface Transaction {
+  id: string;
+  type: 'add_fund' | 'order_charge' | 'refund' | 'adjustment' | 'reward';
+  amount: number;
+  currency: string;
+  status: 'pending' | 'success' | 'failed';
+  reference?: string;
+  metadata?: Record<string, any>;
+  created_at: string;
+}
+
+export interface Gateway {
+  id: string;
+  name: string;
+  enabled: boolean;
+  icon?: string;
+  description?: string;
 }
 
 export interface Ticket {

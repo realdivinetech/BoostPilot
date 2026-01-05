@@ -274,6 +274,11 @@ export default function MiniAppContent() {
   const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState<number>(10);
+  const [selectedGateway, setSelectedGateway] = useState<string>('heleket');
+  const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
+  const [gateways, setGateways] = useState<any[]>([]);
+  const [transactions, setTransactions] = useState<any[]>([]);
 
   const getPrice = useCallback((amount: number, fromCurrency: string = 'USD') => {
     if (!user) return { amount, currency: fromCurrency };
@@ -332,24 +337,9 @@ export default function MiniAppContent() {
   };
 
   const handleAddFunds = useCallback(async () => {
-    try {
-      const WebApp = await getWebApp();
-      triggerHaptic('medium');
-      
-      // Trigger deposit prompt via API
-      await fetch('/api/miniapp/user/deposit', {
-        method: 'POST',
-        headers: {
-          'x-telegram-init-data': WebApp?.initData || ''
-        }
-      });
-
-      WebApp?.close();
-      // The bot will handle showing the add funds menu when the user returns
-    } catch (error) {
-      console.error('Error closing WebApp:', error);
-    }
-  }, [getWebApp, triggerHaptic]);
+    triggerHaptic('medium');
+    handleTabChange('add_funds');
+  }, [handleTabChange, triggerHaptic]);
 
   const handleTabChange = useCallback(async (tab: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds', pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {
@@ -414,6 +404,47 @@ export default function MiniAppContent() {
       cleanup();
     };
   }, [navHistory, activeTab, selectedService, selectedTicket, showTicketModal, handleBack, getWebApp]);
+  const handleCreateInvoice = async () => {
+    if (isCreatingInvoice || paymentAmount <= 0) return;
+    setIsCreatingInvoice(true);
+    triggerHaptic('medium');
+
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/payments/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ 
+          amountUSD: paymentAmount,
+          gateway: selectedGateway
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        triggerHaptic('success');
+        // Open payment URL in external browser or Telegram's internal browser
+        if (WebApp && WebApp.openLink) {
+          WebApp.openLink(data.paymentUrl);
+        } else {
+          window.open(data.paymentUrl, '_blank');
+        }
+      } else {
+        triggerHaptic('error');
+        alert(data.error || 'Failed to create payment invoice');
+      }
+    } catch (error) {
+      console.error('Payment creation error:', error);
+      triggerHaptic('error');
+      alert('An unexpected error occurred. Please try again.');
+    } finally {
+      setIsCreatingInvoice(false);
+    }
+  };
+
   const refills = useMemo(() => {
     return Array.isArray(orders) ? orders.filter(o => o && o.refill_status && o.refill_status !== 'none') : [];
   }, [orders]);
@@ -2438,99 +2469,169 @@ export default function MiniAppContent() {
                 <div className={`w-20 h-20 mx-auto rounded-[32px] flex items-center justify-center mb-4 ${
                   theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'
                 }`}>
-                  <Plus className="w-10 h-10" />
+                  <Wallet className="w-10 h-10" />
                 </div>
                 <h2 className={`text-3xl font-black uppercase tracking-tight ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>Add Funds</h2>
                 <p className={`text-[10px] font-black uppercase tracking-[0.3em] ${
                   theme === 'dark' ? 'text-white/30' : 'text-gray-400'
-                }`}>Top up your balance instantly</p>
+                }`}>Instant USD Funding via Crypto</p>
               </div>
 
-              <div className={`p-8 rounded-[40px] border backdrop-blur-md text-center space-y-6 ${
+              <div className={`p-8 rounded-[40px] border backdrop-blur-md space-y-8 ${
                 theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl shadow-blue-900/5'
               }`}>
-                <div className="space-y-2">
-                  <span className={`text-[10px] font-black uppercase tracking-widest ${
-                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                  }`}>Current Balance</span>
-                  <div className={`text-4xl font-black ${
-                    theme === 'dark' ? 'text-white' : 'text-gray-900'
-                  }`}>
-                    {(() => {
-                      const price = getPrice(user?.balance || 0, 'USD');
-                      return `${price.currency} ${price.amount.toFixed(2)}`;
-                    })()}
+                {/* Amount Selection */}
+                <div className="space-y-4">
+                  <label className={`text-[10px] font-black uppercase tracking-widest px-1 ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>Deposit Amount (USD)</label>
+                  <div className="grid grid-cols-3 gap-3">
+                    {[10, 20, 50, 100, 200, 500].map(amt => (
+                      <button
+                        key={amt}
+                        onClick={() => {
+                          setPaymentAmount(amt);
+                          triggerHaptic('selection');
+                        }}
+                        className={`py-3 rounded-2xl text-xs font-black transition-all border ${
+                          paymentAmount === amt
+                            ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20'
+                            : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-gray-50 border-gray-100 text-gray-500'
+                        }`}
+                      >
+                        ${amt}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="relative group">
+                    <span className="absolute left-5 top-1/2 -translate-y-1/2 text-sm font-black text-blue-500">$</span>
+                    <input 
+                      type="number"
+                      value={paymentAmount || ''}
+                      onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+                      placeholder="Custom amount..."
+                      className={`w-full pl-10 pr-6 py-5 rounded-2xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+                        theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
+                      }`}
+                    />
                   </div>
                 </div>
 
-                <div className={`p-6 rounded-3xl border ${
-                  theme === 'dark' ? 'bg-blue-500/5 border-blue-500/10' : 'bg-blue-50/50 border-blue-100'
-                }`}>
-                  <p className={`text-xs font-bold leading-relaxed ${
-                    theme === 'dark' ? 'text-blue-400/80' : 'text-blue-600'
-                  }`}>
-                    To ensure security and instant processing, all deposits are handled through our main Telegram Bot.
+                {/* Gateway Selection */}
+                <div className="space-y-4">
+                  <label className={`text-[10px] font-black uppercase tracking-widest px-1 ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>Select Payment Gateway</label>
+                  <div className="space-y-3">
+                    <button
+                      onClick={() => {
+                        setSelectedGateway('heleket');
+                        triggerHaptic('selection');
+                      }}
+                      className={`w-full p-5 rounded-2xl border transition-all flex items-center justify-between group ${
+                        selectedGateway === 'heleket'
+                          ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20'
+                          : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-gray-500'
+                      }`}
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                          selectedGateway === 'heleket' ? 'bg-white/20' : theme === 'dark' ? 'bg-white/5' : 'bg-white'
+                        }`}>
+                          <Zap className={`w-5 h-5 ${selectedGateway === 'heleket' ? 'text-white' : 'text-blue-500'}`} />
+                        </div>
+                        <div className="text-left">
+                          <span className="text-sm font-black uppercase tracking-tight block">Heleket Pay</span>
+                          <span className={`text-[9px] font-black uppercase tracking-widest opacity-60`}>Crypto • Instant • Low Fee</span>
+                        </div>
+                      </div>
+                      <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                        selectedGateway === 'heleket' ? 'border-white bg-white text-blue-600' : 'border-current opacity-20'
+                      }`}>
+                        {selectedGateway === 'heleket' && <div className="w-2 h-2 bg-blue-600 rounded-full" />}
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-4">
+                  <button 
+                    onClick={handleCreateInvoice}
+                    disabled={isCreatingInvoice || paymentAmount < 1}
+                    className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
+                  >
+                    {isCreatingInvoice ? (
+                      <>
+                        <RefreshCcw className="w-5 h-5 animate-spin" />
+                        <span className="text-sm">INITIALIZING...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ExternalLink className="w-5 h-5" />
+                        <span className="text-sm">PROCEED TO PAYMENT</span>
+                      </>
+                    )}
+                  </button>
+                  <p className={`text-[8px] font-black uppercase tracking-[0.2em] mt-4 opacity-40 text-center`}>
+                    You will be redirected to the secure payment portal
                   </p>
-                </div>
-
-                <button 
-                  onClick={handleAddFunds}
-                  className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3"
-                >
-                  <Plus className="w-5 h-5" />
-                  <span className="text-sm">Open Deposit Bot</span>
-                </button>
-
-                <div className="flex items-center justify-center gap-6 pt-4">
-                  <div className="flex flex-col items-center gap-2">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                      theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-50 text-gray-400'
-                    }`}>
-                      <ShieldCheck className="w-5 h-5" />
-                    </div>
-                    <span className="text-[8px] font-black uppercase tracking-widest opacity-40">Secure</span>
-                  </div>
-                  <div className="flex flex-col items-center gap-2">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                      theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-50 text-gray-400'
-                    }`}>
-                      <Zap className="w-5 h-5" />
-                    </div>
-                    <span className="text-[8px] font-black uppercase tracking-widest opacity-40">Instant</span>
-                  </div>
                 </div>
               </div>
 
-              {/* FAQ or Info */}
+              {/* Transaction History (Small preview) */}
               <div className="space-y-4">
-                <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-4 ${
-                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                }`}>Need Help?</h3>
-                <button 
-                  onClick={() => handleTabChange('tickets')}
-                  className={`flex items-center justify-between w-full p-6 rounded-[32px] transition-all active:scale-[0.98] group border ${
-                    theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50'
-                  }`}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
-                      theme === 'dark' ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'
+                <div className="flex justify-between items-center px-4">
+                  <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>Recent Deposits</h3>
+                  <button 
+                    onClick={() => handleTabChange('history')}
+                    className="text-[9px] font-black text-blue-500 uppercase tracking-widest hover:underline"
+                  >
+                    View All
+                  </button>
+                </div>
+                <div className="space-y-3">
+                  {transactions.length === 0 ? (
+                    <div className={`p-10 text-center rounded-[32px] border border-dashed ${
+                      theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
                     }`}>
-                      <LifeBuoy className="w-5 h-5" />
+                      <p className={`text-[10px] font-black uppercase tracking-widest opacity-40`}>No recent transactions</p>
                     </div>
-                    <div className="text-left">
-                      <span className={`text-sm font-black uppercase tracking-tight block ${
-                        theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>Billing Support</span>
-                      <span className={`text-[10px] font-bold uppercase tracking-widest ${
-                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                      }`}>Talk to an agent</span>
-                    </div>
-                  </div>
-                  <ChevronRight className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10' : 'text-gray-200'}`} />
-                </button>
+                  ) : (
+                    transactions.slice(0, 3).map(tx => (
+                      <div key={tx.id} className={`p-4 rounded-3xl border flex items-center justify-between ${
+                        theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100'
+                      }`}>
+                        <div className="flex items-center gap-4">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                            tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
+                            tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 'bg-red-500/10 text-red-500'
+                          }`}>
+                            <Clock className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <span className={`text-xs font-black uppercase tracking-tight block ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>Deposit via {tx.metadata?.gateway || 'Heleket'}</span>
+                            <span className={`text-[9px] font-black uppercase tracking-widest opacity-40`}>
+                              {new Date(tx.created_at).toLocaleDateString()}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <span className={`text-sm font-black block ${
+                            tx.status === 'success' ? 'text-green-500' : 
+                            tx.status === 'pending' ? 'text-amber-500' : 'text-red-500'
+                          }`}>+${tx.amount.toFixed(2)}</span>
+                          <span className={`text-[8px] font-black uppercase tracking-widest opacity-40`}>{tx.status}</span>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           )}

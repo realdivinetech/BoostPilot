@@ -2,10 +2,14 @@ import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, get_price
-from config import HELEKET_API_KEY
+from config import HELEKET_API_KEY, HELEKET_SHOP_ID, WEBHOOK_URL
+from gateways.heleket import HeleketGateway
 import uuid
 
 logger = logging.getLogger(__name__)
+
+# Initialize Gateway
+heleket = HeleketGateway(HELEKET_API_KEY, HELEKET_SHOP_ID)
 
 # Stages for custom amount conversation
 ENTER_AMOUNT = 1
@@ -155,28 +159,62 @@ async def create_payment_link(update: Update, context: ContextTypes.DEFAULT_TYPE
 
 async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFAULT_TYPE, amount_usd: float):
     # Determine if we are replying to message or editing query
-    message = update.message if update.message else update.callback_query.message
+    query = update.callback_query
     user = update.effective_user
     
+    # Check if gateway is enabled
+    settings_res = supabase.table("settings").select("value").eq("key", "gateways").single().execute()
+    gateways_config = settings_res.data.get('value', {}) if settings_res.data else {}
+    if not gateways_config.get('heleket', {}).get('enabled', True):
+        text = "❌ Payment gateway is currently disabled. Please try again later."
+        if query:
+            await query.edit_message_text(text, parse_mode='Markdown')
+        else:
+            await update.message.reply_text(text, parse_mode='Markdown')
+        return ConversationHandler.END
+
     # Get user currency
     user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).single().execute()
     user_currency = user_res.data.get('currency', 'USD')
     db_user_id = user_res.data.get('id')
     
-    # Convert for payment
+    # Convert for payment display (though Heleket uses USD, we show user's currency too)
     amount_converted, currency = get_price(amount_usd, user_currency)
     
-    ref = str(uuid.uuid4())
-    # In production, this URL would be the payment checkout page
-    payment_link = f"https://boostpilot.app/pay/{ref}?amount={amount_converted}&currency={currency}" 
+    # Heleket uses USD for funding as per requirements
+    order_id = str(uuid.uuid4())
+    
+    # Create Heleket Invoice
+    callback_url = f"{WEBHOOK_URL}/webhook_heleket" if WEBHOOK_URL else None
+    
+    invoice = await heleket.create_invoice(
+        amount=amount_usd,
+        currency="USD",
+        order_id=order_id,
+        description=f"Add funds to BoostPilot wallet - User {user.id}",
+        user_id=user.id,
+        url_callback=callback_url
+    )
+    
+    if "error" in invoice:
+        logger.error(f"Heleket error: {invoice['error']}")
+        error_text = "❌ Failed to initialize payment. Please try again later."
+        if query:
+            await query.edit_message_text(error_text, parse_mode='Markdown')
+        else:
+            await update.message.reply_text(error_text, parse_mode='Markdown')
+        return ConversationHandler.END
+
+    payment_link = invoice.get("payment_url")
+    invoice_id = invoice.get("invoice_id")
     
     text = (
         f"💳 **Deposit Initiated**\n\n"
-        f"Amount: **{currency} {amount_converted:,.2f}**\n"
-        f"Base Amount: **USD {amount_usd:,.2f}**\n"
-        f"Reference: `{ref}`\n\n"
-        f"[👉 Click here to pay]({payment_link})\n\n"
-        f"_Your balance will be updated automatically after payment._"
+        f"Amount: **USD {amount_usd:,.2f}**\n"
+        f"Estimated in {user_currency}: **{currency} {amount_converted:,.2f}**\n"
+        f"Reference: `{order_id}`\n\n"
+        f"[👉 Click here to pay via Crypto]({payment_link})\n\n"
+        f"_Your balance will be updated automatically after payment confirmation._"
     )
     
     # Save Transaction (Store in USD as that's what balance is)
@@ -186,15 +224,21 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
             "type": "add_fund",
             "amount": amount_usd, # We store USD in transactions to match balance
             "currency": "USD",
-            "reference": ref,
-            "status": "pending"
+            "reference": order_id,
+            "status": "pending",
+            "metadata": {
+                "invoice_id": invoice_id,
+                "gateway": "heleket",
+                "user_currency": user_currency,
+                "converted_amount": amount_converted
+            }
         }).execute()
     
     keyboard = [[InlineKeyboardButton("🔙 Back to Wallet", callback_data="wallet_add_funds")]]
     reply_markup = InlineKeyboardMarkup(keyboard)
 
-    if update.callback_query:
-        await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    if query:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     else:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     
