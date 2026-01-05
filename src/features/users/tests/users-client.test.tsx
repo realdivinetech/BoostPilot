@@ -2,8 +2,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import UsersClient from '../components/users-client';
 import React from 'react';
+import { CurrencyProvider } from '@/features/admin/context/CurrencyContext';
 
-// Mock actions
+// Mock server actions
 vi.mock('@/features/users/actions', () => ({
   updateUser: vi.fn(() => Promise.resolve()),
   toggleBlockUser: vi.fn(() => Promise.resolve()),
@@ -57,8 +58,16 @@ describe('UsersClient', () => {
     { target_currency: 'EUR', rate: 0.9, spread_pct: 0 },
   ];
 
+  const renderWithProvider = (ui: React.ReactElement) => {
+    return render(
+      <CurrencyProvider>
+        {ui}
+      </CurrencyProvider>
+    );
+  };
+
   it('renders users table correctly', () => {
-    render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     expect(screen.getByText('Test User 1')).toBeInTheDocument();
     expect(screen.getByText('@testuser1')).toBeInTheDocument();
@@ -68,7 +77,7 @@ describe('UsersClient', () => {
   });
 
   it('filters users by search query', () => {
-    render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     const searchInput = screen.getByPlaceholderText('Search users...');
     fireEvent.change(searchInput, { target: { value: 'blocked' } });
@@ -80,7 +89,7 @@ describe('UsersClient', () => {
   it('opens edit modal and updates user', async () => {
     const { updateUser } = await import('@/features/users/actions');
     
-    const { container } = render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    const { container } = renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     // Find all buttons. The edit buttons are usually the first ones in the action group.
     const buttons = screen.getAllByRole('button');
@@ -93,7 +102,7 @@ describe('UsersClient', () => {
     const balanceInput = screen.getByDisplayValue('100');
     fireEvent.change(balanceInput, { target: { value: '150' } });
 
-    const updateButton = screen.getByRole('button', { name: /Update User/ });
+    const updateButton = screen.getByRole('button', { name: /Update/ });
     fireEvent.click(updateButton);
 
     await waitFor(() => {
@@ -105,7 +114,7 @@ describe('UsersClient', () => {
   it('toggles user block status', async () => {
     const { toggleBlockUser } = await import('@/features/users/actions');
     
-    render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     const buttons = screen.getAllByRole('button');
     const tableButtons = buttons.filter(b => b.closest('td'));

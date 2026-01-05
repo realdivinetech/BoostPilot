@@ -12,6 +12,23 @@ vi.mock('@twa-dev/sdk', () => ({
       notificationOccurred: vi.fn(),
       selectionChanged: vi.fn(),
     },
+    BackButton: {
+      show: vi.fn(),
+      hide: vi.fn(),
+      onClick: vi.fn(),
+      offClick: vi.fn(),
+    },
+    MainButton: {
+      show: vi.fn(),
+      hide: vi.fn(),
+      onClick: vi.fn(),
+      offClick: vi.fn(),
+      setText: vi.fn(),
+      enable: vi.fn(),
+      disable: vi.fn(),
+      showProgress: vi.fn(),
+      hideProgress: vi.fn(),
+    },
     initData: 'test-init-data',
     initDataUnsafe: {
       user: {

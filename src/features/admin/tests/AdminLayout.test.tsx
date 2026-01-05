@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import AdminLayout from '../components/AdminLayout';
 import React from 'react';
+import { CurrencyProvider } from '../context/CurrencyContext';
 
 // Mock next/navigation
 vi.mock('next/navigation', () => ({
@@ -14,8 +15,16 @@ describe('AdminLayout', () => {
     { target_currency: 'EUR', rate: 0.9, spread_pct: 0 },
   ];
 
+  const renderWithProvider = (ui: React.ReactElement) => {
+    return render(
+      <CurrencyProvider>
+        {ui}
+      </CurrencyProvider>
+    );
+  };
+
   it('renders correctly for owner role', () => {
-    render(
+    renderWithProvider(
       <AdminLayout role="owner" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>
@@ -31,7 +40,7 @@ describe('AdminLayout', () => {
   });
 
   it('renders correctly for viewer role', () => {
-    render(
+    renderWithProvider(
       <AdminLayout role="viewer" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>
@@ -55,7 +64,7 @@ describe('AdminLayout', () => {
     };
     Object.defineProperty(window, 'localStorage', { value: storageMock });
 
-    render(
+    renderWithProvider(
       <AdminLayout role="owner" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>
@@ -72,7 +81,7 @@ describe('AdminLayout', () => {
   });
 
   it('opens mobile menu', () => {
-    render(
+    renderWithProvider(
       <AdminLayout role="owner" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>

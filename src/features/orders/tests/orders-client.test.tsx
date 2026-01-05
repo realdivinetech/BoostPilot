@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import OrdersClient from '../components/orders-client';
 import React from 'react';
+import { CurrencyProvider } from '@/features/admin/context/CurrencyContext';
 
 // Mock server actions
 vi.mock('@/features/orders/actions', () => ({
@@ -47,8 +48,16 @@ describe('OrdersClient', () => {
     { target_currency: 'EUR', rate: 0.9, spread_pct: 0 },
   ];
 
+  const renderWithProvider = (ui: React.ReactElement) => {
+    return render(
+      <CurrencyProvider>
+        {ui}
+      </CurrencyProvider>
+    );
+  };
+
   it('renders orders table correctly', () => {
-    render(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
+    renderWithProvider(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
     expect(screen.getByText(/ord_1/)).toBeInTheDocument();
     expect(screen.getByText(/ord_2/)).toBeInTheDocument();
@@ -59,7 +68,7 @@ describe('OrdersClient', () => {
   });
 
   it('filters orders by search query', () => {
-    render(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
+    renderWithProvider(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
     const searchInput = screen.getByPlaceholderText('Search orders...');
     fireEvent.change(searchInput, { target: { value: 'user2' } });
@@ -71,7 +80,7 @@ describe('OrdersClient', () => {
   it('opens edit modal and updates order status', async () => {
     const { updateOrderStatus } = await import('@/features/orders/actions');
     
-    render(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
+    renderWithProvider(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
     // Use a more robust way to find the edit button
     const editButtons = screen.getAllByRole('button').filter(btn => 

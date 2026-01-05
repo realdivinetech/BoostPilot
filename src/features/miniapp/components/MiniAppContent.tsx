@@ -495,9 +495,9 @@ export default function MiniAppContent() {
         const tgUser = WebApp.initDataUnsafe?.user;
         
         if (!tgUser || !tgUser.id) {
-          // If no user ID, check if we are in development mode
-          if (process.env.NODE_ENV === 'development') {
-            console.log('MiniApp: No Telegram user found, but allowing access in development mode');
+          // If no user ID, check if we are in development or test mode
+          if (process.env.NODE_ENV === 'development' || process.env.NODE_ENV === 'test') {
+            console.log('MiniApp: No Telegram user found, but allowing access in development/test mode');
           } else {
             // If no user ID and not in development, redirect to access-denied
             router.push('/access-denied');

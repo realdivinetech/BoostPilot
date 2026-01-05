@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import ServicesClient from '../components/services-client';
 import React from 'react';
+import { CurrencyProvider } from '@/features/admin/context/CurrencyContext';
 
 // Mock server actions
 vi.mock('@/features/services/actions', () => ({
@@ -20,6 +21,16 @@ vi.mock('@/features/categories/actions', () => ({
   createCategory: vi.fn(),
   updateCategory: vi.fn(),
   deleteCategory: vi.fn(),
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createClient: vi.fn(() => ({
+    from: vi.fn(() => ({
+      select: vi.fn(() => ({
+        eq: vi.fn(() => Promise.resolve({ data: [], error: null })),
+      })),
+    })),
+  })),
 }));
 
 const mockInitialServices = [
@@ -48,8 +59,16 @@ const mockCategories = [{ id: 1, platform_id: 1, name: 'Cat 1', markup_pct: 5, i
 const mockProviders = [{ id: 1, name: 'Provider 1', markup_pct: 0 }];
 
 describe('ServicesClient', () => {
+  const renderWithProvider = (ui: React.ReactElement) => {
+    return render(
+      <CurrencyProvider>
+        {ui}
+      </CurrencyProvider>
+    );
+  };
+
   it('renders correctly and shows services', () => {
-    render(
+    renderWithProvider(
       <ServicesClient 
         initialServices={mockInitialServices} 
         providers={mockProviders} 
@@ -64,7 +83,7 @@ describe('ServicesClient', () => {
   });
 
   it('opens add service modal', () => {
-    render(
+    renderWithProvider(
       <ServicesClient 
         initialServices={mockInitialServices} 
         providers={mockProviders} 
@@ -80,7 +99,7 @@ describe('ServicesClient', () => {
   });
 
   it('opens edit service modal', () => {
-    render(
+    renderWithProvider(
       <ServicesClient 
         initialServices={mockInitialServices} 
         providers={mockProviders} 
@@ -103,7 +122,7 @@ describe('ServicesClient', () => {
     // Mock window.confirm
     const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => true);
     
-    render(
+    renderWithProvider(
       <ServicesClient 
         initialServices={mockInitialServices} 
         providers={mockProviders} 
@@ -122,7 +141,7 @@ describe('ServicesClient', () => {
   });
 
   it('switches between tabs and shows correct content', () => {
-    render(
+    renderWithProvider(
       <ServicesClient 
         initialServices={mockInitialServices} 
         providers={mockProviders} 

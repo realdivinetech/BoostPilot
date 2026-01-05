@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import PromotionsClient from '../components/promotions-client';
 import React from 'react';
+import { CurrencyProvider } from '@/features/admin/context/CurrencyContext';
 
 // Mock next/navigation
 vi.mock('next/navigation', () => ({
@@ -32,8 +33,16 @@ const mockPromos = [
 ];
 
 describe('PromotionsClient', () => {
+  const renderWithProvider = (ui: React.ReactElement) => {
+    return render(
+      <CurrencyProvider>
+        {ui}
+      </CurrencyProvider>
+    );
+  };
+
   it('renders correctly and shows promotions', () => {
-    render(<PromotionsClient initialPromos={mockPromos} />);
+    renderWithProvider(<PromotionsClient initialPromos={mockPromos} />);
     
     expect(screen.getByText('SAVE10')).toBeInTheDocument();
     expect(screen.getByText('10%')).toBeInTheDocument();
@@ -41,7 +50,7 @@ describe('PromotionsClient', () => {
   });
 
   it('opens add promotion modal', () => {
-    render(<PromotionsClient initialPromos={mockPromos} />);
+    renderWithProvider(<PromotionsClient initialPromos={mockPromos} />);
     
     const addButton = screen.getByText('Add Promotion');
     fireEvent.click(addButton);
@@ -50,7 +59,7 @@ describe('PromotionsClient', () => {
   });
 
   it('opens edit promotion modal', () => {
-    render(<PromotionsClient initialPromos={mockPromos} />);
+    renderWithProvider(<PromotionsClient initialPromos={mockPromos} />);
     
     // Find the edit button (pencil icon)
     const editButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-pencil'));
@@ -65,7 +74,7 @@ describe('PromotionsClient', () => {
     (deletePromotion as any).mockResolvedValue({ success: true });
     window.confirm = vi.fn(() => true);
     
-    render(<PromotionsClient initialPromos={mockPromos} />);
+    renderWithProvider(<PromotionsClient initialPromos={mockPromos} />);
     
     const deleteButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-trash2'));
     fireEvent.click(deleteButtons[0]);
