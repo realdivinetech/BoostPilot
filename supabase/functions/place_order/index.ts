@@ -170,20 +170,33 @@ serve(async (req) => {
         }
     }
 
-    const finalCost = finalCostUSD * exchangeRate
-    const discountAmount = discountAmountUSD * exchangeRate
-    
-    // Rounding (e.g., to 2 decimals)
-    const finalCostRounded = Math.ceil(finalCost * 100) / 100
+    // Get NGN Rate for Balance Deduction (Base Storage)
+    let ngnRate = 1500.0
+    let ngnSpread = 2.0
+    const { data: ngnFx } = await supabaseClient
+        .from('fx_rates')
+        .select('rate, spread_pct')
+        .eq('target_currency', 'NGN')
+        .single()
+    if (ngnFx) {
+        ngnRate = ngnFx.rate
+        ngnSpread = ngnFx.spread_pct || 0.0
+    }
 
-    // 5. Check Balance
-    if (user.balance < finalCostUSD) {
+    const costNGN = finalCostUSD * ngnRate * (1 + (ngnSpread / 100))
+    const finalCostNGNRounded = Math.ceil(costNGN * 100) / 100
+
+    const finalCostUser = finalCostUSD * exchangeRate
+    const finalCostUserRounded = Math.ceil(finalCostUser * 100) / 100
+    
+    // 5. Check Balance (Balance is stored in NGN)
+    if (user.balance < finalCostNGNRounded) {
         throw new Error('Insufficient balance')
     }
 
-    // 6. Deduct Balance (Transaction)
+    // 6. Deduct Balance (Transaction in NGN)
     const { error: balanceError } = await supabaseClient
-        .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostUSD })
+        .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostNGNRounded })
 
     if (balanceError) throw new Error(balanceError.message)
 
@@ -191,19 +204,21 @@ serve(async (req) => {
     const { data: transaction, error: txError } = await supabaseClient.from('transactions').insert({
         user_id,
         type: 'order_charge',
-        amount: -finalCostUSD,
-        currency: 'USD',
+        amount: -finalCostNGNRounded,
+        currency: 'NGN',
         status: 'success',
         metadata: { 
             service_id, 
             quantity, 
             link, 
             cost_usd: costUSD, 
+            final_cost_usd: finalCostUSD,
+            cost_ngn: finalCostNGNRounded,
             total_quantity: totalQuantity, 
             runs, 
             interval,
             user_currency: user.currency,
-            user_charged_amount: finalCostRounded,
+            user_charged_amount: finalCostUserRounded,
             exchange_rate: exchangeRate
         }
     }).select().single()
@@ -275,26 +290,20 @@ serve(async (req) => {
 
         } catch (e) {
             console.error("Provider Error", e);
-            // Refund User?
-            // For now, set status to 'failed' or 'pending' (manual review).
-            // Let's set to 'failed' and auto-refund for better UX? 
-            // Or keep 'pending' for admin to retry? 
-            // Let's keep 'pending' but log error. Admin needs to fix.
-            orderStatus = 'failed'; // Actually, if we failed to place, we should probably refund immediately or flag.
-            
-            // Refund logic
-            await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: finalCostUSD });
+            // Refund User in NGN
+            await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: finalCostNGNRounded });
             await supabaseClient.from('transactions').insert({
                 user_id,
                 type: 'refund',
-                amount: finalCostUSD,
-                currency: 'USD',
+                amount: finalCostNGNRounded,
+                currency: 'NGN',
                 status: 'success',
                 metadata: { 
                     reason: 'Provider API Error', 
                     error: e.message,
                     user_currency: user.currency,
-                    user_refund_amount: finalCostRounded
+                    user_refund_amount: finalCostUserRounded,
+                    refund_ngn: finalCostNGNRounded
                 }
             });
             
@@ -311,8 +320,8 @@ serve(async (req) => {
         status: orderStatus,
         provider_order_id: providerOrderId,
         cost: (rate / 1000) * totalQuantity, // Base cost from provider rate (USD)
-        charge: finalCostUSD, // Final amount charged to user in USD
-        currency: 'USD',
+        charge: finalCostNGNRounded, // Final amount charged to user in NGN
+        currency: 'NGN',
         promo_code: discountAmountUSD > 0 ? promo_code : null,
         discount_amount: discountAmountUSD,
         drip: runs ? { runs, interval, quantity_per_run: quantity } : null,

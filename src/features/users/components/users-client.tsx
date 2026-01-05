@@ -30,11 +30,17 @@ interface User {
   created_at: string;
 }
 
-interface UsersClientProps {
-  initialUsers: User[];
+interface FXRate {
+  target_currency: string;
+  rate: number;
 }
 
-export default function UsersClient({ initialUsers }: UsersClientProps) {
+interface UsersClientProps {
+  initialUsers: User[];
+  fxRates: FXRate[];
+}
+
+export default function UsersClient({ initialUsers, fxRates }: UsersClientProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<Partial<User>>({});
@@ -52,7 +58,8 @@ export default function UsersClient({ initialUsers }: UsersClientProps) {
     setCurrentUser(user);
     setFormData({
       balance: user.balance,
-      loyalty_tier: user.loyalty_tier
+      loyalty_tier: user.loyalty_tier,
+      currency: user.currency
     });
     setIsModalOpen(true);
   };
@@ -75,7 +82,24 @@ export default function UsersClient({ initialUsers }: UsersClientProps) {
     if (!currentUser) return;
     setLoading(true);
     try {
-      await updateUser(currentUser.id, formData);
+      // Normalize balance to NGN before saving
+      const dataToSave = { ...formData };
+      const currentCurrency = formData.currency || currentUser.currency || 'NGN';
+      
+      if (currentCurrency !== 'NGN') {
+        let balanceNGN = formData.balance || 0;
+        if (currentCurrency === 'USD') {
+          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+          balanceNGN = balanceNGN * ngnRate;
+        } else {
+          const rate = fxRates.find(r => r.target_currency === currentCurrency)?.rate || 1;
+          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+          balanceNGN = (balanceNGN / rate) * ngnRate;
+        }
+        dataToSave.balance = parseFloat(balanceNGN.toFixed(2));
+      }
+
+      await updateUser(currentUser.id, dataToSave);
       setIsModalOpen(false);
     } catch (e: any) {
       alert(e.message || 'Failed to save user');
@@ -94,59 +118,70 @@ export default function UsersClient({ initialUsers }: UsersClientProps) {
             placeholder="Search users..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-8 bg-muted/50 border-none rounded-md pl-9 pr-3 text-xs focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+            className="w-full h-8 bg-muted/50 border border-white/5 rounded-md pl-9 pr-3 text-[11px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
           />
         </div>
       }
     >
-      <div className="border rounded-lg bg-card overflow-hidden">
+      <div className="border border-white/5 rounded-lg bg-card/50 overflow-hidden backdrop-blur-sm">
         <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-muted/50">
-              <TableRow>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest">User</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest hidden sm:table-cell">Telegram ID</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest">Balance</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest hidden md:table-cell">Tier</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest">Status</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest text-right">Actions</TableHead>
+            <TableHeader className="bg-muted/30">
+              <TableRow className="border-white/5 hover:bg-transparent">
+                <TableHead className="font-black uppercase text-[8px] tracking-widest py-2.5">User</TableHead>
+                <TableHead className="font-black uppercase text-[8px] tracking-widest hidden sm:table-cell py-2.5">Telegram ID</TableHead>
+                <TableHead className="font-black uppercase text-[8px] tracking-widest py-2.5">Balance</TableHead>
+                <TableHead className="font-black uppercase text-[8px] tracking-widest hidden md:table-cell py-2.5">Tier</TableHead>
+                <TableHead className="font-black uppercase text-[8px] tracking-widest py-2.5">Status</TableHead>
+                <TableHead className="font-black uppercase text-[8px] tracking-widest text-right py-2.5">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredUsers.map((user) => (
-                <TableRow key={user.id} className="group">
-                  <TableCell>
+                <TableRow key={user.id} className="group border-white/5 hover:bg-white/5 transition-colors">
+                  <TableCell className="py-2 px-3">
                     <div className="flex flex-col">
-                      <span className="font-bold whitespace-nowrap text-[11px]">
+                      <span className="font-bold whitespace-nowrap text-[10px] tracking-tight">
                         {user.first_name || user.last_name 
                           ? `${user.first_name || ''} ${user.last_name || ''}`.trim() 
                           : 'Anonymous'}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">@{user.username || 'N/A'}</span>
+                      <span className="text-[8px] font-medium text-muted-foreground uppercase tracking-wider">@{user.username || 'N/A'}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono text-[10px] text-muted-foreground hidden sm:table-cell">{user.telegram_id}</TableCell>
-                  <TableCell className="font-bold whitespace-nowrap text-[11px]">{user.currency} {user.balance.toFixed(2)}</TableCell>
-                  <TableCell className="hidden md:table-cell"><Badge variant="outline" className="uppercase text-[8px] font-bold px-1.5 py-0 h-4">{user.loyalty_tier}</Badge></TableCell>
-                  <TableCell>
+                  <TableCell className="font-mono text-[9px] text-muted-foreground hidden sm:table-cell py-2 px-3">{user.telegram_id}</TableCell>
+                  <TableCell className="font-bold whitespace-nowrap text-[10px] py-2 px-3">
+                    <span className="text-muted-foreground mr-1 text-[8px] uppercase">{user.currency}</span>
+                    {user.balance.toFixed(2)}
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell py-2 px-3">
+                    <Badge variant="outline" className={`uppercase text-[7px] font-black px-1 py-0 h-3.5 border-white/10 ${
+                      user.loyalty_tier === 'gold' ? 'text-yellow-500 border-yellow-500/20 bg-yellow-500/5' : 
+                      user.loyalty_tier === 'silver' ? 'text-slate-400 border-slate-400/20 bg-slate-400/5' : 
+                      'text-orange-700 border-orange-700/20 bg-orange-700/5'
+                    }`}>
+                      {user.loyalty_tier}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="py-2 px-3">
                     {user.is_blocked ? (
-                      <Badge variant="destructive" className="uppercase text-[8px] font-bold px-1.5 py-0 h-4">Blocked</Badge>
+                      <Badge variant="destructive" className="uppercase text-[7px] font-black px-1 py-0 h-3.5">Blocked</Badge>
                     ) : (
-                      <Badge variant="default" className="uppercase text-[8px] font-bold px-1.5 py-0 h-4 bg-green-500 hover:bg-green-600">Active</Badge>
+                      <Badge variant="default" className="uppercase text-[7px] font-black px-1 py-0 h-3.5 bg-green-500/10 text-green-500 border-green-500/20 hover:bg-green-500/20">Active</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-right">
+                  <TableCell className="text-right py-2 px-3">
                     <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-7 w-7">
-                        <Edit className="h-3.5 w-3.5" />
+                      <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-5 w-5 hover:bg-white/10">
+                        <Edit className="h-2.5 w-2.5" />
                       </Button>
                       <Button 
                         onClick={() => handleToggleBlock(user)} 
                         variant="ghost" 
                         size="icon" 
-                        className={`h-7 w-7 ${user.is_blocked ? 'text-green-500 hover:text-green-600' : 'text-red-500 hover:text-red-600'}`}
+                        className={`h-5 w-5 hover:bg-white/10 ${user.is_blocked ? 'text-green-500' : 'text-red-500'}`}
                       >
-                        {user.is_blocked ? <CheckCircle className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                        {user.is_blocked ? <CheckCircle className="h-2.5 w-2.5" /> : <Ban className="h-2.5 w-2.5" />}
                       </Button>
                     </div>
                   </TableCell>
@@ -158,43 +193,106 @@ export default function UsersClient({ initialUsers }: UsersClientProps) {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="bg-background rounded-lg shadow-2xl w-full max-w-sm overflow-hidden border">
-            <div className="flex justify-between items-center p-4 border-b">
-              <h2 className="text-base font-black uppercase tracking-tight">Edit User</h2>
-              <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-accent rounded-full transition-colors">
-                <X size={16} />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[320px] sm:rounded-xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
+            <div className="flex justify-between items-center p-3 sm:p-4 border-b border-white/5 bg-muted/30">
+              <div>
+                <h2 className="text-xs font-black uppercase tracking-tight">Edit User</h2>
+                <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Manage user status and balance</p>
+              </div>
+              <button 
+                onClick={() => setIsModalOpen(false)} 
+                className="p-1 hover:bg-white/10 rounded-full transition-all active:scale-90"
+              >
+                <X size={14} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-4 space-y-3">
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Balance ({currentUser?.currency})</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  name="balance"
-                  value={formData.balance || 0}
-                  onChange={(e) => setFormData(prev => ({ ...prev, balance: parseFloat(e.target.value) }))}
-                  className="w-full h-8 bg-muted/50 border-none rounded-md px-3 text-xs focus:ring-1 focus:ring-blue-500 transition-all outline-none"
-                />
+            <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3">
+              <div className="space-y-1">
+                <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Balance ({currentUser?.currency})</label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    step="0.01"
+                    name="balance"
+                    value={formData.balance || 0}
+                    onChange={(e) => setFormData(prev => ({ ...prev, balance: parseFloat(e.target.value) }))}
+                    className="flex-1 h-8 bg-muted/50 border border-white/5 rounded-md px-2.5 text-[11px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  />
+                  <select
+                    value={formData.currency || currentUser?.currency || 'USD'}
+                    onChange={(e) => {
+                      const newCurrency = e.target.value;
+                      const oldCurrency = formData.currency || currentUser?.currency || 'NGN';
+                      
+                      let balanceNGN = formData.balance || 0;
+                      if (oldCurrency !== 'NGN') {
+                        if (oldCurrency === 'USD') {
+                          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+                          balanceNGN = balanceNGN * ngnRate;
+                        } else {
+                          const oldRate = fxRates.find(r => r.target_currency === oldCurrency)?.rate || 1;
+                          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+                          balanceNGN = (balanceNGN / oldRate) * ngnRate;
+                        }
+                      }
+
+                      let newBalance = balanceNGN;
+                      if (newCurrency !== 'NGN') {
+                        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+                        const balanceUSD = balanceNGN / ngnRate;
+                        
+                        if (newCurrency === 'USD') {
+                          newBalance = balanceUSD;
+                        } else {
+                          const newRate = fxRates.find(r => r.target_currency === newCurrency)?.rate || 1;
+                          newBalance = balanceUSD * newRate;
+                        }
+                      }
+
+                      setFormData(prev => ({ 
+                        ...prev, 
+                        currency: newCurrency,
+                        balance: parseFloat(newBalance.toFixed(2))
+                      }));
+                    }}
+                    className="w-20 h-8 bg-muted/50 border border-white/5 rounded-md px-1.5 text-[9px] font-black uppercase tracking-widest focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                  >
+                    <option value="USD">USD</option>
+                    {fxRates.map(rate => (
+                      <option key={rate.target_currency} value={rate.target_currency}>{rate.target_currency}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Loyalty Tier</label>
+              <div className="space-y-1">
+                <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Loyalty Tier</label>
                 <select
                   name="loyalty_tier"
                   value={formData.loyalty_tier || 'bronze'}
                   onChange={(e) => setFormData(prev => ({ ...prev, loyalty_tier: e.target.value }))}
-                  className="w-full h-8 bg-muted/50 border-none rounded-md px-3 text-xs focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-2.5 text-[11px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
                 >
                   <option value="bronze">Bronze</option>
                   <option value="silver">Silver</option>
-                  <option value="gold">Gold</option>
-                  <option value="platinum">Platinum</option>
+                  <option value="gold">Gold (Premium)</option>
                 </select>
               </div>
-              <div className="pt-1">
-                <Button type="submit" className="w-full h-8 rounded-md font-bold uppercase tracking-widest text-[10px]" disabled={loading}>
-                  {loading ? 'Saving...' : 'Update User'}
+              <div className="pt-2 flex gap-1.5">
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  onClick={() => setIsModalOpen(false)} 
+                  className="flex-1 h-8 rounded-md font-black uppercase tracking-widest text-[9px]"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="flex-1 h-8 px-4 rounded-md font-black uppercase tracking-widest text-[9px] shadow-lg shadow-blue-600/10"
+                >
+                  {loading ? 'Saving...' : 'Update'}
                 </Button>
               </div>
             </form>

@@ -17,6 +17,7 @@ export default async function UsersPage() {
     );
   }
   const { data: users } = await supabase.from('users').select('*').order('created_at', { ascending: false });
+  const { data: fxRates } = await supabase.from('fx_rates').select('*');
 
-  return <UsersClient initialUsers={users || []} />;
+  return <UsersClient initialUsers={users || []} fxRates={fxRates || []} />;
 }

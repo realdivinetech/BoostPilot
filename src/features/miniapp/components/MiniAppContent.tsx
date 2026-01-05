@@ -233,13 +233,31 @@ export default function MiniAppContent() {
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
 
-  const getPrice = useCallback((usdAmount: number) => {
-    if (!user || user.currency === 'USD') return { amount: usdAmount, currency: 'USD' };
+  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD') => {
+    if (!user) return { amount, currency: fromCurrency };
+    const targetCurrency = user.currency || 'NGN';
+    
+    if (fromCurrency === targetCurrency) return { amount, currency: targetCurrency };
+
     const rates = Array.isArray(fxRates) ? fxRates : [];
-    const rate = rates.find(r => r && r.target_currency === user.currency);
-    if (!rate) return { amount: usdAmount, currency: 'USD' };
-    const converted = usdAmount * (rate.rate || 1) * (1 + ((rate.spread_pct || 0) / 100));
-    return { amount: converted, currency: user.currency };
+    
+    // 1. Convert source to USD
+    let amountInUSD = amount;
+    if (fromCurrency !== 'USD') {
+      const fromRate = rates.find(r => r && r.target_currency === fromCurrency);
+      if (fromRate) {
+        amountInUSD = amount / (fromRate.rate || 1);
+      }
+    }
+
+    // 2. Convert USD to target
+    if (targetCurrency === 'USD') return { amount: amountInUSD, currency: 'USD' };
+    
+    const targetRate = rates.find(r => r && r.target_currency === targetCurrency);
+    if (!targetRate) return { amount: amountInUSD, currency: 'USD' };
+    
+    const converted = amountInUSD * (targetRate.rate || 1) * (1 + ((targetRate.spread_pct || 0) / 100));
+    return { amount: converted, currency: targetCurrency };
   }, [user, fxRates]);
 
   const allowedCurrencies = [
@@ -435,7 +453,7 @@ export default function MiniAppContent() {
 
   const canPlaceOrder = useMemo(() => {
     if (!selectedService || !user) return false;
-    const balanceInCurrency = getPrice(user.balance || 0).amount;
+    const balanceInCurrency = getPrice(user.balance || 0, 'NGN').amount;
     const hasEnoughBalance = balanceInCurrency >= calculatedCost;
     const withinLimits = (orderFormData.quantity || 0) >= selectedService.min_qty && (orderFormData.quantity || 0) <= selectedService.max_qty;
     return !isOrdering && hasEnoughBalance && withinLimits;
@@ -1091,7 +1109,7 @@ export default function MiniAppContent() {
               <div className={`flex items-center gap-2 ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-200 shadow-sm'} border px-3 py-1.5 rounded-xl`}>
                 <Wallet className="w-3.5 h-3.5 text-blue-400" />
                 <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-[#1E293B]'}`}>{(() => {
-                  const price = getPrice(user?.balance || 0);
+                  const price = getPrice(user?.balance || 0, 'NGN');
                   return `${price.currency} ${price.amount.toFixed(2)}`;
                 })()}</span>
               </div>
@@ -1195,7 +1213,7 @@ export default function MiniAppContent() {
                 </div>
                 <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
                 <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
-                  const price = getPrice(user?.spent_balance || 0);
+                  const price = getPrice(user?.spent_balance || 0, 'NGN');
                   return `${price.currency} ${price.amount.toFixed(2)}`;
                 })()}</span>
               </div>
@@ -1247,7 +1265,7 @@ export default function MiniAppContent() {
                       <div className={`flex items-center justify-between pt-4 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
                         <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
                         <span className="text-xs font-black text-blue-400">{(() => {
-                          const price = getPrice(order.charge || 0);
+                          const price = getPrice(order.charge || 0, 'NGN');
                           return `${price.currency} ${price.amount.toFixed(2)}`;
                         })()}</span>
                       </div>
@@ -1283,7 +1301,7 @@ export default function MiniAppContent() {
                           <div className="flex items-center justify-between">
                             <Badge className="bg-blue-600 text-white font-black uppercase text-[8px] tracking-widest px-2 py-1 rounded-lg">
                               {promo.discount_type === 'percent' ? `${promo.value}% OFF` : `${(() => {
-                                const price = getPrice(promo.value || 0);
+                                const price = getPrice(promo.value || 0, 'NGN');
                                 return `${price.currency}${price.amount.toFixed(2)}`;
                               })()} OFF`}
                             </Badge>
@@ -1890,7 +1908,7 @@ export default function MiniAppContent() {
                           <span className={`text-sm font-black ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
                           }`}>{(() => {
-                            const price = getPrice(order.charge || 0);
+                            const price = getPrice(order.charge || 0, 'NGN');
                             return `${price.currency} ${price.amount.toFixed(2)}`;
                           })()}</span>
                           <span className={`text-[8px] font-black uppercase tracking-widest block mt-1 ${
@@ -2442,7 +2460,7 @@ export default function MiniAppContent() {
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
                   }`}>
                     {(() => {
-                      const price = getPrice(user?.balance || 0);
+                      const price = getPrice(user?.balance || 0, 'NGN');
                       return `${price.currency} ${price.amount.toFixed(2)}`;
                     })()}
                   </div>
@@ -2590,7 +2608,7 @@ export default function MiniAppContent() {
                   <div className={`text-2xl font-black ${
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
                   }`}>{(() => {
-                    const price = getPrice(user?.balance || 0);
+                    const price = getPrice(user?.balance || 0, 'NGN');
                     return `${price.currency} ${price.amount.toFixed(2)}`;
                   })()}</div>
                   <p className="text-[9px] font-bold text-green-500/60 uppercase tracking-widest mt-1">Ready to boost</p>
@@ -2610,7 +2628,7 @@ export default function MiniAppContent() {
                   <div className={`text-2xl font-black ${
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
                   }`}>{(() => {
-                    const price = getPrice(user?.spent_balance || 0);
+                    const price = getPrice(user?.spent_balance || 0, 'NGN');
                     return `${price.currency} ${price.amount.toFixed(2)}`;
                   })()}</div>
                   <p className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${
@@ -3119,7 +3137,7 @@ export default function MiniAppContent() {
                     theme === 'dark' ? 'text-white/30' : 'text-gray-400'
                   }`}>Your Balance</span>
                   <span className="text-xs font-black text-blue-500">{(() => {
-                    const price = getPrice(user?.balance || 0);
+                    const price = getPrice(user?.balance || 0, 'NGN');
                     return `${price.currency} ${price.amount.toFixed(2)}`;
                   })()}</span>
                 </div>
@@ -3142,11 +3160,11 @@ export default function MiniAppContent() {
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                       }`}>After Purchase</span>
                       <span className={`text-xs font-black ${(() => {
-                        const balanceInCurrency = getPrice(user?.balance || 0).amount;
+                        const balanceInCurrency = getPrice(user?.balance || 0, 'NGN').amount;
                         return balanceInCurrency >= calculatedCost ? 'text-green-500' : 'text-red-500';
                       })()}`}>
                         {user?.currency} {( (() => {
-                          const balanceInCurrency = getPrice(user?.balance || 0).amount;
+                          const balanceInCurrency = getPrice(user?.balance || 0, 'NGN').amount;
                           return balanceInCurrency - calculatedCost;
                         })()).toFixed(2)}
                       </span>
