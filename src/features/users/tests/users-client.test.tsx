@@ -58,7 +58,7 @@ describe('UsersClient', () => {
   ];
 
   it('renders users table correctly', () => {
-    render(<UsersClient initialUsers={mockUsers} />);
+    render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     expect(screen.getByText('Test User 1')).toBeInTheDocument();
     expect(screen.getByText('@testuser1')).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('UsersClient', () => {
   it('opens edit modal and updates user', async () => {
     const { updateUser } = await import('@/features/users/actions');
     
-    const { container } = render(<UsersClient initialUsers={mockUsers} />);
+    const { container } = render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     // Find all buttons. The edit buttons are usually the first ones in the action group.
     const buttons = screen.getAllByRole('button');

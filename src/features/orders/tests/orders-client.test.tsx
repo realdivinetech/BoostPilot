@@ -42,6 +42,11 @@ describe('OrdersClient', () => {
     vi.clearAllMocks();
   });
 
+  const mockFxRates = [
+    { target_currency: 'NGN', rate: 1500, spread_pct: 0 },
+    { target_currency: 'EUR', rate: 0.9, spread_pct: 0 },
+  ];
+
   it('renders orders table correctly', () => {
     render(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
@@ -54,7 +59,7 @@ describe('OrdersClient', () => {
   });
 
   it('filters orders by search query', () => {
-    render(<OrdersClient initialOrders={mockOrders} />);
+    render(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
     const searchInput = screen.getByPlaceholderText('Search orders...');
     fireEvent.change(searchInput, { target: { value: 'user2' } });
@@ -66,7 +71,7 @@ describe('OrdersClient', () => {
   it('opens edit modal and updates order status', async () => {
     const { updateOrderStatus } = await import('@/features/orders/actions');
     
-    render(<OrdersClient initialOrders={mockOrders} />);
+    render(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
     // Use a more robust way to find the edit button
     const editButtons = screen.getAllByRole('button').filter(btn => 

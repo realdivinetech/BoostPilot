@@ -73,7 +73,7 @@ describe('AdminLayout', () => {
 
   it('opens mobile menu', () => {
     render(
-      <AdminLayout role="owner">
+      <AdminLayout role="owner" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>
     );

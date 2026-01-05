@@ -167,9 +167,36 @@ const AccountSkeleton = ({ theme }: { theme: 'light' | 'dark' }) => (
   </div>
 );
 
+const allowedCurrencies = [
+  'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
+];
+
 export default function MiniAppContent() {
   const [mounted, setMounted] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+
+  const getWebApp = useCallback(async () => {
+    if (typeof window !== "undefined") {
+      const { default: WebApp } = await import('@twa-dev/sdk');
+      return WebApp;
+    }
+    return null;
+  }, []);
+
+  const triggerHaptic = useCallback(async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
+    try {
+      const WebApp = await getWebApp();
+      if (WebApp && WebApp.HapticFeedback) {
+        if (type === 'selection') {
+          WebApp.HapticFeedback.selectionChanged();
+        } else if (['success', 'warning', 'error'].includes(type)) {
+          WebApp.HapticFeedback.notificationOccurred(type as any);
+        } else {
+          WebApp.HapticFeedback.impactOccurred(type as any);
+        }
+      }
+    } catch (e) {}
+  }, [getWebApp]);
 
   useEffect(() => {
     setMounted(true);
@@ -205,26 +232,6 @@ export default function MiniAppContent() {
     triggerHaptic('light');
   };
 
-  const handleAddFunds = useCallback(async () => {
-    try {
-      const WebApp = await getWebApp();
-      triggerHaptic('medium');
-      
-      // Trigger deposit prompt via API
-      await fetch('/api/miniapp/user/deposit', {
-        method: 'POST',
-        headers: {
-          'x-telegram-init-data': WebApp?.initData || ''
-        }
-      });
-
-      WebApp?.close();
-      // The bot will handle showing the add funds menu when the user returns
-    } catch (error) {
-      console.error('Error closing WebApp:', error);
-    }
-  }, [getWebApp, triggerHaptic]);
-
   const router = useRouter();
   
   const [user, setUser] = useState<User | null>(null);
@@ -232,6 +239,41 @@ export default function MiniAppContent() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [promos, setPromos] = useState<Promo[]>([]);
+  const [tickets, setTickets] = useState<Ticket[]>([]);
+  const [favorites, setFavorites] = useState<number[]>([]);
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [dbPlatforms, setDbPlatforms] = useState<Platform[]>([]);
+  const [dbCategories, setDbCategories] = useState<Category[]>([]);
+  const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds'>('home');
+  const [navHistory, setNavHistory] = useState<string[]>([]);
+  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
+  const [orderFormData, setOrderFormData] = useState({ 
+    link: '', 
+    quantity: 0, 
+    promo_code: '', 
+    runs: 0, 
+    interval: 0,
+    details: {} as Record<string, any>
+  });
+  const [isOrdering, setIsOrdering] = useState(false);
+  const [isCreatingTicket, setIsCreatingTicket] = useState(false);
+  const [replyMessage, setReplyMessage] = useState('');
+  const [isSendingReply, setIsSendingReply] = useState(false);
+  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [appliedPromo, setAppliedPromo] = useState<Promo | null>(null);
+  const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
+  const [showTicketModal, setShowTicketModal] = useState(false);
+  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   const getPrice = useCallback((amount: number, fromCurrency: string = 'USD') => {
     if (!user) return { amount, currency: fromCurrency };
@@ -259,10 +301,6 @@ export default function MiniAppContent() {
     const converted = amountInUSD * (targetRate.rate || 1) * (1 + ((targetRate.spread_pct || 0) / 100));
     return { amount: converted, currency: targetCurrency };
   }, [user, fxRates]);
-
-  const allowedCurrencies = [
-    'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
-  ];
 
   const handleCurrencyChange = async (currency: string) => {
     if (!user || isUpdatingCurrency) return;
@@ -292,41 +330,26 @@ export default function MiniAppContent() {
       setIsUpdatingCurrency(false);
     }
   };
-  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [promos, setPromos] = useState<Promo[]>([]);
-  const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [favorites, setFavorites] = useState<number[]>([]);
-  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
-  const [dbPlatforms, setDbPlatforms] = useState<Platform[]>([]);
-  const [dbCategories, setDbCategories] = useState<Category[]>([]);
-  const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds'>('home');
-  const [navHistory, setNavHistory] = useState<string[]>([]);
-  
-  const getWebApp = useCallback(async () => {
-    if (typeof window !== "undefined") {
-      const { default: WebApp } = await import('@twa-dev/sdk');
-      return WebApp;
-    }
-    return null;
-  }, []);
 
-  const triggerHaptic = useCallback(async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
+  const handleAddFunds = useCallback(async () => {
     try {
       const WebApp = await getWebApp();
-      if (WebApp && WebApp.HapticFeedback) {
-        if (type === 'selection') {
-          WebApp.HapticFeedback.selectionChanged();
-        } else if (['success', 'warning', 'error'].includes(type)) {
-          WebApp.HapticFeedback.notificationOccurred(type as any);
-        } else {
-          WebApp.HapticFeedback.impactOccurred(type as any);
+      triggerHaptic('medium');
+      
+      // Trigger deposit prompt via API
+      await fetch('/api/miniapp/user/deposit', {
+        method: 'POST',
+        headers: {
+          'x-telegram-init-data': WebApp?.initData || ''
         }
-      }
-    } catch (e) {}
-  }, [getWebApp]);
+      });
+
+      WebApp?.close();
+      // The bot will handle showing the add funds menu when the user returns
+    } catch (error) {
+      console.error('Error closing WebApp:', error);
+    }
+  }, [getWebApp, triggerHaptic]);
 
   const handleTabChange = useCallback(async (tab: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds', pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {
@@ -359,34 +382,41 @@ export default function MiniAppContent() {
   }, [showTicketModal, selectedTicket, selectedService, navHistory, activeTab, triggerHaptic]);
 
   // Handle Telegram BackButton
-  /* moved below state declarations */
-  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
+  useEffect(() => {
+    const syncBackButton = async () => {
+      const WebApp = await getWebApp();
+      if (!WebApp || !WebApp.BackButton) return;
 
+      const shouldShow = navHistory.length > 0 || 
+                         activeTab !== 'home' || 
+                         !!selectedService || 
+                         !!selectedTicket || 
+                         showTicketModal;
+
+      if (shouldShow) {
+        WebApp.BackButton.show();
+        WebApp.BackButton.onClick(handleBack);
+      } else {
+        WebApp.BackButton.hide();
+        WebApp.BackButton.offClick(handleBack);
+      }
+    };
+
+    syncBackButton();
+
+    return () => {
+      const cleanup = async () => {
+        const WebApp = await getWebApp();
+        if (WebApp && WebApp.BackButton) {
+          WebApp.BackButton.offClick(handleBack);
+        }
+      };
+      cleanup();
+    };
+  }, [navHistory, activeTab, selectedService, selectedTicket, showTicketModal, handleBack, getWebApp]);
   const refills = useMemo(() => {
     return Array.isArray(orders) ? orders.filter(o => o && o.refill_status && o.refill_status !== 'none') : [];
   }, [orders]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
-  const [orderFormData, setOrderFormData] = useState({ 
-    link: '', 
-    quantity: 0, 
-    promo_code: '', 
-    runs: 0, 
-    interval: 0,
-    details: {} as Record<string, any>
-  });
-  const [isOrdering, setIsOrdering] = useState(false);
-  const [isCreatingTicket, setIsCreatingTicket] = useState(false);
-  const [replyMessage, setReplyMessage] = useState('');
-  const [isSendingReply, setIsSendingReply] = useState(false);
-  const [isValidatingPromo, setIsValidatingPromo] = useState(false);
-  const [promoError, setPromoError] = useState<string | null>(null);
-  const [appliedPromo, setAppliedPromo] = useState<Promo | null>(null);
-  const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
-  const [showTicketModal, setShowTicketModal] = useState(false);
-  const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
 
   const calculatedCost = useMemo(() => {
     if (!selectedService) return 0;
@@ -2112,10 +2142,10 @@ export default function MiniAppContent() {
                             }`}>ID: {service.id}</Badge>
                             <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 ${
                               theme === 'dark' ? 'text-green-400/60 border-green-500/20' : 'text-green-600 border-green-100'
-                            }`}>Min: {service.min_quantity}</Badge>
+                            }`}>Min: {service.min_qty}</Badge>
                             <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 ${
                               theme === 'dark' ? 'text-blue-400/60 border-blue-500/20' : 'text-blue-600 border-blue-100'
-                            }`}>Max: {service.max_quantity}</Badge>
+                            }`}>Max: {service.max_qty}</Badge>
                           </div>
                         </button>
                       ))
