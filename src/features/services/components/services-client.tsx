@@ -19,9 +19,22 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
 import { Service, SimpleProvider, ServicesClientProps, Platform, Category } from '@/lib/shared/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCurrency } from '@/features/admin/context/CurrencyContext';
+import { createClient } from '@/lib/supabase/client';
 
 export default function ServicesClient({ initialServices, providers, platforms, categories }: ServicesClientProps) {
+  const { currency: adminCurrency } = useCurrency();
   const [services, setServices] = useState<Service[]>(initialServices);
+  const [fxRates, setFxRates] = useState<any[]>([]);
+
+  useEffect(() => {
+    async function fetchRates() {
+      const supabase = createClient();
+      const { data } = await supabase.from('fx_rates').select('*');
+      if (data) setFxRates(data);
+    }
+    fetchRates();
+  }, []);
   const [localPlatforms, setLocalPlatforms] = useState<Platform[]>(platforms);
   const [localCategories, setLocalCategories] = useState<Category[]>(categories);
   
@@ -103,6 +116,18 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     if (prov && prov.markup_pct && prov.markup_pct > 0) return { val: prov.markup_pct, source: 'provider' };
     
     return { val: 0, source: 'none' };
+  };
+
+  const getAmountInAdminCurrency = (amountUSD: number) => {
+    if (adminCurrency === 'USD') return amountUSD;
+    
+    if (adminCurrency === 'NGN') {
+      const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+      return amountUSD * ngnRate;
+    }
+
+    const rate = fxRates.find(r => r.target_currency === adminCurrency)?.rate || 1;
+    return amountUSD * rate;
   };
 
   const handleOpenAdd = () => {
@@ -425,7 +450,19 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                           {providers.find(p => p.id === svc.provider_id)?.name || 'Unknown'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-black whitespace-nowrap text-[10px] py-1.5 text-blue-600/90">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
+                      <TableCell className="font-black whitespace-nowrap text-[10px] py-1.5">
+                        <div className="flex flex-col">
+                          <span className="text-blue-600/90">
+                            {adminCurrency === 'NGN' ? '₦' : adminCurrency === 'USD' ? '$' : `${adminCurrency} `}
+                            {getAmountInAdminCurrency(svc.rate_per_1000_base).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                          {adminCurrency !== 'USD' && (
+                            <span className="text-[6px] text-muted-foreground/50 font-black uppercase tracking-widest">
+                              ${svc.rate_per_1000_base.toFixed(2)} USD
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
                       <TableCell className="font-bold whitespace-nowrap text-[9px] text-center py-1.5">{svc.popularity || 0}</TableCell>
                       <TableCell className="py-1.5">
                         <div className="flex flex-col gap-0.5">

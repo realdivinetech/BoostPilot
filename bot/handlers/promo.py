@@ -100,13 +100,13 @@ async def process_promo_redemption(user, code):
                 "user_id": user_db_id,
                 "type": "reward",
                 "amount": amount,
-                "currency": "NGN",
+                "currency": "USD",
                 "status": "success",
                 "metadata": {"promo_code": code},
                 "reference": f"PROMO-{code}"
             }).execute()
             
-            return f"✅ **Success!** `₦{amount:,.2f}` has been added to your balance."
+            return f"✅ **Success!** `${amount:,.2f}` has been added to your balance."
             
         elif promo['discount_type'] == 'percent':
              return "⚠️ **Percentage discount promos are not yet supported for direct redemption.**"

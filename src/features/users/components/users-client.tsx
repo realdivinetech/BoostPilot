@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Edit, Ban, CheckCircle, X, Search } from 'lucide-react';
 import { updateUser, toggleBlockUser } from '@/features/users/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { useCurrency } from '@/features/admin/context/CurrencyContext';
 
 interface User {
   id: string;
@@ -41,11 +42,14 @@ interface UsersClientProps {
 }
 
 export default function UsersClient({ initialUsers, fxRates }: UsersClientProps) {
+  const { currency: adminCurrency } = useCurrency();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<Partial<User>>({});
   const [loading, setLoading] = useState(false);
+  const [isInitialLoading, setIsInitialLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [adjustAmount, setAdjustAmount] = useState('');
   const [adjustCurrency, setAdjustCurrency] = useState('USD');
 
@@ -57,49 +61,40 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
   );
 
   const getConvertedBalance = (user: User) => {
-    if (user.currency === 'NGN') return user.balance;
-    const rate = fxRates.find(r => r.target_currency === user.currency)?.rate;
-    const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-    
-    // NGN -> USD -> target
-    const balanceUSD = user.balance / ngnRate;
-    if (user.currency === 'USD') return balanceUSD;
-    
-    return balanceUSD * (rate || 1);
+    if (user.currency === 'USD') return user.balance;
+    const rate = fxRates.find(r => r.target_currency === user.currency)?.rate || 1;
+    return user.balance * rate;
+  };
+
+  const getAmountInAdminCurrency = (amountUSD: number) => {
+    if (adminCurrency === 'USD') return amountUSD;
+    const targetRate = fxRates.find(r => r.target_currency === adminCurrency)?.rate || 1;
+    return amountUSD * targetRate;
   };
 
   const handleApplyAdjustment = () => {
     const amount = parseFloat(adjustAmount);
     if (isNaN(amount) || amount === 0) return;
 
-    // Convert adjustment amount to formData.currency
-    const targetCurrency = formData.currency || currentUser?.currency || 'USD';
-    let amountInTarget = amount;
+    // Convert adjustment amount to USD (Base Storage)
+    let amountInUSD = amount;
 
-    if (adjustCurrency !== targetCurrency) {
-      // adjustCurrency -> NGN -> targetCurrency
-      let amountNGN = amount;
-      if (adjustCurrency === 'USD') {
-        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-        amountNGN = amount * ngnRate;
-      } else if (adjustCurrency !== 'NGN') {
-        const rate = fxRates.find(r => r.target_currency === adjustCurrency)?.rate || 1;
-        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-        amountNGN = (amount / rate) * ngnRate;
-      }
+    if (adjustCurrency !== 'USD') {
+      const rate = fxRates.find(r => r.target_currency === adjustCurrency)?.rate || 1;
+      amountInUSD = amount / rate;
+    }
 
-      if (targetCurrency === 'NGN') {
-        amountInTarget = amountNGN;
-      } else {
-        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-        const targetRate = targetCurrency === 'USD' ? 1 : (fxRates.find(r => r.target_currency === targetCurrency)?.rate || 1);
-        amountInTarget = (amountNGN / ngnRate) * targetRate;
-      }
+    // Now convert USD to whatever the form is currently showing (which is user's display currency)
+    const displayCurrency = formData.currency || currentUser?.currency || 'USD';
+    let amountInDisplay = amountInUSD;
+    if (displayCurrency !== 'USD') {
+      const rate = fxRates.find(r => r.target_currency === displayCurrency)?.rate || 1;
+      amountInDisplay = amountInUSD * rate;
     }
 
     setFormData(prev => ({
       ...prev,
-      balance: parseFloat(((prev.balance || 0) + amountInTarget).toFixed(2))
+      balance: parseFloat(((prev.balance || 0) + amountInDisplay).toFixed(2))
     }));
     setAdjustAmount('');
   };
@@ -108,6 +103,7 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
     setCurrentUser(user);
     setAdjustAmount('');
     setAdjustCurrency('USD');
+    setError(null);
     // When opening edit, we show the balance in their preferred currency
     setFormData({
       balance: parseFloat(getConvertedBalance(user).toFixed(2)),
@@ -122,8 +118,10 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
       try {
         setLoading(true);
         await toggleBlockUser(user.id, !user.is_blocked);
+        (window as any)?.bpToast?.show?.(`User ${user.is_blocked ? 'unblocked' : 'blocked'} successfully`, 'success');
       } catch (e: any) {
-        alert(e.message || 'Failed to update user');
+        console.error('Toggle Block Error:', e);
+        (window as any)?.bpToast?.show?.(e.message || 'Failed to update user', 'error');
       } finally {
         setLoading(false);
       }
@@ -134,22 +132,16 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
     e.preventDefault();
     if (!currentUser) return;
     setLoading(true);
+    setError(null);
     try {
-      // Normalize balance to NGN before saving
+      // Normalize balance to USD before saving (Base Storage is now USD)
       const dataToSave = { ...formData };
-      const currentCurrency = formData.currency || currentUser.currency || 'NGN';
+      const currentCurrency = formData.currency || currentUser.currency || 'USD';
       
-      if (currentCurrency !== 'NGN') {
-        let balanceNGN = formData.balance || 0;
-        if (currentCurrency === 'USD') {
-          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-          balanceNGN = balanceNGN * ngnRate;
-        } else {
-          const rate = fxRates.find(r => r.target_currency === currentCurrency)?.rate || 1;
-          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-          balanceNGN = (balanceNGN / rate) * ngnRate;
-        }
-        dataToSave.balance = parseFloat(balanceNGN.toFixed(2));
+      if (currentCurrency !== 'USD') {
+        const rate = fxRates.find(r => r.target_currency === currentCurrency)?.rate || 1;
+        const balanceUSD = (formData.balance || 0) / rate;
+        dataToSave.balance = parseFloat(balanceUSD.toFixed(2));
       }
 
       await updateUser(currentUser.id, dataToSave);
@@ -160,9 +152,8 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
     } catch (e: any) {
       console.error('Update User Error:', e);
       const msg = e.message || 'Failed to save user';
+      setError(msg);
       (window as any)?.bpToast?.show?.(msg, 'error');
-      
-      // Keep modal open so admin can see error and try again
     } finally {
       setLoading(false);
     }
@@ -172,13 +163,13 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
     <AdminPageShell 
       title="Users" 
       actions={
-        <div className="relative w-full md:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+        <div className="relative w-full md:w-56">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
           <input
             placeholder="Search users..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-8 bg-muted/50 border border-white/5 rounded-md pl-9 pr-3 text-[11px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+            className="w-full h-7 bg-muted/50 border border-white/5 rounded-md pl-8 pr-3 text-[10px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
           />
         </div>
       }
@@ -188,34 +179,60 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow className="border-white/5 hover:bg-transparent">
-                <TableHead className="font-black uppercase text-[8px] tracking-widest py-2.5">User</TableHead>
-                <TableHead className="font-black uppercase text-[8px] tracking-widest hidden sm:table-cell py-2.5">Telegram ID</TableHead>
-                <TableHead className="font-black uppercase text-[8px] tracking-widest py-2.5">Balance</TableHead>
-                <TableHead className="font-black uppercase text-[8px] tracking-widest hidden md:table-cell py-2.5">Tier</TableHead>
-                <TableHead className="font-black uppercase text-[8px] tracking-widest py-2.5">Status</TableHead>
-                <TableHead className="font-black uppercase text-[8px] tracking-widest text-right py-2.5">Actions</TableHead>
+                <TableHead className="font-black uppercase text-[7px] tracking-widest py-2 px-3">User</TableHead>
+                <TableHead className="font-black uppercase text-[7px] tracking-widest hidden sm:table-cell py-2 px-3">Telegram ID</TableHead>
+                <TableHead className="font-black uppercase text-[7px] tracking-widest py-2 px-3">Balance</TableHead>
+                <TableHead className="font-black uppercase text-[7px] tracking-widest hidden md:table-cell py-2 px-3">Tier</TableHead>
+                <TableHead className="font-black uppercase text-[7px] tracking-widest py-2 px-3">Status</TableHead>
+                <TableHead className="font-black uppercase text-[7px] tracking-widest text-right py-2 px-3">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredUsers.map((user) => (
+              {isInitialLoading ? (
+                Array.from({ length: 5 }).map((_, i) => (
+                  <TableRow key={i} className="border-white/5">
+                    <TableCell className="py-2 px-3"><div className="h-6 w-24 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-2 px-3 hidden sm:table-cell"><div className="h-4 w-16 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-2 px-3"><div className="h-4 w-12 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-2 px-3 hidden md:table-cell"><div className="h-4 w-10 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-2 px-3"><div className="h-4 w-12 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-2 px-3"><div className="h-6 w-12 bg-white/5 animate-pulse rounded ml-auto" /></TableCell>
+                  </TableRow>
+                ))
+              ) : filteredUsers.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={6} className="text-center py-12 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                    No users found
+                  </TableCell>
+                </TableRow>
+              ) : filteredUsers.map((user) => (
                 <TableRow key={user.id} className="group border-white/5 hover:bg-white/5 transition-colors">
-                  <TableCell className="py-2 px-3">
+                  <TableCell className="py-1.5 px-3">
                     <div className="flex flex-col">
-                      <span className="font-bold whitespace-nowrap text-[10px] tracking-tight">
+                      <span className="font-bold whitespace-nowrap text-[9px] tracking-tight">
                         {user.first_name || user.last_name 
                           ? `${user.first_name || ''} ${user.last_name || ''}`.trim() 
                           : 'Anonymous'}
                       </span>
-                      <span className="text-[8px] font-medium text-muted-foreground uppercase tracking-wider">@{user.username || 'N/A'}</span>
+                      <span className="text-[7px] font-medium text-muted-foreground uppercase tracking-wider">@{user.username || 'N/A'}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono text-[9px] text-muted-foreground hidden sm:table-cell py-2 px-3">{user.telegram_id}</TableCell>
-                  <TableCell className="font-bold whitespace-nowrap text-[10px] py-2 px-3">
-                    <span className="text-muted-foreground mr-1 text-[8px] uppercase">{user.currency}</span>
-                    {getConvertedBalance(user).toFixed(2)}
+                  <TableCell className="font-mono text-[8px] text-muted-foreground hidden sm:table-cell py-1.5 px-3">{user.telegram_id}</TableCell>
+                  <TableCell className="font-bold whitespace-nowrap text-[9px] py-1.5 px-3">
+                    <div className="flex flex-col">
+                      <div className="flex items-center gap-1">
+                        <span className="text-blue-500 font-black text-[7px] uppercase">{adminCurrency}</span>
+                        <span>{getAmountInAdminCurrency(user.balance).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </div>
+                      {adminCurrency !== user.currency && (
+                        <span className="text-[6px] text-muted-foreground font-bold uppercase tracking-widest">
+                          {user.currency} {getConvertedBalance(user).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell py-2 px-3">
-                    <Badge variant="outline" className={`uppercase text-[7px] font-black px-1 py-0 h-3.5 border-white/10 ${
+                  <TableCell className="hidden md:table-cell py-1.5 px-3">
+                    <Badge variant="outline" className={`uppercase text-[6px] font-black px-1 py-0 h-3 border-white/10 ${
                       user.loyalty_tier === 'gold' ? 'text-yellow-500 border-yellow-500/20 bg-yellow-500/5' : 
                       user.loyalty_tier === 'silver' ? 'text-slate-400 border-slate-400/20 bg-slate-400/5' : 
                       'text-orange-700 border-orange-700/20 bg-orange-700/5'
@@ -223,25 +240,25 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                       {user.loyalty_tier}
                     </Badge>
                   </TableCell>
-                  <TableCell className="py-2 px-3">
+                  <TableCell className="py-1.5 px-3">
                     {user.is_blocked ? (
-                      <Badge variant="destructive" className="uppercase text-[7px] font-black px-1 py-0 h-3.5">Blocked</Badge>
+                      <Badge variant="destructive" className="uppercase text-[6px] font-black px-1 py-0 h-3">Blocked</Badge>
                     ) : (
-                      <Badge variant="default" className="uppercase text-[7px] font-black px-1 py-0 h-3.5 bg-green-500/10 text-green-500 border-green-500/20 hover:bg-green-500/20">Active</Badge>
+                      <Badge variant="default" className="uppercase text-[6px] font-black px-1 py-0 h-3 bg-green-500/10 text-green-500 border-green-500/20 hover:bg-green-500/20">Active</Badge>
                     )}
                   </TableCell>
-                  <TableCell className="text-right py-2 px-3">
-                    <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-5 w-5 hover:bg-white/10">
-                        <Edit className="h-2.5 w-2.5" />
+                  <TableCell className="text-right py-1.5 px-3">
+                    <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-4.5 w-4.5 hover:bg-white/10">
+                        <Edit className="h-2 w-2" />
                       </Button>
                       <Button 
                         onClick={() => handleToggleBlock(user)} 
                         variant="ghost" 
                         size="icon" 
-                        className={`h-5 w-5 hover:bg-white/10 ${user.is_blocked ? 'text-green-500' : 'text-red-500'}`}
+                        className={`h-4.5 w-4.5 hover:bg-white/10 ${user.is_blocked ? 'text-green-500' : 'text-red-500'}`}
                       >
-                        {user.is_blocked ? <CheckCircle className="h-2.5 w-2.5" /> : <Ban className="h-2.5 w-2.5" />}
+                        {user.is_blocked ? <CheckCircle className="h-2 w-2" /> : <Ban className="h-2 w-2" />}
                       </Button>
                     </div>
                   </TableCell>
@@ -268,6 +285,12 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
               </button>
             </div>
             <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-3">
+              {error && (
+                <div className="p-2 bg-red-500/10 border border-red-500/20 rounded-md flex items-start gap-2 animate-in fade-in zoom-in duration-200">
+                  <div className="w-3 h-3 rounded-full border-2 border-red-500 mt-0.5 shrink-0" />
+                  <p className="text-[9px] font-bold text-red-500 leading-tight">{error}</p>
+                </div>
+              )}
               <div className="space-y-1">
                 <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Balance ({currentUser?.currency})</label>
                 <div className="flex gap-1.5">
@@ -283,31 +306,18 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                     value={formData.currency || currentUser?.currency || 'USD'}
                     onChange={(e) => {
                       const newCurrency = e.target.value;
-                      const oldCurrency = formData.currency || currentUser?.currency || 'NGN';
+                      const oldCurrency = formData.currency || currentUser?.currency || 'USD';
                       
-                      let balanceNGN = formData.balance || 0;
-                      if (oldCurrency !== 'NGN') {
-                        if (oldCurrency === 'USD') {
-                          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-                          balanceNGN = balanceNGN * ngnRate;
-                        } else {
-                          const oldRate = fxRates.find(r => r.target_currency === oldCurrency)?.rate || 1;
-                          const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-                          balanceNGN = (balanceNGN / oldRate) * ngnRate;
-                        }
+                      let balanceUSD = formData.balance || 0;
+                      if (oldCurrency !== 'USD') {
+                        const oldRate = fxRates.find(r => r.target_currency === oldCurrency)?.rate || 1;
+                        balanceUSD = balanceUSD / oldRate;
                       }
 
-                      let newBalance = balanceNGN;
-                      if (newCurrency !== 'NGN') {
-                        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-                        const balanceUSD = balanceNGN / ngnRate;
-                        
-                        if (newCurrency === 'USD') {
-                          newBalance = balanceUSD;
-                        } else {
-                          const newRate = fxRates.find(r => r.target_currency === newCurrency)?.rate || 1;
-                          newBalance = balanceUSD * newRate;
-                        }
+                      let newBalance = balanceUSD;
+                      if (newCurrency !== 'USD') {
+                        const newRate = fxRates.find(r => r.target_currency === newCurrency)?.rate || 1;
+                        newBalance = balanceUSD * newRate;
                       }
 
                       setFormData(prev => ({ 

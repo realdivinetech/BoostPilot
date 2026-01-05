@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Edit, X, Search, CheckCircle, Clock, AlertCircle } from 'lucide-react';
 import { updateOrderStatus } from '@/features/orders/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { useCurrency } from '@/features/admin/context/CurrencyContext';
 
 interface Order {
   id: string;
@@ -45,6 +46,7 @@ interface OrdersClientProps {
 }
 
 export default function OrdersClient({ initialOrders, fxRates }: OrdersClientProps) {
+  const { currency: adminCurrency } = useCurrency();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState('');
@@ -89,19 +91,32 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
   };
 
   const getDisplayCharge = (order: Order) => {
-    const chargeNGN = order.charge || 0;
+    const chargeUSD = order.charge || 0;
     const user = Array.isArray(order.users) ? order.users[0] : order.users;
-    const userCurrency = user?.currency || 'NGN';
+    const userCurrency = user?.currency || 'USD';
 
-    if (userCurrency === 'NGN') return `₦${chargeNGN.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-    const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-    const chargeUSD = chargeNGN / ngnRate;
-
-    if (userCurrency === 'USD') return `$${chargeUSD.toFixed(2)}`;
+    if (userCurrency === 'USD') return `$${chargeUSD.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
     const rate = fxRates.find(r => r.target_currency === userCurrency)?.rate || 1;
-    return `${userCurrency} ${(chargeUSD * rate).toFixed(2)}`;
+    const chargeInCurrency = chargeUSD * rate;
+    
+    // Simple symbol mapping
+    const symbols: Record<string, string> = { 'NGN': '₦', 'EUR': '€', 'GBP': '£' };
+    const symbol = symbols[userCurrency] || '';
+    
+    return `${symbol}${chargeInCurrency.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${userCurrency})`;
+  };
+
+  const getAmountInAdminCurrency = (amountNGN: number) => {
+    if (adminCurrency === 'NGN') return `₦${amountNGN.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    
+    const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+    const amountUSD = amountNGN / ngnRate;
+    
+    if (adminCurrency === 'USD') return `$${amountUSD.toFixed(2)}`;
+    
+    const targetRate = fxRates.find(r => r.target_currency === adminCurrency)?.rate || 1;
+    return `${adminCurrency} ${(amountUSD * targetRate).toFixed(2)}`;
   };
 
   return (
@@ -175,6 +190,9 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                   <TableCell className="whitespace-nowrap py-1.5">
                     <div className="flex flex-col">
                       <span className="font-bold text-[9px] text-green-600/80">
+                        {getAmountInAdminCurrency(order.charge || 0)}
+                      </span>
+                      <span className="text-[6px] text-muted-foreground/50 uppercase font-black tracking-widest">
                         {getDisplayCharge(order)}
                       </span>
                       <span className="text-[6px] text-muted-foreground/50 uppercase font-black tracking-widest">

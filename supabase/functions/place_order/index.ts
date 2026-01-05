@@ -183,7 +183,7 @@ serve(async (req) => {
             const endsAt = promo.ends_at ? new Date(promo.ends_at).toISOString() : null
 
             if ((!startsAt || now >= startsAt) && (!endsAt || now <= endsAt)) {
-                // Check usage limits (both promo_usages table and orders table for legacy)
+                // Check usage limits
                 const [{ count: usesUsages }, { count: usesOrders }] = await Promise.all([
                     supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code),
                     supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code)
@@ -205,15 +205,8 @@ serve(async (req) => {
                             discountAmountUSD = costUSD * (promo.value / 100)
                             finalCostUSD = costUSD - discountAmountUSD
                         } else if (promo.discount_type === 'fixed') {
-                            // promo.value is in NGN (base)
-                            // Convert NGN discount to USD for logging/calculation
-                            const { data: ngnFx } = await supabaseClient
-                                .from('fx_rates')
-                                .select('rate')
-                                .eq('target_currency', 'NGN')
-                                .single()
-                            const currentNgnRate = ngnFx?.rate || 1500.0
-                            discountAmountUSD = Math.min(costUSD, promo.value / currentNgnRate)
+                            // promo.value is in USD (base)
+                            discountAmountUSD = Math.min(costUSD, promo.value)
                             finalCostUSD = costUSD - discountAmountUSD
                         }
                     }
@@ -222,39 +215,22 @@ serve(async (req) => {
         }
     }
 
-    // Get NGN Rate for Balance Deduction (Base Storage)
-    let ngnRate = 1500.0
-    let ngnSpread = 2.0
-    const { data: ngnFx } = await supabaseClient
-        .from('fx_rates')
-        .select('rate, spread_pct')
-        .eq('target_currency', 'NGN')
-        .single()
-    if (ngnFx) {
-        ngnRate = ngnFx.rate
-        ngnSpread = ngnFx.spread_pct || 0.0
-    }
-
-    const costNGN = finalCostUSD * ngnRate * (1 + (ngnSpread / 100))
-    const finalCostNGNRounded = Math.ceil(costNGN * 100) / 100
-
-    const finalCostUser = finalCostUSD * exchangeRate
-    const finalCostUserRounded = Math.ceil(finalCostUser * 100) / 100
+    const finalCostUSDRounded = Math.ceil(finalCostUSD * 1000) / 1000
     
-    // 5. Check Balance (Balance is stored in NGN)
-    if (user.balance < finalCostNGNRounded) {
+    // 5. Check Balance (Balance is stored in USD)
+    if (user.balance < finalCostUSDRounded) {
         return new Response(JSON.stringify({ 
             success: false, 
             error: 'Insufficient balance. Please top up.', 
             code: 'INSUFFICIENT_BALANCE',
-            required: finalCostNGNRounded,
+            required: finalCostUSDRounded,
             current: user.balance
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
     }
 
-    // 6. Deduct Balance (Transaction in NGN)
+    // 6. Deduct Balance (Transaction in USD)
     const { error: balanceError } = await supabaseClient
-        .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostNGNRounded })
+        .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostUSDRounded })
 
     if (balanceError) {
         return new Response(JSON.stringify({ 
@@ -269,28 +245,24 @@ serve(async (req) => {
     const { data: transaction, error: txError } = await supabaseClient.from('transactions').insert({
         user_id,
         type: 'order_charge',
-        amount: -finalCostNGNRounded,
-        currency: 'NGN',
+        amount: -finalCostUSDRounded,
+        currency: 'USD',
         status: 'success',
         metadata: { 
             service_id, 
             quantity, 
             link, 
             cost_usd: costUSD, 
-            final_cost_usd: finalCostUSD,
-            cost_ngn: finalCostNGNRounded,
+            final_cost_usd: finalCostUSDRounded,
             total_quantity: totalQuantity, 
             runs, 
             interval,
             user_currency: user.currency,
-            user_charged_amount: finalCostUserRounded,
             exchange_rate: exchangeRate
         }
     }).select().single()
 
     if (txError) {
-        // Critical error: Balance deducted but transaction failed to log. 
-        // In real app, we should refund or have consistency check.
         console.error("Transaction Insert Error", txError)
     }
 
@@ -302,10 +274,9 @@ serve(async (req) => {
     if (service.providers) {
         try {
             const provider = service.providers;
-            const apiUrl = provider.api_url; // e.g., https://provider.com/api/v2
+            const apiUrl = provider.api_url;
             const apiKey = provider.api_key;
             
-            // Standard SMM Panel API Payload
             const payload = new URLSearchParams();
             payload.append('key', apiKey);
             payload.append('action', 'add');
@@ -315,7 +286,6 @@ serve(async (req) => {
             if (runs) payload.append('runs', runs.toString());
             if (interval) payload.append('interval', interval.toString());
 
-            // Add dynamic fields
             if (details && typeof details === 'object') {
                 for (const [key, value] of Object.entries(details)) {
                     if (value !== undefined && value !== null) {
@@ -331,7 +301,6 @@ serve(async (req) => {
 
             providerResponse = await res.json();
             
-            // Log Provider Interaction
             const loggedParams = Object.fromEntries(payload)
             if ('key' in loggedParams) {
               loggedParams['key'] = '***'
@@ -349,30 +318,27 @@ serve(async (req) => {
             } else if (providerResponse.error) {
                  throw new Error(providerResponse.error);
             } else {
-                 // Fallback if structure is different
                  providerOrderId = providerResponse.id || null;
             }
 
         } catch (e) {
             console.error("Provider Error", e);
-            // Refund User in NGN
-            await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: finalCostNGNRounded });
+            // Refund User in USD
+            await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: finalCostUSDRounded });
             await supabaseClient.from('transactions').insert({
                 user_id,
                 type: 'refund',
-                amount: finalCostNGNRounded,
-                currency: 'NGN',
+                amount: finalCostUSDRounded,
+                currency: 'USD',
                 status: 'success',
                 metadata: { 
                     reason: 'Provider API Error', 
-                    error: e.message,
-                    user_currency: user.currency,
-                    user_refund_amount: finalCostUserRounded,
-                    refund_ngn: finalCostNGNRounded
+                    error: e instanceof Error ? e.message : String(e),
+                    refund_usd: finalCostUSDRounded
                 }
             });
             
-            throw new Error(e.message || 'Unknown provider error');
+            throw new Error(e instanceof Error ? e.message : String(e));
         }
     }
 
@@ -384,9 +350,9 @@ serve(async (req) => {
         quantity: totalQuantity,
         status: orderStatus,
         provider_order_id: providerOrderId,
-        cost: (rate / 1000) * totalQuantity, // Base cost from provider rate (USD)
-        charge: finalCostNGNRounded, // Final amount charged to user in NGN
-        currency: 'NGN',
+        cost: (rate / 1000) * totalQuantity, 
+        charge: finalCostUSDRounded, 
+        currency: 'USD',
         promo_code: discountAmountUSD > 0 ? promo_code : null,
         discount_amount: discountAmountUSD,
         drip: runs ? { runs, interval, quantity_per_run: quantity } : null,
@@ -420,12 +386,14 @@ serve(async (req) => {
     )
 
   } catch (error) {
-    console.error("General Edge Function Error:", error)
+    const errorId = crypto.randomUUID().slice(0, 8)
+    console.error(`[Error-${errorId}] General Edge Function Error:`, error)
     return new Response(
       JSON.stringify({ 
         success: false, 
         error: error instanceof Error ? error.message : String(error),
-        code: (error as any).code || 'INTERNAL_ERROR'
+        code: (error as any).code || 'INTERNAL_ERROR',
+        digest: errorId
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
     )

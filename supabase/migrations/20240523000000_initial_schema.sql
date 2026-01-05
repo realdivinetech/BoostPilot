@@ -22,7 +22,7 @@ CREATE TABLE public.users (
     username TEXT,
     email TEXT,
     email_verified BOOLEAN DEFAULT FALSE,
-    currency TEXT DEFAULT 'NGN',
+    currency TEXT DEFAULT 'USD',
     balance NUMERIC(15, 2) DEFAULT 0.00 CHECK (balance >= 0),
     loyalty_tier public.user_loyalty_tier DEFAULT 'bronze',
     referral_code TEXT UNIQUE,

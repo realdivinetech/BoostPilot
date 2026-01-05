@@ -661,48 +661,47 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except Exception:
                 resp_data = {}
 
-        if not resp_data.get('success'):
-            err = resp_data.get('error', 'Unknown error')
-            code = resp_data.get('code', 'UNKNOWN_ERROR')
-            
-            # Friendly error messages based on code
-            friendly_msg = "❌ **Order Failed**\n\n"
-            if code == 'INSUFFICIENT_BALANCE':
-                required = resp_data.get('required', 0)
-                current = resp_data.get('current', 0)
-                friendly_msg += f"💰 **Insufficient Balance**\nNeeded: `{required:,.2f} NGN`\nAvailable: `{current:,.2f} NGN`"
-                keyboard = [[InlineKeyboardButton("💳 Top Up Balance", callback_data="menu_deposit")]]
-            elif code == 'INVALID_QUANTITY':
-                min_q = resp_data.get('min', 0)
-                max_q = resp_data.get('max', 0)
-                friendly_msg += f"🔢 **Invalid Quantity**\nPlease enter between `{min_q}` and `{max_q}`."
-                keyboard = [[InlineKeyboardButton("🔙 Adjust Quantity", callback_data="back_to_qty")]]
-            elif code == 'REQUIRED_FIELD_MISSING':
-                friendly_msg += f"📝 **Missing Field:** {err}"
-                keyboard = [[InlineKeyboardButton("🔙 Back to Form", callback_data="back_to_summary")]]
-            else:
-                friendly_msg += f"⚠️ {err}"
-                keyboard = [[InlineKeyboardButton("🔄 Try Again", callback_data="confirm_order")]]
-            
-            keyboard.append([InlineKeyboardButton("❌ Cancel Order", callback_data="cancel_order")])
-            
-            await query.edit_message_text(friendly_msg, parse_mode='Markdown', reply_markup=InlineKeyboardMarkup(keyboard))
-            # Keep the conversation open if it's a fixable error
-            if code in ['INVALID_QUANTITY', 'REQUIRED_FIELD_MISSING', 'INSUFFICIENT_BALANCE']:
-                 return CONFIRM_ORDER
+        if resp_data.get('success'):
+            order = resp_data['order']
+            await query.edit_message_text(
+                f"✅ **Order Placed Successfully!**\n\n"
+                f"🆔 **Order ID:** `{order['id']}`\n"
+                f"📈 **Status:** `{order['status'].capitalize()}`\n\n"
+                "You can track your order in the **My Orders** section.",
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
+                parse_mode='Markdown'
+            )
             return ConversationHandler.END
+        else:
+            error_msg = resp_data.get('error', 'Unknown error occurred.')
+            error_code = resp_data.get('code', 'UNKNOWN_ERROR')
             
-        order_id = resp_data.get('order', {}).get('id', 'N/A')
-        
-        success_text = (
-            f"✅ **Order Placed Successfully!**\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
-            f"🆔 **Order ID:** `{order_id}`\n"
-            f"🚀 **Promotion has started!**\n\n"
-            f"You can track the status of your order in the **Mini App** or via the **My Orders** button below."
-        )
-        
-        await query.edit_message_text(success_text, parse_mode='Markdown', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("📦 My Orders", callback_data="menu_orders"), InlineKeyboardButton("🏠 Home", callback_data="menu_start")]]))
+            friendly_msg = "❌ **Order Failed**\n\n"
+            if error_code == 'INSUFFICIENT_BALANCE':
+                friendly_msg += f"💰 **Insufficient Balance**\nYour balance is too low for this order.\n\nRequired: {resp_data.get('required', 'N/A')} NGN\nYour Balance: {resp_data.get('current', 'N/A')} NGN"
+            elif error_code == 'INVALID_QUANTITY':
+                friendly_msg += f"🔢 **Invalid Quantity**\n{error_msg}"
+            elif error_code == 'SERVICE_NOT_FOUND':
+                friendly_msg += "🛠 **Service Unavailable**\nThis service is currently not available."
+            elif error_code == 'REQUIRED_FIELD_MISSING':
+                friendly_msg += f"📝 **Missing Information**\n{error_msg}"
+            else:
+                friendly_msg += f"⚠️ **Error:** {error_msg}"
+            
+            friendly_msg += "\n\nWould you like to try again?"
+
+            keyboard = [
+                [InlineKeyboardButton("🔄 Retry Placement", callback_data="confirm_order")],
+                [InlineKeyboardButton("🔙 Edit Order", callback_data="back_to_summary")],
+                [InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]
+            ]
+            
+            await query.edit_message_text(
+                friendly_msg,
+                reply_markup=InlineKeyboardMarkup(keyboard),
+                parse_mode='Markdown'
+            )
+            return CONFIRM_ORDER
         
     except Exception as e:
         logger.error(f"Order failed: {e}")
