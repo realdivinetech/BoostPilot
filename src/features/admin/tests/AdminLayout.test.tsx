@@ -9,9 +9,14 @@ vi.mock('next/navigation', () => ({
 }));
 
 describe('AdminLayout', () => {
+  const mockFxRates = [
+    { target_currency: 'NGN', rate: 1500, spread_pct: 0 },
+    { target_currency: 'EUR', rate: 0.9, spread_pct: 0 },
+  ];
+
   it('renders correctly for owner role', () => {
     render(
-      <AdminLayout role="owner">
+      <AdminLayout role="owner" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>
     );
@@ -27,7 +32,7 @@ describe('AdminLayout', () => {
 
   it('renders correctly for viewer role', () => {
     render(
-      <AdminLayout role="viewer">
+      <AdminLayout role="viewer" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>
     );
@@ -51,7 +56,7 @@ describe('AdminLayout', () => {
     Object.defineProperty(window, 'localStorage', { value: storageMock });
 
     render(
-      <AdminLayout role="owner">
+      <AdminLayout role="owner" fxRates={mockFxRates}>
         <div>Test Content</div>
       </AdminLayout>
     );

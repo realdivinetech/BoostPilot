@@ -18,7 +18,7 @@ import { User, Platform, Category, Service, Order, Announcement, Ticket, Promo, 
 import { getEffectiveMarkup, getServiceIcon, getPlatformIcon } from '../utils';
 
 interface NavItemProps {
-  id: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills';
+  id: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds';
   label: string;
   icon: any;
   isActive: boolean;
@@ -235,7 +235,7 @@ export default function MiniAppContent() {
 
   const getPrice = useCallback((amount: number, fromCurrency: string = 'USD') => {
     if (!user) return { amount, currency: fromCurrency };
-    const targetCurrency = user.currency || 'NGN';
+    const targetCurrency = user.currency || 'USD';
     
     if (fromCurrency === targetCurrency) return { amount, currency: targetCurrency };
 
@@ -359,38 +359,7 @@ export default function MiniAppContent() {
   }, [showTicketModal, selectedTicket, selectedService, navHistory, activeTab, triggerHaptic]);
 
   // Handle Telegram BackButton
-  useEffect(() => {
-    const syncBackButton = async () => {
-      const WebApp = await getWebApp();
-      if (!WebApp || !WebApp.BackButton) return;
-
-      const shouldShow = navHistory.length > 0 || 
-                         activeTab !== 'home' || 
-                         !!selectedService || 
-                         !!selectedTicket || 
-                         showTicketModal;
-
-      if (shouldShow) {
-        WebApp.BackButton.show();
-        WebApp.BackButton.onClick(handleBack);
-      } else {
-        WebApp.BackButton.hide();
-        WebApp.BackButton.offClick(handleBack);
-      }
-    };
-
-    syncBackButton();
-
-    return () => {
-      const cleanup = async () => {
-        const WebApp = await getWebApp();
-        if (WebApp && WebApp.BackButton) {
-          WebApp.BackButton.offClick(handleBack);
-        }
-      };
-      cleanup();
-    };
-  }, [navHistory, activeTab, selectedService, selectedTicket, showTicketModal, handleBack, getWebApp]);
+  /* moved below state declarations */
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
 
   const refills = useMemo(() => {
@@ -2117,7 +2086,7 @@ export default function MiniAppContent() {
                             setSelectedService(service);
                             setOrderFormData({
                               link: '',
-                              quantity: service.min_quantity || 0,
+                              quantity: service.min_qty || 0,
                               promo_code: '',
                               runs: 0,
                               interval: 0,
@@ -2210,12 +2179,12 @@ export default function MiniAppContent() {
                         <div className="flex justify-between px-1">
                           <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Quantity</label>
                           <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">
-                            Min: {selectedService.min_quantity} / Max: {selectedService.max_quantity}
+                            Min: {selectedService.min_qty} / Max: {selectedService.max_qty}
                           </span>
                         </div>
                         <input 
                           type="number"
-                          placeholder={`${selectedService.min_quantity}+`}
+                          placeholder={`${selectedService.min_qty}+`}
                           value={orderFormData.quantity || ''}
                           onChange={(e) => setOrderFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }))}
                           className={`w-full px-5 py-4 rounded-2xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${

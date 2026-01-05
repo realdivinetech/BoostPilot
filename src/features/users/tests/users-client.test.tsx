@@ -52,6 +52,11 @@ describe('UsersClient', () => {
     vi.spyOn(window, 'confirm').mockImplementation(() => true);
   });
 
+  const mockFxRates = [
+    { target_currency: 'NGN', rate: 1500, spread_pct: 0 },
+    { target_currency: 'EUR', rate: 0.9, spread_pct: 0 },
+  ];
+
   it('renders users table correctly', () => {
     render(<UsersClient initialUsers={mockUsers} />);
 
@@ -63,7 +68,7 @@ describe('UsersClient', () => {
   });
 
   it('filters users by search query', () => {
-    render(<UsersClient initialUsers={mockUsers} />);
+    render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     const searchInput = screen.getByPlaceholderText('Search users...');
     fireEvent.change(searchInput, { target: { value: 'blocked' } });
@@ -100,7 +105,7 @@ describe('UsersClient', () => {
   it('toggles user block status', async () => {
     const { toggleBlockUser } = await import('@/features/users/actions');
     
-    render(<UsersClient initialUsers={mockUsers} />);
+    render(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
 
     const buttons = screen.getAllByRole('button');
     const tableButtons = buttons.filter(b => b.closest('td'));

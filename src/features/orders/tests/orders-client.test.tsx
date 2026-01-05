@@ -20,7 +20,7 @@ describe('OrdersClient', () => {
       charge: 1.1,
       currency: 'USD',
       created_at: new Date().toISOString(),
-      users: { username: 'user1' },
+      users: { username: 'user1', currency: 'USD' },
       service: { name: 'Service 1' }
     },
     {
@@ -33,7 +33,7 @@ describe('OrdersClient', () => {
       charge: 5.5,
       currency: 'USD',
       created_at: new Date().toISOString(),
-      users: [{ username: 'user2' }], // Test array format
+      users: [{ username: 'user2', currency: 'USD' }], // Test array format
       service: { name: 'Service 2' }
     }
   ];
@@ -43,7 +43,7 @@ describe('OrdersClient', () => {
   });
 
   it('renders orders table correctly', () => {
-    render(<OrdersClient initialOrders={mockOrders} />);
+    render(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
     expect(screen.getByText(/ord_1/)).toBeInTheDocument();
     expect(screen.getByText(/ord_2/)).toBeInTheDocument();

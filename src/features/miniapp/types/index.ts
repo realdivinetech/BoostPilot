@@ -114,7 +114,7 @@ export interface Promo {
   active: boolean;
 }
 
-export type TabType = 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills';
+export type TabType = 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds';
 
 export const SERVICE_TYPE_FIELDS: Record<string, { label: string; key: string; type: string; placeholder?: string; options?: any }[]> = {
   'Default': [
