@@ -8,6 +8,8 @@ export interface User {
   balance: number;
   spent_balance: number;
   currency: string;
+  role?: string | null;
+  email?: string | null;
 }
 
 export interface Platform {

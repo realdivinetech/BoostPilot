@@ -16,5 +16,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'User not found and could not be created' }, { status: 404 });
   }
 
-  return NextResponse.json(dbUser);
+  // Check if user has an admin role
+  let role = null;
+  if (dbUser.email) {
+    const { data: adminData } = await supabase
+      .from('admin_roles')
+      .select('role')
+      .eq('email', dbUser.email)
+      .maybeSingle();
+    
+    if (adminData) {
+      role = adminData.role;
+    }
+  }
+
+  return NextResponse.json({
+    ...dbUser,
+    role
+  });
 }

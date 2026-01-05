@@ -12,13 +12,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, History, ShoppingCart, Wallet, ChevronRight, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send, Home, FileText, LifeBuoy } from 'lucide-react';
+import { Search, History, ShoppingCart, Wallet, ChevronRight, ArrowLeft, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send, Home, FileText, LifeBuoy, ShieldCheck, Zap } from 'lucide-react';
 import { Skeleton } from "@/components/ui/skeleton";
 import { User, Platform, Category, Service, Order, Announcement, Ticket, Promo, TabType, SERVICE_TYPE_FIELDS } from '../types';
 import { getEffectiveMarkup, getServiceIcon, getPlatformIcon } from '../utils';
 
 interface NavItemProps {
-  id: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills';
+  id: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills';
   label: string;
   icon: any;
   isActive: boolean;
@@ -30,19 +30,19 @@ const NavItem = ({ id, label, icon: Icon, isActive, onClick, theme }: NavItemPro
   return (
     <button 
       onClick={() => onClick(id)}
-      className={`flex-1 flex flex-col items-center gap-1.5 py-2.5 rounded-2xl transition-all duration-300 active:scale-95 ${
+      className={`flex-1 flex flex-col items-center gap-1 py-1.5 rounded-xl transition-all duration-300 active:scale-95 ${
         isActive 
           ? 'text-[#007BFF]' 
           : theme === 'dark' ? 'text-[#888888]' : 'text-gray-400'
       }`}
     >
       <div className={`relative transition-all duration-300 ${isActive ? 'scale-110' : 'scale-100'}`}>
-        <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5px]' : 'stroke-[2px]'}`} />
+        <Icon className={`w-4 h-4 ${isActive ? 'stroke-[2.5px]' : 'stroke-[2px]'}`} />
         {isActive && (
-          <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-1 h-1 bg-[#007BFF] rounded-full shadow-[0_0_8px_rgba(0,123,255,0.5)]"></div>
+          <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-1 h-1 bg-[#007BFF] rounded-full shadow-[0_0_8px_rgba(0,123,255,0.5)]"></div>
         )}
       </div>
-      <span className={`text-[9px] font-black uppercase tracking-[0.1em] transition-all duration-300 ${
+      <span className={`text-[7px] font-black uppercase tracking-tighter transition-all duration-300 ${
         isActive ? 'opacity-100 font-bold' : 'opacity-60 font-medium'
       }`}>
         {label}
@@ -205,7 +205,7 @@ export default function MiniAppContent() {
     triggerHaptic('light');
   };
 
-  const handleAddFunds = async () => {
+  const handleAddFunds = useCallback(async () => {
     try {
       const WebApp = await getWebApp();
       triggerHaptic('medium');
@@ -214,16 +214,16 @@ export default function MiniAppContent() {
       await fetch('/api/miniapp/user/deposit', {
         method: 'POST',
         headers: {
-          'x-telegram-init-data': WebApp.initData
+          'x-telegram-init-data': WebApp?.initData || ''
         }
       });
 
-      WebApp.close();
+      WebApp?.close();
       // The bot will handle showing the add funds menu when the user returns
     } catch (error) {
       console.error('Error closing WebApp:', error);
     }
-  };
+  }, [getWebApp, triggerHaptic]);
 
   const router = useRouter();
   
@@ -255,7 +255,7 @@ export default function MiniAppContent() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp.initData
+          'x-telegram-init-data': WebApp?.initData || ''
         },
         body: JSON.stringify({ currency })
       });
@@ -284,7 +284,8 @@ export default function MiniAppContent() {
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds'>('home');
+  const [navHistory, setNavHistory] = useState<string[]>([]);
   
   const getWebApp = useCallback(async () => {
     if (typeof window !== "undefined") {
@@ -309,10 +310,69 @@ export default function MiniAppContent() {
     } catch (e) {}
   }, [getWebApp]);
 
-  const handleTabChange = useCallback(async (tab: 'home' | 'services' | 'history' | 'tickets' | 'account' | 'refills') => {
+  const handleTabChange = useCallback(async (tab: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds', pushToHistory = true) => {
+    if (pushToHistory && activeTab !== tab) {
+      setNavHistory(prev => [...prev, activeTab]);
+    }
     setActiveTab(tab);
     triggerHaptic('light');
-  }, [triggerHaptic]);
+  }, [triggerHaptic, activeTab]);
+
+  const handleBack = useCallback(() => {
+    if (showTicketModal) {
+      setShowTicketModal(false);
+      triggerHaptic('light');
+    } else if (selectedTicket) {
+      setSelectedTicket(null);
+      triggerHaptic('light');
+    } else if (selectedService) {
+      setSelectedService(null);
+      triggerHaptic('light');
+    } else if (navHistory.length > 0) {
+      const newHistory = [...navHistory];
+      const prevTab = newHistory.pop() as any;
+      setNavHistory(newHistory);
+      setActiveTab(prevTab);
+      triggerHaptic('light');
+    } else if (activeTab !== 'home') {
+      setActiveTab('home');
+      triggerHaptic('light');
+    }
+  }, [showTicketModal, selectedTicket, selectedService, navHistory, activeTab, triggerHaptic]);
+
+  // Handle Telegram BackButton
+  useEffect(() => {
+    const syncBackButton = async () => {
+      const WebApp = await getWebApp();
+      if (!WebApp || !WebApp.BackButton) return;
+
+      const shouldShow = navHistory.length > 0 || 
+                         activeTab !== 'home' || 
+                         !!selectedService || 
+                         !!selectedTicket || 
+                         showTicketModal;
+
+      if (shouldShow) {
+        WebApp.BackButton.show();
+        WebApp.BackButton.onClick(handleBack);
+      } else {
+        WebApp.BackButton.hide();
+        WebApp.BackButton.offClick(handleBack);
+      }
+    };
+
+    syncBackButton();
+
+    return () => {
+      const cleanup = async () => {
+        const WebApp = await getWebApp();
+        if (WebApp && WebApp.BackButton) {
+          WebApp.BackButton.offClick(handleBack);
+        }
+      };
+      cleanup();
+    };
+  }, [navHistory, activeTab, selectedService, selectedTicket, showTicketModal, handleBack, getWebApp]);
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
 
   const refills = useMemo(() => {
@@ -380,6 +440,11 @@ export default function MiniAppContent() {
     const withinLimits = (orderFormData.quantity || 0) >= selectedService.min_qty && (orderFormData.quantity || 0) <= selectedService.max_qty;
     return !isOrdering && hasEnoughBalance && withinLimits;
   }, [isOrdering, user, calculatedCost, orderFormData.quantity, selectedService, getPrice]);
+
+  const canSeeProviders = useMemo(() => {
+    if (!user || !user.role) return false;
+    return user.role === 'owner' || user.role === 'admin';
+  }, [user]);
 
   useEffect(() => {
     if (selectedServiceId && services.length > 0) {
@@ -850,8 +915,8 @@ export default function MiniAppContent() {
     }
   };
 
-  const handlePlaceOrder = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handlePlaceOrder = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     if (!canPlaceOrder) return;
 
     setIsOrdering(true);
@@ -861,7 +926,7 @@ export default function MiniAppContent() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp.initData
+          'x-telegram-init-data': WebApp?.initData || ''
         },
         body: JSON.stringify({
           serviceId: selectedService?.id,
@@ -888,16 +953,19 @@ export default function MiniAppContent() {
         });
         
         // Refresh user data to update balance
-        const headers = { 'x-telegram-init-data': WebApp.initData };
+        const headers = { 'x-telegram-init-data': WebApp?.initData || '' };
         const userRes = await fetch('/api/miniapp/user', { headers });
         if (userRes.ok) setUser(await userRes.json());
         
         triggerHaptic('success');
-        WebApp.showAlert('Order placed successfully!');
+        WebApp?.showAlert('Order placed successfully!');
+        
+        // Navigate to history after successful order
+        setActiveTab('history');
       } else {
         const err = await res.json();
         triggerHaptic('error');
-        WebApp.showAlert(err.error || 'Failed to place order');
+        WebApp?.showAlert(err.error || 'Failed to place order');
       }
     } catch (error) {
       console.error('Order error:', error);
@@ -922,7 +990,7 @@ export default function MiniAppContent() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp.initData
+          'x-telegram-init-data': WebApp?.initData || ''
         },
         body: JSON.stringify({ serviceId, action })
       });
@@ -979,8 +1047,16 @@ export default function MiniAppContent() {
       
       {/* Header */}
       <header className={`sticky top-0 z-40 ${theme === 'dark' ? 'bg-[#050505]/60' : 'bg-white/60'} backdrop-blur-xl border-b ${theme === 'dark' ? 'border-white/5' : 'border-gray-200'} px-4 sm:px-6 py-4 sm:py-5`}>
-        <div className="flex items-center justify-between max-w-2xl mx-auto">
+        <div className="flex items-center justify-between max-w-lg mx-auto">
           <div className="flex items-center gap-3">
+            {(navHistory.length > 0 || activeTab !== 'home' || !!selectedService || !!selectedTicket || showTicketModal) && (
+              <button 
+                onClick={handleBack}
+                className={`p-2 rounded-xl ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-400 hover:bg-gray-50'} border transition-all active:scale-90 mr-1`}
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+            )}
             {user?.photo_url ? (
               <Image 
                 src={user.photo_url} 
@@ -1024,7 +1100,7 @@ export default function MiniAppContent() {
         </div>
       </header>
 
-      <main className="relative z-10 max-w-2xl mx-auto px-4 sm:px-6 pt-6 pb-20">
+      <main className="relative z-10 max-w-lg mx-auto px-4 sm:px-6 pt-6 pb-20">
         {activeTab === 'home' && (
           loading ? (
             <HomeSkeleton theme={theme} />
@@ -1063,27 +1139,62 @@ export default function MiniAppContent() {
               <ShoppingCart className="absolute -right-4 -bottom-4 w-32 h-32 text-white/5 -rotate-12" />
             </div>
 
+            {/* Quick Search */}
+            <div className="space-y-4">
+              <div className="flex justify-between items-center px-1">
+                <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
+                  <Search className="w-3.5 h-3.5" /> Quick Find
+                </h2>
+              </div>
+              <div className="relative group">
+                 <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />
+                 <input 
+                   type="text"
+                   placeholder="Search 10,000+ services..."
+                   className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-2xl py-4 pl-11 pr-12 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
+                   value={searchQuery}
+                   onChange={(e) => {
+                     setSearchQuery(e.target.value);
+                     if (e.target.value.length > 0) {
+                       handleTabChange('services');
+                     }
+                   }}
+                 />
+                 {searchQuery && (
+                   <button 
+                     onClick={() => {
+                       setSearchQuery('');
+                       triggerHaptic('light');
+                     }}
+                     className={`absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full ${theme === 'dark' ? 'hover:bg-white/10 text-white/40' : 'hover:bg-gray-100 text-gray-400'} transition-all`}
+                   >
+                     <X className="w-4 h-4" />
+                   </button>
+                 )}
+               </div>
+            </div>
+
             {/* Quick Stats */}
             <div className="grid grid-cols-2 gap-4">
-              <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] backdrop-blur-md group transition-colors border`}>
+              <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
                 <div className="flex justify-between items-start mb-2">
-                  <div className="p-2 bg-blue-500/10 rounded-lg">
-                    <History className="w-4 h-4 text-blue-400" />
+                  <div className="p-2 bg-blue-500/10 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
+                    <History className="w-4 h-4 text-blue-400 group-hover:text-white" />
                   </div>
-                  <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[8px] font-black">LIFETIME</Badge>
+                  <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[8px] font-black group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
                 </div>
-                <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1`}>Total Orders</span>
-                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{Array.isArray(orders) ? orders.length : 0}</span>
+                <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1 group-hover:text-blue-400/60 transition-colors`}>Total Orders</span>
+                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{Array.isArray(orders) ? orders.length : 0}</span>
               </div>
-              <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] backdrop-blur-md group transition-colors border`}>
+              <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
                 <div className="flex justify-between items-start mb-2">
-                  <div className="p-2 bg-purple-500/10 rounded-lg">
-                    <Wallet className="w-4 h-4 text-purple-400" />
+                  <div className="p-2 bg-purple-500/10 rounded-lg group-hover:bg-purple-500 group-hover:text-white transition-all duration-300">
+                    <Wallet className="w-4 h-4 text-purple-400 group-hover:text-white" />
                   </div>
-                  <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[8px] font-black">INVESTED</Badge>
+                  <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[8px] font-black group-hover:border-purple-400 group-hover:text-purple-400">INVESTED</Badge>
                 </div>
-                <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1`}>Total Spent</span>
-                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{(() => {
+                <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
+                <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
                   const price = getPrice(user?.spent_balance || 0);
                   return `${price.currency} ${price.amount.toFixed(2)}`;
                 })()}</span>
@@ -1118,10 +1229,10 @@ export default function MiniAppContent() {
                           });
                         }
                       }}
-                      className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-200 hover:bg-gray-50 shadow-sm'} p-5 rounded-[24px] transition-all border cursor-pointer group active:scale-[0.98] w-[280px] flex-shrink-0`}
+                      className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] transition-all border cursor-pointer group active:scale-[0.98] w-[280px] flex-shrink-0 hover:scale-[1.02]`}
                     >
                       <div className="flex justify-between items-start mb-4">
-                        <div className="bg-blue-600/10 text-blue-400 p-2 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                        <div className="bg-blue-600/10 text-blue-400 p-2 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
                           <Plus className="w-4 h-4" />
                         </div>
                         <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-1 rounded-lg ${
@@ -1281,17 +1392,28 @@ export default function MiniAppContent() {
           ) : (
             <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
               {/* Sticky Search & Sort */}
-              <div className={`sticky top-[72px] z-30 -mx-4 px-4 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
+              <div className={`sticky top-[72px] z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
                 <div className="flex items-center gap-3">
                   <div className="relative group flex-1">
                     <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />
                     <input 
                       type="text"
                       placeholder="Search services..."
-                      className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-2xl py-3.5 pl-11 pr-4 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
+                      className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-2xl py-3.5 pl-11 pr-12 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                     />
+                    {searchQuery && (
+                      <button 
+                        onClick={() => {
+                          setSearchQuery('');
+                          triggerHaptic('light');
+                        }}
+                        className={`absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full ${theme === 'dark' ? 'hover:bg-white/10 text-white/40' : 'hover:bg-gray-100 text-gray-400'} transition-all`}
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                   <button
                     onClick={() => {
@@ -1336,7 +1458,7 @@ export default function MiniAppContent() {
               {/* Platforms Grid */}
               <div className="space-y-4">
                 <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] px-1`}>Platforms</h2>
-                <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
                   <button
                     onClick={() => {
                       setSelectedPlatformId(null);
@@ -1383,7 +1505,7 @@ export default function MiniAppContent() {
               {(selectedPlatformId || dbCategories.length > 0) && (
                 <div className="space-y-4">
                   <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] px-1`}>Categories</h2>
-                  <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+                  <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
                     <button
                       onClick={() => {
                         setSelectedCategory(null);
@@ -1465,10 +1587,10 @@ export default function MiniAppContent() {
                         setSelectedService(service);
                         triggerHaptic('selection');
                       }}
-                      className={`group relative p-5 rounded-[28px] active:scale-[0.98] transition-all cursor-pointer overflow-hidden border ${
+                      className={`group relative p-5 rounded-[28px] active:scale-[0.98] transition-all cursor-pointer overflow-hidden border hover:scale-[1.01] hover:shadow-xl ${
                         theme === 'dark' 
-                          ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
-                          : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
+                          ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20 shadow-blue-900/10' 
+                          : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm hover:shadow-blue-600/5'
                       }`}
                     >
                       {/* Highlight Glow */}
@@ -1477,16 +1599,16 @@ export default function MiniAppContent() {
                       }`}></div>
                       
                       <div className="relative z-10 flex justify-between items-start mb-4">
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
+                        <div className="space-y-1 flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
                             <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 ${
                               theme === 'dark' ? 'text-blue-400 border-blue-500/20' : 'text-blue-600 border-blue-200 bg-blue-50/50'
                             }`}>
                               {service.categories?.name || service.category || 'General'}
                             </Badge>
-                            {service.providers?.name && (
+                            {canSeeProviders && service.providers?.name && (
                               <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 ${
-                                theme === 'dark' ? 'text-white/20 border-white/5' : 'text-gray-400 border-gray-100'
+                                theme === 'dark' ? 'text-purple-400 border-purple-500/20' : 'text-purple-600 border-purple-200 bg-purple-50/50'
                               }`}>
                                 {service.providers.name}
                               </Badge>
@@ -1736,10 +1858,19 @@ export default function MiniAppContent() {
                             <span className={`text-[8px] font-black uppercase tracking-widest ${
                               theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                             }`}>#{String(order.id || '').slice(0, 8)}</span>
-                            {order.provider_order_id && (
-                              <span className={`text-[8px] font-black uppercase tracking-widest ${
-                                theme === 'dark' ? 'text-blue-400/20' : 'text-blue-600/40'
-                              }`}>PID: {order.provider_order_id}</span>
+                            {canSeeProviders && (
+                              <div className="flex items-center gap-2">
+                                {order.provider_order_id && (
+                                  <span className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-purple-500/10 ${
+                                    theme === 'dark' ? 'text-purple-400' : 'text-purple-600'
+                                  }`}>PID: {order.provider_order_id}</span>
+                                )}
+                                {order.services?.providers?.name && (
+                                  <span className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-blue-500/10 ${
+                                    theme === 'dark' ? 'text-blue-400' : 'text-blue-600'
+                                  }`}>{order.services.providers.name}</span>
+                                )}
+                              </div>
                             )}
                             <Badge className={`
                               uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
@@ -1754,9 +1885,6 @@ export default function MiniAppContent() {
                           <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
                           }`}>{order.services?.name || 'Unknown Service'}</h3>
-                          <span className={`text-[8px] font-black uppercase tracking-widest ${
-                            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                          }`}>{order.services?.providers?.name || ''}</span>
                         </div>
                         <div className="text-right">
                           <span className={`text-sm font-black ${
@@ -1843,6 +1971,266 @@ export default function MiniAppContent() {
             </div>
           ))}
 
+          {/* New Order Tab */}
+          {activeTab === 'new_order' && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
+              {/* Platform Selector */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>Select Platform</h3>
+                  {selectedPlatformId && (
+                    <button 
+                      onClick={() => {
+                        setSelectedPlatformId(null);
+                        setSelectedCategory(null);
+                        setSelectedService(null);
+                        triggerHaptic('light');
+                      }}
+                      className="text-[10px] font-black uppercase tracking-widest text-blue-500 hover:text-blue-400"
+                    >
+                      Clear All
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  <button
+                    onClick={() => {
+                      setSelectedPlatformId(null);
+                      setSelectedCategory(null);
+                      setSelectedService(null);
+                      triggerHaptic('selection');
+                    }}
+                    className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all border ${
+                      !selectedPlatformId 
+                        ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                        : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50'
+                    }`}
+                  >
+                    <span className="text-xl mb-1">🌐</span>
+                    <span className="text-[8px] font-black uppercase tracking-tighter">All</span>
+                  </button>
+                  {dbPlatforms.map(platform => (
+                    <button
+                      key={platform.id}
+                      onClick={() => {
+                        setSelectedPlatformId(platform.id);
+                        setSelectedCategory(null);
+                        setSelectedService(null);
+                        triggerHaptic('selection');
+                      }}
+                      className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all border ${
+                        selectedPlatformId === platform.id 
+                          ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                          : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50'
+                      }`}
+                    >
+                      <span className="text-xl mb-1">{getPlatformIcon(platform.name)}</span>
+                      <span className="text-[8px] font-black uppercase tracking-tighter truncate w-full text-center">{platform.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Category Selector (if platform selected) */}
+              {selectedPlatformId && (
+                <div className="space-y-4 animate-in slide-in-from-top-4 duration-300">
+                  <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>Categories</h3>
+                  <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+                    {Array.from(new Set(services
+                      .filter(s => s.platforms?.id === selectedPlatformId)
+                      .map(s => s.categories?.name || s.category || 'General')
+                    )).sort().map(cat => (
+                      <button
+                        key={cat}
+                        onClick={() => {
+                          setSelectedCategory(cat);
+                          setSelectedService(null);
+                          triggerHaptic('selection');
+                        }}
+                        className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border ${
+                          selectedCategory === cat 
+                            ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                            : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Service Selection or List */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between px-1">
+                  <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                  }`}>{selectedService ? 'Service Details' : 'Select Service'}</h3>
+                  {!selectedService && (
+                    <div className="relative w-32">
+                      <Search className={`absolute left-2.5 top-1/2 -translate-y-1/2 w-3 h-3 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`} />
+                      <input 
+                        type="text"
+                        placeholder="SEARCH..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest focus:outline-none transition-all ${
+                          theme === 'dark' ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10' : 'bg-white border-gray-100 text-gray-900 shadow-sm'
+                        }`}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {!selectedService ? (
+                  <div className="space-y-3">
+                    {sortedServices
+                      .filter(s => !selectedPlatformId || s.platforms?.id === selectedPlatformId)
+                      .filter(s => !selectedCategory || (s.categories?.name || s.category) === selectedCategory)
+                      .slice(0, 15) // Limit initial list for performance
+                      .map(service => (
+                        <button
+                          key={service.id}
+                          onClick={() => {
+                            setSelectedService(service);
+                            setOrderFormData({
+                              link: '',
+                              quantity: service.min_quantity || 0,
+                              promo_code: '',
+                              runs: 0,
+                              interval: 0,
+                              details: {}
+                            });
+                            triggerHaptic('medium');
+                          }}
+                          className={`w-full text-left p-4 rounded-[24px] border transition-all active:scale-[0.98] group ${
+                            theme === 'dark' ? 'bg-white/5 border-white/5 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
+                          }`}
+                        >
+                          <div className="flex justify-between items-start gap-3 mb-2">
+                            <span className={`text-xs font-black uppercase tracking-tight line-clamp-2 ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>{service.name}</span>
+                            <span className="text-xs font-black text-blue-500 whitespace-nowrap">
+                              {user?.currency} {((service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)))).toFixed(2)}
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap gap-2">
+                            <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 ${
+                              theme === 'dark' ? 'text-white/20 border-white/10' : 'text-gray-400 border-gray-100'
+                            }`}>ID: {service.id}</Badge>
+                            <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 ${
+                              theme === 'dark' ? 'text-green-400/60 border-green-500/20' : 'text-green-600 border-green-100'
+                            }`}>Min: {service.min_quantity}</Badge>
+                            <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 ${
+                              theme === 'dark' ? 'text-blue-400/60 border-blue-500/20' : 'text-blue-600 border-blue-100'
+                            }`}>Max: {service.max_quantity}</Badge>
+                          </div>
+                        </button>
+                      ))
+                    }
+                  </div>
+                ) : (
+                  <div className={`p-6 rounded-[32px] border space-y-6 animate-in zoom-in-95 duration-300 ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl'
+                  }`}>
+                    <div className="flex justify-between items-start">
+                      <div className="space-y-1">
+                        <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">{selectedService.platforms?.name}</span>
+                        <h4 className={`text-lg font-black uppercase tracking-tight leading-tight ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>{selectedService.name}</h4>
+                      </div>
+                      <button 
+                        onClick={() => setSelectedService(null)}
+                        className={`p-2 rounded-xl transition-all ${theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-400'}`}
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+                        <span className="text-[8px] font-black text-gray-500 uppercase tracking-widest block mb-1">Rate per 1k</span>
+                        <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                          {user?.currency} {((selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)))).toFixed(2)}
+                        </span>
+                      </div>
+                      <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+                        <span className="text-[8px] font-black text-gray-500 uppercase tracking-widest block mb-1">Avg. Time</span>
+                        <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{selectedService.eta_hint || 'Instant'}</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-1">Description</span>
+                      <p className={`text-[11px] font-bold leading-relaxed px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-600'}`}>
+                        {selectedService.description || 'No description available for this service.'}
+                      </p>
+                    </div>
+
+                    {/* Order Form */}
+                    <div className="space-y-6 pt-4 border-t border-dashed border-white/10">
+                      <div className="space-y-3">
+                        <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-1">Target Link</label>
+                        <input 
+                          type="text"
+                          placeholder="https://..."
+                          value={orderFormData.link}
+                          onChange={(e) => setOrderFormData(prev => ({ ...prev, link: e.target.value }))}
+                          className={`w-full px-5 py-4 rounded-2xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+                            theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
+                          }`}
+                        />
+                      </div>
+
+                      <div className="space-y-3">
+                        <div className="flex justify-between px-1">
+                          <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Quantity</label>
+                          <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">
+                            Min: {selectedService.min_quantity} / Max: {selectedService.max_quantity}
+                          </span>
+                        </div>
+                        <input 
+                          type="number"
+                          placeholder={`${selectedService.min_quantity}+`}
+                          value={orderFormData.quantity || ''}
+                          onChange={(e) => setOrderFormData(prev => ({ ...prev, quantity: parseInt(e.target.value) || 0 }))}
+                          className={`w-full px-5 py-4 rounded-2xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+                            theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
+                          }`}
+                        />
+                      </div>
+
+                      <div className={`p-6 rounded-3xl space-y-4 ${
+                        theme === 'dark' ? 'bg-blue-600/10' : 'bg-blue-50'
+                      }`}>
+                        <div className="flex justify-between items-center">
+                          <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Total Charge</span>
+                          <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                            {user?.currency} {calculatedCost.toFixed(3)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button 
+                        onClick={() => handlePlaceOrder()}
+                        disabled={!canPlaceOrder || isOrdering}
+                        className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:grayscale"
+                      >
+                        {isOrdering ? 'PROCESSING...' : 'PLACE ORDER'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {activeTab === 'tickets' && (
           loading ? (
             <TicketsSkeleton />
@@ -1896,9 +2284,9 @@ export default function MiniAppContent() {
                     </button>
                   </div>
                 ) : (
-                  tickets.map(ticket => (
+                  (Array.isArray(tickets) ? tickets : []).map(ticket => (
                     <div 
-                      key={ticket.id} 
+                      key={ticket.id || Math.random().toString()} 
                       onClick={() => {
                         triggerHaptic('medium');
                         setSelectedTicket(ticket);
@@ -2002,7 +2390,7 @@ export default function MiniAppContent() {
                           <h3 className={`font-black text-sm uppercase ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
                           }`}>{order.services?.name || 'Unknown Service'}</h3>
-                          <Badge className="bg-amber-500/10 text-amber-500 text-[8px] uppercase tracking-widest">{order.refill_status}</Badge>
+                          <Badge className="bg-amber-500/10 text-amber-500 text-[8px] uppercase tracking-widest">{order.refill_status || 'N/A'}</Badge>
                         </div>
                         <span className={`text-[8px] font-black uppercase ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
@@ -2026,6 +2414,109 @@ export default function MiniAppContent() {
               </div>
             </div>
           ))}
+
+          {activeTab === 'add_funds' && (
+            <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+              <div className="text-center space-y-2 pt-4">
+                <div className={`w-20 h-20 mx-auto rounded-[32px] flex items-center justify-center mb-4 ${
+                  theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'
+                }`}>
+                  <Plus className="w-10 h-10" />
+                </div>
+                <h2 className={`text-3xl font-black uppercase tracking-tight ${
+                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                }`}>Add Funds</h2>
+                <p className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+                  theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                }`}>Top up your balance instantly</p>
+              </div>
+
+              <div className={`p-8 rounded-[40px] border backdrop-blur-md text-center space-y-6 ${
+                theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl shadow-blue-900/5'
+              }`}>
+                <div className="space-y-2">
+                  <span className={`text-[10px] font-black uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Current Balance</span>
+                  <div className={`text-4xl font-black ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>
+                    {(() => {
+                      const price = getPrice(user?.balance || 0);
+                      return `${price.currency} ${price.amount.toFixed(2)}`;
+                    })()}
+                  </div>
+                </div>
+
+                <div className={`p-6 rounded-3xl border ${
+                  theme === 'dark' ? 'bg-blue-500/5 border-blue-500/10' : 'bg-blue-50/50 border-blue-100'
+                }`}>
+                  <p className={`text-xs font-bold leading-relaxed ${
+                    theme === 'dark' ? 'text-blue-400/80' : 'text-blue-600'
+                  }`}>
+                    To ensure security and instant processing, all deposits are handled through our main Telegram Bot.
+                  </p>
+                </div>
+
+                <button 
+                  onClick={handleAddFunds}
+                  className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3"
+                >
+                  <Plus className="w-5 h-5" />
+                  <span className="text-sm">Open Deposit Bot</span>
+                </button>
+
+                <div className="flex items-center justify-center gap-6 pt-4">
+                  <div className="flex flex-col items-center gap-2">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-50 text-gray-400'
+                    }`}>
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                    <span className="text-[8px] font-black uppercase tracking-widest opacity-40">Secure</span>
+                  </div>
+                  <div className="flex flex-col items-center gap-2">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-50 text-gray-400'
+                    }`}>
+                      <Zap className="w-5 h-5" />
+                    </div>
+                    <span className="text-[8px] font-black uppercase tracking-widest opacity-40">Instant</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* FAQ or Info */}
+              <div className="space-y-4">
+                <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-4 ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Need Help?</h3>
+                <button 
+                  onClick={() => handleTabChange('tickets')}
+                  className={`flex items-center justify-between w-full p-6 rounded-[32px] transition-all active:scale-[0.98] group border ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-4">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
+                      theme === 'dark' ? 'bg-purple-500/10 text-purple-400' : 'bg-purple-50 text-purple-600'
+                    }`}>
+                      <LifeBuoy className="w-5 h-5" />
+                    </div>
+                    <div className="text-left">
+                      <span className={`text-sm font-black uppercase tracking-tight block ${
+                        theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>Billing Support</span>
+                      <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>Talk to an agent</span>
+                    </div>
+                  </div>
+                  <ChevronRight className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10' : 'text-gray-200'}`} />
+                </button>
+              </div>
+            </div>
+          )}
 
           {activeTab === 'account' && (
           loading ? (
@@ -2243,7 +2734,7 @@ export default function MiniAppContent() {
       </main>
 
       {/* Bottom Navigation */}
-        <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-6 max-w-2xl mx-auto">
+        <nav className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-6 max-w-lg mx-auto">
           <div className={`${
             theme === 'dark' 
               ? 'bg-[#0A0A0A]/95 border-white/5 shadow-black/40' 
@@ -2269,10 +2760,28 @@ export default function MiniAppContent() {
             />
 
             <NavItem 
+              id="new_order" 
+              label="Order" 
+              icon={Plus} 
+              isActive={activeTab === 'new_order'} 
+              onClick={handleTabChange} 
+              theme={theme} 
+            />
+
+            <NavItem 
               id="history" 
               label="Orders" 
               icon={FileText} 
               isActive={activeTab === 'history'} 
+              onClick={handleTabChange} 
+              theme={theme} 
+            />
+
+            <NavItem 
+              id="add_funds" 
+              label="Topup" 
+              icon={Plus} 
+              isActive={activeTab === 'add_funds'} 
               onClick={handleTabChange} 
               theme={theme} 
             />
@@ -2287,10 +2796,10 @@ export default function MiniAppContent() {
             />
 
             <NavItem 
-              id="account" 
-              label="Account" 
-              icon={UserIcon} 
-              isActive={activeTab === 'account'} 
+              id="refills" 
+              label="Refills" 
+              icon={History} 
+              isActive={activeTab === 'refills'} 
               onClick={handleTabChange} 
               theme={theme} 
             />
@@ -2309,7 +2818,7 @@ export default function MiniAppContent() {
               triggerHaptic('light');
             }}
           ></div>
-          <div className={`relative w-full max-w-xl border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
+          <div className={`relative w-full max-w-lg border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
           }`}>
             <div className={`w-12 h-1.5 rounded-full mx-auto mb-8 ${
@@ -2683,7 +3192,7 @@ export default function MiniAppContent() {
                 triggerHaptic('light');
               }}
             ></div>
-            <div className={`relative w-full max-w-xl border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
+            <div className={`relative w-full max-w-lg border-t rounded-t-[40px] p-6 sm:p-10 animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] overflow-y-auto no-scrollbar ${
               theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
             }`}>
               <div className={`w-12 h-1.5 rounded-full mx-auto mb-8 ${
@@ -2821,7 +3330,7 @@ export default function MiniAppContent() {
                 triggerHaptic('light');
               }}
             ></div>
-            <div className={`relative w-full max-w-xl border-t rounded-t-[40px] flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] ${
+            <div className={`relative w-full max-w-lg border-t rounded-t-[40px] flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] ${
               theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
             }`}>
               <div className={`w-12 h-1.5 rounded-full mx-auto my-4 flex-shrink-0 ${
