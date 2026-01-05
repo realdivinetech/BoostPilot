@@ -46,6 +46,8 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
   const [formData, setFormData] = useState<Partial<User>>({});
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [adjustAmount, setAdjustAmount] = useState('');
+  const [adjustCurrency, setAdjustCurrency] = useState('USD');
 
   const filteredUsers = initialUsers.filter(u => 
     (u.username?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
@@ -54,10 +56,61 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
     u.telegram_id.toString().includes(searchQuery)
   );
 
+  const getConvertedBalance = (user: User) => {
+    if (user.currency === 'NGN') return user.balance;
+    const rate = fxRates.find(r => r.target_currency === user.currency)?.rate;
+    const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+    
+    // NGN -> USD -> target
+    const balanceUSD = user.balance / ngnRate;
+    if (user.currency === 'USD') return balanceUSD;
+    
+    return balanceUSD * (rate || 1);
+  };
+
+  const handleApplyAdjustment = () => {
+    const amount = parseFloat(adjustAmount);
+    if (isNaN(amount) || amount === 0) return;
+
+    // Convert adjustment amount to formData.currency
+    const targetCurrency = formData.currency || currentUser?.currency || 'USD';
+    let amountInTarget = amount;
+
+    if (adjustCurrency !== targetCurrency) {
+      // adjustCurrency -> NGN -> targetCurrency
+      let amountNGN = amount;
+      if (adjustCurrency === 'USD') {
+        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+        amountNGN = amount * ngnRate;
+      } else if (adjustCurrency !== 'NGN') {
+        const rate = fxRates.find(r => r.target_currency === adjustCurrency)?.rate || 1;
+        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+        amountNGN = (amount / rate) * ngnRate;
+      }
+
+      if (targetCurrency === 'NGN') {
+        amountInTarget = amountNGN;
+      } else {
+        const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+        const targetRate = targetCurrency === 'USD' ? 1 : (fxRates.find(r => r.target_currency === targetCurrency)?.rate || 1);
+        amountInTarget = (amountNGN / ngnRate) * targetRate;
+      }
+    }
+
+    setFormData(prev => ({
+      ...prev,
+      balance: parseFloat(((prev.balance || 0) + amountInTarget).toFixed(2))
+    }));
+    setAdjustAmount('');
+  };
+
   const handleOpenEdit = (user: User) => {
     setCurrentUser(user);
+    setAdjustAmount('');
+    setAdjustCurrency('USD');
+    // When opening edit, we show the balance in their preferred currency
     setFormData({
-      balance: user.balance,
+      balance: parseFloat(getConvertedBalance(user).toFixed(2)),
       loyalty_tier: user.loyalty_tier,
       currency: user.currency
     });
@@ -100,9 +153,16 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
       }
 
       await updateUser(currentUser.id, dataToSave);
+      
+      // Success feedback
+      (window as any)?.bpToast?.show?.('User updated successfully', 'success');
       setIsModalOpen(false);
     } catch (e: any) {
-      alert(e.message || 'Failed to save user');
+      console.error('Update User Error:', e);
+      const msg = e.message || 'Failed to save user';
+      (window as any)?.bpToast?.show?.(msg, 'error');
+      
+      // Keep modal open so admin can see error and try again
     } finally {
       setLoading(false);
     }
@@ -152,7 +212,7 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                   <TableCell className="font-mono text-[9px] text-muted-foreground hidden sm:table-cell py-2 px-3">{user.telegram_id}</TableCell>
                   <TableCell className="font-bold whitespace-nowrap text-[10px] py-2 px-3">
                     <span className="text-muted-foreground mr-1 text-[8px] uppercase">{user.currency}</span>
-                    {user.balance.toFixed(2)}
+                    {getConvertedBalance(user).toFixed(2)}
                   </TableCell>
                   <TableCell className="hidden md:table-cell py-2 px-3">
                     <Badge variant="outline" className={`uppercase text-[7px] font-black px-1 py-0 h-3.5 border-white/10 ${
@@ -265,6 +325,40 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                   </select>
                 </div>
               </div>
+
+              {/* Quick Adjustment */}
+              <div className="space-y-1 pb-1">
+                <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Quick Adjustment</label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="Amount to add..."
+                    value={adjustAmount}
+                    onChange={(e) => setAdjustAmount(e.target.value)}
+                    className="flex-1 h-8 bg-muted/50 border border-white/5 rounded-md px-2.5 text-[11px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  />
+                  <select
+                    value={adjustCurrency}
+                    onChange={(e) => setAdjustCurrency(e.target.value)}
+                    className="w-20 h-8 bg-muted/50 border border-white/5 rounded-md px-1.5 text-[9px] font-black uppercase tracking-widest focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                  >
+                    <option value="USD">USD</option>
+                    {fxRates.map(rate => (
+                      <option key={rate.target_currency} value={rate.target_currency}>{rate.target_currency}</option>
+                    ))}
+                  </select>
+                  <Button 
+                    type="button"
+                    onClick={handleApplyAdjustment}
+                    variant="outline"
+                    className="h-8 px-2 text-[8px] font-black uppercase border-white/10 hover:bg-white/5 active:scale-95"
+                  >
+                    Apply
+                  </Button>
+                </div>
+              </div>
+
               <div className="space-y-1">
                 <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Loyalty Tier</label>
                 <select

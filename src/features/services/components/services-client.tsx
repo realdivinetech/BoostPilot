@@ -323,31 +323,31 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     >
       <Tabs defaultValue="services" className="space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <TabsList className="bg-muted/50 p-1 h-8 rounded-md">
-            <TabsTrigger value="services" className="rounded-sm px-4 h-6 text-[11px] data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Box className="h-3 w-3 mr-1.5" /> Services
+          <TabsList className="bg-muted/50 p-0.5 h-7 rounded-md">
+            <TabsTrigger value="services" className="rounded-sm px-3 h-6 text-[9px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Box className="h-3 w-3 mr-1" /> Services
             </TabsTrigger>
-            <TabsTrigger value="platforms" className="rounded-sm px-4 h-6 text-[11px] data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Layers className="h-3 w-3 mr-1.5" /> Platforms
+            <TabsTrigger value="platforms" className="rounded-sm px-3 h-6 text-[9px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Layers className="h-3 w-3 mr-1" /> Platforms
             </TabsTrigger>
-            <TabsTrigger value="categories" className="rounded-sm px-4 h-6 text-[11px] data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Settings className="h-3 w-3 mr-1.5" /> Categories
+            <TabsTrigger value="categories" className="rounded-sm px-3 h-6 text-[9px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Settings className="h-3 w-3 mr-1" /> Categories
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="services" className="mt-0">
-            <Button onClick={handleOpenAdd} className="gap-1.5 h-8 px-3 rounded-md font-bold uppercase tracking-widest text-[10px]">
-              <Plus className="h-3.5 w-3.5" /> Add Service
+            <Button onClick={handleOpenAdd} className="gap-1.5 h-7 px-3 rounded-md font-black uppercase tracking-widest text-[9px]">
+              <Plus className="h-3 w-3" /> Add Service
             </Button>
           </TabsContent>
           <TabsContent value="platforms" className="mt-0">
-            <Button onClick={handleOpenPlatformAdd} className="gap-1.5 h-8 px-3 rounded-md font-bold uppercase tracking-widest text-[10px]">
-              <Plus className="h-3.5 w-3.5" /> Add Platform
+            <Button onClick={handleOpenPlatformAdd} className="gap-1.5 h-7 px-3 rounded-md font-black uppercase tracking-widest text-[9px]">
+              <Plus className="h-3 w-3" /> Add Platform
             </Button>
           </TabsContent>
           <TabsContent value="categories" className="mt-0">
-            <Button onClick={handleOpenCategoryAdd} className="gap-1.5 h-8 px-3 rounded-md font-bold uppercase tracking-widest text-[10px]">
-              <Plus className="h-3.5 w-3.5" /> Add Category
+            <Button onClick={handleOpenCategoryAdd} className="gap-1.5 h-7 px-3 rounded-md font-black uppercase tracking-widest text-[9px]">
+              <Plus className="h-3 w-3" /> Add Category
             </Button>
           </TabsContent>
         </div>
@@ -359,82 +359,82 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 <TableHeader className="bg-muted/50">
                   <TableRow>
                     <TableHead 
-                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
                       onClick={() => toggleSort('sort_order')}
                     >
                       Order {sortField === 'sort_order' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
                       onClick={() => toggleSort('name')}
                     >
                       Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
                       onClick={() => toggleSort('speed')}
                     >
                       Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Provider</TableHead>
+                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Provider</TableHead>
                     <TableHead 
-                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
                       onClick={() => toggleSort('rate')}
                     >
                       Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500"
+                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
                       onClick={() => toggleSort('popularity')}
                     >
                       Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Health</TableHead>
-                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Markup</TableHead>
-                    <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Status</TableHead>
-                    <TableHead className="font-bold uppercase text-[9px] tracking-widest text-right">Actions</TableHead>
+                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Health</TableHead>
+                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Markup</TableHead>
+                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Status</TableHead>
+                    <TableHead className="font-black uppercase text-[7px] tracking-widest text-right h-8">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {sortedServices.map((svc) => (
-                    <TableRow key={svc.id} className="group">
-                      <TableCell className="font-mono text-[9px] text-muted-foreground whitespace-nowrap">
+                    <TableRow key={svc.id} className="group hover:bg-muted/5 transition-colors">
+                      <TableCell className="font-mono text-[8px] text-muted-foreground whitespace-nowrap py-1.5">
                         <div className="flex flex-col">
-                          <span className="font-bold text-blue-500">#{svc.sort_order || 0}</span>
-                          <span className="text-[7px]">ID: {svc.id}</span>
+                          <span className="font-black text-blue-500">#{svc.sort_order || 0}</span>
+                          <span className="text-[6px] opacity-60">ID: {svc.id}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="min-w-[180px]">
+                      <TableCell className="min-w-[160px] py-1.5">
                         <div className="flex items-center gap-1.5">
-                          {svc.icon && <span className="text-base">{svc.icon}</span>}
-                          <span className="font-bold text-[11px]">{svc.name}</span>
+                          {svc.icon && <span className="text-sm">{svc.icon}</span>}
+                          <span className="font-bold text-[10px] leading-tight">{svc.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap">
+                      <TableCell className="whitespace-nowrap py-1.5">
                         <div className="flex flex-col gap-0.5">
-                          <Badge variant="outline" className="uppercase text-[8px] font-bold w-fit px-1.5 py-0 h-4">
+                          <Badge variant="outline" className="uppercase text-[6px] font-black tracking-tighter w-fit px-1 py-0 h-3.5 border-blue-500/20 text-blue-600">
                             {localPlatforms.find(p => p.id === svc.platform_id)?.name || 'No Platform'}
                           </Badge>
-                          <span className="text-[9px] text-muted-foreground">
+                          <span className="text-[8px] font-medium text-muted-foreground/80">
                             {localCategories.find(c => c.id === svc.category_id)?.name || svc.category || 'No Category'}
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary" className="uppercase text-[8px] font-bold whitespace-nowrap px-1.5 py-0 h-4">
+                      <TableCell className="py-1.5">
+                        <Badge variant="secondary" className="uppercase text-[6px] font-black tracking-tighter whitespace-nowrap px-1 py-0 h-3.5">
                           {providers.find(p => p.id === svc.provider_id)?.name || 'Unknown'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="font-bold whitespace-nowrap text-[11px]">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
-                      <TableCell className="font-bold whitespace-nowrap text-[11px] text-center">{svc.popularity || 0}</TableCell>
-                      <TableCell>
+                      <TableCell className="font-black whitespace-nowrap text-[10px] py-1.5 text-blue-600/90">${svc.rate_per_1000_base.toFixed(2)}</TableCell>
+                      <TableCell className="font-bold whitespace-nowrap text-[9px] text-center py-1.5">{svc.popularity || 0}</TableCell>
+                      <TableCell className="py-1.5">
                         <div className="flex flex-col gap-0.5">
                           <div className="flex items-center gap-1">
-                            {svc.health_status === 'Good' && <div className="w-1.5 h-1.5 rounded-full bg-green-500" />}
-                            {svc.health_status === 'Fair' && <div className="w-1.5 h-1.5 rounded-full bg-amber-500" />}
-                            {svc.health_status === 'Poor' && <div className="w-1.5 h-1.5 rounded-full bg-red-500" />}
-                            {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-1.5 h-1.5 rounded-full bg-muted-foreground/30" />}
-                            <span className={`text-[8px] font-bold uppercase tracking-widest ${
+                            {svc.health_status === 'Good' && <div className="w-1 h-1 rounded-full bg-green-500" />}
+                            {svc.health_status === 'Fair' && <div className="w-1 h-1 rounded-full bg-amber-500" />}
+                            {svc.health_status === 'Poor' && <div className="w-1 h-1 rounded-full bg-red-500" />}
+                            {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />}
+                            <span className={`text-[7px] font-black uppercase tracking-widest ${
                               svc.health_status === 'Good' ? 'text-green-500' :
                               svc.health_status === 'Fair' ? 'text-amber-500' :
                               svc.health_status === 'Poor' ? 'text-red-500' :
@@ -445,40 +445,40 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                           </div>
                           {svc.health_metrics && svc.health_metrics.sample_size > 0 && (
                             <div className="flex flex-col gap-0">
-                              <span className="text-[7px] text-muted-foreground font-bold uppercase tracking-widest">
-                                Success: {Math.round(svc.health_metrics.success_rate)}%
+                              <span className="text-[6px] text-muted-foreground/60 font-black uppercase tracking-widest">
+                                {Math.round(svc.health_metrics.success_rate)}% SUCC
                               </span>
-                              <span className="text-[7px] text-muted-foreground font-bold uppercase tracking-widest">
-                                Avg: {Math.round(svc.health_metrics.avg_completion_time)}m
+                              <span className="text-[6px] text-muted-foreground/60 font-black uppercase tracking-widest">
+                                {Math.round(svc.health_metrics.avg_completion_time)}m AVG
                               </span>
                             </div>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="whitespace-nowrap">
+                      <TableCell className="whitespace-nowrap py-1.5">
                         <div className="flex flex-col">
-                          <span className="font-bold text-[11px] text-green-600">+{getEffectiveMarkup(svc).val}%</span>
+                          <span className="font-black text-[10px] text-green-600">+{getEffectiveMarkup(svc).val}%</span>
                           {getEffectiveMarkup(svc).source !== 'service' && (
-                            <span className="text-[8px] text-muted-foreground uppercase font-medium">
+                            <span className="text-[6px] text-muted-foreground/60 uppercase font-black tracking-widest">
                               via {getEffectiveMarkup(svc).source}
                             </span>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="py-1.5">
                         {svc.is_active ? (
-                          <Badge variant="default" className="uppercase text-[8px] font-bold px-1.5 py-0 h-4 bg-green-500 hover:bg-green-600">Active</Badge>
+                          <Badge variant="default" className="uppercase text-[6px] font-black px-1 py-0 h-3.5 bg-green-500 hover:bg-green-600">Active</Badge>
                         ) : (
-                          <Badge variant="secondary" className="uppercase text-[8px] font-bold px-1.5 py-0 h-4">Inactive</Badge>
+                          <Badge variant="secondary" className="uppercase text-[6px] font-black px-1 py-0 h-3.5">Inactive</Badge>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-right py-1.5">
                         <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-7 w-7">
-                            <Pencil className="h-3.5 w-3.5" />
+                          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
+                            <Pencil className="h-3 w-3" />
                           </Button>
-                          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-7 w-7 text-red-500 hover:text-red-600">
-                            <Trash2 className="h-3.5 w-3.5" />
+                          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-red-500/10 hover:text-red-500">
+                            <Trash2 className="h-3 w-3" />
                           </Button>
                         </div>
                       </TableCell>
@@ -495,29 +495,29 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest w-16 px-4 h-8">Order</TableHead>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest px-4 h-8">Name</TableHead>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest px-4 h-8">Default Markup</TableHead>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest text-right px-4 h-8">Actions</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest w-16 px-4 h-8">Order</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Name</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Default Markup</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest text-right px-4 h-8">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {[...localPlatforms].sort((a,b) => (a.sort_order || 0) - (b.sort_order || 0)).map((p) => (
-                  <TableRow key={p.id} className="group">
-                    <TableCell className="font-mono text-[9px] text-blue-500 font-bold px-4 py-2">#{p.sort_order || 0}</TableCell>
-                    <TableCell className="px-4 py-2">
+                  <TableRow key={p.id} className="group hover:bg-muted/5 transition-colors">
+                    <TableCell className="font-mono text-[8px] text-blue-500 font-black px-4 py-1.5">#{p.sort_order || 0}</TableCell>
+                    <TableCell className="px-4 py-1.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-base">{p.icon || '✨'}</span>
-                        <span className="font-bold text-[11px]">{p.name}</span>
+                        <span className="text-sm">{p.icon || '✨'}</span>
+                        <span className="font-bold text-[10px]">{p.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="font-bold text-green-600 text-[11px] px-4 py-2">+{p.markup_pct}%</TableCell>
-                    <TableCell className="text-right px-4 py-2">
+                    <TableCell className="font-black text-green-600 text-[10px] px-4 py-1.5">+{p.markup_pct}%</TableCell>
+                    <TableCell className="text-right px-4 py-1.5">
                       <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                        <Button onClick={() => handleOpenPlatformEdit(p)} variant="ghost" size="icon" className="h-6 w-6">
+                        <Button onClick={() => handleOpenPlatformEdit(p)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
                           <Pencil className="h-3 w-3" />
                         </Button>
-                        <Button onClick={() => deletePlatform(p.id)} variant="ghost" size="icon" className="h-6 w-6 text-red-500 hover:text-red-600">
+                        <Button onClick={() => deletePlatform(p.id)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-red-500/10 hover:text-red-500">
                           <Trash2 className="h-3 w-3" />
                         </Button>
                       </div>
@@ -534,11 +534,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest w-16 px-4 h-8">Order</TableHead>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest px-4 h-8">Name</TableHead>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest px-4 h-8">Platform</TableHead>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest px-4 h-8">Default Markup</TableHead>
-                  <TableHead className="font-bold uppercase text-[9px] tracking-widest text-right px-4 h-8">Actions</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest w-16 px-4 h-8">Order</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Name</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Platform</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Default Markup</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest text-right px-4 h-8">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -550,26 +550,26 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     return (a.sort_order || 0) - (b.sort_order || 0);
                   })
                   .map((c) => (
-                  <TableRow key={c.id} className="group">
-                    <TableCell className="font-mono text-[9px] text-blue-500 font-bold px-4 py-2">#{c.sort_order || 0}</TableCell>
-                    <TableCell className="px-4 py-2">
+                  <TableRow key={c.id} className="group hover:bg-muted/5 transition-colors">
+                    <TableCell className="font-mono text-[8px] text-blue-500 font-black px-4 py-1.5">#{c.sort_order || 0}</TableCell>
+                    <TableCell className="px-4 py-1.5">
                       <div className="flex items-center gap-1.5">
-                        <span className="text-base">{c.icon || '✨'}</span>
-                        <span className="font-bold text-[11px]">{c.name}</span>
+                        <span className="text-sm">{c.icon || '✨'}</span>
+                        <span className="font-bold text-[10px]">{c.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="px-4 py-2">
-                      <Badge variant="outline" className="uppercase text-[8px] font-bold px-1.5 py-0 h-3.5">
+                    <TableCell className="px-4 py-1.5">
+                      <Badge variant="outline" className="uppercase text-[6px] font-black tracking-tighter px-1 py-0 h-3.5 border-blue-500/20 text-blue-600">
                         {localPlatforms.find(p => p.id === c.platform_id)?.name || 'N/A'}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-bold text-green-600 text-[11px] px-4 py-2">+{c.markup_pct}%</TableCell>
-                    <TableCell className="text-right px-4 py-2">
+                    <TableCell className="font-black text-green-600 text-[10px] px-4 py-1.5">+{c.markup_pct}%</TableCell>
+                    <TableCell className="text-right px-4 py-1.5">
                       <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                        <Button onClick={() => handleOpenCategoryEdit(c)} variant="ghost" size="icon" className="h-6 w-6">
+                        <Button onClick={() => handleOpenCategoryEdit(c)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
                           <Pencil className="h-3 w-3" />
                         </Button>
-                        <Button onClick={() => deleteCategory(c.id)} variant="ghost" size="icon" className="h-6 w-6 text-red-500 hover:text-red-600">
+                        <Button onClick={() => deleteCategory(c.id)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-red-500/10 hover:text-red-500">
                           <Trash2 className="h-3 w-3" />
                         </Button>
                       </div>
@@ -582,7 +582,6 @@ export default function ServicesClient({ initialServices, providers, platforms, 
         </TabsContent>
       </Tabs>
 
-      {/* Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
@@ -601,11 +600,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-5 sm:p-6 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-5 custom-scrollbar">
               {mode === 'automatic' && providerServices.length > 0 && (
-                <div className="mb-6 space-y-3">
-                  <label className="text-[9px] font-black uppercase tracking-[0.2em] text-blue-500">Provider Services</label>
-                  <div className="grid grid-cols-1 gap-1.5 max-h-[200px] overflow-y-auto p-1.5 rounded-lg border border-white/5 bg-muted/20">
+                <div className="mb-4 space-y-2">
+                  <label className="text-[8px] font-black uppercase tracking-[0.2em] text-blue-500 ml-1">Provider Services</label>
+                  <div className="grid grid-cols-1 gap-1 max-h-[160px] overflow-y-auto p-1 rounded-lg border border-white/5 bg-muted/20">
                     {providerServices.map((s) => (
                       <button
                         key={`${s.provider_service_id}-${s.name}`}
@@ -623,20 +622,20 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                             provider_service_id: s.provider_service_id,
                           }))
                         }
-                        className="w-full text-left p-3 rounded-md hover:bg-white/5 border border-transparent hover:border-white/10 transition-all group active:scale-[0.99]"
+                        className="w-full text-left p-2 rounded-md hover:bg-white/5 border border-transparent hover:border-white/10 transition-all group active:scale-[0.99]"
                       >
-                        <div className="flex justify-between items-start gap-3">
-                          <span className="font-bold text-xs leading-tight group-hover:text-blue-400 transition-colors">{s.name}</span>
-                          <span className="text-[8px] font-black font-mono text-muted-foreground bg-white/5 px-1.5 py-0.5 rounded shrink-0">ID: {s.provider_service_id}</span>
+                        <div className="flex justify-between items-start gap-2">
+                          <span className="font-bold text-[10px] leading-tight group-hover:text-blue-400 transition-colors">{s.name}</span>
+                          <span className="text-[7px] font-black font-mono text-muted-foreground bg-white/5 px-1 py-0.5 rounded shrink-0">ID: {s.provider_service_id}</span>
                         </div>
-                        <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 mt-1.5 items-center">
-                          <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">{s.category}</span>
+                        <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 items-center">
+                          <span className="text-[7px] font-black uppercase tracking-widest text-muted-foreground">{s.category}</span>
                           <div className="w-0.5 h-0.5 rounded-full bg-white/10"></div>
-                          <span className="text-[8px] font-black text-green-500 uppercase tracking-widest">${s.rate_per_1000_base}/1k</span>
+                          <span className="text-[7px] font-black text-green-500 uppercase tracking-widest">${s.rate_per_1000_base}/1k</span>
                           {s.delivery_time && (
                             <>
                               <div className="w-0.5 h-0.5 rounded-full bg-white/10"></div>
-                              <span className="text-[8px] font-black text-blue-500 uppercase tracking-widest">{s.delivery_time}</span>
+                              <span className="text-[7px] font-black text-blue-500 uppercase tracking-widest">{s.delivery_time}</span>
                             </>
                           )}
                         </div>
@@ -646,22 +645,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} className="space-y-4">
                 {/* Configuration Mode */}
-                <div className="p-3 rounded-lg bg-muted/20 border border-white/5">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                    <div className="flex bg-background/50 p-1 rounded-md border border-white/5 w-full sm:w-auto">
+                <div className="p-2 rounded-lg bg-muted/20 border border-white/5">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
+                    <div className="flex bg-background/50 p-0.5 rounded-md border border-white/5 w-full sm:w-auto">
                       <button
                         type="button"
                         onClick={() => setMode('manual')}
-                        className={`flex-1 sm:flex-none px-3 py-1.5 rounded-sm text-[9px] font-black uppercase tracking-widest transition-all ${mode === 'manual' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-white'}`}
+                        className={`flex-1 sm:flex-none px-2.5 py-1 rounded-sm text-[8px] font-black uppercase tracking-widest transition-all ${mode === 'manual' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-white'}`}
                       >
                         Manual
                       </button>
                       <button
                         type="button"
                         onClick={() => setMode('automatic')}
-                        className={`flex-1 sm:flex-none px-3 py-1.5 rounded-sm text-[9px] font-black uppercase tracking-widest transition-all ${mode === 'automatic' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-white'}`}
+                        className={`flex-1 sm:flex-none px-2.5 py-1 rounded-sm text-[8px] font-black uppercase tracking-widest transition-all ${mode === 'automatic' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-white'}`}
                       >
                         Automatic
                       </button>
@@ -672,9 +671,9 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         onClick={fetchProviderServices}
                         variant="outline"
                         disabled={loading}
-                        className="w-full sm:w-auto h-8 rounded-md text-[9px] font-black uppercase tracking-widest border-white/10"
+                        className="w-full sm:w-auto h-7 rounded-md text-[8px] font-black uppercase tracking-widest border-white/10"
                       >
-                        <Download size={12} className="mr-1.5" /> Load from Provider
+                        <Download size={10} className="mr-1" /> Load from Provider
                       </Button>
                     )}
                   </div>
@@ -689,7 +688,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       onChange={handleChange}
                       required
                       placeholder="e.g. Instagram Followers [Real & Fast]"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
                     />
                   </div>
 
@@ -699,7 +698,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       name="platform_id"
                       value={formData.platform_id || ''}
                       onChange={handleChange}
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
                     >
                       <option value="">Select Platform</option>
                       {localPlatforms.map(p => (
@@ -714,7 +713,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       name="category_id"
                       value={formData.category_id || ''}
                       onChange={handleChange}
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
                     >
                       <option value="">Select Category</option>
                       {localCategories
@@ -736,7 +735,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         value={formData.rate_per_1000_base || 0}
                         onChange={handleChange}
                         required
-                        className="w-full h-9 bg-muted/50 border border-white/5 rounded-md pl-6 pr-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                        className="w-full h-8 bg-muted/50 border border-white/5 rounded-md pl-6 pr-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                       />
                     </div>
                   </div>
@@ -751,7 +750,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       name="markup_pct"
                       value={formData.markup_pct ?? 0}
                       onChange={handleChange}
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                     />
                     </div>
                   </div>
@@ -763,7 +762,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.icon || ''}
                       onChange={handleChange}
                       placeholder="e.g. 🔥"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-base focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-base focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
                     />
                   </div>
 
@@ -775,7 +774,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.sort_order || 0}
                       onChange={handleChange}
                       placeholder="e.g. 10"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                     />
                   </div>
 
@@ -787,7 +786,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.popularity || 0}
                       onChange={handleChange}
                       placeholder="e.g. 100"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                     />
                   </div>
 
@@ -799,7 +798,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.min_qty || 0}
                       onChange={handleChange}
                       required
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                     />
                   </div>
 
@@ -811,7 +810,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.max_qty || 0}
                       onChange={handleChange}
                       required
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                     />
                   </div>
 
@@ -821,7 +820,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       name="provider_id"
                       value={formData.provider_id || ''}
                       onChange={handleChange}
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
                     >
                       <option value="">Select Provider</option>
                       {providers.map(p => (
@@ -838,12 +837,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         value={formData.provider_service_id || ''}
                         onChange={handleChange}
                         required
-                        className="flex-1 h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                        className="flex-1 h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                       />
                       <button
                         type="button"
                         onClick={prefillFromProviderId}
-                        className="h-9 px-3 rounded-md bg-white/5 hover:bg-white/10 border border-white/5 text-[8px] font-black uppercase tracking-widest transition-all active:scale-95"
+                        className="h-8 px-3 rounded-md bg-white/5 hover:bg-white/10 border border-white/5 text-[8px] font-black uppercase tracking-widest transition-all active:scale-95"
                       >
                         Prefill
                       </button>
@@ -857,7 +856,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.delivery_time || ''}
                       onChange={handleChange}
                       placeholder="e.g. 0-24 hours"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
                     />
                   </div>
 
@@ -868,7 +867,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.eta_hint || ''}
                       onChange={handleChange}
                       placeholder="e.g. Instant - 1 hour"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
                     />
                   </div>
 
@@ -878,19 +877,19 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       name="description"
                       value={formData.description || ''}
                       onChange={handleTextAreaChange}
-                      rows={3}
+                      rows={2}
                       placeholder="Details shown to users in the bot..."
                       className="w-full bg-muted/50 border border-white/5 rounded-md p-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
                     />
                   </div>
 
-                  <div className="col-span-1 sm:col-span-2 pt-2">
+                  <div className="col-span-1 sm:col-span-2 pt-1">
                     <button
                       type="button"
                       onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="flex items-center gap-2 text-[9px] font-black uppercase tracking-widest text-muted-foreground hover:text-white transition-colors group"
+                      className="flex items-center gap-2 text-[8px] font-black uppercase tracking-widest text-muted-foreground hover:text-white transition-colors group"
                     >
-                      <Settings className={`w-3 h-3 transition-transform duration-300 ${showAdvanced ? 'rotate-90' : ''}`} />
+                      <Settings className={`w-2.5 h-2.5 transition-transform duration-300 ${showAdvanced ? 'rotate-90' : ''}`} />
                       Advanced Configuration
                       <div className="flex-1 h-px bg-white/5 ml-2" />
                     </button>
@@ -904,7 +903,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                           name="type"
                           value={formData.type || 'Default'}
                           onChange={handleChange}
-                          className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                          className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
                         >
                           {[
                             'Default',
@@ -930,7 +929,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                           value={formData.required_fields?.join(', ') || ''}
                           onChange={(e) => setFormData({ ...formData, required_fields: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
                           placeholder="e.g. link, quantity, comments"
-                          className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                          className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
                         />
                       </div>
 
@@ -948,7 +947,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                               setFormData({ ...formData, extra_parameters: val });
                             } catch (e) {}
                           }}
-                          rows={3}
+                          rows={2}
                           className="w-full bg-muted/50 border border-white/5 rounded-md p-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
                         />
                       </div>
@@ -994,8 +993,8 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   )}
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-3 border-t border-white/5">
-                  <div className="flex flex-wrap items-center gap-4">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/5">
+                  <div className="flex flex-wrap items-center gap-3">
                     <div className="relative inline-flex items-center cursor-pointer">
                       <input
                         type="checkbox"
@@ -1005,46 +1004,46 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         onChange={handleCheckboxChange}
                         className="sr-only peer"
                       />
-                      <div className="w-9 h-5 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-                      <label htmlFor="is_active" className="ml-2 text-[9px] font-black uppercase tracking-widest cursor-pointer select-none">
+                      <div className="w-8 h-4 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600"></div>
+                      <label htmlFor="is_active" className="ml-1.5 text-[8px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">
                         Active
                       </label>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       <input
                         type="checkbox"
                         id="has_refill"
                         name="has_refill"
                         checked={formData.has_refill || false}
                         onChange={handleCheckboxChange}
-                        className="w-3.5 h-3.5 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                        className="w-3 h-3 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
                       />
-                      <label htmlFor="has_refill" className="text-[9px] font-black uppercase tracking-widest cursor-pointer select-none">Refill</label>
+                      <label htmlFor="has_refill" className="text-[8px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">Refill</label>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       <input
                         type="checkbox"
                         id="has_cancel"
                         name="has_cancel"
                         checked={formData.has_cancel || false}
                         onChange={handleCheckboxChange}
-                        className="w-3.5 h-3.5 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                        className="w-3 h-3 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
                       />
-                      <label htmlFor="has_cancel" className="text-[9px] font-black uppercase tracking-widest cursor-pointer select-none">Cancel</label>
+                      <label htmlFor="has_cancel" className="text-[8px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">Cancel</label>
                     </div>
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1">
                       <input
                         type="checkbox"
                         id="has_drip"
                         name="has_drip"
                         checked={formData.has_drip || false}
                         onChange={handleCheckboxChange}
-                        className="w-3.5 h-3.5 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                        className="w-3 h-3 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
                       />
-                      <label htmlFor="has_drip" className="text-[9px] font-black uppercase tracking-widest cursor-pointer select-none">Drip</label>
+                      <label htmlFor="has_drip" className="text-[8px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">Drip</label>
                     </div>
                   </div>
 
@@ -1053,14 +1052,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       type="button"
                       variant="ghost"
                       onClick={() => setIsModalOpen(false)}
-                      className="flex-1 sm:flex-none h-10 px-6 rounded-md font-black uppercase tracking-widest text-[10px]"
+                      className="flex-1 sm:flex-none h-8 px-4 rounded-md font-black uppercase tracking-widest text-[9px]"
                     >
                       Cancel
                     </Button>
                     <Button
                       type="submit"
                       disabled={loading}
-                      className="flex-1 sm:flex-none h-10 px-8 rounded-md font-black uppercase tracking-widest text-[10px] shadow-lg shadow-blue-600/10"
+                      className="flex-1 sm:flex-none h-8 px-6 rounded-md font-black uppercase tracking-widest text-[9px] shadow-lg shadow-blue-600/10"
                     >
                       {loading ? 'Saving...' : currentService ? 'Update' : 'Create'}
                     </Button>
@@ -1097,7 +1096,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   onChange={(e) => setPlatformFormData(prev => ({ ...prev, name: e.target.value }))}
                   required
                   placeholder="e.g. Instagram"
-                  className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -1108,7 +1107,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     value={platformFormData.icon || ''}
                     onChange={(e) => setPlatformFormData(prev => ({ ...prev, icon: e.target.value }))}
                     placeholder="e.g. 📸"
-                    className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-base focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-sm focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1118,14 +1117,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     type="number"
                     value={platformFormData.sort_order || 0}
                     onChange={(e) => setPlatformFormData(prev => ({ ...prev, sort_order: parseInt(e.target.value) || 0 }))}
-                    className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                   />
                 </div>
               </div>
               <div className="space-y-1.5">
                 <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
                 <div className="relative">
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
+                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px]">%</span>
                   <input
                     name="markup_pct"
                     type="number"
@@ -1136,23 +1135,23 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       setPlatformFormData(prev => ({ ...prev, markup_pct: val as any }));
                     }}
                     required
-                    className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                   />
                 </div>
               </div>
-              <div className="pt-4 flex gap-2">
+              <div className="pt-2 flex gap-2">
                 <Button 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsPlatformModalOpen(false)} 
-                  className="flex-1 h-9 rounded-md font-black uppercase tracking-widest text-[10px]"
+                  className="flex-1 h-8 rounded-md font-black uppercase tracking-widest text-[9px]"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-1 h-9 px-8 rounded-md font-black uppercase tracking-widest text-[10px] shadow-lg shadow-blue-600/10"
+                  className="flex-1 h-8 px-8 rounded-md font-black uppercase tracking-widest text-[9px] shadow-lg shadow-blue-600/10"
                 >
                   {loading ? 'Saving...' : 'Save Platform'}
                 </Button>
@@ -1186,7 +1185,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   value={categoryFormData.platform_id || ''}
                   onChange={(e) => setCategoryFormData(prev => ({ ...prev, platform_id: parseInt(e.target.value) }))}
                   required
-                  className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                  className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
                 >
                   <option value="">Select Platform</option>
                   {localPlatforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -1200,7 +1199,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
                   required
                   placeholder="e.g. Real Likes"
-                  className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -1211,7 +1210,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     value={categoryFormData.icon || ''}
                     onChange={(e) => setCategoryFormData(prev => ({ ...prev, icon: e.target.value }))}
                     placeholder="e.g. 📸"
-                    className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-base focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-sm focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -1221,76 +1220,59 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     type="number"
                     value={categoryFormData.sort_order || 0}
                     onChange={(e) => setCategoryFormData(prev => ({ ...prev, sort_order: parseInt(e.target.value) || 0 }))}
-                    className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
                   />
                 </div>
               </div>
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
-                <div className="relative">
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs">%</span>
-                  <input
-                    name="markup_pct"
-                    type="number"
-                    step="0.01"
-                    value={categoryFormData.markup_pct ?? 0}
-                    onChange={(e) => {
-                      const val = e.target.value === '' ? '' : parseFloat(e.target.value);
-                      setCategoryFormData(prev => ({ ...prev, markup_pct: val as any }));
-                    }}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
+                  <div className="relative">
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[10px]">%</span>
+                    <input
+                      name="markup_pct"
+                      type="number"
+                      step="0.01"
+                      value={categoryFormData.markup_pct ?? 0}
+                      onChange={(e) => {
+                        const val = e.target.value === '' ? '' : parseFloat(e.target.value);
+                        setCategoryFormData(prev => ({ ...prev, markup_pct: val as any }));
+                      }}
+                      required
+                      className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Sort</label>
+                  <select
+                    name="default_sort"
+                    value={categoryFormData.default_sort || 'default'}
+                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, default_sort: e.target.value }))}
                     required
-                    className="w-full h-9 bg-muted/50 border border-white/5 rounded-md px-3 text-xs font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
-                  />
+                    className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[10px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                  >
+                    <option value="default">Default</option>
+                    <option value="id">ID</option>
+                    <option value="price_asc">Price Asc</option>
+                    <option value="price_desc">Price Desc</option>
+                    <option value="popularity">Popularity</option>
+                  </select>
                 </div>
               </div>
-              <div className="pt-4 flex gap-2">
+              <div className="pt-2 flex gap-2">
                 <Button 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsCategoryModalOpen(false)} 
-                  className="flex-1 h-9 rounded-md font-black uppercase tracking-widest text-[10px]"
+                  className="flex-1 h-8 rounded-md font-black uppercase tracking-widest text-[9px]"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-1 h-9 px-8 rounded-md font-black uppercase tracking-widest text-[10px] shadow-lg shadow-blue-600/10"
-                >
-                  {loading ? 'Saving...' : 'Save Category'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-                <select
-                  name="default_sort"
-                  value={categoryFormData.default_sort || 'default'}
-                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, default_sort: e.target.value }))}
-                  required
-                  className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 transition-all outline-none appearance-none"
-                >
-                  <option value="default">Default (Sort Order)</option>
-                  <option value="id">Service ID</option>
-                  <option value="price_asc">Price: Low to High</option>
-                  <option value="price_desc">Price: High to Low</option>
-                  <option value="popularity">Popularity</option>
-                </select>
-              </div>
-              <div className="pt-4 flex gap-3">
-                <Button 
-                  type="button" 
-                  variant="ghost" 
-                  onClick={() => setIsCategoryModalOpen(false)} 
-                  className="flex-1 sm:flex-none h-14 rounded-2xl font-black uppercase tracking-widest"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  type="submit" 
-                  disabled={loading} 
-                  className="flex-1 sm:flex-none h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20"
+                  className="flex-1 h-8 px-8 rounded-md font-black uppercase tracking-widest text-[9px] shadow-lg shadow-blue-600/10"
                 >
                   {loading ? 'Saving...' : 'Save Category'}
                 </Button>

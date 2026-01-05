@@ -112,57 +112,57 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
         title="Promotions"
         subtitle="Create and manage discount codes and special offers."
         actions={
-          <Button onClick={handleOpenAdd} className="gap-2 h-12 px-6 rounded-xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20">
-            <Plus className="h-4 w-4" /> Add Promotion
+          <Button onClick={handleOpenAdd} className="gap-2 h-8 px-4 rounded-lg font-black uppercase tracking-widest shadow-lg shadow-blue-600/20 text-[9px]">
+            <Plus className="h-3.5 w-3.5" /> Add Promotion
           </Button>
         }
       >
-        <div className="border rounded-xl bg-card overflow-hidden">
+        <div className="border rounded-lg bg-card/50 overflow-hidden">
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader className="bg-muted/50">
+              <TableHeader className="bg-muted/30">
                 <TableRow>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Code</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Type</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Value</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden sm:table-cell">Max Uses</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden md:table-cell">Per User</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Validity</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap text-right">Actions</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Code</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Type</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Value</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8 hidden sm:table-cell">Max Uses</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8 hidden md:table-cell">Per User</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Status</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Validity</TableHead>
+                  <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap text-right h-8">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {initialPromos.map((p) => (
-                  <TableRow key={p.code} className="group">
-                    <TableCell className="font-mono font-bold text-blue-500 uppercase">{p.code}</TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className="uppercase text-[9px] font-black">
+                  <TableRow key={p.code} className="group hover:bg-muted/10">
+                    <TableCell className="py-1.5 font-mono font-bold text-blue-500/80 uppercase text-[10px]">{p.code}</TableCell>
+                    <TableCell className="py-1.5">
+                      <Badge variant="outline" className="uppercase text-[6px] font-black px-1.5 py-0 h-3">
                         {p.discount_type}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-black text-lg">
-                      {p.discount_type === 'percent' ? `${p.value}%` : `$${p.value}`}
+                    <TableCell className="py-1.5 font-black text-xs">
+                      {p.discount_type === 'percent' ? `${p.value}%` : `₦${p.value}`}
                     </TableCell>
-                    <TableCell className="hidden sm:table-cell font-medium text-muted-foreground">{p.max_uses ?? '∞'}</TableCell>
-                    <TableCell className="hidden md:table-cell font-medium text-muted-foreground">{p.per_user_limit ?? 1}</TableCell>
-                    <TableCell>
-                      <Badge variant={p.active ? 'default' : 'secondary'} className="uppercase text-[9px] font-black">
+                    <TableCell className="py-1.5 hidden sm:table-cell font-bold text-muted-foreground/60 text-[9px]">{p.max_uses ?? '∞'}</TableCell>
+                    <TableCell className="py-1.5 hidden md:table-cell font-bold text-muted-foreground/60 text-[9px]">{p.per_user_limit ?? 1}</TableCell>
+                    <TableCell className="py-1.5">
+                      <Badge variant={p.active ? 'default' : 'secondary'} className="uppercase text-[6px] font-black px-1.5 py-0 h-3">
                         {p.active ? 'Active' : 'Inactive'}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                    <TableCell className="py-1.5 text-[7px] font-black text-muted-foreground/50 uppercase tracking-widest">
                       {(p.starts_at && new Date(p.starts_at).toLocaleDateString()) || 'NOW'} 
                       <span className="mx-1">→</span> 
                       {(p.ends_at && new Date(p.ends_at).toLocaleDateString()) || 'FOREVER'}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button onClick={() => handleOpenEdit(p)} variant="ghost" size="icon" className="h-8 w-8">
-                          <Pencil className="h-4 w-4" />
+                    <TableCell className="py-1.5 text-right">
+                      <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                        <Button onClick={() => handleOpenEdit(p)} variant="ghost" size="icon" className="h-6 w-6">
+                          <Pencil className="h-3 w-3" />
                         </Button>
-                        <Button onClick={() => handleDelete(p.code)} variant="ghost" size="icon" className="h-8 w-8 text-red-500">
-                          <Trash2 className="h-4 w-4" />
+                        <Button onClick={() => handleDelete(p.code)} variant="ghost" size="icon" className="h-6 w-6 text-red-500/70 hover:text-red-500">
+                          <Trash2 className="h-3 w-3" />
                         </Button>
                       </div>
                     </TableCell>
@@ -170,8 +170,8 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                 ))}
                 {initialPromos.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center py-20 text-muted-foreground text-[10px] font-black uppercase tracking-widest">
-                      <Percent className="h-10 w-10 mx-auto mb-4 opacity-10" />
+                    <TableCell colSpan={8} className="text-center py-12 text-muted-foreground/40 text-[8px] font-black uppercase tracking-widest">
+                      <Percent className="h-6 w-6 mx-auto mb-2 opacity-10" />
                       No promotions found
                     </TableCell>
                   </TableRow>
@@ -183,116 +183,102 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
       </AdminPageShell>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-lg overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
-            <div className="flex justify-between items-center p-8 border-b border-white/5 bg-muted/30">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px] animate-in fade-in duration-200">
+          <div className="bg-background rounded-xl shadow-2xl w-full max-w-[340px] overflow-hidden border border-white/5 animate-in slide-in-from-bottom-4 duration-300">
+            <div className="flex justify-between items-center p-3.5 border-b border-white/5 bg-muted/30">
               <div>
-                <h2 className="text-xl font-black uppercase tracking-tight">{currentPromo ? 'Edit Promotion' : 'New Promotion'}</h2>
-                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Configure discount codes</p>
+                <h2 className="text-sm font-black uppercase tracking-tight">{currentPromo ? 'Edit Promotion' : 'New Promotion'}</h2>
+                <p className="text-[8px] font-bold text-muted-foreground/60 uppercase tracking-widest mt-0.5">Configure discount codes</p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="p-3 hover:bg-white/10 rounded-2xl transition-all active:scale-90">
-                <X size={20} />
+              <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-white/10 rounded-full transition-all active:scale-90">
+                <X size={14} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-8 space-y-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Promo Code</Label>
+            <form onSubmit={handleSubmit} className="p-4 space-y-3.5">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Promo Code</Label>
                   <Input
                     value={formData.code || ''}
                     onChange={(e) => setFormData(prev => ({ ...prev, code: e.target.value.toUpperCase() }))}
                     disabled={!!currentPromo}
                     required
                     placeholder="E.G. NEWYEAR2024"
-                    className="h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-bold uppercase"
+                    className="h-8 bg-muted/40 border border-white/5 rounded-md px-3 text-[11px] font-bold uppercase"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Discount Type</Label>
+                <div className="space-y-1">
+                  <Label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Discount Type</Label>
                   <select
                     value={formData.discount_type}
                     onChange={(e) => setFormData(prev => ({ ...prev, discount_type: e.target.value as any }))}
-                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-medium focus:ring-2 focus:ring-blue-500 outline-none appearance-none"
+                    className="w-full h-8 bg-muted/40 border border-white/5 rounded-md px-3 text-[11px] font-medium focus:ring-1 focus:ring-blue-500/50 outline-none appearance-none"
                   >
                     <option value="percent">Percentage (%)</option>
-                    <option value="fixed">Fixed Amount ($)</option>
+                    <option value="fixed">Fixed (₦)</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Discount Value</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Discount Value</Label>
                   <Input
                     type="number"
                     step="0.01"
                     value={formData.value || 0}
                     onChange={(e) => setFormData(prev => ({ ...prev, value: parseFloat(e.target.value) }))}
                     required
-                    className="h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono"
+                    className="h-8 bg-muted/40 border border-white/5 rounded-md px-3 text-[11px] font-mono"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Max Total Uses</Label>
+                <div className="space-y-1">
+                  <Label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Max Uses</Label>
                   <Input
                     type="number"
                     value={formData.max_uses || ''}
                     onChange={(e) => setFormData(prev => ({ ...prev, max_uses: e.target.value ? parseInt(e.target.value) : null }))}
                     placeholder="Unlimited"
-                    className="h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm font-mono"
+                    className="h-8 bg-muted/40 border border-white/5 rounded-md px-3 text-[11px] font-mono"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Starts At</Label>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Starts At</Label>
                   <Input
                     type="date"
-                    value={formData.starts_at ? formData.starts_at.split('T')[0] : ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, starts_at: e.target.value ? new Date(e.target.value).toISOString() : null }))}
-                    className="h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm"
+                    value={formData.starts_at ? new Date(formData.starts_at).toISOString().split('T')[0] : ''}
+                    onChange={(e) => setFormData(prev => ({ ...prev, starts_at: e.target.value || null }))}
+                    className="h-8 bg-muted/40 border border-white/5 rounded-md px-3 text-[11px] font-mono"
                   />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ends At</Label>
+                <div className="space-y-1">
+                  <Label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ends At</Label>
                   <Input
                     type="date"
-                    value={formData.ends_at ? formData.ends_at.split('T')[0] : ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, ends_at: e.target.value ? new Date(e.target.value).toISOString() : null }))}
-                    className="h-12 bg-muted/50 border border-white/5 rounded-2xl px-4 text-sm"
+                    value={formData.ends_at ? new Date(formData.ends_at).toISOString().split('T')[0] : ''}
+                    onChange={(e) => setFormData(prev => ({ ...prev, ends_at: e.target.value || null }))}
+                    className="h-8 bg-muted/40 border border-white/5 rounded-md px-3 text-[11px] font-mono"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center gap-4 pt-4 border-t border-white/5">
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    id="active"
-                    checked={formData.active}
-                    onChange={(e) => setFormData(prev => ({ ...prev, active: e.target.checked }))}
-                    className="w-4 h-4 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
-                  />
-                  <Label htmlFor="active" className="text-[10px] font-black uppercase tracking-widest cursor-pointer">Active</Label>
-                </div>
-                <div className="flex items-center gap-2 ml-auto">
-                  <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Per User Limit:</Label>
-                  <Input
-                    type="number"
-                    value={formData.per_user_limit || 1}
-                    onChange={(e) => setFormData(prev => ({ ...prev, per_user_limit: parseInt(e.target.value) }))}
-                    className="w-20 h-10 bg-muted/50 border border-white/5 rounded-xl px-3 text-sm font-mono"
-                  />
-                </div>
+              <div className="flex items-center gap-2 pt-0.5">
+                <input
+                  type="checkbox"
+                  id="active"
+                  checked={formData.active}
+                  onChange={(e) => setFormData(prev => ({ ...prev, active: e.target.checked }))}
+                  className="w-3 h-3 rounded border-white/10 bg-muted/50 text-blue-500 focus:ring-offset-0 focus:ring-1 focus:ring-blue-500/50"
+                />
+                <Label htmlFor="active" className="text-[9px] font-black uppercase tracking-widest cursor-pointer">Active</Label>
               </div>
 
-              <div className="pt-4 flex gap-3">
-                <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)} className="flex-1 h-14 rounded-2xl font-black uppercase tracking-widest">
-                  Cancel
-                </Button>
-                <Button type="submit" disabled={loading} className="flex-1 h-14 px-8 rounded-2xl font-black uppercase tracking-widest shadow-xl shadow-blue-600/20">
-                  {loading ? 'Saving...' : currentPromo ? 'Update Promotion' : 'Create Promotion'}
+              <div className="pt-1">
+                <Button type="submit" className="w-full h-8 rounded-md font-black uppercase tracking-widest text-[9px]" disabled={loading}>
+                  {loading ? 'Saving...' : currentPromo ? 'Update' : 'Create'}
                 </Button>
               </div>
             </form>

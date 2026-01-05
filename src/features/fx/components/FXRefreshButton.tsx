@@ -29,9 +29,9 @@ export default function FXRefreshButton() {
       onClick={handleRefresh} 
       disabled={loading}
       size="sm" 
-      className="gap-2 h-10 px-4 rounded-xl font-black uppercase tracking-widest"
+      className="gap-2 h-8 px-3 rounded-lg font-black uppercase tracking-widest text-[9px]"
     >
-      <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} /> 
+      <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> 
       {loading ? 'Updating...' : 'Refresh Rates'}
     </Button>
   );

@@ -49,40 +49,60 @@ serve(async (req: Request) => {
 
     if (status === 'success') {
         const currency = incomingCurrency || 'NGN' // Default to NGN if not provided
-        // Convert to USD before incrementing balance
-        let amountUSD = amount;
+        // Convert to NGN before incrementing balance (Base Storage is NGN)
+        let amountNGN = amount;
         
-        if (currency !== 'USD') {
-            const { data: fx } = await supabaseClient
+        if (currency !== 'NGN') {
+            // Fetch NGN rate for USD -> NGN conversion
+            const { data: ngnFx } = await supabaseClient
                 .from('fx_rates')
                 .select('rate, spread_pct')
-                .eq('target_currency', currency)
+                .eq('target_currency', 'NGN')
                 .single()
             
-            if (fx) {
-                // Formula: USD = Amount / (Rate * (1 + spread))
-                // Note: We divide because the rate is USD -> TargetCurrency
-                amountUSD = amount / (fx.rate * (1 + (fx.spread_pct / 100)))
-            } else if (currency === 'NGN') {
-                // Fallback for NGN if rate not found (optional, but good for stability if NGN is primary)
-                // Actually, it's better to just log an error or use 1:1 if we can't find the rate,
-                // but since we're standardizing on USD, we should probably have the rates.
-                console.error(`FX rate for ${currency} not found!`)
+            if (!ngnFx) throw new Error('NGN FX rate not found')
+
+            if (currency === 'USD') {
+                // USD -> NGN
+                amountNGN = amount * ngnFx.rate * (1 + (ngnFx.spread_pct / 100))
+            } else {
+                // Source -> USD -> NGN
+                const { data: sourceFx } = await supabaseClient
+                    .from('fx_rates')
+                    .select('rate, spread_pct')
+                    .eq('target_currency', currency)
+                    .single()
+                
+                if (sourceFx) {
+                    // Source -> USD (divide because rate is USD -> Source)
+                    const amountUSD = amount / (sourceFx.rate * (1 + (sourceFx.spread_pct / 100)))
+                    // USD -> NGN (multiply because rate is USD -> NGN)
+                    amountNGN = amountUSD * ngnFx.rate * (1 + (ngnFx.spread_pct / 100))
+                } else {
+                    console.error(`FX rate for ${currency} not found!`)
+                    // Fallback or error
+                    throw new Error(`FX rate for ${currency} not found`)
+                }
             }
         }
 
-        // Increment Balance in USD
-        await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amountUSD })
+        // Increment Balance in NGN
+        await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amountNGN })
 
         // Create Transaction Record
         await supabaseClient.from('transactions').insert({
             user_id,
             type: 'add_fund',
-            amount: amountUSD,
-            currency: 'USD',
+            amount: amountNGN,
+            currency: 'NGN',
             reference,
             status: 'success',
-            metadata: { ...payload, original_amount: amount, original_currency: currency }
+            metadata: { 
+                ...payload, 
+                original_amount: amount, 
+                original_currency: currency,
+                converted_to_ngn: amountNGN 
+            }
         })
         // Large deposit alert
         if (Number(amount) >= 500000) {

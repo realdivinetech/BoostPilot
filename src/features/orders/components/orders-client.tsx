@@ -28,17 +28,23 @@ interface Order {
   start_count?: number;
   remaining?: number;
   created_at: string;
-  users?: { username: string } | { username: string }[];
+  users?: { username: string; currency: string } | { username: string; currency: string }[];
   service?: {
     name: string;
   };
 }
 
-interface OrdersClientProps {
-  initialOrders: Order[];
+interface FXRate {
+  target_currency: string;
+  rate: number;
 }
 
-export default function OrdersClient({ initialOrders }: OrdersClientProps) {
+interface OrdersClientProps {
+  initialOrders: Order[];
+  fxRates: FXRate[];
+}
+
+export default function OrdersClient({ initialOrders, fxRates }: OrdersClientProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState('');
@@ -82,85 +88,101 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
     return order.users?.username || 'Unknown';
   };
 
+  const getDisplayCharge = (order: Order) => {
+    const chargeNGN = order.charge || 0;
+    const user = Array.isArray(order.users) ? order.users[0] : order.users;
+    const userCurrency = user?.currency || 'NGN';
+
+    if (userCurrency === 'NGN') return `₦${chargeNGN.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
+    const chargeUSD = chargeNGN / ngnRate;
+
+    if (userCurrency === 'USD') return `$${chargeUSD.toFixed(2)}`;
+
+    const rate = fxRates.find(r => r.target_currency === userCurrency)?.rate || 1;
+    return `${userCurrency} ${(chargeUSD * rate).toFixed(2)}`;
+  };
+
   return (
     <AdminPageShell 
       title="Orders" 
       actions={
-        <div className="relative w-full md:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+        <div className="relative w-full md:w-56">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
           <input
             placeholder="Search orders..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-8 bg-muted/50 border-none rounded-md pl-9 pr-3 text-xs focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+            className="w-full h-8 bg-muted/40 border-none rounded-md pl-8 pr-3 text-[11px] focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
           />
         </div>
       }
     >
-      <div className="border rounded-lg bg-card overflow-hidden">
+      <div className="border rounded-lg bg-card/50 overflow-hidden">
         <div className="overflow-x-auto">
           <Table>
-            <TableHeader className="bg-muted/50">
+            <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">ID / Date</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Service / Link</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">User / Provider</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Qty / Start</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Charge / Remains</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest whitespace-nowrap">Status</TableHead>
-                <TableHead className="font-bold uppercase text-[9px] tracking-widest text-right">Actions</TableHead>
+                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">ID / Date</TableHead>
+                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Service / Link</TableHead>
+                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">User / Provider</TableHead>
+                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Qty / Start</TableHead>
+                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Charge / Remains</TableHead>
+                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Status</TableHead>
+                <TableHead className="font-bold uppercase text-[7px] tracking-widest text-right h-8">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredOrders.map((order) => (
-                <TableRow key={order.id} className="group">
-                  <TableCell className="whitespace-nowrap">
+                <TableRow key={order.id} className="group hover:bg-muted/10">
+                  <TableCell className="whitespace-nowrap py-1.5">
                     <div className="flex flex-col">
-                      <span className="font-mono text-[9px] text-muted-foreground" title={order.id}>
+                      <span className="font-mono text-[7px] text-muted-foreground" title={order.id}>
                         {order.id.slice(0, 8)}...
                       </span>
-                      <span className="text-[8px] text-muted-foreground/60 uppercase font-bold tracking-widest">
+                      <span className="text-[6px] text-muted-foreground/60 uppercase font-black tracking-widest">
                         {new Date(order.created_at).toLocaleDateString()}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="flex flex-col max-w-[200px]">
-                      <span className="text-[11px] font-bold line-clamp-1" title={order.service?.name || `Service #${order.service_id}`}>
+                  <TableCell className="py-1.5">
+                    <div className="flex flex-col max-w-[180px]">
+                      <span className="text-[9px] font-bold line-clamp-1" title={order.service?.name || `Service #${order.service_id}`}>
                         {order.service?.name || `Service #${order.service_id}`}
                       </span>
-                      <span className="text-[9px] text-blue-500 font-medium truncate" title={order.link}>
+                      <span className="text-[7px] text-blue-500/80 font-medium truncate" title={order.link}>
                         {order.link}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap py-1.5">
                     <div className="flex flex-col">
-                      <span className="font-bold text-[11px] text-blue-600">@{getUsername(order)}</span>
-                      <span className="text-[8px] text-muted-foreground font-mono uppercase tracking-widest">
+                      <span className="font-bold text-[9px] text-blue-600/80">@{getUsername(order)}</span>
+                      <span className="text-[6px] text-muted-foreground/50 font-mono uppercase tracking-widest">
                         PID: {order.provider_order_id || '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap py-1.5">
                     <div className="flex flex-col">
-                      <span className="font-bold text-[11px]">{order.quantity.toLocaleString()}</span>
-                      <span className="text-[8px] text-muted-foreground uppercase font-bold tracking-widest">
+                      <span className="font-bold text-[9px]">{order.quantity.toLocaleString()}</span>
+                      <span className="text-[6px] text-muted-foreground/50 uppercase font-black tracking-widest">
                         Start: {order.start_count ?? '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap">
+                  <TableCell className="whitespace-nowrap py-1.5">
                     <div className="flex flex-col">
-                      <span className="font-bold text-[11px] text-green-600">
-                        USD {order.charge?.toFixed(2) || (order.cost || 0).toFixed(2)}
+                      <span className="font-bold text-[9px] text-green-600/80">
+                        {getDisplayCharge(order)}
                       </span>
-                      <span className="text-[8px] text-muted-foreground uppercase font-bold tracking-widest">
+                      <span className="text-[6px] text-muted-foreground/50 uppercase font-black tracking-widest">
                         Remains: {order.remaining ?? '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="py-1.5">
                     <Badge variant={
                       order.status === 'completed' ? 'default' : 
                       order.status === 'processing' ? 'secondary' : 
@@ -170,14 +192,14 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
                       order.status === 'refilling' ? 'secondary' : 
                       order.status === 'cancelled' ? 'destructive' : 
                       order.status === 'failed' ? 'destructive' : 'outline'
-                    } className="uppercase text-[8px] font-bold px-1.5 py-0 h-4">
+                    } className="uppercase text-[6px] font-black px-1 py-0 h-3 tracking-tighter">
                       {order.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-7 w-7">
-                        <Edit className="h-3.5 w-3.5" />
+                  <TableCell className="text-right py-1.5">
+                    <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-5 w-5">
+                        <Edit className="h-2.5 w-2.5" />
                       </Button>
                     </div>
                   </TableCell>
@@ -189,21 +211,21 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <div className="bg-background rounded-lg shadow-2xl w-full max-w-sm overflow-hidden border">
-            <div className="flex justify-between items-center p-4 border-b">
-              <h2 className="text-base font-black uppercase tracking-tight">Update Status</h2>
-              <button onClick={() => setIsModalOpen(false)} className="p-1.5 hover:bg-accent rounded-full transition-colors">
-                <X size={16} />
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]">
+          <div className="bg-background rounded-xl shadow-2xl w-full max-w-[320px] overflow-hidden border border-white/5">
+            <div className="flex justify-between items-center p-3.5 border-b bg-muted/30">
+              <h2 className="text-sm font-black uppercase tracking-tight">Update Status</h2>
+              <button onClick={() => setIsModalOpen(false)} className="p-1 hover:bg-accent rounded-full transition-colors">
+                <X size={14} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-4 space-y-3">
-              <div className="space-y-1.5">
-                <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Status</label>
+            <form onSubmit={handleSubmit} className="p-4 space-y-3.5">
+              <div className="space-y-1">
+                <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
                 <select
                   value={newStatus}
                   onChange={(e) => setNewStatus(e.target.value)}
-                  className="w-full h-8 bg-muted/50 border-none rounded-md px-3 text-xs focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[11px] focus:ring-1 focus:ring-blue-500/50 transition-all outline-none appearance-none"
                 >
                   <option value="pending">Pending</option>
                   <option value="processing">Processing</option>
@@ -215,8 +237,8 @@ export default function OrdersClient({ initialOrders }: OrdersClientProps) {
                   <option value="failed">Failed</option>
                 </select>
               </div>
-              <div className="pt-1">
-                <Button type="submit" className="w-full h-8 rounded-md font-bold uppercase tracking-widest text-[10px]" disabled={loading}>
+              <div className="pt-0.5">
+                <Button type="submit" className="w-full h-8 rounded-md font-black uppercase tracking-widest text-[9px]" disabled={loading}>
                   {loading ? 'Updating...' : 'Save Changes'}
                 </Button>
               </div>

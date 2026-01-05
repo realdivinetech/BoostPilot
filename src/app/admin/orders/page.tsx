@@ -19,7 +19,7 @@ export default async function OrdersPage() {
     
     const { data: orders, error } = await supabase
       .from('orders')
-      .select('*, users(username), service:services(name)')
+      .select('*, users(username, currency), service:services(name)')
       .order('created_at', { ascending: false });
 
     if (error) {
@@ -27,7 +27,11 @@ export default async function OrdersPage() {
       throw error;
     }
 
-    return <OrdersClient initialOrders={orders || []} />;
+    const { data: fxRates } = await supabase
+      .from('fx_rates')
+      .select('target_currency, rate');
+
+    return <OrdersClient initialOrders={orders || []} fxRates={fxRates || []} />;
   } catch (error) {
     console.error('Failed to render OrdersPage:', error);
     return (

@@ -7,20 +7,19 @@ CREATE OR REPLACE FUNCTION update_user_loyalty_and_stats()
 RETURNS TRIGGER AS $$
 DECLARE
     v_cost_usd NUMERIC;
+    v_cost_ngn NUMERIC;
     v_total_spent_usd NUMERIC;
     v_new_tier public.user_loyalty_tier;
+    v_ngn_rate NUMERIC;
+    v_refund_ngn NUMERIC := 0;
 BEGIN
     -- Only proceed if status changed to a "done" state
     IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('complete', 'partial')) THEN
+        -- Get current NGN rate for normalization
+        SELECT rate INTO v_ngn_rate FROM public.fx_rates WHERE target_currency = 'NGN' LIMIT 1;
+        IF v_ngn_rate IS NULL THEN v_ngn_rate := 1500; END IF;
+
         -- Calculate USD cost of this order
-        -- We can get this from metadata if stored, or calculate from cost and exchange rate.
-        -- In place_order, cost_usd is stored in transaction metadata, but not directly in order.
-        -- Let's assume we want to track it. For now, we'll use a simplified conversion or look up the rate.
-        
-        -- Simplified: If order is complete, add full cost. If partial, add (cost - refund).
-        -- But we need it in USD. 
-        -- Let's try to get the rate from fx_rates if currency is not USD.
-        
         v_cost_usd := NEW.cost; -- Default if USD
         IF NEW.currency <> 'USD' THEN
             SELECT (NEW.cost / rate) INTO v_cost_usd 
@@ -29,15 +28,31 @@ BEGIN
             LIMIT 1;
         END IF;
 
+        -- Calculate NGN cost for spent_balance
+        v_cost_ngn := v_cost_usd * v_ngn_rate;
+
         -- If partial, we should only count the delivered part
         IF NEW.status = 'partial' AND NEW.remaining > 0 AND NEW.quantity > 0 THEN
             v_cost_usd := v_cost_usd * (1 - (NEW.remaining::NUMERIC / NEW.quantity::NUMERIC));
+            v_cost_ngn := v_cost_ngn * (1 - (NEW.remaining::NUMERIC / NEW.quantity::NUMERIC));
         END IF;
+
+        -- Get refund amount and normalize to NGN
+        -- Assuming transactions.amount is in transactions.currency
+        SELECT SUM(
+            CASE 
+                WHEN currency = 'NGN' THEN amount
+                WHEN currency = 'USD' THEN amount * v_ngn_rate
+                ELSE (amount / (SELECT rate FROM public.fx_rates f WHERE f.target_currency = t.currency LIMIT 1)) * v_ngn_rate
+            END
+        ) INTO v_refund_ngn
+        FROM public.transactions t
+        WHERE metadata->>'order_id' = NEW.id::text AND type = 'refund';
 
         -- Update users table
         UPDATE public.users
         SET 
-            spent_balance = spent_balance + (NEW.cost - COALESCE((SELECT amount FROM public.transactions WHERE metadata->>'order_id' = NEW.id::text AND type = 'refund' LIMIT 1), 0)),
+            spent_balance = spent_balance + (v_cost_ngn - COALESCE(v_refund_ngn, 0)),
             total_spent_usd = total_spent_usd + v_cost_usd
         WHERE id = NEW.user_id
         RETURNING total_spent_usd INTO v_total_spent_usd;

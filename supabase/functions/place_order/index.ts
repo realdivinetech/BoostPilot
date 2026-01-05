@@ -26,16 +26,28 @@ serve(async (req) => {
     const { user_id, service_id, link, quantity, promo_code, runs, interval, details } = await req.json()
 
     if (!user_id || !service_id || (!link && !details?.username) || !quantity) {
-      throw new Error('Missing required fields')
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Missing required fields', 
+        code: 'MISSING_FIELDS' 
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
     }
 
     if (!usingBotKey) {
       if (!token) {
-        return new Response(JSON.stringify({ success: false, error: 'Unauthorized' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
+        return new Response(JSON.stringify({ 
+          success: false, 
+          error: 'Unauthorized', 
+          code: 'UNAUTHORIZED' 
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
       }
       const { data: authUser, error: authErr } = await supabaseClient.auth.getUser(token as any)
       if (authErr || !authUser?.user?.id || String(authUser.user.id) !== String(user_id)) {
-        return new Response(JSON.stringify({ success: false, error: 'Forbidden' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
+        return new Response(JSON.stringify({ 
+          success: false, 
+          error: 'Forbidden', 
+          code: 'FORBIDDEN' 
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
       }
     }
 
@@ -46,7 +58,13 @@ serve(async (req) => {
       .eq('id', service_id)
       .single()
 
-    if (serviceError || !service) throw new Error('Service not found')
+    if (serviceError || !service) {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Service not found or inactive', 
+        code: 'SERVICE_NOT_FOUND' 
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 404 })
+    }
 
     // 1b. Validate Required Fields
     if (service.required_fields && Array.isArray(service.required_fields)) {
@@ -57,7 +75,12 @@ serve(async (req) => {
             
             if (val === undefined || val === null || val === '') {
                 const label = service.field_labels?.[field] || field
-                throw new Error(`Field "${label}" is required`)
+                return new Response(JSON.stringify({ 
+                    success: false, 
+                    error: `Field "${label}" is required`, 
+                    code: 'REQUIRED_FIELD_MISSING',
+                    field: field
+                }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
             }
         }
     }
@@ -65,17 +88,31 @@ serve(async (req) => {
     // 2. Validate Drip-feed
     if (runs || interval) {
         if (!service.has_drip) {
-            throw new Error('Drip-feed is not supported for this service')
+            return new Response(JSON.stringify({ 
+                success: false, 
+                error: 'Drip-feed is not supported for this service', 
+                code: 'DRIP_NOT_SUPPORTED' 
+            }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
         }
         if (!runs || !interval) {
-            throw new Error('Both runs and interval are required for drip-feed')
+            return new Response(JSON.stringify({ 
+                success: false, 
+                error: 'Both runs and interval are required for drip-feed', 
+                code: 'DRIP_PARAMS_MISSING' 
+            }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
         }
     }
 
     // 3. Validate Quantity
     const totalQuantity = runs ? quantity * runs : quantity
     if (quantity < service.min_qty || quantity > service.max_qty) {
-      throw new Error(`Quantity must be between ${service.min_qty} and ${service.max_qty}`)
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: `Quantity must be between ${service.min_qty} and ${service.max_qty}`, 
+        code: 'INVALID_QUANTITY',
+        min: service.min_qty,
+        max: service.max_qty
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
     }
 
     // 3. Fetch User (Balance & Currency)
@@ -85,7 +122,13 @@ serve(async (req) => {
       .eq('id', user_id)
       .single()
 
-    if (userError || !user) throw new Error('User not found')
+    if (userError || !user) {
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'User account not found', 
+        code: 'USER_NOT_FOUND' 
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 404 })
+    }
 
     // 4. Calculate Cost
     let rate = service.rate_per_1000_base
@@ -191,14 +234,27 @@ serve(async (req) => {
     
     // 5. Check Balance (Balance is stored in NGN)
     if (user.balance < finalCostNGNRounded) {
-        throw new Error('Insufficient balance')
+        return new Response(JSON.stringify({ 
+            success: false, 
+            error: 'Insufficient balance. Please top up.', 
+            code: 'INSUFFICIENT_BALANCE',
+            required: finalCostNGNRounded,
+            current: user.balance
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
     }
 
     // 6. Deduct Balance (Transaction in NGN)
     const { error: balanceError } = await supabaseClient
         .rpc('decrement_balance', { p_user_id: user_id, p_amount: finalCostNGNRounded })
 
-    if (balanceError) throw new Error(balanceError.message)
+    if (balanceError) {
+        return new Response(JSON.stringify({ 
+            success: false, 
+            error: 'Failed to deduct balance', 
+            code: 'BALANCE_DEDUCTION_FAILED',
+            details: balanceError.message
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 })
+    }
 
     // 7. Record Transaction
     const { data: transaction, error: txError } = await supabaseClient.from('transactions').insert({

@@ -11,23 +11,39 @@ export async function updateUser(id: string, data: any) {
   // Restrict sensitive updates to owner/admin
   const isElevatedAdmin = role === 'owner' || role === 'admin';
   
-  if (data.loyalty_tier && !isElevatedAdmin) {
-    throw new Error('Only owners and admins can change loyalty tiers');
-  }
-
   const supabase = createClient();
+  
+  if (data.loyalty_tier) {
+    const { data: existingUser } = await supabase.from('users').select('loyalty_tier').eq('id', id).single();
+    if (existingUser && existingUser.loyalty_tier !== data.loyalty_tier && !isElevatedAdmin) {
+      throw new Error('Only owners and admins can change loyalty tiers');
+    }
+  }
 
   // If upgrading to Gold (Premium), ensure total_spent_usd is high enough
   // so the auto-tier trigger doesn't revert it.
   if (data.loyalty_tier === 'gold') {
-    const { data: user } = await supabase.from('users').select('total_spent_usd').eq('id', id).single();
+    const { data: user } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
     if (user && (user.total_spent_usd || 0) < 500) {
       data.total_spent_usd = 500;
+      // Also update spent_balance to NGN equivalent of 500 USD to keep consistency
+      const { data: fx } = await supabase.from('fx_rates').select('rate').eq('target_currency', 'NGN').single();
+      const rate = fx?.rate || 1500;
+      const targetNGN = 500 * rate;
+      if ((user.spent_balance || 0) < targetNGN) {
+        data.spent_balance = targetNGN;
+      }
     }
   } else if (data.loyalty_tier === 'silver') {
-    const { data: user } = await supabase.from('users').select('total_spent_usd').eq('id', id).single();
+    const { data: user } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
     if (user && (user.total_spent_usd || 0) < 100) {
       data.total_spent_usd = 100;
+      const { data: fx } = await supabase.from('fx_rates').select('rate').eq('target_currency', 'NGN').single();
+      const rate = fx?.rate || 1500;
+      const targetNGN = 100 * rate;
+      if ((user.spent_balance || 0) < targetNGN) {
+        data.spent_balance = targetNGN;
+      }
     }
   }
   
