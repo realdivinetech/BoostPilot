@@ -203,10 +203,19 @@ serve(async (req) => {
                     if (!promo.per_user_limit || totalUserUses < promo.per_user_limit) {
                         if (promo.discount_type === 'percent') {
                             discountAmountUSD = costUSD * (promo.value / 100)
+                            finalCostUSD = costUSD - discountAmountUSD
                         } else if (promo.discount_type === 'fixed') {
-                            discountAmountUSD = Math.min(costUSD, promo.value)
+                            // promo.value is in NGN (base)
+                            // Convert NGN discount to USD for logging/calculation
+                            const { data: ngnFx } = await supabaseClient
+                                .from('fx_rates')
+                                .select('rate')
+                                .eq('target_currency', 'NGN')
+                                .single()
+                            const currentNgnRate = ngnFx?.rate || 1500.0
+                            discountAmountUSD = Math.min(costUSD, promo.value / currentNgnRate)
+                            finalCostUSD = costUSD - discountAmountUSD
                         }
-                        finalCostUSD = costUSD - discountAmountUSD
                     }
                 }
             }
@@ -363,7 +372,7 @@ serve(async (req) => {
                 }
             });
             
-            throw new Error(`Provider Error: ${e.message}`);
+            throw new Error(e.message || 'Unknown provider error');
         }
     }
 
@@ -385,7 +394,16 @@ serve(async (req) => {
         created_at: new Date().toISOString()
     }).select().single()
 
-    if (orderError) throw orderError
+    if (orderError) {
+        // This is a serious error: money taken, provider maybe called, but order not saved.
+        console.error("CRITICAL: Order Insert Error", orderError)
+        return new Response(JSON.stringify({ 
+            success: false, 
+            error: 'Order placed but failed to save record. Please contact support.', 
+            code: 'ORDER_SAVE_FAILED',
+            details: orderError.message
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 })
+    }
 
     // 10. Log Promo Usage if applied
     if (discountAmountUSD > 0 && promo_code) {
@@ -402,8 +420,13 @@ serve(async (req) => {
     )
 
   } catch (error) {
+    console.error("General Edge Function Error:", error)
     return new Response(
-      JSON.stringify({ success: false, error: error instanceof Error ? error.message : String(error) }),
+      JSON.stringify({ 
+        success: false, 
+        error: error instanceof Error ? error.message : String(error),
+        code: (error as any).code || 'INTERNAL_ERROR'
+      }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
     )
   }

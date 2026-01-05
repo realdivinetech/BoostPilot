@@ -663,7 +663,33 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if not resp_data.get('success'):
             err = resp_data.get('error', 'Unknown error')
-            await query.edit_message_text(f"❌ **Order failed:**\n{err}", parse_mode='Markdown', reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Try Again", callback_data="menu_services")]]))
+            code = resp_data.get('code', 'UNKNOWN_ERROR')
+            
+            # Friendly error messages based on code
+            friendly_msg = "❌ **Order Failed**\n\n"
+            if code == 'INSUFFICIENT_BALANCE':
+                required = resp_data.get('required', 0)
+                current = resp_data.get('current', 0)
+                friendly_msg += f"💰 **Insufficient Balance**\nNeeded: `{required:,.2f} NGN`\nAvailable: `{current:,.2f} NGN`"
+                keyboard = [[InlineKeyboardButton("💳 Top Up Balance", callback_data="menu_deposit")]]
+            elif code == 'INVALID_QUANTITY':
+                min_q = resp_data.get('min', 0)
+                max_q = resp_data.get('max', 0)
+                friendly_msg += f"🔢 **Invalid Quantity**\nPlease enter between `{min_q}` and `{max_q}`."
+                keyboard = [[InlineKeyboardButton("🔙 Adjust Quantity", callback_data="back_to_qty")]]
+            elif code == 'REQUIRED_FIELD_MISSING':
+                friendly_msg += f"📝 **Missing Field:** {err}"
+                keyboard = [[InlineKeyboardButton("🔙 Back to Form", callback_data="back_to_summary")]]
+            else:
+                friendly_msg += f"⚠️ {err}"
+                keyboard = [[InlineKeyboardButton("🔄 Try Again", callback_data="confirm_order")]]
+            
+            keyboard.append([InlineKeyboardButton("❌ Cancel Order", callback_data="cancel_order")])
+            
+            await query.edit_message_text(friendly_msg, parse_mode='Markdown', reply_markup=InlineKeyboardMarkup(keyboard))
+            # Keep the conversation open if it's a fixable error
+            if code in ['INVALID_QUANTITY', 'REQUIRED_FIELD_MISSING', 'INSUFFICIENT_BALANCE']:
+                 return CONFIRM_ORDER
             return ConversationHandler.END
             
         order_id = resp_data.get('order', {}).get('id', 'N/A')

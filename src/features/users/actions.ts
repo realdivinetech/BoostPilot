@@ -23,11 +23,19 @@ export async function updateUser(id: string, data: any) {
   // If upgrading to Gold (Premium), ensure total_spent_usd is high enough
   // so the auto-tier trigger doesn't revert it.
   if (data.loyalty_tier === 'gold') {
-    const { data: user } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
+    const { data: user, error: userError } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
+    if (userError) {
+      console.error('Error fetching user for tier upgrade:', userError);
+      throw new Error('User not found');
+    }
+
     if (user && (user.total_spent_usd || 0) < 500) {
       data.total_spent_usd = 500;
       // Also update spent_balance to NGN equivalent of 500 USD to keep consistency
-      const { data: fx } = await supabase.from('fx_rates').select('rate').eq('target_currency', 'NGN').single();
+      const { data: fx, error: fxError } = await supabase.from('fx_rates').select('rate').eq('target_currency', 'NGN').single();
+      if (fxError) {
+        console.warn('FX rate not found for NGN normalization, using default 1500');
+      }
       const rate = fx?.rate || 1500;
       const targetNGN = 500 * rate;
       if ((user.spent_balance || 0) < targetNGN) {
@@ -35,10 +43,18 @@ export async function updateUser(id: string, data: any) {
       }
     }
   } else if (data.loyalty_tier === 'silver') {
-    const { data: user } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
+    const { data: user, error: userError } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
+    if (userError) {
+      console.error('Error fetching user for tier upgrade:', userError);
+      throw new Error('User not found');
+    }
+
     if (user && (user.total_spent_usd || 0) < 100) {
       data.total_spent_usd = 100;
-      const { data: fx } = await supabase.from('fx_rates').select('rate').eq('target_currency', 'NGN').single();
+      const { data: fx, error: fxError } = await supabase.from('fx_rates').select('rate').eq('target_currency', 'NGN').single();
+      if (fxError) {
+        console.warn('FX rate not found for NGN normalization, using default 1500');
+      }
       const rate = fx?.rate || 1500;
       const targetNGN = 100 * rate;
       if ((user.spent_balance || 0) < targetNGN) {
