@@ -8,7 +8,7 @@ export async function getAdminContext() {
   let role: AdminRole | null = null
   let email = user?.email || null
   if (email) {
-    const { data } = await supabase.from('admin_roles').select('role').eq('email', email).maybeSingle()
+    const { data } = await supabase.from('admin_roles').select('role').eq('email', email.toLowerCase()).maybeSingle()
     role = (data?.role as AdminRole) || null
   }
   return { user, email, role }

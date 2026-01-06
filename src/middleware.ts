@@ -42,7 +42,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
-  const { data } = await supabase.from('admin_roles').select('role').eq('email', user.email).maybeSingle()
+  const { data } = await supabase.from('admin_roles').select('role').eq('email', user.email.toLowerCase()).maybeSingle()
   if (!data?.role) {
     if (pathname.startsWith('/admin')) {
       return NextResponse.redirect(new URL('/access-denied', req.url))

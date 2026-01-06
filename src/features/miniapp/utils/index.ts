@@ -43,3 +43,20 @@ export const getPlatformIcon = (name: string) => {
   if (n.includes('linkedin')) return '💼';
   return '🌟';
 };
+
+export const formatPrice = (amount: number, currency: string, isBalance: boolean = false) => {
+  if (isBalance) {
+    return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+  
+  // For service prices, show up to 8 decimal places but remove trailing zeros
+  const formattedAmount = amount.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 8,
+  }).replace(/\.?0+$/, '');
+  
+  // Ensure at least 2 decimal places if it's not a very small number
+  const finalAmount = amount < 0.01 ? formattedAmount : amount.toFixed(2);
+  
+  return `${currency} ${finalAmount}`;
+};
