@@ -2,14 +2,14 @@ import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, get_price
-from config import HELEKET_API_KEY, HELEKET_SHOP_ID, WEBHOOK_URL
+from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
 import uuid
 
 logger = logging.getLogger(__name__)
 
-# Initialize Gateway
-heleket = HeleketGateway(HELEKET_API_KEY, HELEKET_SHOP_ID)
+# Initialize Gateway - Prioritize Merchant ID if available (it's the valid UUID in env)
+heleket = HeleketGateway(HELEKET_API_KEY, HELEKET_MERCHANT_ID or HELEKET_SHOP_ID)
 
 # Stages for custom amount conversation
 ENTER_AMOUNT = 1

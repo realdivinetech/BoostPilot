@@ -6,6 +6,7 @@ import crypto from 'crypto';
 
 const HELEKET_API_KEY = process.env.HELEKET_API_KEY;
 const HELEKET_SHOP_ID = process.env.HELEKET_SHOP_ID;
+const HELEKET_MERCHANT_ID = process.env.HELEKET_MERCHANT_ID;
 const HELEKET_BASE_URL = "https://api.heleket.com/v1";
 const WEBHOOK_URL = process.env.WEBHOOK_URL;
 
@@ -45,7 +46,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payment gateway is currently disabled' }, { status: 403 });
     }
 
-    if (!HELEKET_API_KEY || !HELEKET_SHOP_ID) {
+    // Determine the best merchant ID to use (Heleket requires a valid UUID)
+    const merchantId = HELEKET_MERCHANT_ID || HELEKET_SHOP_ID;
+
+    if (!HELEKET_API_KEY || !merchantId) {
       console.error('Heleket config missing');
       return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
     }
@@ -63,8 +67,7 @@ export async function POST(req: NextRequest) {
       url_callback: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined
     };
 
-    const payload = JSON.stringify(data).replace(/\//g, '\\/'); // Match Python's json.dumps behavior if needed
-    // Actually, Python's json.dumps(data, separators=(",", ":")) is what we need
+    // Build compact JSON for signature (no spaces)
     const compactPayload = JSON.stringify(data);
     
     const b64Text = Buffer.from(compactPayload).toString('base64');
@@ -73,7 +76,7 @@ export async function POST(req: NextRequest) {
     const response = await fetch(`${HELEKET_BASE_URL}/payment`, {
       method: 'POST',
       headers: {
-        'merchant': HELEKET_SHOP_ID,
+        'merchant': merchantId,
         'Content-Type': 'application/json',
         'sign': sign
       },

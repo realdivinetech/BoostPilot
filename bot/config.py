@@ -8,6 +8,7 @@ SUPABASE_URL = os.getenv("SUPABASE_URL")
 SUPABASE_KEY = os.getenv("SUPABASE_KEY")  # Use Service Role Key for Bot if bypassing RLS is needed for some ops
 HELEKET_API_KEY = os.getenv("HELEKET_API_KEY")
 HELEKET_SHOP_ID = os.getenv("HELEKET_SHOP_ID")
+HELEKET_MERCHANT_ID = os.getenv("HELEKET_MERCHANT_ID")
 ADMIN_TELEGRAM_ID = os.getenv("ADMIN_TELEGRAM_ID")
 BOT_INTERNAL_KEY = os.getenv("BOT_INTERNAL_KEY")
 WEB_APP_URL = os.getenv("WEB_APP_URL", "https://boost-pilot-three.vercel.app/miniapp")

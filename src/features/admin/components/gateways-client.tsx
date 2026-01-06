@@ -134,7 +134,7 @@ export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
                 <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center gap-3">
                   <Info className="w-3.5 h-3.5 text-muted-foreground" />
                   <p className="text-[9px] font-medium text-muted-foreground leading-relaxed">
-                    Heleket requires <code className="text-blue-400">HELEKET_API_KEY</code> and <code className="text-blue-400">HELEKET_SHOP_ID</code> to be set in your server environment.
+                    Heleket requires <code className="text-blue-400">HELEKET_API_KEY</code> and <code className="text-blue-400">HELEKET_MERCHANT_ID</code> (for payments) to be set in your server environment.
                   </p>
                 </div>
               )}
