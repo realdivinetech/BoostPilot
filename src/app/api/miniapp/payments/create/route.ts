@@ -3,7 +3,6 @@ import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getOrCreateUser } from '@/lib/supabase/user';
 import crypto from 'crypto';
-import { v4 as uuidv4 } from 'uuid';
 
 const HELEKET_API_KEY = process.env.HELEKET_API_KEY;
 const HELEKET_SHOP_ID = process.env.HELEKET_SHOP_ID;
@@ -51,7 +50,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
     }
 
-    const orderId = uuidv4();
+    const orderId = crypto.randomUUID();
     const amtStr = parseFloat(amountUSD).toFixed(2);
     
     const data = {

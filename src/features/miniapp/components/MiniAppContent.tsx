@@ -3280,7 +3280,7 @@ export default function MiniAppContent() {
                 <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>
-                  <Ticket className="w-3.5 h-3.5" /> Promo Code
+                  <Zap className="w-3.5 h-3.5" /> Promo Code
                 </label>
                 <div className="relative">
                   <input
