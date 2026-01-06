@@ -9,12 +9,25 @@ export default async function LoginPage({ searchParams }: { searchParams?: Recor
 
   if (user) {
     return (
-      <div className="container mx-auto py-10">
-        <h1 className="text-3xl font-bold mb-4">Already Signed In</h1>
-        <p className="mb-4">You are signed in as {user.email}</p>
-        <Link href="/admin" className="px-4 py-2 rounded-md bg-primary text-primary-foreground">
-          Go to Admin Panel
-        </Link>
+      <div className="min-h-screen w-full flex items-center justify-center bg-background px-4 bp-fade-in">
+        <div className="w-full max-w-md rounded-lg border bg-card p-8 shadow-lg text-center space-y-6">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold">Already Signed In</h1>
+            <p className="text-sm text-muted-foreground">You are signed in as <span className="font-medium text-foreground">{user.email}</span></p>
+          </div>
+          
+          <div className="flex flex-col gap-3">
+            <Link href="/admin" className="w-full px-4 py-2.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
+              Go to Admin Panel
+            </Link>
+            
+            <form action="/auth/signout" method="post">
+              <button type="submit" className="w-full px-4 py-2.5 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">
+                Sign Out
+              </button>
+            </form>
+          </div>
+        </div>
       </div>
     );
   }

@@ -12,11 +12,33 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 export default async function Home() {
   const supabase = createClient();
   const { role, user } = await getAdminContext();
-  if (!user) {
+  if (!user || !role) {
     return (
-      <div className="container mx-auto py-10">
-        <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+      <div className="min-h-screen w-full flex items-center justify-center bg-background px-4 bp-fade-in">
+        <div className="w-full max-w-md rounded-lg border bg-card p-8 shadow-lg text-center space-y-6">
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold">Access Denied</h1>
+            <p className="text-sm text-muted-foreground">
+              {user 
+                ? `The account ${user.email} does not have admin privileges.` 
+                : "You must be signed in to access this area."}
+            </p>
+          </div>
+          
+          <div className="flex flex-col gap-3">
+            <Link href="/login" className="w-full px-4 py-2.5 rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors font-medium">
+              {user ? "Sign in with different account" : "Sign In"}
+            </Link>
+            
+            {user && (
+              <form action="/auth/signout" method="post">
+                <button type="submit" className="w-full px-4 py-2.5 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors text-sm font-medium">
+                  Sign Out
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
       </div>
     );
   }

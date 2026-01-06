@@ -11,7 +11,8 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/api') ||
     pathname.startsWith('/miniapp') ||
     pathname.startsWith('/_next') ||
-    pathname.startsWith('/favicon')
+    pathname.startsWith('/favicon') ||
+    pathname === '/access-denied'
   ) {
     return NextResponse.next()
   }
@@ -43,7 +44,10 @@ export async function middleware(req: NextRequest) {
 
   const { data } = await supabase.from('admin_roles').select('role').eq('email', user.email).maybeSingle()
   if (!data?.role) {
-    return NextResponse.redirect(new URL('/login', req.url))
+    if (pathname.startsWith('/admin')) {
+      return NextResponse.redirect(new URL('/access-denied', req.url))
+    }
+    return NextResponse.next()
   }
 
   return res
