@@ -17,17 +17,42 @@ export async function updateUser(id: string, data: any) {
   const supabase = createClient();
   
   try {
-    if (data.loyalty_tier) {
-      const { data: existingUser, error: fetchErr } = await supabase.from('users').select('loyalty_tier').eq('id', id).single();
-      if (fetchErr) {
-        console.error(`[AdminAction] Error fetching existing user ${id}:`, fetchErr);
-        throw new Error('User not found');
-      }
+    const { data: existingUser, error: fetchErr } = await supabase.from('users').select('balance, loyalty_tier').eq('id', id).single();
+    if (fetchErr) {
+      console.error(`[AdminAction] Error fetching existing user ${id}:`, fetchErr);
+      throw new Error('User not found');
+    }
 
+    if (data.loyalty_tier) {
       if (existingUser && existingUser.loyalty_tier !== data.loyalty_tier && !isElevatedAdmin) {
         console.warn(`[AdminAction] Admin ${adminUser?.email} attempted unauthorized tier change for user ${id}`);
         throw new Error('Only owners and admins can change loyalty tiers');
       }
+    }
+
+    // Handle Balance Change Logging
+    const oldBalance = existingUser?.balance || 0;
+    const newBalance = data.balance !== undefined ? data.balance : oldBalance;
+    const balanceDiff = newBalance - oldBalance;
+
+    if (Math.abs(balanceDiff) > 0.001) {
+      // Log as a transaction
+      const { error: txError } = await supabase.from('transactions').insert({
+        user_id: id,
+        type: 'adjustment',
+        amount: Math.abs(balanceDiff),
+        currency: 'USD',
+        status: 'success',
+        reference: `ADMIN-ADJ-${Date.now()}`,
+        metadata: {
+          admin_email: adminUser?.email,
+          reason: balanceDiff > 0 ? 'Manual Balance Credit' : 'Manual Balance Deduction',
+          old_balance: oldBalance,
+          new_balance: newBalance,
+          adjustment_type: balanceDiff > 0 ? 'credit' : 'debit'
+        }
+      });
+      if (txError) console.error('[AdminAction] Error logging balance adjustment:', txError);
     }
 
     // If upgrading to Gold (Premium), ensure total_spent_usd is high enough

@@ -1,0 +1,61 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getTelegramUser } from '@/lib/telegram';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getOrCreateUser } from '@/lib/supabase/user';
+
+export async function GET(req: NextRequest) {
+  const user = getTelegramUser(req);
+  if (!user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  const supabase = createAdminClient();
+  const dbUser = await getOrCreateUser(supabase, user);
+
+  if (!dbUser) {
+    return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  }
+
+  try {
+    // 1. Get referral statistics
+    const { count: refCount } = await supabase
+      .from('users')
+      .select('id', { count: 'exact', head: true })
+      .eq('referred_by', dbUser.id);
+
+    // Get total earnings from referrals
+    const { data: transactions } = await supabase
+      .from('transactions')
+      .select('amount')
+      .eq('user_id', dbUser.id)
+      .eq('type', 'referral_bonus')
+      .eq('status', 'success');
+
+    const totalEarnings = (transactions || []).reduce((sum, tx) => sum + (tx.amount || 0), 0);
+
+    // 2. Generate referral link
+    // We need the bot username. For now, we'll use a placeholder or try to get it from environment
+    const botUsername = process.env.BOT_USERNAME || 'BoostPilotBot';
+    const referralLink = `https://t.me/${botUsername}?start=${dbUser.referral_code}`;
+
+    // 3. Get leaderboard (top 5 referrers)
+    // This is a bit complex in Supabase without a view. Let's do a simple query.
+    // We'll count referrals per user.
+    const { data: leaderboardData, error: leaderboardError } = await supabase
+      .rpc('get_referral_leaderboard', { limit_count: 5 });
+
+    let leaderboard = leaderboardData || [];
+
+    return NextResponse.json({
+      stats: {
+        totalReferrals: refCount || 0,
+        totalEarnings: totalEarnings
+      },
+      link: referralLink,
+      leaderboard: leaderboard
+    });
+  } catch (error) {
+    console.error('Referral data fetch error:', error);
+    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+  }
+}

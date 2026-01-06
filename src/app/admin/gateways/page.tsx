@@ -1,0 +1,35 @@
+import { createClient } from '@/lib/supabase/server';
+import { getAdminContext, canAccess } from '@/lib/auth';
+import GatewaysClient from '@/features/admin/components/gateways-client';
+
+export const dynamic = 'force-dynamic';
+
+export default async function GatewaysPage() {
+  const supabase = createClient();
+  const { user, role } = await getAdminContext();
+
+  if (!user || !canAccess(role, 'gateways')) {
+    return (
+      <div className="container mx-auto py-10">
+        <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
+        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+      </div>
+    );
+  }
+
+  const { data: settings } = await supabase
+    .from('settings')
+    .select('value')
+    .eq('key', 'gateways')
+    .single();
+
+  const initialConfig = settings?.value || {
+    heleket: {
+      enabled: true,
+      name: 'Heleket Pay',
+      config: {}
+    }
+  };
+
+  return <GatewaysClient initialConfig={initialConfig} />;
+}

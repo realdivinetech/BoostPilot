@@ -12,17 +12,17 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Search, History, ShoppingCart, Wallet, ChevronRight, ArrowLeft, X, Ticket as TicketIcon, User as UserIcon, Bell, Plus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send, Home, FileText, LifeBuoy, ShieldCheck, Zap } from 'lucide-react';
+import { Search, History, ShoppingCart, Wallet, ChevronRight, ArrowLeft, X, User as UserIcon, Bell, Plus, Minus, MessageSquare, ExternalLink, Clock, RefreshCcw, Heart, Send, Home, FileText, LifeBuoy, ShieldCheck, Zap, Copy, Languages, Globe, Moon, Sun } from 'lucide-react';
 import { Skeleton } from "@/components/ui/skeleton";
 import { User, Platform, Category, Service, Order, Announcement, Ticket, Promo, TabType, SERVICE_TYPE_FIELDS } from '../types';
 import { getEffectiveMarkup, getServiceIcon, getPlatformIcon } from '../utils';
 
 interface NavItemProps {
-  id: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds';
+  id: TabType;
   label: string;
   icon: any;
   isActive: boolean;
-  onClick: (id: any) => void;
+  onClick: (id: TabType) => void;
   theme: 'light' | 'dark';
 }
 
@@ -30,6 +30,8 @@ const NavItem = ({ id, label, icon: Icon, isActive, onClick, theme }: NavItemPro
   return (
     <button 
       onClick={() => onClick(id)}
+      aria-label={`${label} tab`}
+      aria-current={isActive ? 'page' : undefined}
       className={`flex-1 flex flex-col items-center gap-1 py-1.5 rounded-xl transition-all duration-300 active:scale-95 ${
         isActive 
           ? 'text-[#007BFF]' 
@@ -42,9 +44,9 @@ const NavItem = ({ id, label, icon: Icon, isActive, onClick, theme }: NavItemPro
           <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-1 h-1 bg-[#007BFF] rounded-full shadow-[0_0_8px_rgba(0,123,255,0.5)]"></div>
         )}
       </div>
-      <span className={`text-[7px] font-black uppercase tracking-tighter transition-all duration-300 ${
-        isActive ? 'opacity-100 font-bold' : 'opacity-60 font-medium'
-      }`}>
+      <span className={`text-[9px] uppercase tracking-tighter transition-all duration-300 ${
+         isActive ? 'opacity-100 font-black' : 'opacity-60 font-bold'
+       }`}>
         {label}
       </span>
     </button>
@@ -95,7 +97,7 @@ const ServicesSkeleton = () => (
    </div>
  );
  
- const HistorySkeleton = () => (
+ const OrdersSkeleton = () => (
    <div className="space-y-6 animate-in fade-in duration-500">
      <div className="flex justify-between items-center px-1">
        <div className="space-y-2">
@@ -114,7 +116,7 @@ const ServicesSkeleton = () => (
    </div>
  );
  
- const TicketsSkeleton = () => (
+ const SupportSkeleton = () => (
    <div className="space-y-6 animate-in fade-in duration-500">
      <div className="flex justify-between items-center px-1">
        <div className="space-y-2">
@@ -131,23 +133,7 @@ const ServicesSkeleton = () => (
    </div>
  );
  
- const RefillsSkeleton = () => (
-   <div className="space-y-6 animate-in fade-in duration-500">
-     <div className="flex justify-between items-center px-1">
-       <div className="space-y-2">
-         <Skeleton className="h-3 w-24" />
-         <Skeleton className="h-2 w-16" />
-       </div>
-     </div>
-     <div className="space-y-4">
-       {[1, 2, 3].map(i => (
-         <Skeleton key={i} className="h-32 w-full rounded-[32px]" />
-       ))}
-     </div>
-   </div>
- );
-
-const AccountSkeleton = ({ theme }: { theme: 'light' | 'dark' }) => (
+ const AccountSkeleton = ({ theme }: { theme: 'light' | 'dark' }) => (
   <div className="space-y-8 animate-in fade-in duration-500">
     {/* Profile Card Skeleton */}
     <Skeleton className="h-[300px] w-full rounded-[40px]" />
@@ -249,7 +235,8 @@ export default function MiniAppContent() {
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds'>('home');
+  
+  const [activeTab, setActiveTab] = useState<TabType>('home');
   const [navHistory, setNavHistory] = useState<string[]>([]);
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -279,6 +266,128 @@ export default function MiniAppContent() {
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const [gateways, setGateways] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
+  const [historyView, setHistoryView] = useState<'orders' | 'transactions'>('orders');
+  
+  // Referral & Settings State
+  const [referralStats, setReferralStats] = useState<any>(null);
+  const [referralLink, setReferralLink] = useState<string>('');
+  const [referralLeaderboard, setReferralLeaderboard] = useState<any[]>([]);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [selectedLanguage, setSelectedLanguage] = useState('English');
+
+  const fetchReferralData = useCallback(async () => {
+    try {
+      const WebApp = await getWebApp();
+      const headers = { 'x-telegram-init-data': WebApp?.initData || '' };
+      const res = await fetch('/api/miniapp/user/referrals', { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setReferralStats(data.stats);
+        setReferralLink(data.link);
+        setReferralLeaderboard(data.leaderboard);
+      }
+    } catch (error) {
+      console.error('Failed to fetch referral data:', error);
+    }
+  }, [getWebApp]);
+
+  const fetchData = useCallback(async () => {
+    try {
+      const WebApp = await getWebApp();
+      const initData = WebApp?.initData || '';
+      const headers = { 'x-telegram-init-data': initData };
+      
+      const results = await Promise.allSettled([
+        fetch('/api/miniapp/user', { headers }),
+        fetch('/api/miniapp/services', { headers }),
+        fetch('/api/miniapp/orders', { headers }),
+        fetch('/api/miniapp/announcements', { headers }),
+        fetch('/api/miniapp/tickets', { headers }),
+        fetch('/api/miniapp/promos', { headers }),
+        fetch('/api/miniapp/fx', { headers }),
+        fetch('/api/miniapp/platforms', { headers }),
+        fetch('/api/miniapp/categories', { headers }),
+        fetch('/api/miniapp/user/favorites', { headers }),
+        fetch('/api/miniapp/payments/gateways', { headers }),
+        fetch('/api/miniapp/payments/transactions', { headers }),
+        fetch('/api/miniapp/user/referrals', { headers })
+      ]);
+
+      const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes, favoritesRes, gatewaysRes, transactionsRes, referralsRes] = results.map(r => r.status === 'fulfilled' ? r.value : null);
+
+      if (userRes?.ok) setUser(await userRes.json());
+      
+      if (servicesRes?.ok) {
+        const servicesData = await servicesRes.json();
+        setServices(Array.isArray(servicesData) ? servicesData.filter(Boolean) : []);
+      }
+
+      if (ordersRes?.ok) {
+        const ordersData = await ordersRes.json();
+        setOrders(Array.isArray(ordersData) ? ordersData.filter(Boolean) : []);
+      }
+      if (announcementsRes?.ok) {
+        const annData = await announcementsRes.json();
+        setAnnouncements(Array.isArray(annData) ? annData.filter(Boolean) : []);
+      }
+      if (ticketsRes?.ok) {
+        const ticketsData = await ticketsRes.json();
+        setTickets(Array.isArray(ticketsData) ? ticketsData.filter(Boolean) : []);
+      }
+      if (promosRes?.ok) {
+        const promosData = await promosRes.json();
+        setPromos(Array.isArray(promosData) ? promosData.filter(Boolean) : []);
+      }
+      if (fxRes?.ok) {
+        const fxData = await fxRes.json();
+        setFxRates(Array.isArray(fxData) ? fxData.filter(Boolean) : []);
+      }
+      if (platformsRes?.ok) {
+        const platformsData = await platformsRes.json();
+        setDbPlatforms(Array.isArray(platformsData) ? platformsData.filter(Boolean) : []);
+      }
+      if (categoriesRes?.ok) {
+        const categoriesData = await categoriesRes.json();
+        setDbCategories(Array.isArray(categoriesData) ? categoriesData.filter(Boolean) : []);
+      }
+      if (favoritesRes?.ok) {
+        const favoritesData = await favoritesRes.json();
+        setFavorites(Array.isArray(favoritesData) ? favoritesData.filter(Boolean) : []);
+      }
+      if (gatewaysRes?.ok) {
+        const gatewaysData = await gatewaysRes.json();
+        setGateways(Array.isArray(gatewaysData) ? gatewaysData.filter(Boolean) : []);
+      }
+      if (transactionsRes?.ok) {
+        const transactionsData = await transactionsRes.json();
+        setTransactions(Array.isArray(transactionsData) ? transactionsData.filter(Boolean) : []);
+      }
+      if (referralsRes?.ok) {
+        const data = await referralsRes.json();
+        setReferralStats(data.stats);
+        setReferralLink(data.link);
+        setReferralLeaderboard(data.leaderboard);
+      }
+    } catch (error) {
+      console.error('Failed to fetch data:', error);
+    } finally {
+      setLoading(false);
+      setIsInitialLoading(false);
+    }
+  }, [getWebApp]);
+
+  const handleTabChange = useCallback(async (tab: TabType, pushToHistory = true) => {
+    if (pushToHistory && activeTab !== tab) {
+      setNavHistory(prev => [...prev, activeTab]);
+    }
+    setActiveTab(tab);
+    triggerHaptic('light');
+
+    // Refresh data when switching to certain tabs
+    if (['account', 'orders', 'support'].includes(tab)) {
+      fetchData();
+    }
+  }, [triggerHaptic, activeTab, fetchData]);
 
   const getPrice = useCallback((amount: number, fromCurrency: string = 'USD') => {
     if (!user) return { amount, currency: fromCurrency };
@@ -340,14 +449,6 @@ export default function MiniAppContent() {
     triggerHaptic('medium');
     handleTabChange('add_funds');
   }, [handleTabChange, triggerHaptic]);
-
-  const handleTabChange = useCallback(async (tab: 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds', pushToHistory = true) => {
-    if (pushToHistory && activeTab !== tab) {
-      setNavHistory(prev => [...prev, activeTab]);
-    }
-    setActiveTab(tab);
-    triggerHaptic('light');
-  }, [triggerHaptic, activeTab]);
 
   const handleBack = useCallback(() => {
     if (showTicketModal) {
@@ -549,10 +650,10 @@ export default function MiniAppContent() {
         const startParam = WebApp.initDataUnsafe?.start_param;
         if (startParam) {
           if (startParam === 'services') handleTabChange('services');
-          else if (startParam === 'history') handleTabChange('history');
-          else if (startParam === 'tickets') handleTabChange('tickets');
+          else if (startParam === 'orders' || startParam === 'history') handleTabChange('orders');
+          else if (startParam === 'support' || startParam === 'tickets') handleTabChange('support');
           else if (startParam === 'account') handleTabChange('account');
-          else if (startParam === 'refills') handleTabChange('refills');
+          else if (startParam === 'refills') handleTabChange('orders');
           else if (startParam === 'favorites') {
             handleTabChange('services');
             setShowFavoritesOnly(true);
@@ -565,74 +666,6 @@ export default function MiniAppContent() {
             }
           }
         }
-
-        const fetchData = async () => {
-          const initData = WebApp.initData || '';
-          
-          try {
-            const headers = { 'x-telegram-init-data': initData };
-            
-            const results = await Promise.allSettled([
-              fetch('/api/miniapp/user', { headers }),
-              fetch('/api/miniapp/services', { headers }),
-              fetch('/api/miniapp/orders', { headers }),
-              fetch('/api/miniapp/announcements', { headers }),
-              fetch('/api/miniapp/tickets', { headers }),
-              fetch('/api/miniapp/promos', { headers }),
-              fetch('/api/miniapp/fx', { headers }),
-              fetch('/api/miniapp/platforms', { headers }),
-              fetch('/api/miniapp/categories', { headers }),
-              fetch('/api/miniapp/user/favorites', { headers })
-            ]);
-
-            const [userRes, servicesRes, ordersRes, announcementsRes, ticketsRes, promosRes, fxRes, platformsRes, categoriesRes, favoritesRes] = results.map(r => r.status === 'fulfilled' ? r.value : null);
-
-            if (userRes?.ok) setUser(await userRes.json());
-            
-            if (servicesRes?.ok) {
-              const servicesData = await servicesRes.json();
-              setServices(Array.isArray(servicesData) ? servicesData.filter(Boolean) : []);
-            }
-
-            if (ordersRes?.ok) {
-              const ordersData = await ordersRes.json();
-              setOrders(Array.isArray(ordersData) ? ordersData.filter(Boolean) : []);
-            }
-            if (announcementsRes?.ok) {
-              const annData = await announcementsRes.json();
-              setAnnouncements(Array.isArray(annData) ? annData.filter(Boolean) : []);
-            }
-            if (ticketsRes?.ok) {
-              const ticketsData = await ticketsRes.json();
-              setTickets(Array.isArray(ticketsData) ? ticketsData.filter(Boolean) : []);
-            }
-            if (promosRes?.ok) {
-              const promosData = await promosRes.json();
-              setPromos(Array.isArray(promosData) ? promosData.filter(Boolean) : []);
-            }
-            if (fxRes?.ok) {
-              const fxData = await fxRes.json();
-              setFxRates(Array.isArray(fxData) ? fxData.filter(Boolean) : []);
-            }
-            if (platformsRes?.ok) {
-              const platformsData = await platformsRes.json();
-              setDbPlatforms(Array.isArray(platformsData) ? platformsData.filter(Boolean) : []);
-            }
-            if (categoriesRes?.ok) {
-              const categoriesData = await categoriesRes.json();
-              setDbCategories(Array.isArray(categoriesData) ? categoriesData.filter(Boolean) : []);
-            }
-            if (favoritesRes?.ok) {
-              const favoritesData = await favoritesRes.json();
-              setFavorites(Array.isArray(favoritesData) ? favoritesData.filter(Boolean) : []);
-            }
-          } catch (error) {
-            console.error('Failed to fetch data:', error);
-          } finally {
-            setLoading(false);
-            setIsInitialLoading(false);
-          }
-        };
 
         fetchData();
       } catch (err) {
@@ -648,7 +681,7 @@ export default function MiniAppContent() {
     };
 
     initWebApp();
-  }, [router, theme, getWebApp, handleTabChange]);
+  }, [router, theme, getWebApp, handleTabChange, fetchData]);
 
   const categories = useMemo(() => {
     if (!Array.isArray(services)) return [];
@@ -699,20 +732,6 @@ export default function MiniAppContent() {
   }, [services, searchQuery, selectedCategory, selectedPlatformId, showFavoritesOnly, favorites]);
 
   const [sortBy, setSortBy] = useState<'id' | 'price_asc' | 'price_desc' | 'speed' | 'popularity' | 'default'>('default');
-
-  const getPlatformIcon = (name: string) => {
-    const n = name.toLowerCase();
-    if (n.includes('instagram')) return '📸';
-    if (n.includes('telegram')) return '✈️';
-    if (n.includes('twitter') || n.includes(' x ')) return '🐦';
-    if (n.includes('youtube')) return '📺';
-    if (n.includes('tiktok')) return '🎵';
-    if (n.includes('facebook')) return '👥';
-    if (n.includes('spotify')) return '🎧';
-    if (n.includes('discord')) return '🎮';
-    if (n.includes('linkedin')) return '💼';
-    return '🌟';
-  };
 
   const sortedServices = useMemo(() => {
     let sorted = [...filteredServices];
@@ -1009,7 +1028,7 @@ export default function MiniAppContent() {
         WebApp?.showAlert('Order placed successfully!');
         
         // Navigate to history after successful order
-        setActiveTab('history');
+        setActiveTab('orders');
       } else {
         const err = await res.json();
         triggerHaptic('error');
@@ -1227,7 +1246,7 @@ export default function MiniAppContent() {
               <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
                 <div className="flex justify-between items-start mb-2">
                   <div className="p-2 bg-blue-500/10 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
-                    <History className="w-4 h-4 text-blue-400 group-hover:text-white" />
+                    <FileText className="w-4 h-4 text-blue-400 group-hover:text-white" />
                   </div>
                   <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[8px] font-black group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
                 </div>
@@ -1254,9 +1273,9 @@ export default function MiniAppContent() {
               <div className="space-y-4">
                 <div className="flex justify-between items-center px-1">
                   <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
-                    <History className="w-3.5 h-3.5" /> Quick Reorder
+                    <FileText className="w-3.5 h-3.5" /> Quick Reorder
                   </h2>
-                  <button onClick={() => handleTabChange('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
+                  <button onClick={() => handleTabChange('orders')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
                 </div>
                 <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
                   {orders.filter(Boolean).slice(0, 3).map(order => (
@@ -1410,7 +1429,7 @@ export default function MiniAppContent() {
                 <div className="space-y-4">
                   <div className="flex justify-between items-center px-1">
                     <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em]`}>Recent Orders</h2>
-                    <button onClick={() => handleTabChange('history')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
+                    <button onClick={() => handleTabChange('orders')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
                   </div>
                   <div className="space-y-3">
                     {orders.filter(Boolean).slice(0, 2).map(order => (
@@ -1823,134 +1842,143 @@ export default function MiniAppContent() {
             </div>
           ))}
 
-          {activeTab === 'history' && (
-          loading ? (
-            <HistorySkeleton />
-          ) : (
+          {activeTab === 'orders' && (
+           loading ? (
+             <OrdersSkeleton />
+           ) : (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
-                <div className="space-y-1">
-                  <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
-                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                  }`}>Order Archives</h2>
-                  <p className="text-[9px] font-bold text-blue-400/40 uppercase tracking-widest">{filteredOrders.length} records found</p>
+                <div className={`flex p-1 rounded-2xl border ${
+                  theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-100 border-gray-200'
+                }`}>
+                  <button 
+                    onClick={() => {
+                      setHistoryView('orders');
+                      triggerHaptic('light');
+                    }}
+                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                      historyView === 'orders' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-white/40'
+                    }`}
+                  >
+                    Orders
+                  </button>
+                  <button 
+                    onClick={() => {
+                      setHistoryView('transactions');
+                      triggerHaptic('light');
+                    }}
+                    className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                      historyView === 'transactions' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-white/40'
+                    }`}
+                  >
+                    Wallet
+                  </button>
                 </div>
-                <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2">
-                  {['all', 'pending', 'processing', 'in_progress', 'completed', 'partial', 'canceled', 'refills'].map((f) => (
-                    <button
-                      key={f}
-                      onClick={() => {
-                        setOrderFilter(f as any);
-                        triggerHaptic('light');
-                      }}
-                      className={`text-[9px] font-black uppercase tracking-widest px-4 py-2 rounded-xl border transition-all whitespace-nowrap shadow-sm ${
-                        orderFilter === f 
-                          ? 'bg-blue-600 border-blue-400 text-white shadow-blue-600/20' 
-                          : theme === 'dark' 
-                            ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'
-                            : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-                      }`}
-                    >
-                      {f.replace('_', ' ')}
-                    </button>
-                  ))}
-                </div>
+                
+                {historyView === 'orders' && (
+                  <div className="flex gap-2 overflow-x-auto no-scrollbar max-w-[50%]">
+                    {['all', 'pending', 'processing', 'in_progress', 'completed', 'partial', 'canceled', 'refills'].map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => {
+                          setOrderFilter(f as any);
+                          triggerHaptic('light');
+                        }}
+                        className={`text-[8px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap ${
+                          orderFilter === f 
+                            ? 'bg-blue-600 border-blue-400 text-white' 
+                            : theme === 'dark' 
+                              ? 'bg-white/5 border-white/10 text-white/40'
+                              : 'bg-white border-gray-200 text-gray-500'
+                        }`}
+                      >
+                        {f.replace('_', ' ')}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-4">
-                {filteredOrders.length === 0 ? (
-                  <div className={`py-24 text-center space-y-4 rounded-[40px] border border-dashed ${
-                    theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
-                  }`}>
-                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
-                      theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
+                {historyView === 'orders' ? (
+                  filteredOrders.length === 0 ? (
+                    <div className={`py-24 text-center space-y-4 rounded-[40px] border border-dashed ${
+                      theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
                     }`}>
-                      <History className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
-                    </div>
-                    <div className="space-y-1">
-                      <p className={`text-sm font-black uppercase tracking-tight ${
-                        theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>Empty Archives</p>
-                      <p className={`text-[10px] font-bold uppercase tracking-widest ${
-                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                      }`}>No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
-                    </div>
-                  </div>
-                ) : (
-                  filteredOrders.map(order => (
-                    <div 
-                      key={order.id} 
-                      onClick={() => {
-                        const svc = services.find(s => s.id === order.service_id);
-                        if (svc) {
-                          setSelectedService(svc);
-                          setOrderFormData({ 
-                            link: order.link, 
-                            quantity: order.quantity, 
-                            promo_code: '',
-                            runs: 0,
-                            interval: 0,
-                            details: {}
-                          });
-                        }
-                      }}
-                      className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
-                        theme === 'dark' 
-                          ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
-                          : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
-                      }`}
-                    >
-                      <div className="flex justify-between items-start mb-5">
-                        <div className="space-y-1.5">
-                          <div className="flex items-center gap-2">
-                            <span className={`text-[8px] font-black uppercase tracking-widest ${
-                              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                            }`}>#{String(order.id || '').slice(0, 8)}</span>
-                            {canSeeProviders && (
-                              <div className="flex items-center gap-2">
-                                {order.provider_order_id && (
-                                  <span className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-purple-500/10 ${
-                                    theme === 'dark' ? 'text-purple-400' : 'text-purple-600'
-                                  }`}>PID: {order.provider_order_id}</span>
-                                )}
-                                {order.services?.providers?.name && (
-                                  <span className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded bg-blue-500/10 ${
-                                    theme === 'dark' ? 'text-blue-400' : 'text-blue-600'
-                                  }`}>{order.services.providers.name}</span>
-                                )}
-                              </div>
-                            )}
-                            <Badge className={`
-                              uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
-                              ${(order.status || '').toLowerCase() === 'completed' || (order.status || '').toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                                ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
-                                (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
-                                'bg-red-500/10 text-red-500 border border-red-500/20'}
-                            `}>
-                              {order.status || 'unknown'}
-                            </Badge>
-                          </div>
-                          <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
-                            theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>{order.services?.name || 'Unknown Service'}</h3>
-                        </div>
-                        <div className="text-right">
-                          <span className={`text-sm font-black ${
-                            theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>{(() => {
-                            const price = getPrice(order.charge || 0, 'USD');
-                            return `${price.currency} ${price.amount.toFixed(2)}`;
-                          })()}</span>
-                          <span className={`text-[8px] font-black uppercase tracking-widest block mt-1 ${
-                            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                          }`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'N/A'}</span>
-                        </div>
-                      </div>
-                      
-                      <div className={`flex items-center justify-between pt-4 border-t ${
-                        theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                      <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
+                        theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
                       }`}>
-                        <div className="flex flex-col gap-1">
+                        <FileText className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
+                      </div>
+                      <div className="space-y-1">
+                        <p className={`text-sm font-black uppercase tracking-tight ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>Empty Archives</p>
+                        <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
+                      </div>
+                    </div>
+                  ) : (
+                    filteredOrders.map(order => (
+                      <div 
+                        key={order.id} 
+                        onClick={() => {
+                          const svc = services.find(s => s.id === order.service_id);
+                          if (svc) {
+                            setSelectedService(svc);
+                            setOrderFormData({ 
+                              link: order.link, 
+                              quantity: order.quantity, 
+                              promo_code: '',
+                              runs: 0,
+                              interval: 0,
+                              details: {}
+                            });
+                          }
+                        }}
+                        className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
+                          theme === 'dark' 
+                            ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
+                            : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start mb-5">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-2">
+                              <span className={`text-[8px] font-black uppercase tracking-widest ${
+                                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                              }`}>#{String(order.id || '').slice(0, 8)}</span>
+                              <Badge className={`
+                                uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
+                                ${(order.status || '').toLowerCase() === 'completed' || (order.status || '').toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                                  ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
+                                  (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                                  'bg-red-500/10 text-red-500 border border-red-500/20'}
+                              `}>
+                                {order.status || 'unknown'}
+                              </Badge>
+                            </div>
+                            <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>{order.services?.name || 'Unknown Service'}</h3>
+                          </div>
+                          <div className="text-right">
+                            <span className={`text-sm font-black ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>{(() => {
+                              const price = getPrice(order.charge || 0, 'USD');
+                              return `${price.currency} ${price.amount.toFixed(2)}`;
+                            })()}</span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest block mt-1 ${
+                              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                            }`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'N/A'}</span>
+                          </div>
+                        </div>
+                        
+                        <div className={`flex items-center justify-between pt-4 border-t ${
+                          theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                        }`}>
                           <div className="flex gap-4">
                             <div className="flex flex-col">
                               <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
@@ -1969,51 +1997,77 @@ export default function MiniAppContent() {
                               }`}>Growth</span>
                             </div>
                           </div>
-                          {order.refill_status && order.refill_status !== 'none' && (
-                            <span className="text-[8px] font-black text-amber-500 uppercase tracking-widest">Refill: {order.refill_status}</span>
-                          )}
-                        </div>
-                        <div className="flex gap-2">
-                          {order.services?.has_cancel && (order.status === 'pending' || order.status === 'processing') && (
-                            <button 
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOrderAction(order.id, 'cancel');
-                              }}
-                              className="px-3 py-1.5 bg-red-500/10 text-red-500 rounded-lg text-[8px] font-black uppercase tracking-widest hover:bg-red-500 hover:text-white transition-all"
-                            >
-                              Cancel
-                            </button>
-                          )}
-                          {order.services?.has_refill && order.status === 'complete' && (!order.refill_status || order.refill_status === 'none' || order.refill_status === 'failed') && (
-                            <button 
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOrderAction(order.id, 'refill');
-                              }}
-                              className="px-3 py-1.5 bg-amber-500/10 text-amber-500 rounded-lg text-[8px] font-black uppercase tracking-widest hover:bg-amber-500 hover:text-white transition-all"
-                            >
-                              Refill
-                            </button>
-                          )}
-                          <button 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (order.services) {
-                                setSelectedService(order.services);
-                                setOrderFormData(prev => ({ ...prev, link: order.link, quantity: order.quantity }));
-                                triggerHaptic('light');
-                              }
-                            }}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all group-hover:bg-blue-600 group-hover:text-white ${
-                            theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-500'
-                          }`}>
-                            Reorder <Plus className="w-3 h-3" />
-                          </button>
                         </div>
                       </div>
+                    ))
+                  )
+                ) : (
+                  transactions.length === 0 ? (
+                    <div className={`py-24 text-center space-y-4 rounded-[40px] border border-dashed ${
+                      theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                    }`}>
+                      <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
+                        theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
+                      }`}>
+                        <Wallet className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
+                      </div>
+                      <div className="space-y-1">
+                        <p className={`text-sm font-black uppercase tracking-tight ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>Wallet History Empty</p>
+                        <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>Your financial records will appear here</p>
+                      </div>
                     </div>
-                  ))
+                  ) : (
+                    transactions.map(tx => (
+                      <div 
+                        key={tx.id}
+                        className={`p-5 rounded-[32px] border ${
+                          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-4">
+                          <div className="flex items-center gap-4">
+                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                              tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
+                              tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 'bg-red-500/10 text-red-500'
+                            }`}>
+                              {tx.type === 'add_fund' || tx.type === 'refund' ? <Plus className="w-6 h-6" /> : <Minus className="w-6 h-6" />}
+                            </div>
+                            <div>
+                              <span className={`text-xs font-black uppercase tracking-tight block ${
+                                theme === 'dark' ? 'text-white' : 'text-gray-900'
+                              }`}>
+                                {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
+                                 tx.type === 'order_charge' ? 'Service Payment' :
+                                 tx.type === 'refund' ? 'Refund Credited' : 
+                                 tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
+                              </span>
+                              <span className={`text-[10px] font-bold uppercase tracking-widest opacity-40`}>
+                                {new Date(tx.created_at).toLocaleString()}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <span className={`text-lg font-black block ${
+                              tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
+                            }`}>
+                              {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}${Math.abs(tx.amount).toFixed(2)}
+                            </span>
+                            <span className={`text-[8px] font-black uppercase tracking-widest opacity-40`}>{tx.status}</span>
+                          </div>
+                        </div>
+                        {tx.reference && (
+                          <div className="flex items-center justify-between pt-4 border-t border-dashed border-white/5">
+                            <span className="text-[8px] font-black uppercase tracking-widest opacity-30">Reference</span>
+                            <span className="text-[8px] font-mono opacity-40">{tx.reference}</span>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )
                 )}
               </div>
             </div>
@@ -2279,17 +2333,17 @@ export default function MiniAppContent() {
             </div>
           )}
 
-          {activeTab === 'tickets' && (
-          loading ? (
-            <TicketsSkeleton />
-          ) : (
+          {activeTab === 'support' && (
+           loading ? (
+             <SupportSkeleton />
+           ) : (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
               <div className="flex items-center justify-between px-1">
                 <div className="space-y-1">
                   <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
                     theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                   }`}>
-                    <MessageSquare className="w-3.5 h-3.5" /> Support Center
+                    <LifeBuoy className="w-3.5 h-3.5" /> Support Center
                   </h2>
                   <p className={`text-[9px] font-bold uppercase tracking-widest ${
                     theme === 'dark' ? 'text-white/20' : 'text-gray-400'
@@ -2393,69 +2447,6 @@ export default function MiniAppContent() {
                           }`}>{ticket.ticket_messages?.length || 0} messages</span>
                         </div>
                       </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-          ))}
-
-          {activeTab === 'refills' && (
-          loading ? (
-            <RefillsSkeleton />
-          ) : (
-            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-              <div className="flex items-center justify-between px-1">
-                <div className="space-y-1">
-                  <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
-                    theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                  }`}>
-                    <History className="w-3.5 h-3.5" /> Refill History
-                  </h2>
-                  <p className={`text-[9px] font-bold uppercase tracking-widest ${
-                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                  }`}>{refills.length} active refills</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4">
-                {refills.length === 0 ? (
-                  <div className={`py-20 text-center space-y-4 rounded-[32px] border border-dashed ${
-                    theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
-                  }`}>
-                    <History className={`w-8 h-8 mx-auto ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
-                    <p className={`text-sm font-black uppercase ${
-                      theme === 'dark' ? 'text-white' : 'text-gray-900'
-                    }`}>No Refills Found</p>
-                  </div>
-                ) : (
-                  refills.map(order => (
-                    <div key={order.id} className={`p-5 rounded-[32px] border ${
-                      theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
-                    }`}>
-                      <div className="flex justify-between items-start mb-4">
-                        <div className="space-y-1">
-                          <h3 className={`font-black text-sm uppercase ${
-                            theme === 'dark' ? 'text-white' : 'text-gray-900'
-                          }`}>{order.services?.name || 'Unknown Service'}</h3>
-                          <Badge className="bg-amber-500/10 text-amber-500 text-[8px] uppercase tracking-widest">{order.refill_status || 'N/A'}</Badge>
-                        </div>
-                        <span className={`text-[8px] font-black uppercase ${
-                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                        }`}>#{order.id ? String(order.id).slice(0, 8) : 'unknown'}</span>
-                      </div>
-                      {Array.isArray(order.refill_history) && order.refill_history.length > 0 && (
-                        <div className={`space-y-2 mt-4 pt-4 border-t ${
-                          theme === 'dark' ? 'border-white/5' : 'border-gray-100'
-                        }`}>
-                          {order.refill_history.filter(Boolean).map((h: any, i: number) => (
-                            <div key={i} className="flex justify-between items-center text-[9px] font-bold uppercase tracking-widest">
-                              <span className={theme === 'dark' ? 'text-white/40' : 'text-gray-500'}>{h.time ? new Date(h.time).toLocaleDateString() : 'N/A'}</span>
-                              <span className={h.status === 'completed' ? 'text-green-500' : theme === 'dark' ? 'text-white/20' : 'text-gray-300'}>{h.status || 'unknown'}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   ))
                 )}
@@ -2585,9 +2576,12 @@ export default function MiniAppContent() {
                 <div className="flex justify-between items-center px-4">
                   <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
                     theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                  }`}>Recent Deposits</h3>
+                  }`}>Recent Transactions</h3>
                   <button 
-                    onClick={() => handleTabChange('history')}
+                    onClick={() => {
+                      setHistoryView('transactions');
+                      handleTabChange('orders');
+                    }}
                     className="text-[9px] font-black text-blue-500 uppercase tracking-widest hover:underline"
                   >
                     View All
@@ -2601,7 +2595,7 @@ export default function MiniAppContent() {
                       <p className={`text-[10px] font-black uppercase tracking-widest opacity-40`}>No recent transactions</p>
                     </div>
                   ) : (
-                    transactions.slice(0, 3).map(tx => (
+                    transactions.slice(0, 5).map(tx => (
                       <div key={tx.id} className={`p-4 rounded-3xl border flex items-center justify-between ${
                         theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100'
                       }`}>
@@ -2610,12 +2604,18 @@ export default function MiniAppContent() {
                             tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
                             tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 'bg-red-500/10 text-red-500'
                           }`}>
-                            <Clock className="w-5 h-5" />
+                            {tx.type === 'add_fund' ? <Plus className="w-5 h-5" /> : 
+                             tx.type === 'refund' ? <Plus className="w-5 h-5" /> : <Minus className="w-5 h-5" />}
                           </div>
                           <div>
                             <span className={`text-xs font-black uppercase tracking-tight block ${
                               theme === 'dark' ? 'text-white' : 'text-gray-900'
-                            }`}>Deposit via {tx.metadata?.gateway || 'Heleket'}</span>
+                            }`}>
+                              {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
+                               tx.type === 'order_charge' ? 'Service Payment' :
+                               tx.type === 'refund' ? 'Refund Credited' : 
+                               tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
+                            </span>
                             <span className={`text-[9px] font-black uppercase tracking-widest opacity-40`}>
                               {new Date(tx.created_at).toLocaleDateString()}
                             </span>
@@ -2623,9 +2623,10 @@ export default function MiniAppContent() {
                         </div>
                         <div className="text-right">
                           <span className={`text-sm font-black block ${
-                            tx.status === 'success' ? 'text-green-500' : 
-                            tx.status === 'pending' ? 'text-amber-500' : 'text-red-500'
-                          }`}>+${tx.amount.toFixed(2)}</span>
+                            tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
+                          }`}>
+                            {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}${Math.abs(tx.amount).toFixed(2)}
+                          </span>
                           <span className={`text-[8px] font-black uppercase tracking-widest opacity-40`}>{tx.status}</span>
                         </div>
                       </div>
@@ -2694,16 +2695,24 @@ export default function MiniAppContent() {
 
               {/* Stats Grid */}
               <div className="grid grid-cols-2 gap-4">
-                <div className={`p-6 rounded-[32px] border backdrop-blur-md ${
+                <div className={`p-6 rounded-[32px] border backdrop-blur-md relative overflow-hidden ${
                   theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
                 }`}>
-                  <div className="flex items-center gap-3 mb-3">
-                    <div className="w-8 h-8 bg-blue-500/10 rounded-xl flex items-center justify-center">
-                      <Wallet className="w-4 h-4 text-blue-400" />
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-8 h-8 bg-blue-500/10 rounded-xl flex items-center justify-center">
+                        <Wallet className="w-4 h-4 text-blue-400" />
+                      </div>
+                      <span className={`text-[10px] font-black uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>Balance</span>
                     </div>
-                    <span className={`text-[10px] font-black uppercase tracking-widest ${
-                      theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                    }`}>Balance</span>
+                    <button 
+                      onClick={handleAddFunds}
+                      className="px-3 py-1 rounded-lg bg-blue-600 text-[10px] font-black uppercase tracking-widest text-white hover:bg-blue-700 transition-colors"
+                    >
+                      Top Up
+                    </button>
                   </div>
                   <div className={`text-2xl font-black ${
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
@@ -2734,6 +2743,166 @@ export default function MiniAppContent() {
                   <p className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${
                     theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                   }`}>Lifetime value</p>
+                </div>
+              </div>
+
+              {/* Profile Details */}
+              <div className={`p-6 rounded-[32px] border ${
+                theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
+              }`}>
+                <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] mb-4 ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Profile Information</h3>
+                <div className="space-y-4">
+                  <div className="flex justify-between items-center">
+                    <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Username</span>
+                    <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>@{user?.username || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Telegram ID</span>
+                    <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{user?.telegram_id || 'N/A'}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Email</span>
+                    <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{user?.email || 'Not Linked'}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Referral System */}
+              <div className="space-y-4">
+                <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Referral Program</h3>
+                
+                <div className={`p-6 rounded-[32px] border bg-gradient-to-br from-blue-600/10 to-indigo-600/10 ${
+                  theme === 'dark' ? 'border-blue-500/20' : 'border-blue-100 shadow-sm'
+                }`}>
+                  <div className="space-y-6">
+                    <div className="flex justify-between items-center">
+                      <div className="space-y-1">
+                        <p className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                          {referralStats?.totalReferrals || 0}
+                        </p>
+                        <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Referrals</p>
+                      </div>
+                      <div className="text-right space-y-1">
+                        <p className={`text-2xl font-black ${theme === 'dark' ? 'text-green-400' : 'text-green-600'}`}>
+                          ${(referralStats?.totalEarnings || 0).toFixed(2)}
+                        </p>
+                        <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Earned</p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Your Invite Link</p>
+                      <div className={`flex items-center gap-2 p-4 rounded-2xl border ${
+                        theme === 'dark' ? 'bg-black/20 border-white/5' : 'bg-gray-50 border-gray-100'
+                      }`}>
+                        <span className={`text-[10px] font-bold truncate flex-1 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
+                          {referralLink || 'Generating link...'}
+                        </span>
+                        <button 
+                          onClick={() => {
+                            if (referralLink) {
+                              navigator.clipboard.writeText(referralLink);
+                              triggerHaptic('success');
+                            }
+                          }}
+                          className={`p-2 rounded-xl transition-all ${
+                            theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white' : 'bg-white shadow-sm hover:bg-gray-50 text-gray-900'
+                          }`}
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {referralLeaderboard && referralLeaderboard.length > 0 && (
+                      <div className="space-y-3">
+                        <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Top Referrers</p>
+                        <div className="space-y-2">
+                          {referralLeaderboard.map((ref, idx) => (
+                            <div key={ref.user_id} className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <span className={`text-[10px] font-black ${idx === 0 ? 'text-yellow-500' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>#{idx + 1}</span>
+                                <span className={`text-xs font-bold ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{ref.first_name}</span>
+                              </div>
+                              <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>{ref.referral_count} Refs</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Settings */}
+              <div className="space-y-4">
+                <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Settings</h3>
+                
+                <div className={`p-6 rounded-[32px] border ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
+                }`}>
+                  <div className="space-y-6">
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <p className={`text-sm font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Notifications</p>
+                        <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Order updates & News</p>
+                      </div>
+                      <button 
+                        onClick={() => {
+                          setNotificationsEnabled(!notificationsEnabled);
+                          triggerHaptic('selection');
+                        }}
+                        className={`w-12 h-6 rounded-full transition-all relative ${
+                          notificationsEnabled ? 'bg-blue-600' : theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+                        }`}
+                      >
+                        <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${
+                          notificationsEnabled ? 'left-7' : 'left-1'
+                        }`}></div>
+                      </button>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <p className={`text-sm font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Language</p>
+                        <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Interface language</p>
+                      </div>
+                      <select 
+                        value={selectedLanguage}
+                        onChange={(e) => {
+                          setSelectedLanguage(e.target.value);
+                          triggerHaptic('selection');
+                        }}
+                        className={`bg-transparent text-[10px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}
+                      >
+                        <option value="English">English</option>
+                        <option value="Russian">Russian</option>
+                        <option value="Turkish">Turkish</option>
+                        <option value="Arabic">Arabic</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <div className="space-y-1">
+                        <p className={`text-sm font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>App Theme</p>
+                        <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Light or Dark mode</p>
+                      </div>
+                      <button 
+                        onClick={toggleTheme}
+                        className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${
+                          theme === 'dark' ? 'bg-white/5 border-white/10 text-white hover:bg-white/10' : 'bg-gray-100 border-gray-200 text-gray-900 hover:bg-gray-200'
+                        }`}
+                      >
+                        {theme === 'dark' ? '🌙 Dark' : '☀️ Light'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2792,7 +2961,7 @@ export default function MiniAppContent() {
                   </button>
 
                   <button 
-                    onClick={() => handleTabChange('tickets')}
+                    onClick={() => handleTabChange('support')}
                     className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
                       theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                     }`}
@@ -2801,7 +2970,7 @@ export default function MiniAppContent() {
                       <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
                         theme === 'dark' ? 'bg-purple-500/10 text-purple-500 group-hover:bg-purple-600 group-hover:text-white' : 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white'
                       }`}>
-                        <MessageSquare className="w-5 h-5" />
+                        <LifeBuoy className="w-5 h-5" />
                       </div>
                       <div className="text-left">
                         <span className={`text-sm font-black uppercase tracking-tight block ${
@@ -2816,7 +2985,7 @@ export default function MiniAppContent() {
                   </button>
 
                   <button 
-                    onClick={() => handleTabChange('history')}
+                    onClick={() => handleTabChange('orders')}
                     className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
                       theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                     }`}
@@ -2825,7 +2994,7 @@ export default function MiniAppContent() {
                       <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
                         theme === 'dark' ? 'bg-amber-500/10 text-amber-500 group-hover:bg-amber-600 group-hover:text-white' : 'bg-amber-50 text-amber-600 group-hover:bg-amber-600 group-hover:text-white'
                       }`}>
-                        <History className="w-5 h-5" />
+                        <FileText className="w-5 h-5" />
                       </div>
                       <div className="text-left">
                         <span className={`text-sm font-black uppercase tracking-tight block ${
@@ -2879,7 +3048,7 @@ export default function MiniAppContent() {
 
             <NavItem 
               id="new_order" 
-              label="Order" 
+              label="New Order" 
               icon={Plus} 
               isActive={activeTab === 'new_order'} 
               onClick={handleTabChange} 
@@ -2887,37 +3056,28 @@ export default function MiniAppContent() {
             />
 
             <NavItem 
-              id="history" 
+              id="orders" 
               label="Orders" 
               icon={FileText} 
-              isActive={activeTab === 'history'} 
+              isActive={activeTab === 'orders'} 
               onClick={handleTabChange} 
               theme={theme} 
             />
 
             <NavItem 
-              id="add_funds" 
-              label="Topup" 
-              icon={Plus} 
-              isActive={activeTab === 'add_funds'} 
-              onClick={handleTabChange} 
-              theme={theme} 
-            />
-
-            <NavItem 
-              id="tickets" 
+              id="support" 
               label="Support" 
               icon={LifeBuoy} 
-              isActive={activeTab === 'tickets'} 
+              isActive={activeTab === 'support'} 
               onClick={handleTabChange} 
               theme={theme} 
             />
 
             <NavItem 
-              id="refills" 
-              label="Refills" 
-              icon={History} 
-              isActive={activeTab === 'refills'} 
+              id="account" 
+              label="Account" 
+              icon={UserIcon} 
+              isActive={activeTab === 'account'} 
               onClick={handleTabChange} 
               theme={theme} 
             />
@@ -3120,7 +3280,7 @@ export default function MiniAppContent() {
                 <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>
-                  <TicketIcon className="w-3.5 h-3.5" /> Promo Code
+                  <Ticket className="w-3.5 h-3.5" /> Promo Code
                 </label>
                 <div className="relative">
                   <input
@@ -3371,7 +3531,7 @@ export default function MiniAppContent() {
                   <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                     theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                   }`}>
-                    <History className="w-3.5 h-3.5" /> Category
+                    <FileText className="w-3.5 h-3.5" /> Category
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     {['general', 'order', 'payment', 'service'].map((cat) => (

@@ -90,6 +90,7 @@ export interface Announcement {
   content: string;
   type: 'info' | 'warning' | 'success' | 'promotion';
   created_at: string;
+}
 
 export interface Ticket {
   id: string;
@@ -97,6 +98,12 @@ export interface Ticket {
   status: string;
   category: string;
   created_at: string;
+  ticket_messages: {
+    id: string;
+    sender: 'user' | 'admin';
+    message: string;
+    created_at: string;
+  }[];
 }
 
 export interface Transaction {
@@ -118,20 +125,6 @@ export interface Gateway {
   description?: string;
 }
 
-export interface Ticket {
-  id: string;
-  subject: string;
-  status: string;
-  category: string;
-  created_at: string;
-  ticket_messages: {
-    id: string;
-    sender: 'user' | 'admin';
-    message: string;
-    created_at: string;
-  }[];
-}
-
 export interface Promo {
   code: string;
   discount_type: 'percent' | 'fixed';
@@ -140,7 +133,7 @@ export interface Promo {
   active: boolean;
 }
 
-export type TabType = 'home' | 'services' | 'new_order' | 'history' | 'tickets' | 'account' | 'refills' | 'add_funds';
+export type TabType = 'home' | 'services' | 'new_order' | 'orders' | 'support' | 'account' | 'refills' | 'add_funds';
 
 export const SERVICE_TYPE_FIELDS: Record<string, { label: string; key: string; type: string; placeholder?: string; options?: any }[]> = {
   'Default': [

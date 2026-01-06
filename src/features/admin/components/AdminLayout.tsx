@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, Users, ShoppingCart, Package, Server, 
   Ticket, Wallet, Percent, LineChart, FileDown, Shield, 
-  Menu, X, Bell, Moon, Sun, LogOut, Coins 
+  Menu, X, Bell, Moon, Sun, LogOut, Coins, Zap
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCurrency } from '../context/CurrencyContext';
@@ -70,6 +70,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
     { href: '/admin/deposits', icon: Wallet, label: 'Deposits', permission: 'deposits' },
     { href: '/admin/promotions', icon: Percent, label: 'Promotions', permission: 'promotions' },
     { href: '/admin/fx', icon: LineChart, label: 'FX', permission: 'fx' },
+    { href: '/admin/gateways', icon: Zap, label: 'Gateways', permission: 'gateways' },
     { href: '/admin/roles', icon: Shield, label: 'Roles', permission: 'owner', isOwnerOnly: true },
   ];
 
@@ -81,6 +82,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
       case 'promotions': return role === 'owner' || role === 'admin';
       case 'notifications': return role === 'owner' || role === 'admin';
       case 'fx': return role === 'owner' || role === 'admin';
+      case 'gateways': return role === 'owner' || role === 'admin';
       case 'deposits': return role === 'owner' || role === 'admin' || role === 'finance' || role === 'moderator' || role === 'support';
       case 'orders': return role !== null && role !== 'viewer';
       case 'users': return role !== null && role !== 'viewer';

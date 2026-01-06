@@ -21,7 +21,7 @@ export default async function DepositsPage() {
 
   const { data: txs } = await supabase
     .from('transactions')
-    .select('id, user_id, amount, currency, reference, status, created_at, users(username)')
+    .select('id, user_id, amount, currency, reference, status, created_at, metadata, users(username)')
     .eq('type', 'add_fund')
     .order('created_at', { ascending: false });
 
@@ -35,7 +35,7 @@ export default async function DepositsPage() {
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Ref</TableHead>
+                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Ref / Gateway</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Amount</TableHead>
                 <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
@@ -45,8 +45,21 @@ export default async function DepositsPage() {
             <TableBody>
               {txs?.map((t) => (
                 <TableRow key={t.id} className="group">
-                  <TableCell className="font-mono text-xs text-muted-foreground">
-                    {t.reference || t.id.slice(0, 8)}
+                  <TableCell>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-mono text-[10px] text-muted-foreground">{t.reference || t.id.slice(0, 8)}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[8px] font-black uppercase tracking-widest opacity-40">{ (t.metadata as any)?.gateway || 'Manual' }</span>
+                        { (t.metadata as any)?.invoice_id && (
+                          <span className="text-[8px] font-medium text-muted-foreground/30 font-mono">ID: {(t.metadata as any).invoice_id.slice(0, 8)}...</span>
+                        )}
+                      </div>
+                      { (t.metadata as any)?.user_currency && (t.metadata as any)?.user_currency !== 'USD' && (
+                        <span className="text-[8px] font-bold text-blue-500/50 uppercase tracking-tighter">
+                          Orig: {(t.metadata as any).user_currency} {(t.metadata as any).converted_amount?.toFixed(2)}
+                        </span>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell className="font-bold">
                     {Array.isArray((t as any).users)

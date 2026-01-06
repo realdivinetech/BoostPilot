@@ -338,12 +338,15 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
 
               {/* Quick Adjustment */}
               <div className="space-y-1 pb-1">
-                <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Quick Adjustment</label>
+                <div className="flex justify-between items-center ml-1">
+                  <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">Quick Adjustment</label>
+                  <span className="text-[7px] font-bold text-muted-foreground/60 uppercase tracking-tighter">Use negative values to deduct</span>
+                </div>
                 <div className="flex gap-1.5">
                   <input
                     type="number"
                     step="0.01"
-                    placeholder="Amount to add..."
+                    placeholder="Amount (+/-)..."
                     value={adjustAmount}
                     onChange={(e) => setAdjustAmount(e.target.value)}
                     className="flex-1 h-8 bg-muted/50 border border-white/5 rounded-md px-2.5 text-[11px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"

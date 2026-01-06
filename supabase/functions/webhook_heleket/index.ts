@@ -1,10 +1,16 @@
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.0.0"
-import { crypto } from "https://deno.land/std@0.177.0/crypto/mod.ts";
+import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7"
+import { encode as base64Encode } from "https://deno.land/std@0.177.0/encoding/base64.ts";
+import md5JS from "https://esm.sh/md5";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+}
+
+// Use pure JS implementation of MD5 for better compatibility
+async function md5(text: string): Promise<string> {
+  return md5JS(text);
 }
 
 serve(async (req: Request) => {
@@ -19,39 +25,60 @@ serve(async (req: Request) => {
     )
 
     const raw = await req.text()
-    const signature = req.headers.get('x-heleket-signature') || ''
+    const signature = req.headers.get('sign') || req.headers.get('x-heleket-signature') || ''
     const apiKey = Deno.env.get('HELEKET_API_KEY') ?? ''
-    const valid = await verifySignature(signature, raw, apiKey)
-    if (!valid) {
-      throw new Error('Invalid signature')
-    }
-    const payload = JSON.parse(raw)
-    // Payload structure depends on Heleket, assuming:
-    // { reference: '...', status: 'success', amount: 1000, currency: 'NGN', metadata: { user_id: '...' } }
     
-    const { reference, status, amount, currency: incomingCurrency, metadata } = payload
-    const user_id = metadata?.user_id
-
-    if (!user_id || !reference) {
-        throw new Error('Invalid payload')
+    // Heleket signature is md5(base64(payload) + key)
+    const b64Text = base64Encode(new TextEncoder().encode(raw));
+    
+    let expectedSign = '';
+    try {
+      expectedSign = await md5(b64Text + apiKey);
+    } catch (e) {
+      console.error("MD5 hash failed. Environment might not support MD5 in crypto.subtle.digest");
+      throw new Error("Internal hash error");
     }
 
-    // Idempotency Check
-    const { data: existing } = await supabaseClient
+    if (signature.toLowerCase() !== expectedSign.toLowerCase()) {
+      console.error(`Signature mismatch. Received: ${signature}, Expected: ${expectedSign}`);
+      // Fallback: some gateways use md5(raw + key)
+      const expectedSignRaw = await md5(raw + apiKey);
+      if (signature.toLowerCase() !== expectedSignRaw.toLowerCase()) {
+         throw new Error('Invalid signature');
+      }
+    }
+
+    const payload = JSON.parse(raw)
+    const reference = payload.order_id || payload.reference;
+    const status = payload.status;
+    const amount = parseFloat(payload.amount);
+    const currency = payload.currency || 'USD';
+
+    if (!reference) {
+        throw new Error('Invalid payload: missing reference');
+    }
+
+    // Look up the transaction by reference
+    const { data: transaction, error: txError } = await supabaseClient
         .from('transactions')
-        .select('id')
+        .select('*, users(*)')
         .eq('reference', reference)
         .single()
 
-    if (existing) {
+    if (txError || !transaction) {
+        console.error(`Transaction not found for reference: ${reference}`, txError);
+        throw new Error('Transaction not found');
+    }
+
+    if (transaction.status === 'success') {
         return new Response(JSON.stringify({ message: 'Already processed' }), { headers: corsHeaders })
     }
 
-    if (status === 'success') {
-        const currency = incomingCurrency || 'USD' // Default to USD if not provided
-        // Convert to USD before incrementing balance (Base Storage is now USD)
-        let amountUSD = amount;
+    if (status === 'success' || status === 'completed' || status === 'paid') {
+        const user_id = transaction.user_id;
         
+        // Convert to USD if needed (though we expect USD)
+        let amountUSD = amount;
         if (currency !== 'USD') {
             const { data: sourceFx } = await supabaseClient
                 .from('fx_rates')
@@ -60,44 +87,45 @@ serve(async (req: Request) => {
                 .single()
             
             if (sourceFx) {
-                // Source -> USD (divide because rate is USD -> Source)
                 amountUSD = amount / (sourceFx.rate * (1 + (sourceFx.spread_pct / 100)))
             } else {
                 console.error(`FX rate for ${currency} not found!`)
-                throw new Error(`FX rate for ${currency} not found`)
+                // If no FX rate, we use the amount as is but log a warning
             }
         }
+
+        // Update Transaction to success
+        await supabaseClient.from('transactions').update({
+            status: 'success',
+            amount: amountUSD, // Ensure we store the final USD amount
+            metadata: { 
+                ...transaction.metadata,
+                webhook_payload: payload,
+                confirmed_at: new Date().toISOString()
+            }
+        }).eq('id', transaction.id)
 
         // Increment Balance in USD
         await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amountUSD })
 
-        // Create Transaction Record
-        await supabaseClient.from('transactions').insert({
-            user_id,
-            type: 'add_fund',
-            amount: amountUSD,
-            currency: 'USD',
-            reference,
-            status: 'success',
-            metadata: { 
-                original_amount: amount,
-                original_currency: currency,
-                source: 'heleket'
-            }
-        })
         // Large deposit alert
-        if (Number(amount) >= 500000) {
+        if (amountUSD >= 500) {
           await supabaseClient.from('notifications').insert({
             user_id,
             type: 'large_deposit',
-            payload: { amount, reference, when: new Date().toISOString() },
+            payload: { amount: amountUSD, reference, when: new Date().toISOString() },
             status: 'queued'
           })
         }
-        
-        // Notify User (Insert into notifications table, or trigger another function)
-        // Ideally, we insert into 'notifications' and the bot polls or uses Realtime.
-        // For now, let's just log it.
+    } else if (status === 'failed' || status === 'canceled') {
+        await supabaseClient.from('transactions').update({
+            status: 'failed',
+            metadata: { 
+                ...transaction.metadata,
+                webhook_payload: payload,
+                failed_at: new Date().toISOString()
+            }
+        }).eq('id', transaction.id)
     }
 
     return new Response(
@@ -106,29 +134,10 @@ serve(async (req: Request) => {
     )
 
   } catch (error) {
+    console.error('Webhook processing error:', error);
     return new Response(
       JSON.stringify({ success: false, error: error.message }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
     )
   }
 })
-
-async function verifySignature(signature: string, rawBody: string, key: string): Promise<boolean> {
-  try {
-    if (!signature || !key) return false
-    const encoder = new TextEncoder()
-    const cryptoKey = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode(key),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign']
-    )
-    const mac = await crypto.subtle.sign('HMAC', cryptoKey, encoder.encode(rawBody))
-    const digest = Array.from(new Uint8Array(mac)).map(b => b.toString(16).padStart(2, '0')).join('')
-    // Simple constant-time compare (best-effort)
-    return digest === signature
-  } catch {
-    return false
-  }
-}
