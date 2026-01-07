@@ -7,6 +7,8 @@ export interface Provider {
   latency_ms: number;
   error_rate: number;
   markup_pct: number;
+  balance?: number;
+  balance_currency?: string;
   metadata?: any;
   created_at?: string;
 }

@@ -5,7 +5,17 @@ import { revalidatePath } from 'next/cache';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export async function updateUser(id: string, data: any) {
-  const { user: adminUser, role } = await getAdminContext();
+  let adminUser, role;
+  try {
+    const context = await getAdminContext();
+    adminUser = context.user;
+    role = context.role;
+    console.log(`[AdminAction] Admin context:`, { email: context.email, role });
+  } catch (e) {
+    console.error(`[AdminAction] Failed to get admin context:`, e);
+    throw new Error('Authentication failed');
+  }
+
   if (!canAccess(role, 'users')) {
     console.error(`[AdminAction] Unauthorized access attempt to updateUser by ${adminUser?.email || 'unknown'}`);
     throw new Error('Unauthorized');
@@ -17,11 +27,13 @@ export async function updateUser(id: string, data: any) {
   const supabase = createClient();
   
   try {
+    console.log(`[AdminAction] Starting updateUser for ${id}`, data);
     const { data: existingUser, error: fetchErr } = await supabase.from('users').select('balance, loyalty_tier').eq('id', id).single();
     if (fetchErr) {
       console.error(`[AdminAction] Error fetching existing user ${id}:`, fetchErr);
       throw new Error('User not found');
     }
+    console.log(`[AdminAction] Existing user data:`, existingUser);
 
     if (data.loyalty_tier) {
       if (existingUser && existingUser.loyalty_tier !== data.loyalty_tier && !isElevatedAdmin) {
@@ -34,6 +46,7 @@ export async function updateUser(id: string, data: any) {
     const oldBalance = existingUser?.balance || 0;
     const newBalance = data.balance !== undefined ? data.balance : oldBalance;
     const balanceDiff = newBalance - oldBalance;
+    console.log(`[AdminAction] Balance change: ${oldBalance} -> ${newBalance} (diff: ${balanceDiff})`);
 
     // Filter only valid database fields for update
     const VALID_USER_FIELDS = ['balance', 'loyalty_tier', 'currency', 'is_blocked', 'total_spent_usd', 'spent_balance'];
@@ -41,8 +54,10 @@ export async function updateUser(id: string, data: any) {
     VALID_USER_FIELDS.forEach(field => {
       if (field in data) sanitizedData[field] = data[field];
     });
+    console.log(`[AdminAction] Sanitized data for update:`, sanitizedData);
 
     if (Math.abs(balanceDiff) > 0.001) {
+      console.log(`[AdminAction] Logging transaction for balance adjustment`);
       // Log as a transaction
       const { error: txError } = await supabase.from('transactions').insert({
         user_id: id,

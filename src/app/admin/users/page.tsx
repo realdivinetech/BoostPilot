@@ -7,9 +7,21 @@ export const dynamic = 'force-dynamic';
 import UsersClient from '@/features/users/components/users-client';
 
 export default async function UsersPage() {
+  console.log('[UsersPage] Rendering UsersPage');
   const supabase = createClient();
-  const { user, role } = await getAdminContext();
+  let user, role;
+  try {
+    const context = await getAdminContext();
+    user = context.user;
+    role = context.role;
+    console.log('[UsersPage] Auth context:', { email: context.email, role });
+  } catch (e) {
+    console.error('[UsersPage] Auth error:', e);
+    throw e;
+  }
+
   if (!user || !canAccess(role, 'users')) {
+    console.warn('[UsersPage] Unauthorized access');
     return (
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
@@ -17,29 +29,44 @@ export default async function UsersPage() {
       </div>
     );
   }
-  let { data: users, error } = await supabase.from('users')
-    .select('*')
-    .order('created_at', { ascending: false });
 
-  if (error) {
-    console.error('Database error fetching users:', error);
-    if (role === 'owner') {
-      const { data: adminUsers, error: adminError } = await createAdminClient()
-        .from('users')
-        .select('*')
-        .order('created_at', { ascending: false });
-      
-      if (adminError) {
-        console.error('Admin client also failed to fetch users:', adminError);
-      } else {
-        users = adminUsers;
+  console.log('[UsersPage] Fetching users and FX rates');
+  let users = [], fxRates = [];
+  try {
+    const [usersRes, fxRes] = await Promise.all([
+      supabase.from('users').select('*').order('created_at', { ascending: false }),
+      supabase.from('fx_rates').select('*')
+    ]);
+
+    if (usersRes.error) {
+      console.error('[UsersPage] Users fetch error:', usersRes.error);
+      if (role === 'owner') {
+        console.log('[UsersPage] Attempting owner-level bypass for users');
+        const { data: adminUsers, error: adminError } = await createAdminClient()
+          .from('users')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (adminError) console.error('[UsersPage] Admin bypass failed:', adminError);
+        else users = adminUsers;
       }
+    } else {
+      users = usersRes.data;
     }
-  }
-  let { data: fxRates, error: fxError } = await supabase.from('fx_rates').select('*');
-  if (fxError && role === 'owner') {
-    const { data: adminFx } = await createAdminClient().from('fx_rates').select('*');
-    fxRates = adminFx;
+
+    if (fxRes.error) {
+      console.error('[UsersPage] FX rates fetch error:', fxRes.error);
+      if (role === 'owner') {
+        console.log('[UsersPage] Attempting owner-level bypass for FX');
+        const { data: adminFx } = await createAdminClient().from('fx_rates').select('*');
+        fxRates = adminFx;
+      }
+    } else {
+      fxRates = fxRes.data;
+    }
+    console.log(`[UsersPage] Data loaded: ${users?.length || 0} users, ${fxRates?.length || 0} rates`);
+  } catch (e) {
+    console.error('[UsersPage] Critical data fetch error:', e);
+    throw e;
   }
 
   return <UsersClient initialUsers={users || []} fxRates={fxRates || []} />;

@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import { X, Upload, Trash2, Check, Search, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getMediaLibrary, uploadMedia, deleteMedia } from '@/features/media/actions';
-import { cn } from '@/lib/shared/utils';
+import { cn, toast } from '@/lib/shared/utils';
 import Image from 'next/image';
 
 interface MediaItem {
@@ -58,9 +58,10 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
       formData.append('file', file);
       await uploadMedia(formData);
       await fetchMedia();
-    } catch (error) {
+      toast.success('Image uploaded successfully');
+    } catch (error: any) {
       console.error('Upload failed:', error);
-      alert('Upload failed');
+      toast.error(error.message || 'Upload failed');
     } finally {
       setUploading(false);
     }
@@ -73,10 +74,11 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
     try {
       await deleteMedia(item.id, item.file_path);
       await fetchMedia();
+      toast.success('Image deleted');
       if (selectedUrl === item.file_url) setSelectedUrl('');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Delete failed:', error);
-      alert('Delete failed');
+      toast.error(error.message || 'Delete failed');
     }
   }
 

@@ -82,9 +82,9 @@ export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
                   <Zap size={32} />
                 </div>
                 <div>
-                  <h3 className="text-lg font-black uppercase tracking-tight">{gateway.name}</h3>
+                  <h3 className="text-xl font-black uppercase tracking-tight">{gateway.name}</h3>
                   <div className="flex items-center gap-2.5 mt-0.5">
-                    <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest">ID: {id}</span>
+                    <span className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest">ID: {id}</span>
                     {gateway.enabled ? (
                       <span className="flex h-2 w-2 rounded-full bg-green-500 animate-pulse" />
                     ) : (
@@ -104,8 +104,8 @@ export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
               <div className="p-6 rounded-2xl bg-blue-500/5 border border-blue-500/10 flex items-start gap-4">
                 <Shield className="w-6 h-6 text-blue-500 mt-0.5" />
                 <div className="space-y-2">
-                  <p className="text-[12px] font-black uppercase tracking-widest text-blue-500">Security Configuration</p>
-                  <p className="text-[15px] font-medium text-muted-foreground leading-relaxed">
+                  <p className="text-[13px] font-black uppercase tracking-widest text-blue-500">Security Configuration</p>
+                  <p className="text-[16px] font-medium text-muted-foreground leading-relaxed">
                     API keys are managed via environment variables for maximum security. Enable or disable the gateway here to control its visibility in the MiniApp.
                   </p>
                 </div>
@@ -115,8 +115,8 @@ export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
                 <div className="p-6 rounded-2xl bg-green-500/5 border border-green-500/10 flex items-center gap-4">
                   <CheckCircle className="w-6 h-6 text-green-500" />
                   <div className="space-y-1">
-                    <p className="text-[12px] font-black uppercase tracking-widest text-green-500">Active & Ready</p>
-                    <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest opacity-80">Accepting live payments</p>
+                    <p className="text-[13px] font-black uppercase tracking-widest text-green-500">Active & Ready</p>
+                    <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest opacity-80">Accepting live payments</p>
                   </div>
                 </div>
               )}
@@ -125,8 +125,8 @@ export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
                 <div className="p-6 rounded-2xl bg-amber-500/5 border border-amber-500/10 flex items-center gap-4">
                   <AlertTriangle className="w-6 h-6 text-amber-500" />
                   <div className="space-y-1">
-                    <p className="text-[12px] font-black uppercase tracking-widest text-amber-500">Currently Disabled</p>
-                    <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest opacity-80">Gateway hidden from users</p>
+                    <p className="text-[13px] font-black uppercase tracking-widest text-amber-500">Currently Disabled</p>
+                    <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest opacity-80">Gateway hidden from users</p>
                   </div>
                 </div>
               )}
@@ -134,7 +134,7 @@ export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
               {id === 'heleket' && gateway.enabled && (
                 <div className="p-5 rounded-2xl bg-white/5 border border-white/10 flex items-center gap-4">
                   <Info className="w-5 h-5 text-muted-foreground" />
-                  <p className="text-[14px] font-medium text-muted-foreground leading-relaxed">
+                  <p className="text-[15px] font-medium text-muted-foreground leading-relaxed">
                     Heleket requires <code className="text-blue-400 font-bold">HELEKET_API_KEY</code> and <code className="text-blue-400 font-bold">HELEKET_MERCHANT_ID</code> to be set in your server environment.
                   </p>
                 </div>

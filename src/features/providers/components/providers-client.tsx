@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -19,6 +20,7 @@ import { Provider, ProvidersClientProps } from '@/lib/shared/types';
 import { NormalizedService } from '@/lib/providers/adapters';
 
 export default function ProvidersClient({ initialProviders, role }: ProvidersClientProps) {
+  const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBrowserOpen, setIsBrowserOpen] = useState(false);
   const [browserServices, setBrowserServices] = useState<NormalizedService[]>([]);
@@ -170,7 +172,8 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
     setBtnLoading(btnId, true);
     try {
       const data = await apiPost(`/api/providers/${id}/balance`, undefined);
-      (window as any)?.bpToast?.show?.(`Balance: ${data.balance} ${data.currency}`, 'success');
+      (window as any)?.bpToast?.show?.(`Balance updated: ${data.balance} ${data.currency}`, 'success');
+      router.refresh();
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to fetch balance', 'error');
     } finally {
@@ -236,36 +239,36 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
           <table className="w-full border-collapse">
             <thead>
               <tr className="bg-muted/30 border-b border-white/5 h-14">
-                <th className="px-6 text-left text-[13px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">ID</th>
-                <th className="px-6 text-left text-[13px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Provider Info</th>
-                <th className="px-6 text-left text-[13px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden md:table-cell">API URL</th>
-                <th className="px-6 text-left text-[13px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Status</th>
-                <th className="px-6 text-left text-[13px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden sm:table-cell text-right">Performance</th>
-                <th className="px-6 text-right text-[13px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Actions</th>
+                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">ID</th>
+                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Provider Info</th>
+                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden md:table-cell">API URL</th>
+                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Status</th>
+                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden sm:table-cell text-right">Performance</th>
+                <th className="px-6 text-right text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
               {initialProviders.map((prov) => (
                 <tr key={prov.id} className="group hover:bg-white/[0.02] transition-colors">
                   <td className="px-6 py-5 whitespace-nowrap">
-                    <span className="text-[13px] font-mono font-bold text-muted-foreground/50">#{prov.id}</span>
+                    <span className="text-[14px] font-mono font-bold text-muted-foreground/50">#{prov.id}</span>
                   </td>
                   <td className="px-6 py-5 whitespace-nowrap">
                     <div className="flex flex-col">
-                      <span className="text-[15px] font-bold text-white group-hover:text-blue-400 transition-colors">{prov.name}</span>
-                      <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                      <span className="text-[16px] font-bold text-white group-hover:text-blue-400 transition-colors">{prov.name}</span>
+                      <span className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
                         {prov.markup_pct}% Base Markup
                       </span>
                     </div>
                   </td>
                   <td className="px-6 py-5 whitespace-nowrap hidden md:table-cell">
-                    <div className="flex items-center gap-2 text-[13px] font-medium text-muted-foreground/60 max-w-[200px] truncate">
+                    <div className="flex items-center gap-2 text-[14px] font-medium text-muted-foreground/60 max-w-[200px] truncate">
                       <Globe className="h-4 w-4 shrink-0" />
                       {prov.api_url}
                     </div>
                   </td>
                   <td className="px-6 py-5 whitespace-nowrap">
-                    <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[12px] font-black uppercase tracking-widest border ${
+                    <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[13px] font-black uppercase tracking-widest border ${
                       prov.status === 'active' 
                         ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
                         : prov.status === 'degraded'
@@ -280,8 +283,8 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                   </td>
                   <td className="px-6 py-5 whitespace-nowrap hidden sm:table-cell text-right">
                     <div className="flex flex-col items-end">
-                      <span className="text-[13px] font-mono font-bold text-white">{prov.latency_ms}ms</span>
-                      <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Latency</span>
+                      <span className="text-[14px] font-mono font-bold text-white">{prov.latency_ms}ms</span>
+                      <span className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Latency</span>
                     </div>
                   </td>
                   <td className="px-6 py-5 whitespace-nowrap text-right">

@@ -24,14 +24,14 @@ function NavItem({ href, icon: Icon, label, active, onClick }: NavItemProps) {
     <Link 
       href={href} 
       onClick={onClick}
-      className={`flex items-center gap-4 px-5 py-3.5 rounded-xl transition-all ${
+      className={`flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${
         active 
-          ? 'bg-blue-600 text-primary-foreground shadow-lg shadow-blue-600/30' 
+          ? 'bg-blue-600 text-primary-foreground shadow-md shadow-blue-600/20' 
           : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground'
       }`}
     >
-      <Icon className={`h-6 w-6 ${active ? 'text-primary-foreground' : ''}`} />
-      <span className="text-[15px] md:text-[16px] font-black uppercase tracking-tight">{label}</span>
+      <Icon className={`h-4 w-4 ${active ? 'text-primary-foreground' : ''}`} />
+      <span className="text-[13px] font-black uppercase tracking-tight">{label}</span>
     </Link>
   );
 }
@@ -103,15 +103,15 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
   return (
     <div className="min-h-screen bg-background text-foreground flex overflow-hidden">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex md:w-72 border-r bg-card flex-col flex-shrink-0">
-        <div className="p-6 flex flex-col gap-4 h-full">
-          <div className="flex items-center gap-4 px-2 py-4 border-b mb-4">
-            <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-xl shadow-blue-600/30">
-              <Package className="h-6 w-6 text-primary-foreground" />
+      <aside className="hidden md:flex md:w-64 border-r bg-card flex-col flex-shrink-0 h-screen sticky top-0">
+        <div className="p-4 flex flex-col gap-2 h-full">
+          <div className="flex items-center gap-3 px-2 py-3 border-b mb-2">
+            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-600/20">
+              <Package className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="font-black tracking-tight uppercase text-xl">BoostPilot</span>
+            <span className="font-black tracking-tight uppercase text-lg">BoostPilot</span>
           </div>
-          <div className="flex-1 overflow-y-auto space-y-1 no-scrollbar">
+          <div className="flex-1 overflow-y-auto space-y-0.5 no-scrollbar">
             {navItems.map((item) => (
               checkAccess(item.permission, item.isOwnerOnly) && (
                 <NavItem 
@@ -122,13 +122,13 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
               )
             ))}
           </div>
-          <div className="pt-4 border-t space-y-1.5">
-            <div className="px-4 py-3.5 flex items-center gap-4 group">
-              <Coins className="h-5 w-5 text-muted-foreground group-hover:text-blue-500 transition-colors" />
+          <div className="pt-2 border-t space-y-1">
+            <div className="px-4 py-2 flex items-center gap-3 group">
+              <Coins className="h-4 w-4 text-muted-foreground group-hover:text-blue-500 transition-colors" />
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="flex-1 bg-transparent text-[13px] font-black uppercase tracking-widest text-muted-foreground outline-none cursor-pointer hover:text-foreground transition-colors appearance-none"
+                className="flex-1 bg-transparent text-[11px] font-black uppercase tracking-widest text-muted-foreground outline-none cursor-pointer hover:text-foreground transition-colors appearance-none"
               >
                 <option value="NGN">NGN (₦)</option>
                 <option value="USD">USD ($)</option>
@@ -141,23 +141,23 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
             </div>
             <button
               onClick={toggleTheme}
-              className="w-full flex items-center gap-4 px-4 py-3.5 rounded-xl hover:bg-accent text-muted-foreground transition-all"
+              className="w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-accent text-muted-foreground transition-all"
             >
               {theme === 'light' ? (
                 <>
-                  <Moon className="h-5 w-5" />
-                  <span className="text-[13px] font-black uppercase tracking-widest">Dark Mode</span>
+                  <Moon className="h-4 w-4" />
+                  <span className="text-[11px] font-black uppercase tracking-widest">Dark Mode</span>
                 </>
               ) : (
                 <>
-                  <Sun className="h-5 w-5" />
-                  <span className="text-[13px] font-black uppercase tracking-widest">Light Mode</span>
+                  <Sun className="h-4 w-4" />
+                  <span className="text-[11px] font-black uppercase tracking-widest">Light Mode</span>
                 </>
               )}
             </button>
-            <button className="w-full flex items-center gap-4 px-4 py-3.5 rounded-xl hover:bg-red-500/10 text-red-500 transition-all">
-              <LogOut className="h-5 w-5" />
-              <span className="text-[13px] font-black uppercase tracking-widest">Logout</span>
+            <button className="w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-red-500/10 text-red-500 transition-all">
+              <LogOut className="h-4 w-4" />
+              <span className="text-[11px] font-black uppercase tracking-widest">Logout</span>
             </button>
           </div>
         </div>

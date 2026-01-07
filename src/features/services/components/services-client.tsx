@@ -48,55 +48,55 @@ const ServiceRow = memo(({
 }) => {
   return (
     <TableRow className="group hover:bg-muted/5 transition-colors">
-      <TableCell className="font-mono text-[8px] text-muted-foreground whitespace-nowrap py-1.5">
+      <TableCell className="font-mono text-[13px] text-muted-foreground whitespace-nowrap py-3">
         <div className="flex flex-col">
           <span className="font-black text-blue-500">#{svc.sort_order || 0}</span>
-          <span className="text-[6px] opacity-60">ID: {svc.id}</span>
+          <span className="text-[11px] opacity-60">ID: {svc.id}</span>
         </div>
       </TableCell>
-      <TableCell className="min-w-[160px] py-1.5">
-        <div className="flex items-center gap-1.5">
-          {svc.icon && <span className="text-sm">{svc.icon}</span>}
-          <span className="font-bold text-[10px] leading-tight">{svc.name}</span>
+      <TableCell className="min-w-[160px] py-3">
+        <div className="flex items-center gap-2">
+          {svc.icon && <span className="text-lg">{svc.icon}</span>}
+          <span className="font-bold text-[15px] leading-tight">{svc.name}</span>
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap py-1.5">
-        <div className="flex flex-col gap-0.5">
-          <Badge variant="outline" className="uppercase text-[6px] font-black tracking-tighter w-fit px-1 py-0 h-3.5 border-blue-500/20 text-blue-600">
+      <TableCell className="whitespace-nowrap py-3">
+        <div className="flex flex-col gap-1.5">
+          <Badge variant="outline" className="uppercase text-[11px] font-black tracking-tighter w-fit px-2 py-0.5 h-6 border-blue-500/20 text-blue-600">
             {platform?.name || 'No Platform'}
           </Badge>
-          <span className="text-[8px] font-medium text-muted-foreground/80">
+          <span className="text-[13px] font-medium text-muted-foreground/80">
             {category?.name || svc.category || 'No Category'}
           </span>
         </div>
       </TableCell>
-      <TableCell className="py-1.5">
-        <Badge variant="secondary" className="uppercase text-[6px] font-black tracking-tighter whitespace-nowrap px-1 py-0 h-3.5">
+      <TableCell className="py-3">
+        <Badge variant="secondary" className="uppercase text-[11px] font-black tracking-tighter whitespace-nowrap px-2 py-0.5 h-6">
           {provider?.name || 'Unknown'}
         </Badge>
       </TableCell>
-      <TableCell className="font-black whitespace-nowrap text-[10px] py-1.5">
+      <TableCell className="font-black whitespace-nowrap text-[15px] py-3">
         <div className="flex flex-col">
           <span className="text-blue-600/90">
             {adminCurrency === 'NGN' ? '₦' : adminCurrency === 'USD' ? '$' : `${adminCurrency} `}
             {amountInAdminCurrency(svc.rate_per_1000_base).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
           {adminCurrency !== 'USD' && (
-            <span className="text-[6px] text-muted-foreground/50 font-black uppercase tracking-widest">
+            <span className="text-[11px] text-muted-foreground/50 font-black uppercase tracking-widest">
               ${svc.rate_per_1000_base.toFixed(2)} USD
             </span>
           )}
         </div>
       </TableCell>
-      <TableCell className="font-bold whitespace-nowrap text-[9px] text-center py-1.5">{svc.popularity || 0}</TableCell>
-      <TableCell className="py-1.5">
-        <div className="flex flex-col gap-0.5">
-          <div className="flex items-center gap-1">
-            {svc.health_status === 'Good' && <div className="w-1 h-1 rounded-full bg-green-500" />}
-            {svc.health_status === 'Fair' && <div className="w-1 h-1 rounded-full bg-amber-500" />}
-            {svc.health_status === 'Poor' && <div className="w-1 h-1 rounded-full bg-red-500" />}
-            {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-1 h-1 rounded-full bg-muted-foreground/30" />}
-            <span className={`text-[7px] font-black uppercase tracking-widest ${
+      <TableCell className="font-bold whitespace-nowrap text-[14px] text-center py-3">{svc.popularity || 0}</TableCell>
+      <TableCell className="py-3">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex items-center gap-2">
+            {svc.health_status === 'Good' && <div className="w-2 h-2 rounded-full bg-green-500" />}
+            {svc.health_status === 'Fair' && <div className="w-2 h-2 rounded-full bg-amber-500" />}
+            {svc.health_status === 'Poor' && <div className="w-2 h-2 rounded-full bg-red-500" />}
+            {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-2 h-2 rounded-full bg-muted-foreground/30" />}
+            <span className={`text-[12px] font-black uppercase tracking-widest ${
               svc.health_status === 'Good' ? 'text-green-500' :
               svc.health_status === 'Fair' ? 'text-amber-500' :
               svc.health_status === 'Poor' ? 'text-red-500' :
@@ -106,41 +106,41 @@ const ServiceRow = memo(({
             </span>
           </div>
           {svc.health_metrics && svc.health_metrics.sample_size > 0 && (
-            <div className="flex flex-col gap-0">
-              <span className="text-[6px] text-muted-foreground/60 font-black uppercase tracking-widest">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-[9px] text-muted-foreground/60 font-black uppercase tracking-widest">
                 {Math.round(svc.health_metrics.success_rate)}% SUCC
               </span>
-              <span className="text-[6px] text-muted-foreground/60 font-black uppercase tracking-widest">
+              <span className="text-[9px] text-muted-foreground/60 font-black uppercase tracking-widest">
                 {Math.round(svc.health_metrics.avg_completion_time)}m AVG
               </span>
             </div>
           )}
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap py-1.5">
+      <TableCell className="whitespace-nowrap py-3">
         <div className="flex flex-col">
-          <span className="font-black text-[10px] text-green-600">+{effectiveMarkup.val}%</span>
+          <span className="font-black text-[13px] text-green-600">+{effectiveMarkup.val}%</span>
           {effectiveMarkup.source !== 'service' && (
-            <span className="text-[6px] text-muted-foreground/60 uppercase font-black tracking-widest">
+            <span className="text-[9px] text-muted-foreground/60 uppercase font-black tracking-widest">
               via {effectiveMarkup.source}
             </span>
           )}
         </div>
       </TableCell>
-      <TableCell className="py-1.5">
+      <TableCell className="py-3">
         {svc.is_active ? (
-          <Badge variant="default" className="uppercase text-[6px] font-black px-1 py-0 h-3.5 bg-green-500 hover:bg-green-600">Active</Badge>
+          <Badge variant="default" className="uppercase text-[9px] font-black px-2 py-0.5 h-5 bg-green-500 hover:bg-green-600">Active</Badge>
         ) : (
-          <Badge variant="secondary" className="uppercase text-[6px] font-black px-1 py-0 h-3.5">Inactive</Badge>
+          <Badge variant="secondary" className="uppercase text-[9px] font-black px-2 py-0.5 h-5">Inactive</Badge>
         )}
       </TableCell>
-      <TableCell className="text-right py-1.5">
-        <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
-            <Pencil className="h-3 w-3" />
+      <TableCell className="text-right py-3">
+        <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
+            <Pencil className="h-4 w-4" />
           </Button>
-          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-red-500/10 hover:text-red-500">
-            <Trash2 className="h-3 w-3" />
+          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-red-500/10 hover:text-red-500">
+            <Trash2 className="h-4 w-4" />
           </Button>
         </div>
       </TableCell>
@@ -516,31 +516,31 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     >
       <Tabs defaultValue="services" className="space-y-4">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <TabsList className="bg-muted/50 p-0.5 h-7 rounded-md">
-            <TabsTrigger value="services" className="rounded-sm px-3 h-6 text-[9px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Box className="h-3 w-3 mr-1" /> Services
+          <TabsList className="bg-muted/50 p-1 h-10 rounded-lg">
+            <TabsTrigger value="services" className="rounded-md px-4 h-8 text-[13px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Box className="h-4 w-4 mr-2" /> Services
             </TabsTrigger>
-            <TabsTrigger value="platforms" className="rounded-sm px-3 h-6 text-[9px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Layers className="h-3 w-3 mr-1" /> Platforms
+            <TabsTrigger value="platforms" className="rounded-md px-4 h-8 text-[13px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Layers className="h-4 w-4 mr-2" /> Platforms
             </TabsTrigger>
-            <TabsTrigger value="categories" className="rounded-sm px-3 h-6 text-[9px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Settings className="h-3 w-3 mr-1" /> Categories
+            <TabsTrigger value="categories" className="rounded-md px-4 h-8 text-[13px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
+              <Settings className="h-4 w-4 mr-2" /> Categories
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="services" className="mt-0">
-            <Button onClick={handleOpenAdd} className="gap-1.5 h-7 px-3 rounded-md font-black uppercase tracking-widest text-[9px]">
-              <Plus className="h-3 w-3" /> Add Service
+            <Button onClick={handleOpenAdd} className="gap-2 h-10 px-5 rounded-lg font-black uppercase tracking-widest text-[13px]">
+              <Plus className="h-4 w-4" /> Add Service
             </Button>
           </TabsContent>
           <TabsContent value="platforms" className="mt-0">
-            <Button onClick={handleOpenPlatformAdd} className="gap-1.5 h-7 px-3 rounded-md font-black uppercase tracking-widest text-[9px]">
-              <Plus className="h-3 w-3" /> Add Platform
+            <Button onClick={handleOpenPlatformAdd} className="gap-2 h-10 px-5 rounded-lg font-black uppercase tracking-widest text-[13px]">
+              <Plus className="h-4 w-4" /> Add Platform
             </Button>
           </TabsContent>
           <TabsContent value="categories" className="mt-0">
-            <Button onClick={handleOpenCategoryAdd} className="gap-1.5 h-7 px-3 rounded-md font-black uppercase tracking-widest text-[9px]">
-              <Plus className="h-3 w-3" /> Add Category
+            <Button onClick={handleOpenCategoryAdd} className="gap-2 h-10 px-5 rounded-lg font-black uppercase tracking-widest text-[13px]">
+              <Plus className="h-4 w-4" /> Add Category
             </Button>
           </TabsContent>
         </div>
@@ -552,40 +552,40 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 <TableHeader className="bg-muted/50">
                   <TableRow>
                     <TableHead 
-                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
+                      className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
                       onClick={() => toggleSort('sort_order')}
                     >
                       Order {sortField === 'sort_order' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
+                      className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
                       onClick={() => toggleSort('name')}
                     >
                       Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
+                      className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
                       onClick={() => toggleSort('speed')}
                     >
                       Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Provider</TableHead>
+                    <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-11 px-4">Provider</TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
+                      className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
                       onClick={() => toggleSort('rate')}
                     >
                       Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-8"
+                      className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
                       onClick={() => toggleSort('popularity')}
                     >
                       Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Health</TableHead>
-                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Markup</TableHead>
-                    <TableHead className="font-black uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Status</TableHead>
-                    <TableHead className="font-black uppercase text-[7px] tracking-widest text-right h-8">Actions</TableHead>
+                    <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-11 px-4">Health</TableHead>
+                    <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-11 px-4">Markup</TableHead>
+                    <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-11 px-4">Status</TableHead>
+                    <TableHead className="font-black uppercase text-[11px] tracking-widest text-right h-11 px-4">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -614,23 +614,23 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest w-16 px-4 h-8">Order</TableHead>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Name</TableHead>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Default Markup</TableHead>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest text-right px-4 h-8">Actions</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest w-20 px-4 h-11">Order</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest px-4 h-11">Name</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest px-4 h-11">Default Markup</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest text-right px-4 h-11">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sortedPlatforms.map((p) => (
                   <TableRow key={p.id} className="group hover:bg-muted/5 transition-colors">
-                    <TableCell className="font-mono text-[8px] text-blue-500 font-black px-4 py-1.5">#{p.sort_order || 0}</TableCell>
-                    <TableCell className="px-4 py-1.5">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm">{p.icon || '✨'}</span>
-                        <span className="font-bold text-[10px]">{p.name}</span>
+                    <TableCell className="font-mono text-[12px] text-blue-500 font-black px-4 py-2.5">#{p.sort_order || 0}</TableCell>
+                    <TableCell className="px-4 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-base">{p.icon || '✨'}</span>
+                        <span className="font-bold text-[13px]">{p.name}</span>
                       </div>
                     </TableCell>
-                    <TableCell className="font-black text-green-600 text-[10px] px-4 py-1.5">+{p.markup_pct}%</TableCell>
+                    <TableCell className="font-black text-green-600 text-[13px] px-4 py-2.5">+{p.markup_pct}%</TableCell>
                     <TableCell className="text-right px-4 py-1.5">
                       <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <Button onClick={() => handleOpenPlatformEdit(p)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
@@ -653,29 +653,29 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest w-16 px-4 h-8">Order</TableHead>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Name</TableHead>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Platform</TableHead>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest px-4 h-8">Default Markup</TableHead>
-                  <TableHead className="font-black uppercase text-[7px] tracking-widest text-right px-4 h-8">Actions</TableHead>
+                  <TableHead className="font-black uppercase text-[9px] tracking-widest w-16 px-4 h-9">Order</TableHead>
+                  <TableHead className="font-black uppercase text-[9px] tracking-widest px-4 h-8">Name</TableHead>
+                  <TableHead className="font-black uppercase text-[9px] tracking-widest px-4 h-8">Platform</TableHead>
+                  <TableHead className="font-black uppercase text-[9px] tracking-widest px-4 h-8">Default Markup</TableHead>
+                  <TableHead className="font-black uppercase text-[9px] tracking-widest text-right px-4 h-8">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sortedCategories.map((c) => (
                   <TableRow key={c.id} className="group hover:bg-muted/5 transition-colors">
-                    <TableCell className="font-mono text-[8px] text-blue-500 font-black px-4 py-1.5">#{c.sort_order || 0}</TableCell>
+                    <TableCell className="font-mono text-[10px] text-blue-500 font-black px-4 py-1.5">#{c.sort_order || 0}</TableCell>
                     <TableCell className="px-4 py-1.5">
                       <div className="flex items-center gap-1.5">
                         <span className="text-sm">{c.icon || '✨'}</span>
-                        <span className="font-bold text-[10px]">{c.name}</span>
+                        <span className="font-bold text-[11px]">{c.name}</span>
                       </div>
                     </TableCell>
                     <TableCell className="px-4 py-1.5">
-                      <Badge variant="outline" className="uppercase text-[6px] font-black tracking-tighter px-1 py-0 h-3.5 border-blue-500/20 text-blue-600">
+                      <Badge variant="outline" className="uppercase text-[8px] font-black tracking-tighter px-1.5 py-0 h-4 border-blue-500/20 text-blue-600">
                         {c.platform_id ? platformMap[c.platform_id]?.name || 'N/A' : 'N/A'}
                       </Badge>
                     </TableCell>
-                    <TableCell className="font-black text-green-600 text-[10px] px-4 py-1.5">+{c.markup_pct}%</TableCell>
+                    <TableCell className="font-black text-green-600 text-[11px] px-4 py-1.5">+{c.markup_pct}%</TableCell>
                     <TableCell className="text-right px-4 py-1.5">
                       <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <Button onClick={() => handleOpenCategoryEdit(c)} variant="ghost" size="icon" className="h-6 w-6 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
