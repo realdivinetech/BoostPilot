@@ -97,7 +97,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               setShowAddFundsForm(false);
               triggerHaptic('light');
             }}
-            className="p-3 rounded-2xl transition-all bg-card text-foreground hover:bg-accent border border-border shadow-sm"
+            className="p-3 rounded-3xl transition-all bg-card text-foreground hover:bg-accent border border-border shadow-sm"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
@@ -133,7 +133,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   setPaymentAmount(amount);
                   triggerHaptic('selection');
                 }}
-                className={`py-3 rounded-2xl text-[10px] font-black transition-all border ${
+                className={`py-3 rounded-3xl text-[10px] font-black transition-all border ${
                   paymentAmount === amount 
                     ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
                     : 'bg-muted/50 border-border text-muted-foreground/60 hover:bg-muted shadow-sm'
@@ -151,7 +151,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               value={paymentAmount || ''}
               onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
               placeholder="Custom amount..."
-              className="w-full pl-14 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground/30"
+              className="w-full pl-14 pr-6 py-4 rounded-3xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground/30"
             />
           </div>
         </div>
@@ -165,7 +165,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 setSelectedGateway('heleket');
                 triggerHaptic('selection');
               }}
-              className={`w-full p-4 rounded-2xl border transition-all flex items-center justify-between group ${
+              className={`w-full p-4 rounded-3xl border transition-all flex items-center justify-between group ${
                 selectedGateway === 'heleket'
                   ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20'
                   : 'bg-muted/50 border-border text-muted-foreground/60 hover:bg-muted'
@@ -195,7 +195,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <button 
             onClick={handleCreateInvoice}
             disabled={isCreatingInvoice || paymentAmount < 1}
-            className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[20px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
+            className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-3xl shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
           >
             {isCreatingInvoice ? (
               <>
@@ -230,7 +230,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </div>
           <div className="space-y-3">
             {transactions.length === 0 ? (
-              <div className="p-10 text-center rounded-[32px] border border-dashed bg-muted/30 border-border">
+              <div className="p-10 text-center rounded-3xl border border-dashed bg-muted/30 border-border">
                 <p className="text-[10px] font-black uppercase tracking-widest opacity-40">No recent transactions</p>
               </div>
             ) : (
@@ -295,17 +295,17 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       {/* Profile Header */}
       <div className="flex items-center gap-5 p-2">
         <div className="relative group">
-          <div className="absolute -inset-1 bg-gradient-to-r from-primary to-blue-600 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
+          <div className="absolute -inset-1 bg-gradient-to-r from-primary to-blue-600 rounded-3xl blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
           {user?.photo_url ? (
             <Image 
               src={user.photo_url} 
               alt="Profile" 
               width={72} 
               height={72} 
-              className="relative rounded-2xl border-2 border-background object-cover" 
+              className="relative rounded-3xl border-2 border-background object-cover" 
             />
           ) : (
-            <div className="relative w-16 h-16 rounded-2xl bg-muted border-2 border-background flex items-center justify-center">
+            <div className="relative w-16 h-16 rounded-3xl bg-muted border-2 border-background flex items-center justify-center">
               <UserIcon className="w-8 h-8 text-primary" />
             </div>
           )}
@@ -324,7 +324,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-4">
-        <div className="p-5 rounded-[28px] border bg-card border-border shadow-sm hover:shadow-md transition-all group">
+        <div className="p-5 rounded-3xl border bg-card border-border shadow-sm hover:shadow-md transition-all group">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Wallet className="w-4 h-4 text-blue-500" />
@@ -347,7 +347,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </div>
         </div>
 
-        <div className="p-5 rounded-[28px] border bg-card border-border shadow-sm hover:shadow-md transition-all group">
+        <div className="p-5 rounded-3xl border bg-card border-border shadow-sm hover:shadow-md transition-all group">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-8 h-8 rounded-xl bg-purple-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Layers className="w-4 h-4 text-purple-400" />
@@ -383,7 +383,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 triggerHaptic('selection');
               }}
               disabled={isUpdatingCurrency}
-              className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
+              className={`flex-shrink-0 px-6 py-3 rounded-3xl text-[11px] font-black uppercase tracking-widest transition-all border ${
                 user?.currency === curr 
                   ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
                   : 'bg-card border-border text-muted-foreground/60 hover:bg-accent'
@@ -396,7 +396,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       </div>
 
       {/* Profile Details */}
-      <div className="p-6 rounded-[32px] border bg-card border-border shadow-sm">
+      <div className="p-6 rounded-3xl border bg-card border-border shadow-sm">
         <h3 className="text-[10px] font-black uppercase tracking-[0.3em] mb-4 text-muted-foreground/60">Profile Information</h3>
         <div className="space-y-4">
           <div className="flex justify-between items-center">
@@ -420,7 +420,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           theme === 'dark' ? 'text-white/40' : 'text-gray-400'
         }`}>Referral Program</h3>
         
-        <div className={`p-6 rounded-[32px] border bg-gradient-to-br from-blue-600/10 to-indigo-600/10 ${
+        <div className={`p-6 rounded-3xl border bg-gradient-to-br from-blue-600/10 to-indigo-600/10 ${
           theme === 'dark' ? 'border-blue-500/20' : 'border-blue-100 shadow-sm'
         }`}>
           <div className="space-y-6">
@@ -489,7 +489,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           theme === 'dark' ? 'text-white/40' : 'text-gray-400'
         }`}>Settings</h3>
         
-        <div className={`p-6 rounded-[32px] border ${
+        <div className={`p-6 rounded-3xl border ${
           theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
         }`}>
           <div className="space-y-6">

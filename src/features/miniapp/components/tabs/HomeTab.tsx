@@ -46,7 +46,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Hero Section */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[28px] p-6 shadow-2xl shadow-blue-600/20 border border-white/10">
+      <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-700 rounded-3xl p-6 shadow-2xl shadow-blue-600/20 border border-white/10">
         <div className="relative z-10 space-y-4">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/10">
@@ -60,13 +60,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="flex gap-2.5">
           <button 
             onClick={() => handleTabChange('services')}
-            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white text-blue-600 hover:bg-blue-50' : 'bg-blue-600 text-white hover:bg-blue-700'} rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-xl`}
+            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white text-blue-600 hover:bg-blue-50' : 'bg-blue-600 text-white hover:bg-blue-700'} rounded-3xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-xl`}
           >
             Start Boosting
           </button>
           <button 
             onClick={handleAddFunds}
-            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white/10 text-white border-white/20 hover:bg-white/20' : 'bg-gray-100 text-gray-900 border-gray-200 hover:bg-gray-200'} border rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95`}
+            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white/10 text-white border-white/20 hover:bg-white/20' : 'bg-gray-100 text-gray-900 border-gray-200 hover:bg-gray-200'} border rounded-3xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95`}
           >
             Add Funds
           </button>
@@ -90,7 +90,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
            <input 
              type="text"
              placeholder="Search 10,000+ services..."
-             className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-2xl py-4 pl-11 pr-12 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
+             className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-3xl py-4 pl-11 pr-12 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
              value={searchQuery}
              onChange={(e) => {
                setSearchQuery(e.target.value);
@@ -115,7 +115,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
       {/* Quick Stats */}
       <div className="grid grid-cols-2 gap-4">
-        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-[20px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
+        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-3xl backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
           <div className="flex justify-between items-start mb-2">
             <div className="p-1.5 bg-blue-500/10 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
               <FileText className="w-3.5 h-3.5" />
@@ -125,7 +125,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-blue-400/60 transition-colors`}>Total Orders</span>
           <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{Array.isArray(orders) ? orders.length : 0}</span>
         </div>
-        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-[20px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
+        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-3xl backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
           <div className="flex justify-between items-start mb-2">
             <div className="p-1.5 bg-purple-500/10 rounded-lg group-hover:bg-purple-500 group-hover:text-white transition-all duration-300">
               <Wallet className="w-3.5 h-3.5" />
@@ -170,7 +170,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     triggerHaptic('selection');
                   }
                 }}
-                className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-[20px] transition-all border cursor-pointer group active:scale-[0.98] w-[240px] flex-shrink-0 hover:scale-[1.02]`}
+                className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-3xl transition-all border cursor-pointer group active:scale-[0.98] w-[240px] flex-shrink-0 hover:scale-[1.02]`}
               >
                 <div className="flex justify-between items-start mb-3">
                   <div className="bg-blue-600/10 text-blue-400 p-1.5 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
@@ -210,7 +210,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
           <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
             {promos.filter(Boolean).map((promo, idx) => (
-              <div key={promo.code || `promo-${idx}`} className={`flex-shrink-0 w-64 border rounded-[24px] p-5 relative overflow-hidden group ${
+              <div key={promo.code || `promo-${idx}`} className={`flex-shrink-0 w-64 border rounded-3xl p-5 relative overflow-hidden group ${
                 theme === 'dark' 
                   ? 'bg-gradient-to-br from-blue-600/20 to-purple-600/20 border-blue-500/30' 
                   : 'bg-white border-gray-100 shadow-sm'

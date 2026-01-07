@@ -83,7 +83,7 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- 4. Create RPC for syncing refill status
 CREATE OR REPLACE FUNCTION public.sync_refill_status(
     p_order_id UUID,
-    p_new_refill_status public.refill_status
+    p_new_refill_status TEXT
 )
 RETURNS VOID AS $$
 BEGIN

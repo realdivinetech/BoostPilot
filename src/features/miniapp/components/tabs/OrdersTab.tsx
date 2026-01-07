@@ -51,8 +51,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between px-1">
-        <div className={`flex p-1 rounded-2xl border ${
-          theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-100 border-gray-200'
+        <div className={`flex p-1 rounded-3xl border ${
+          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'
         }`}>
           <button 
             onClick={() => {
@@ -60,7 +60,9 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               triggerHaptic('light');
             }}
             className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-              historyView === 'orders' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-white/40'
+              historyView === 'orders' 
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
+                : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
             }`}
           >
             Orders
@@ -71,7 +73,9 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               triggerHaptic('light');
             }}
             className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
-              historyView === 'transactions' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'text-white/40'
+              historyView === 'transactions' 
+                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
+                : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
             }`}
           >
             Wallet
@@ -105,7 +109,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
       <div className="grid grid-cols-1 gap-4">
         {historyView === 'orders' ? (
           filteredOrders.length === 0 ? (
-            <div className={`py-24 text-center space-y-4 rounded-[40px] border border-dashed ${
+            <div className={`py-24 text-center space-y-4 rounded-3xl border border-dashed ${
               theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
             }`}>
               <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
@@ -142,7 +146,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     triggerHaptic('selection');
                   }
                 }}
-                className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
+                className={`group p-5 rounded-3xl transition-all active:scale-[0.98] cursor-pointer border ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
                     : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
@@ -266,7 +270,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             transactions.map(tx => (
               <div 
                 key={tx.id}
-                className={`p-5 rounded-[32px] border transition-all ${
+                className={`p-5 rounded-3xl border transition-all ${
                   theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                 }`}
               >

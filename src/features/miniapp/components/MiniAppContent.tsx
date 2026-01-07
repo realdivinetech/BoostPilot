@@ -27,10 +27,10 @@ import { User, Service, Order, Announcement } from '../types';
 import { getEffectiveMarkup, formatPrice } from '../utils';
 
 // Mock Skeletons
-const HomeSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-48" />;
-const ServicesSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-96" />;
-const OrdersSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-96" />;
-const AccountSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-64" />;
+const HomeSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-48" />;
+const ServicesSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-96" />;
+const OrdersSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-96" />;
+const AccountSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-64" />;
 
 export default function MiniAppContent() {
   const router = useRouter();
@@ -876,7 +876,7 @@ export default function MiniAppContent() {
 
         <div className="relative z-10 flex flex-col items-center gap-8">
           <div className="relative">
-            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[24px] flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} animate-bounce`}>
+            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-3xl flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} animate-bounce`}>
               <Zap className="w-10 h-10 text-white" />
             </div>
             <div className={`absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 ${theme === 'dark' ? 'border-[#050505]' : 'border-gray-50'} animate-pulse`}></div>
@@ -1049,7 +1049,7 @@ export default function MiniAppContent() {
             setShowTicketModal={setShowTicketModal}
             setSelectedTicket={setSelectedTicket}
             triggerHaptic={triggerHaptic}
-            SupportSkeleton={() => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-48" />}
+            SupportSkeleton={() => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-48" />}
             selectedTicket={selectedTicket}
             replyMessage={replyMessage}
             setReplyMessage={setReplyMessage}

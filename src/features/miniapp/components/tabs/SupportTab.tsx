@@ -104,7 +104,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                 triggerHaptic('medium');
                 setSelectedTicket(ticket);
               }}
-              className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
+              className={`group p-5 rounded-3xl transition-all active:scale-[0.98] cursor-pointer border ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
                   : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
@@ -222,7 +222,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                   required
                   type="text"
                   placeholder="E.G. ORDER #12345 NOT DELIVERED"
-                  className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+                  className={`w-full px-6 py-5 rounded-3xl text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
                     theme === 'dark' 
                       ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
                       : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
@@ -271,7 +271,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                   required
                   rows={4}
                   placeholder="DESCRIBE YOUR ISSUE IN DETAIL..."
-                  className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all resize-none uppercase ${
+                  className={`w-full px-6 py-5 rounded-3xl text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all resize-none uppercase ${
                     theme === 'dark' 
                       ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
                       : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
@@ -285,7 +285,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                 type="submit"
                 disabled={isCreatingTicket}
                 onClick={() => triggerHaptic('success')}
-                className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100"
+                className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-3xl shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100"
               >
                 {isCreatingTicket ? (
                   <div className="flex items-center justify-center gap-3">
@@ -357,7 +357,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
             <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 no-scrollbar">
               {(selectedTicket.ticket_messages || []).map((msg: any) => (
                 <div key={msg.id} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
-                  <div className={`max-w-[85%] p-5 rounded-[24px] text-xs font-bold leading-relaxed uppercase tracking-tight ${
+                  <div className={`max-w-[85%] p-5 rounded-3xl text-xs font-bold leading-relaxed uppercase tracking-tight ${
                     msg.sender === 'user' 
                       ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-tr-none shadow-lg shadow-blue-600/10' 
                       : theme === 'dark'

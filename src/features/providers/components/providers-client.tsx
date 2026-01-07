@@ -475,7 +475,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
 
       {isBrowserOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background rounded-[32px] shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+          <div className="bg-background rounded-3xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
             {/* Header */}
             <div className="p-8 pb-6 border-b border-white/5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-muted/20">
               <div className="space-y-1">
