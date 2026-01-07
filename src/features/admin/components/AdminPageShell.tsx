@@ -22,9 +22,9 @@ export default function AdminPageShell({
     <div className={cn("space-y-2 pb-4", className)}>
       <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-sm md:text-base font-black uppercase tracking-tight">{title}</h1>
+          <h1 className="text-base md:text-lg font-black uppercase tracking-tight">{title}</h1>
           {subtitle && (
-            <p className="text-[7px] text-muted-foreground font-bold uppercase tracking-widest text-blue-500/80">
+            <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest text-blue-500/80">
               {subtitle}
             </p>
           )}

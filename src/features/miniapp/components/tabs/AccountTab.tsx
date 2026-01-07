@@ -45,6 +45,7 @@ interface AccountTabProps {
   setSelectedGateway: (gateway: string) => void;
   isCreatingInvoice: boolean;
   handleCreateInvoice: () => void;
+  handleCheckPaymentStatus: (transactionId: string) => void;
   showAddFundsForm: boolean;
   setShowAddFundsForm: (show: boolean) => void;
   transactions: any[];
@@ -77,6 +78,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   setSelectedGateway,
   isCreatingInvoice,
   handleCreateInvoice,
+  handleCheckPaymentStatus,
   showAddFundsForm,
   setShowAddFundsForm,
   transactions,
@@ -254,7 +256,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       </span>
                     </div>
                   </div>
-                  <div className="text-right">
+                  <div className="text-right flex flex-col items-end">
                     <span className={`text-sm font-black block ${
                       tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
                     }`}>
@@ -263,7 +265,21 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                         return formatPrice(price.amount, price.currency, true);
                       })()}
                     </span>
-                    <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground/60">{tx.status}</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground/60">{tx.status}</span>
+                      {tx.status === 'pending' && tx.type === 'add_fund' && (
+                         <button 
+                           onClick={() => {
+                             handleCheckPaymentStatus(tx.id);
+                             triggerHaptic('light');
+                           }}
+                           className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
+                         >
+                          <RefreshCcw className="w-2 h-2" />
+                          VERIFY
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               ))

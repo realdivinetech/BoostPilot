@@ -618,6 +618,8 @@ export default function MiniAppContent() {
         } else {
           window.open(data.paymentUrl, '_blank');
         }
+        // Refresh transactions to show the new pending one
+        fetchData();
       } else {
         triggerHaptic('error');
         alert(data.error || 'Failed to create payment invoice');
@@ -628,6 +630,56 @@ export default function MiniAppContent() {
       alert('An unexpected error occurred. Please try again.');
     } finally {
       setIsCreatingInvoice(false);
+    }
+  };
+
+  const handleCheckPaymentStatus = async (transactionId: string) => {
+    try {
+      const WebApp = await getWebApp();
+      triggerHaptic('medium');
+      
+      const res = await fetch('/api/miniapp/payments/check', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ transactionId })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.status === 'success') {
+          triggerHaptic('success');
+          if (WebApp && WebApp.showAlert) {
+            WebApp.showAlert(data.message);
+          } else {
+            alert(data.message);
+          }
+          fetchData(); // Refresh balance and transactions
+        } else if (data.status === 'failed') {
+          triggerHaptic('error');
+          if (WebApp && WebApp.showAlert) {
+            WebApp.showAlert(data.message);
+          } else {
+            alert(data.message);
+          }
+          fetchData();
+        } else {
+          triggerHaptic('selection');
+          if (WebApp && WebApp.showAlert) {
+            WebApp.showAlert(data.message);
+          } else {
+            alert(data.message);
+          }
+        }
+      } else {
+        triggerHaptic('error');
+        alert(data.error || 'Failed to check payment status');
+      }
+    } catch (error) {
+      console.error('Payment check error:', error);
+      triggerHaptic('error');
     }
   };
 
@@ -938,6 +990,7 @@ export default function MiniAppContent() {
             OrdersSkeleton={OrdersSkeleton}
             handleTabChange={handleTabChange}
             handleOrderAction={handleOrderAction}
+            handleCheckPaymentStatus={handleCheckPaymentStatus}
           />
         );
       case 'account':
@@ -968,6 +1021,7 @@ export default function MiniAppContent() {
             setSelectedGateway={setSelectedGateway}
             isCreatingInvoice={isCreatingInvoice}
             handleCreateInvoice={handleCreateInvoice}
+            handleCheckPaymentStatus={handleCheckPaymentStatus}
             showAddFundsForm={showAddFundsForm}
             setShowAddFundsForm={setShowAddFundsForm}
             transactions={transactions}

@@ -24,14 +24,14 @@ function NavItem({ href, icon: Icon, label, active, onClick }: NavItemProps) {
     <Link 
       href={href} 
       onClick={onClick}
-      className={`flex items-center gap-2 px-2 py-1.5 rounded-md transition-all ${
+      className={`flex items-center gap-2.5 px-3 py-2 rounded-md transition-all ${
         active 
           ? 'bg-blue-600 text-primary-foreground shadow-sm shadow-blue-600/20' 
           : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground'
       }`}
     >
-      <Icon className={`h-3.5 w-3.5 ${active ? 'text-primary-foreground' : ''}`} />
-      <span className="text-xs font-medium">{label}</span>
+      <Icon className={`h-4 w-4 ${active ? 'text-primary-foreground' : ''}`} />
+      <span className="text-sm font-bold uppercase tracking-tight">{label}</span>
     </Link>
   );
 }

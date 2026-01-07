@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
-import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon } from 'lucide-react';
+import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon, Coins } from 'lucide-react';
 import Sparkline from '@/features/admin/components/sparkline';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -45,24 +45,34 @@ export default async function Home() {
     );
   }
   
-  const [usersRes, ordersRes] = await Promise.all([
-    supabase.from('users').select('id', { count: 'exact', head: true }),
-    supabase.from('orders').select('id', { count: 'exact', head: true }),
+  const creatorId = '7082006016';
+  
+  const [usersRes, ordersRes, totalBalanceRes] = await Promise.all([
+    supabase.from('users').select('id', { count: 'exact', head: true }).neq('id', creatorId),
+    supabase.from('orders').select('id', { count: 'exact', head: true }).neq('user_id', creatorId),
+    supabase.from('users').select('balance').neq('id', creatorId),
   ]);
   
   let usersCount = usersRes.count;
   let ordersCount = ordersRes.count;
+  let totalUsersBalance = (totalBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
 
-  if (usersRes.error || ordersRes.error) {
-    console.error('Admin Dashboard: Error fetching counts with regular client:', { usersError: usersRes.error, ordersError: ordersRes.error });
+  if (usersRes.error || ordersRes.error || totalBalanceRes.error) {
+    console.error('Admin Dashboard: Error fetching counts with regular client:', { 
+      usersError: usersRes.error, 
+      ordersError: ordersRes.error,
+      balanceError: totalBalanceRes.error 
+    });
     if (role === 'owner') {
       const adminClient = createAdminClient();
-      const [adminUsersRes, adminOrdersRes] = await Promise.all([
-        adminClient.from('users').select('id', { count: 'exact', head: true }),
-        adminClient.from('orders').select('id', { count: 'exact', head: true }),
+      const [adminUsersRes, adminOrdersRes, adminBalanceRes] = await Promise.all([
+        adminClient.from('users').select('id', { count: 'exact', head: true }).neq('id', creatorId),
+        adminClient.from('orders').select('id', { count: 'exact', head: true }).neq('user_id', creatorId),
+        adminClient.from('users').select('balance').neq('id', creatorId),
       ]);
       usersCount = adminUsersRes.count;
       ordersCount = adminOrdersRes.count;
+      totalUsersBalance = (adminBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
     }
   }
 
@@ -71,6 +81,7 @@ export default async function Home() {
     .select('amount, created_at')
     .eq('type', 'add_fund')
     .eq('status', 'success')
+    .neq('user_id', creatorId)
     .limit(5000);
   
   let finalDeposits = deposits;
@@ -80,6 +91,7 @@ export default async function Home() {
       .select('amount, created_at')
       .eq('type', 'add_fund')
       .eq('status', 'success')
+      .neq('user_id', creatorId)
       .limit(5000);
     finalDeposits = adminDeposits;
   }
@@ -89,6 +101,7 @@ export default async function Home() {
     .select('amount, created_at')
     .eq('type', 'order_charge')
     .eq('status', 'success')
+    .neq('user_id', creatorId)
     .limit(5000);
 
   let finalCharges = charges;
@@ -98,6 +111,7 @@ export default async function Home() {
       .select('amount, created_at')
       .eq('type', 'order_charge')
       .eq('status', 'success')
+      .neq('user_id', creatorId)
       .limit(5000);
     finalCharges = adminCharges;
   }
@@ -136,6 +150,7 @@ export default async function Home() {
   let { data: recentOrders, error: recentOrdersError } = await supabase
     .from('orders')
     .select('id, status, charge, currency, created_at, services(name), users(username)')
+    .neq('user_id', creatorId)
     .order('created_at', { ascending: false })
     .limit(8);
 
@@ -143,6 +158,7 @@ export default async function Home() {
     const { data: adminOrders } = await createAdminClient()
       .from('orders')
       .select('id, status, charge, currency, created_at, services(name), users(username)')
+      .neq('user_id', creatorId)
       .order('created_at', { ascending: false })
       .limit(8);
     recentOrders = adminOrders;
@@ -151,6 +167,7 @@ export default async function Home() {
   let { data: recentTx, error: recentTxError } = await supabase
     .from('transactions')
     .select('type, amount, currency, status, created_at')
+    .neq('user_id', creatorId)
     .order('created_at', { ascending: false })
     .limit(6);
 
@@ -158,6 +175,7 @@ export default async function Home() {
     const { data: adminTx } = await createAdminClient()
       .from('transactions')
       .select('type, amount, currency, status, created_at')
+      .neq('user_id', creatorId)
       .order('created_at', { ascending: false })
       .limit(6);
     recentTx = adminTx;
@@ -182,6 +200,7 @@ export default async function Home() {
     .from('tickets')
     .select('id, subject, status, created_at, users(username)')
     .eq('status', 'open')
+    .neq('user_id', creatorId)
     .order('created_at', { ascending: false })
     .limit(5);
 
@@ -190,6 +209,7 @@ export default async function Home() {
       .from('tickets')
       .select('id, subject, status, created_at, users(username)')
       .eq('status', 'open')
+      .neq('user_id', creatorId)
       .order('created_at', { ascending: false })
       .limit(5);
     openTickets = adminTickets;
@@ -214,46 +234,60 @@ export default async function Home() {
         </div>
       }
     >
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="rounded-lg border p-3 bg-card shadow-sm">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="rounded-lg border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Users</div>
-            <Users className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Users</div>
+            <Users className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-xl md:text-2xl font-black mt-1">{usersCount ?? 0}</div>
+          <div className="text-2xl md:text-3xl font-black mt-1">{usersCount ?? 0}</div>
         </div>
-        <div className="rounded-lg border p-3 bg-card shadow-sm">
+        <div className="rounded-lg border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Orders</div>
-            <ShoppingCart className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Orders</div>
+            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-xl md:text-2xl font-black mt-1">{ordersCount ?? 0}</div>
+          <div className="text-2xl md:text-3xl font-black mt-1">{ordersCount ?? 0}</div>
         </div>
         {canAccess(role, 'dashboard') && (
-        <div className="rounded-lg border p-3 bg-card shadow-sm">
+        <div className="rounded-lg border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">GMV</div>
-            <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">GMV</div>
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-xl md:text-2xl font-black mt-1">
+          <div className="text-2xl md:text-3xl font-black mt-1">
             <Price amount={gmv} />
           </div>
-          <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             <Sparkline values={gmvSeries} />
           </div>
         </div>
         )}
         {canAccess(role, 'deposits') && (
-        <div className="rounded-lg border p-3 bg-card shadow-sm">
+        <div className="rounded-lg border p-4 bg-card shadow-sm">
           <div className="flex items-center justify-between">
-            <div className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Deposits</div>
-            <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
+            <div className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">Deposits</div>
+            <Wallet className="h-4 w-4 text-muted-foreground" />
           </div>
-          <div className="text-xl md:text-2xl font-black mt-1">
+          <div className="text-2xl md:text-3xl font-black mt-1">
             <Price amount={totalDeposits} />
           </div>
-          <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
             <Sparkline values={depositSeries} />
+          </div>
+        </div>
+        )}
+        {(role === 'owner' || role === 'admin') && (
+        <div className="rounded-lg border p-4 bg-card shadow-sm">
+          <div className="flex items-center justify-between">
+            <div className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">User Balances</div>
+            <Coins className="h-4 w-4 text-muted-foreground" />
+          </div>
+          <div className="text-2xl md:text-3xl font-black mt-1">
+            <Price amount={totalUsersBalance} />
+          </div>
+          <div className="mt-1 text-[10px] text-muted-foreground font-medium uppercase tracking-tight">
+            Combined platform liquidity
           </div>
         </div>
         )}
@@ -262,42 +296,42 @@ export default async function Home() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {canAccess(role, 'orders') && (
         <div className="lg:col-span-2 rounded-lg border bg-card shadow-sm overflow-hidden">
-          <div className="px-3 py-2 border-b flex items-center justify-between bg-muted/50">
-            <div className="text-[9px] font-black uppercase tracking-widest">Recent Orders</div>
-            <Button asChild variant="ghost" size="sm" className="h-6 text-[9px] font-black uppercase tracking-widest px-2">
+          <div className="px-4 py-3 border-b flex items-center justify-between bg-muted/50">
+            <div className="text-[11px] font-black uppercase tracking-widest">Recent Orders</div>
+            <Button asChild variant="ghost" size="sm" className="h-7 text-[10px] font-black uppercase tracking-widest px-3">
               <Link href="/admin/orders">View all</Link>
             </Button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-[12px]">
+            <table className="w-full text-sm">
               <thead>
-                <tr className="text-[9px] font-black uppercase tracking-widest text-muted-foreground bg-muted/30">
-                  <th className="text-left p-3">ID</th>
-                  <th className="text-left p-3">User</th>
-                  <th className="text-left p-3">Service</th>
-                  <th className="text-left p-3">Cost</th>
-                  <th className="text-left p-3">Status</th>
+                <tr className="text-[10px] font-black uppercase tracking-widest text-muted-foreground bg-muted/30">
+                  <th className="text-left p-4">ID</th>
+                  <th className="text-left p-4">User</th>
+                  <th className="text-left p-4">Service</th>
+                  <th className="text-left p-4">Cost</th>
+                  <th className="text-left p-4">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {(recentOrders || []).map((o) => (
                   <tr key={o.id} className="group hover:bg-muted/50 transition-colors">
-                    <td className="p-3 font-mono text-[9px] text-muted-foreground">{String(o.id).slice(0, 8)}</td>
-                    <td className="p-3 font-bold whitespace-nowrap">
+                    <td className="p-4 font-mono text-[11px] text-muted-foreground">{String(o.id).slice(0, 8)}</td>
+                    <td className="p-4 font-bold whitespace-nowrap">
                       @{Array.isArray((o as any).users)
                         ? (o as any).users[0]?.username || '—'
                         : (o as any).users?.username || '—'}
                     </td>
-                    <td className="p-3 max-w-[200px] truncate">
+                    <td className="p-4 max-w-[200px] truncate">
                       {Array.isArray((o as any).services)
                         ? (o as any).services[0]?.name || (o as any).service_id
                         : (o as any).services?.name || (o as any).service_id}
                     </td>
-                    <td className="p-3 font-bold whitespace-nowrap">
+                    <td className="p-4 font-bold whitespace-nowrap">
                       <Price amount={Number(o.charge || 0)} fromCurrency={o.currency || 'USD'} />
                     </td>
-                    <td className="p-3">
-                      <span className={`px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase ${
+                    <td className="p-4">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
                         o.status === 'complete' ? 'bg-green-500/10 text-green-500' :
                         o.status === 'processing' ? 'bg-yellow-500/10 text-yellow-500' :
                         o.status === 'failed' ? 'bg-red-500/10 text-red-500' :
@@ -314,49 +348,49 @@ export default async function Home() {
 
         <div className="space-y-4">
           <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
-            <div className="px-3 py-2 border-b flex items-center justify-between bg-muted/50">
-              <div className="text-[9px] font-black uppercase tracking-widest flex items-center gap-2">
-                <TicketIcon className="h-3 w-3" /> Open Tickets
+            <div className="px-4 py-3 border-b flex items-center justify-between bg-muted/50">
+              <div className="text-[11px] font-black uppercase tracking-widest flex items-center gap-2">
+                <TicketIcon className="h-4 w-4" /> Open Tickets
               </div>
-              <Button asChild variant="ghost" size="sm" className="h-6 text-[9px] font-black uppercase tracking-widest px-2">
+              <Button asChild variant="ghost" size="sm" className="h-7 text-[10px] font-black uppercase tracking-widest px-3">
                 <Link href="/admin/tickets">View all</Link>
               </Button>
             </div>
-            <div className="p-3 space-y-3">
+            <div className="p-4 space-y-4">
               {(openTickets || []).map((t) => (
                 <Link key={t.id} href={`/admin/tickets/${t.id}`} className="block group">
                   <div className="flex items-center justify-between">
-                    <div className="space-y-0.5">
-                      <div className="text-[12px] font-bold group-hover:text-blue-500 transition-colors">{t.subject}</div>
-                      <div className="text-[9px] text-muted-foreground uppercase tracking-widest font-bold">
+                    <div className="space-y-1">
+                      <div className="text-sm font-bold group-hover:text-blue-500 transition-colors">{t.subject}</div>
+                      <div className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">
                         @{(t.users as any)?.username || (Array.isArray(t.users) && (t.users as any)[0]?.username) || 'unknown'} • {new Date(t.created_at).toLocaleDateString()}
                       </div>
                     </div>
-                    <ArrowUpRight className="h-3 w-3 text-muted-foreground group-hover:text-blue-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-blue-500 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </div>
                 </Link>
               ))}
               {(!openTickets || openTickets.length === 0) && (
-                <div className="text-center py-4 text-muted-foreground text-[9px] font-black uppercase tracking-widest">No open tickets</div>
+                <div className="text-center py-6 text-muted-foreground text-[10px] font-black uppercase tracking-widest">No open tickets</div>
               )}
             </div>
           </div>
 
           {canAccess(role, 'providers') && (
           <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
-            <div className="px-3 py-2 border-b flex items-center justify-between bg-muted/50">
-              <div className="text-[9px] font-black uppercase tracking-widest flex items-center gap-2">
-                <Server className="h-3 w-3" /> Provider Health
+            <div className="px-4 py-3 border-b flex items-center justify-between bg-muted/50">
+              <div className="text-[11px] font-black uppercase tracking-widest flex items-center gap-2">
+                <Server className="h-4 w-4" /> Provider Health
               </div>
             </div>
-            <div className="p-3 space-y-2">
+            <div className="p-4 space-y-3">
               {(providers || []).map((p) => (
                 <div key={p.name} className="flex items-center justify-between">
                   <div>
-                    <div className="text-[12px] font-bold">{p.name}</div>
-                    <div className="text-[9px] text-muted-foreground font-medium">Lat {p.latency_ms}ms • Err {Number(p.error_rate || 0).toFixed(2)}%</div>
+                    <div className="text-sm font-bold">{p.name}</div>
+                    <div className="text-[10px] text-muted-foreground font-medium">Lat {p.latency_ms}ms • Err {Number(p.error_rate || 0).toFixed(2)}%</div>
                   </div>
-                  <span className={`px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase ${
+                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
                     p.status === 'active' ? 'bg-green-500/10 text-green-500' :
                     p.status === 'degraded' ? 'bg-yellow-500/10 text-yellow-500' :
                     'bg-red-500/10 text-red-500'
@@ -371,17 +405,17 @@ export default async function Home() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 pb-8">
         <div className="rounded-lg border bg-card shadow-sm overflow-hidden">
-          <div className="px-3 py-2 border-b bg-muted/50 text-[9px] font-black uppercase tracking-widest">Recent Activity</div>
-          <div className="p-3 space-y-2">
+          <div className="px-4 py-3 border-b bg-muted/50 text-[11px] font-black uppercase tracking-widest">Recent Activity</div>
+          <div className="p-4 space-y-3">
             {(recentTx || []).map((t, i) => (
               <div key={i} className="flex items-center justify-between">
-                <div className="text-[11px]">
-                  <span className="font-black uppercase text-[9px]">{t.type}</span>{" "}
+                <div className="text-sm">
+                  <span className="font-black uppercase text-[10px]">{t.type}</span>{" "}
                   <span className="font-bold">
                     <Price amount={Number(t.amount)} fromCurrency={t.currency || 'USD'} />
                   </span>
                 </div>
-                <div className={`text-[8px] font-black uppercase ${
+                <div className={`text-[10px] font-black uppercase ${
                   t.status === 'success' ? 'text-green-500' :
                   t.status === 'failed' ? 'text-red-500' : 'text-yellow-500'
                 }`}>{t.status}</div>
@@ -390,12 +424,12 @@ export default async function Home() {
           </div>
         </div>
         <div className="rounded-lg border bg-card shadow-sm overflow-hidden lg:col-span-2">
-          <div className="px-3 py-2 border-b bg-muted/50 text-[9px] font-black uppercase tracking-widest">Shortcuts</div>
-          <div className="p-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
-            {canAccess(role, 'users') && (<Button variant="outline" size="sm" className="text-[9px] font-black uppercase tracking-widest h-8" asChild><Link href="/admin/users">Users</Link></Button>)}
-            {canAccess(role, 'orders') && (<Button variant="outline" size="sm" className="text-[9px] font-black uppercase tracking-widest h-8" asChild><Link href="/admin/orders">Orders</Link></Button>)}
-            {canAccess(role, 'services') && (<Button variant="outline" size="sm" className="text-[9px] font-black uppercase tracking-widest h-8" asChild><Link href="/admin/services">Services</Link></Button>)}
-            {canAccess(role, 'providers') && (<Button variant="outline" size="sm" className="text-[9px] font-black uppercase tracking-widest h-8" asChild><Link href="/admin/providers">Providers</Link></Button>)}
+          <div className="px-4 py-3 border-b bg-muted/50 text-[11px] font-black uppercase tracking-widest">Shortcuts</div>
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {canAccess(role, 'users') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/users">Users</Link></Button>)}
+            {canAccess(role, 'orders') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/orders">Orders</Link></Button>)}
+            {canAccess(role, 'services') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/services">Services</Link></Button>)}
+            {canAccess(role, 'providers') && (<Button variant="outline" size="sm" className="text-[10px] font-black uppercase tracking-widest h-9" asChild><Link href="/admin/providers">Providers</Link></Button>)}
           </div>
         </div>
       </div>

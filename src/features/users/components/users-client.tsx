@@ -274,8 +274,8 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
           <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[320px] sm:rounded-xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
             <div className="flex justify-between items-center p-3 sm:p-4 border-b border-white/5 bg-muted/30">
               <div>
-                <h2 className="text-xs font-black uppercase tracking-tight">Edit User</h2>
-                <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Manage user status and balance</p>
+                <h2 className="text-sm font-black uppercase tracking-tight">Edit User</h2>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Manage user status and balance</p>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 

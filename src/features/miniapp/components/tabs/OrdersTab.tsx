@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { FileText, Wallet, Plus, Minus, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck, Clock, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
+import { FileText, Wallet, Plus, Minus, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck, Clock, CheckCircle2, XCircle, HelpCircle, RefreshCcw } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
 
@@ -22,6 +22,7 @@ interface OrdersTabProps {
   OrdersSkeleton: React.ComponentType;
   handleTabChange: (tab: string) => void;
   handleOrderAction: (orderId: string, action: 'cancel' | 'refill') => void;
+  handleCheckPaymentStatus: (transactionId: string) => void;
 }
 
 export const OrdersTab: React.FC<OrdersTabProps> = ({
@@ -40,7 +41,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   triggerHaptic,
   OrdersSkeleton,
   handleTabChange,
-  handleOrderAction
+  handleOrderAction,
+  handleCheckPaymentStatus
 }) => {
   if (loading) {
     return <OrdersSkeleton />;
@@ -301,6 +303,19 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         `}>
                           {tx.status}
                         </Badge>
+                        {tx.status === 'pending' && tx.type === 'add_fund' && (
+                          <button 
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCheckPaymentStatus(tx.id);
+                              triggerHaptic('light');
+                            }}
+                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
+                          >
+                            <RefreshCcw className="w-2 h-2" />
+                            VERIFY
+                          </button>
+                        )}
                       </div>
                       <span className={`text-[10px] font-bold uppercase tracking-widest opacity-40`}>
                         {new Date(tx.created_at).toLocaleString()}
