@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 
 export type AdminRole = 'owner' | 'admin' | 'moderator' | 'support' | 'finance' | 'analyst' | 'viewer'
 
@@ -8,7 +9,8 @@ export async function getAdminContext() {
   let role: AdminRole | null = null
   let email = user?.email || null
   if (email) {
-    const { data } = await supabase.from('admin_roles').select('role').eq('email', email.toLowerCase()).maybeSingle()
+    const adminClient = createAdminClient()
+    const { data } = await adminClient.from('admin_roles').select('role').eq('email', email.toLowerCase()).maybeSingle()
     role = (data?.role as AdminRole) || null
   }
   return { user, email, role }

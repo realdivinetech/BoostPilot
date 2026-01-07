@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { LifeBuoy, Plus, MessageSquare, ChevronRight, History, User as UserIcon } from 'lucide-react';
+import { LifeBuoy, Plus, MessageSquare, ChevronRight, History, User as UserIcon, X, Send, AlertCircle, Clock, Bell, ExternalLink } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 
 interface SupportTabProps {
@@ -12,6 +12,16 @@ interface SupportTabProps {
   setSelectedTicket: (ticket: any) => void;
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   SupportSkeleton: React.ComponentType;
+  selectedTicket: any | null;
+  replyMessage: string;
+  setReplyMessage: (msg: string) => void;
+  handleSendReply: (e: React.FormEvent) => void;
+  isSendingReply: boolean;
+  showTicketModal: boolean;
+  ticketFormData: { subject: string; category: string; message: string };
+  setTicketFormData: (data: any) => void;
+  handleCreateTicket: (e: React.FormEvent) => void;
+  isCreatingTicket: boolean;
 }
 
 export const SupportTab: React.FC<SupportTabProps> = ({
@@ -21,7 +31,17 @@ export const SupportTab: React.FC<SupportTabProps> = ({
   setShowTicketModal,
   setSelectedTicket,
   triggerHaptic,
-  SupportSkeleton
+  SupportSkeleton,
+  selectedTicket,
+  replyMessage,
+  setReplyMessage,
+  handleSendReply,
+  isSendingReply,
+  showTicketModal,
+  ticketFormData,
+  setTicketFormData,
+  handleCreateTicket,
+  isCreatingTicket
 }) => {
   if (loading) {
     return <SupportSkeleton />;
@@ -40,14 +60,14 @@ export const SupportTab: React.FC<SupportTabProps> = ({
             theme === 'dark' ? 'text-white/20' : 'text-gray-400'
           }`}>Active Tickets: {tickets.length}</p>
         </div>
-        <button 
+          <button 
           onClick={() => {
             triggerHaptic('light');
             setShowTicketModal(true);
           }}
           className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-white shadow-xl shadow-blue-600/20 transition-all active:scale-95"
         >
-          <Plus className="w-3.5 h-3.5" /> New Ticket
+          <Plus className="w-4 h-4" /> New Ticket
         </button>
       </div>
 
@@ -142,6 +162,281 @@ export const SupportTab: React.FC<SupportTabProps> = ({
           ))
         )}
       </div>
+
+      {/* Create Ticket Modal */}
+      {showTicketModal && (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center">
+          <div 
+            className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
+              theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
+            }`} 
+            onClick={() => {
+              setShowTicketModal(false);
+              triggerHaptic('light');
+            }}
+          ></div>
+          <div className={`relative w-full max-w-lg border-t rounded-t-[40px] p-8 pb-12 flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl ${
+            theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
+          }`}>
+            <div className={`w-12 h-1.5 rounded-full mx-auto mb-8 ${
+              theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+            }`}></div>
+            
+            <div className="flex justify-between items-start mb-8">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className={`text-[10px] font-black uppercase tracking-[0.2em] px-2.5 py-1 ${
+                    theme === 'dark' ? 'text-blue-400 border-blue-500/20' : 'text-blue-600 border-blue-200 bg-blue-50/50'
+                  }`}>
+                    Support Request
+                  </Badge>
+                </div>
+                <h2 className={`text-2xl sm:text-3xl font-black leading-tight tracking-tight uppercase ${
+                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                }`}>Create Ticket</h2>
+                <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                }`}>Our team typically responds within 2-4 hours</p>
+              </div>
+              <button 
+                onClick={() => {
+                  setShowTicketModal(false);
+                  triggerHaptic('light');
+                }} 
+                className={`p-3 rounded-2xl transition-all active:scale-90 ${
+                  theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+                }`}
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateTicket} className="space-y-6">
+              <div className="space-y-3">
+                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                }`}>
+                  <MessageSquare className="w-3.5 h-3.5" /> Subject
+                </label>
+                <input
+                  required
+                  type="text"
+                  placeholder="E.G. ORDER #12345 NOT DELIVERED"
+                  className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+                    theme === 'dark' 
+                      ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                      : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                  }`}
+                  value={ticketFormData.subject}
+                  onChange={(e) => setTicketFormData({ ...ticketFormData, subject: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-3">
+                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                }`}>
+                  <LifeBuoy className="w-3.5 h-3.5" /> Category
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  {['general', 'order', 'payment', 'service'].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => {
+                        setTicketFormData({ ...ticketFormData, category: cat });
+                        triggerHaptic('selection');
+                      }}
+                      className={`py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${
+                        ticketFormData.category === cat 
+                          ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
+                          : theme === 'dark'
+                            ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'
+                            : 'bg-white border-gray-200 text-gray-400 hover:bg-gray-50 shadow-sm'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                }`}>
+                  <MessageSquare className="w-3.5 h-3.5" /> Message
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  placeholder="DESCRIBE YOUR ISSUE IN DETAIL..."
+                  className={`w-full px-6 py-5 rounded-[24px] text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all resize-none uppercase ${
+                    theme === 'dark' 
+                      ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
+                      : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                  }`}
+                  value={ticketFormData.message}
+                  onChange={(e) => setTicketFormData({ ...ticketFormData, message: e.target.value })}
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={isCreatingTicket}
+                onClick={() => triggerHaptic('success')}
+                className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all disabled:opacity-50 disabled:active:scale-100"
+              >
+                {isCreatingTicket ? (
+                  <div className="flex items-center justify-center gap-3">
+                    <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" />
+                    <span className="text-sm">Submitting...</span>
+                  </div>
+                ) : (
+                  <span className="text-sm">Initialize Ticket</span>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Ticket Detail Modal */}
+      {selectedTicket && (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center">
+          <div 
+            className={`absolute inset-0 backdrop-blur-md animate-in fade-in duration-300 ${
+              theme === 'dark' ? 'bg-[#050505]/80' : 'bg-gray-900/40'
+            }`} 
+            onClick={() => {
+              setSelectedTicket(null);
+              triggerHaptic('light');
+            }}
+          ></div>
+          <div className={`relative w-full max-w-lg border-t rounded-t-[40px] flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] ${
+            theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
+          }`}>
+            <div className={`w-12 h-1.5 rounded-full mx-auto my-4 flex-shrink-0 ${
+              theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+            }`}></div>
+            
+            <div className={`p-6 sm:p-8 border-b flex justify-between items-center ${
+              theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+            }`}>
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${
+                    theme === 'dark' ? 'text-blue-400 bg-blue-400/10' : 'text-blue-600 bg-blue-50'
+                  }`}>{selectedTicket.category}</span>
+                  <Badge className={`
+                    uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
+                    ${selectedTicket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                      selectedTicket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
+                      theme === 'dark' ? 'bg-white/10 text-white/40 border border-white/10' : 'bg-gray-100 text-gray-400 border border-gray-200'}
+                  `}>
+                    {selectedTicket.status}
+                  </Badge>
+                </div>
+                <h3 className={`text-lg font-black uppercase tracking-tight leading-tight ${
+                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                }`}>{selectedTicket.subject}</h3>
+              </div>
+              <button 
+                onClick={() => {
+                  triggerHaptic('light');
+                  setSelectedTicket(null);
+                }}
+                className={`p-3 rounded-2xl transition-all active:scale-90 ${
+                  theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+                }`}
+              >
+                <X className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 no-scrollbar">
+              {(selectedTicket.ticket_messages || []).map((msg: any) => (
+                <div key={msg.id} className={`flex flex-col ${msg.sender === 'user' ? 'items-end' : 'items-start'}`}>
+                  <div className={`max-w-[85%] p-5 rounded-[24px] text-xs font-bold leading-relaxed uppercase tracking-tight ${
+                    msg.sender === 'user' 
+                      ? 'bg-gradient-to-br from-blue-600 to-indigo-600 text-white rounded-tr-none shadow-lg shadow-blue-600/10' 
+                      : theme === 'dark'
+                        ? 'bg-white/5 text-white/60 border border-white/10 rounded-tl-none'
+                        : 'bg-gray-50 text-gray-600 border border-gray-200 rounded-tl-none'
+                  }`}>
+                    {msg.message}
+                  </div>
+                  <div className="flex items-center gap-2 mt-2 px-1">
+                    {msg.sender === 'admin' && (
+                      <div className="w-4 h-4 rounded-full bg-blue-500 flex items-center justify-center">
+                        <UserIcon className="w-2 h-2 text-white" />
+                      </div>
+                    )}
+                    <span className={`text-[8px] font-black uppercase tracking-widest ${
+                      theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                    }`}>
+                      {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className={`p-6 sm:p-8 border-t ${
+              theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-200 shadow-lg'
+            }`}>
+              <form onSubmit={handleSendReply} className="space-y-4">
+                <div className="relative">
+                  <textarea
+                    value={replyMessage}
+                    onChange={(e) => setReplyMessage(e.target.value)}
+                    placeholder="Type your reply..."
+                    className={`w-full px-5 py-4 rounded-2xl text-[11px] font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all resize-none uppercase ${
+                      theme === 'dark' 
+                        ? 'bg-white/5 border border-white/10 text-white placeholder:text-white/10' 
+                        : 'bg-white border border-gray-200 text-gray-900 placeholder:text-gray-300 shadow-sm'
+                    }`}
+                    rows={2}
+                  />
+                  <button
+                    type="submit"
+                    disabled={isSendingReply || !replyMessage.trim()}
+                    className={`absolute right-3 bottom-3 p-2 rounded-xl transition-all ${
+                      replyMessage.trim() 
+                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20 active:scale-90' 
+                        : theme === 'dark' ? 'bg-white/5 text-white/10' : 'bg-gray-100 text-gray-300'
+                    }`}
+                  >
+                    {isSendingReply ? (
+                      <div className="w-4 h-4 border-2 border-white rounded-full animate-spin" />
+                    ) : (
+                      <Send className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between px-1">
+                  <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`}>
+                    <Bell className="w-3 h-3" />
+                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Bot notifications enabled</span>
+                  </div>
+                  <button 
+                    type="button"
+                    onClick={() => {
+                      triggerHaptic('medium');
+                      window.open('https://t.me/BoostPilotBot', '_blank');
+                    }}
+                    className={`text-[8px] font-black uppercase tracking-widest flex items-center gap-1.5 transition-colors ${
+                      theme === 'dark' ? 'text-white/20 hover:text-white/40' : 'text-gray-400 hover:text-blue-600'
+                    }`}
+                  >
+                    Support Bot <ExternalLink className="w-2.5 h-2.5" />
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

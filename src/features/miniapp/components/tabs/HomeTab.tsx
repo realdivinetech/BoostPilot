@@ -1,5 +1,5 @@
 import React from 'react';
-import { ShoppingCart, Search, FileText, Wallet, Plus, Bell, X, UserIcon, ArrowLeft } from 'lucide-react';
+import { Zap, Search, FileText, Wallet, Plus, Bell, X, User as UserIcon, ArrowLeft, Layers } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import Image from 'next/image';
 import { formatPrice } from '../../utils';
@@ -75,7 +75,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         {/* Decorative Elements */}
         <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
         <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-48 h-48 bg-white/5 rounded-full blur-3xl"></div>
-        <ShoppingCart className="absolute -right-4 -bottom-4 w-32 h-32 text-white/5 -rotate-12" />
+        <Zap className="absolute -right-4 -bottom-4 w-32 h-32 text-white/5 -rotate-12" />
       </div>
 
       {/* Quick Search */}
@@ -135,7 +135,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
           <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
             const price = getPrice(user?.spent_balance || 0);
-            return `${price.currency} ${price.amount.toFixed(2)}`;
+            return formatPrice(price.amount, price.currency, true);
           })()}</span>
         </div>
       </div>
@@ -205,7 +205,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
               theme === 'dark' ? 'text-white/40' : 'text-gray-400'
             }`}>
-              <ShoppingCart className="w-3 h-3" /> Active Offers
+              <Zap className="w-3 h-3" /> Active Offers
             </h2>
           </div>
           <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
@@ -218,7 +218,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 <div className={`absolute top-0 right-0 p-3 opacity-10 group-hover:opacity-20 transition-opacity ${
                   theme === 'dark' ? 'text-white' : 'text-blue-600'
                 }`}>
-                  <ShoppingCart className="w-12 h-12" />
+                  <Layers className="w-12 h-12" />
                 </div>
                 <div className="relative z-10 space-y-3">
                   <div className="flex items-center justify-between">

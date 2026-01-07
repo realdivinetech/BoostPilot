@@ -1,5 +1,5 @@
-import React from 'react';
-import { Search, Heart, X, Plus } from 'lucide-react';
+import React, { useState } from 'react';
+import { Search, Heart, X, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { getServiceIcon, getPlatformIcon, getEffectiveMarkup, formatPrice } from '../../utils';
 
@@ -54,12 +54,23 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   ServicesSkeleton,
   handleTabChange
 }) => {
+  const [expandedDescriptions, setExpandedDescriptions] = useState<Record<number, boolean>>({});
+
+  const toggleDescription = (e: React.MouseEvent, serviceId: number) => {
+    e.stopPropagation();
+    setExpandedDescriptions(prev => ({
+      ...prev,
+      [serviceId]: !prev[serviceId]
+    }));
+    triggerHaptic('light');
+  };
+
   if (loading) return <ServicesSkeleton theme={theme} />;
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Sticky Search & Sort */}
-      <div className={`sticky top-[72px] z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
+      <div className={`sticky top-[80px] z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
         <div className="flex items-center gap-3">
           <div className="relative group flex-1">
             <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />
@@ -141,7 +152,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             }`}
           >
             <div className="text-xl">🚀</div>
-            <span className="text-[9px] font-black uppercase tracking-tight">All</span>
+            <span className="text-[10px] font-black uppercase tracking-tight">All</span>
           </button>
           {[...(dbPlatforms || [])]
             .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.name || '').localeCompare(b.name || ''))
@@ -162,7 +173,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               }`}
             >
               <div className="text-xl">{platform.icon || getPlatformIcon(platform.name)}</div>
-              <span className="text-[9px] font-black uppercase tracking-tight truncate w-full text-center">{platform.name}</span>
+              <span className="text-[10px] font-black uppercase tracking-tight truncate w-full text-center">{platform.name}</span>
             </button>
           ))}
         </div>
@@ -291,26 +302,26 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     <div className="flex items-center gap-1.5 ml-auto">
                       {service.health_status === 'Good' && (
                         <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-green-500/10 border-green-500/20' : 'bg-green-50 border-green-100'}`}>
-                          <div className="w-1 h-1 bg-green-500 rounded-full"></div>
-                          <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-green-500' : 'text-green-600'} uppercase tracking-widest`}>Good</span>
+                          <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
+                          <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-green-500' : 'text-green-600'} uppercase tracking-widest`}>Good</span>
                         </div>
                       )}
                       {service.health_status === 'Fair' && (
-                        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-amber-500/10 border-amber-500/20' : 'bg-amber-50 border-amber-100'}`}>
-                          <div className="w-1 h-1 bg-amber-500 rounded-full"></div>
-                          <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-amber-500' : 'text-amber-600'} uppercase tracking-widest`}>Fair</span>
+                        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-full ${theme === 'dark' ? 'bg-amber-500/10 border-amber-500/20' : 'bg-amber-50 border-amber-100'}`}>
+                          <div className="w-1.5 h-1.5 bg-amber-500 rounded-full"></div>
+                          <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-amber-500' : 'text-amber-600'} uppercase tracking-widest`}>Fair</span>
                         </div>
                       )}
                       {service.health_status === 'Poor' && (
-                        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-red-500/10 border-red-500/20' : 'bg-red-50 border-red-100'}`}>
-                          <div className="w-1 h-1 bg-red-500 rounded-full"></div>
-                          <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-red-500' : 'text-red-600'} uppercase tracking-widest`}>Poor</span>
+                        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-full ${theme === 'dark' ? 'bg-red-500/10 border-red-500/20' : 'bg-red-50 border-red-100'}`}>
+                          <div className="w-1.5 h-1.5 bg-red-500 rounded-full"></div>
+                          <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-red-500' : 'text-red-600'} uppercase tracking-widest`}>Poor</span>
                         </div>
                       )}
                       {(!service.health_status || service.health_status === 'Unknown') && (
-                        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-100'}`}>
-                          <div className={`w-1 h-1 ${theme === 'dark' ? 'bg-white/20' : 'bg-gray-300'} rounded-full`}></div>
-                          <span className={`text-[7px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest`}>Unknown</span>
+                        <div className={`flex items-center gap-1.5 px-2 py-1 rounded-full ${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-100'}`}>
+                          <div className={`w-1.5 h-1.5 ${theme === 'dark' ? 'bg-white/20' : 'bg-gray-300'} rounded-full`}></div>
+                          <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest`}>Unknown</span>
                         </div>
                       )}
                     </div>
@@ -336,13 +347,13 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   {/* Health Metrics Tooltip (Simplified for MiniApp) */}
                     {service.health_status !== 'Unknown' && service.health_metrics && (
                       <div className="mt-1 flex items-center gap-3">
-                        <span className={`text-[7px] font-black uppercase tracking-widest ${
+                        <span className={`text-[9px] font-black uppercase tracking-widest ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                         }`}>
                           Success: {Math.round(service.health_metrics.success_rate || 0)}%
                         </span>
                         {(service.health_metrics.avg_completion_time || 0) > 0 && (
-                          <span className={`text-[7px] font-black uppercase tracking-widest ${
+                          <span className={`text-[9px] font-black uppercase tracking-widest ${
                             theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                           }`}>
                             Avg: {Math.round(service.health_metrics.avg_completion_time)}m
@@ -403,11 +414,35 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 </div>
               </div>
               
-              <p className={`relative z-10 text-[11px] leading-relaxed mb-6 line-clamp-2 font-medium ${
-                theme === 'dark' ? 'text-white/40' : 'text-gray-500'
-              }`}>
-                {service.description || "Premium quality growth service with high retention and fast delivery."}
-              </p>
+              <div className="relative z-10 mb-6">
+                <p className={`text-[11px] leading-relaxed font-medium transition-all duration-300 ${
+                  expandedDescriptions[service.id] ? '' : 'line-clamp-2'
+                } ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-500'
+                }`}>
+                  {service.description || "Premium quality growth service with high retention and fast delivery."}
+                </p>
+                {service.description && service.description.length > 80 && (
+                  <button 
+                    onClick={(e) => toggleDescription(e, service.id)}
+                    className={`mt-2 flex items-center gap-1 text-[9px] font-black uppercase tracking-widest transition-colors ${
+                      theme === 'dark' ? 'text-blue-400/60 hover:text-blue-400' : 'text-blue-600/60 hover:text-blue-600'
+                    }`}
+                  >
+                    {expandedDescriptions[service.id] ? (
+                      <>
+                        <ChevronUp className="w-3 h-3" />
+                        Show Less
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="w-3 h-3" />
+                        Read More
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
               
               <div className={`relative z-10 flex items-center justify-between pt-5 border-t ${
                 theme === 'dark' ? 'border-white/5' : 'border-gray-100'

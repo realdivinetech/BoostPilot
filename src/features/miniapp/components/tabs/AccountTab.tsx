@@ -9,7 +9,12 @@ import {
   Copy, 
   Plus, 
   ExternalLink, 
-  LifeBuoy
+  LifeBuoy,
+  Zap,
+  RefreshCcw,
+  Minus,
+  ChevronLeft,
+  Layers
 } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
@@ -34,6 +39,16 @@ interface AccountTabProps {
   getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   AccountSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
+  paymentAmount: number;
+  setPaymentAmount: (amount: number) => void;
+  selectedGateway: string;
+  setSelectedGateway: (gateway: string) => void;
+  isCreatingInvoice: boolean;
+  handleCreateInvoice: () => void;
+  showAddFundsForm: boolean;
+  setShowAddFundsForm: (show: boolean) => void;
+  transactions: any[];
+  setHistoryView: (view: 'orders' | 'transactions') => void;
 }
 
 export const AccountTab: React.FC<AccountTabProps> = ({
@@ -55,10 +70,226 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   handleTabChange,
   getPrice,
   triggerHaptic,
-  AccountSkeleton
+  AccountSkeleton,
+  paymentAmount,
+  setPaymentAmount,
+  selectedGateway,
+  setSelectedGateway,
+  isCreatingInvoice,
+  handleCreateInvoice,
+  showAddFundsForm,
+  setShowAddFundsForm,
+  transactions,
+  setHistoryView
 }) => {
   if (loading) {
     return <AccountSkeleton theme={theme} />;
+  }
+
+  if (showAddFundsForm) {
+    return (
+      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+        <div className="flex items-center gap-4 px-1">
+          <button 
+            onClick={() => {
+              setShowAddFundsForm(false);
+              triggerHaptic('light');
+            }}
+            className={`p-3 rounded-2xl transition-all ${
+              theme === 'dark' ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-white shadow-sm text-gray-900 hover:bg-gray-50'
+            }`}
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="flex-1">
+            <h2 className={`text-xl font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Add Funds</h2>
+            <p className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Top up your balance</p>
+          </div>
+        </div>
+
+        {/* Current Balance Card */}
+        <div className={`p-8 rounded-[40px] border relative overflow-hidden ${
+          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl shadow-blue-900/5'
+        }`}>
+          <div className="relative z-10">
+            <p className={`text-[10px] font-black uppercase tracking-[0.3em] mb-2 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Current Balance</p>
+            <div className={`text-4xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+              {(() => {
+                const price = getPrice(user?.balance || 0);
+                return formatPrice(price.amount, price.currency, true);
+              })()}
+            </div>
+          </div>
+          <div className="absolute top-0 right-0 p-8 opacity-10">
+            <Wallet className={`w-24 h-24 ${theme === 'dark' ? 'text-white' : 'text-blue-600'}`} />
+          </div>
+        </div>
+
+        {/* Amount Selection */}
+        <div className="space-y-6">
+          <div className="grid grid-cols-3 gap-3">
+            {[10, 25, 50, 100, 250, 500].map(amount => (
+              <button
+                key={amount}
+                onClick={() => {
+                  setPaymentAmount(amount);
+                  triggerHaptic('selection');
+                }}
+                className={`py-4 rounded-2xl text-[11px] font-black transition-all border ${
+                  paymentAmount === amount 
+                    ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
+                    : theme === 'dark' 
+                      ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
+                      : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50 shadow-sm'
+                }`}
+              >
+                {formatPrice(amount, 'USD', true)}
+              </button>
+            ))}
+          </div>
+
+          <div className="relative">
+            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[10px] font-black text-blue-500">USD</span>
+            <input 
+              type="number"
+              value={paymentAmount || ''}
+              onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+              placeholder="Custom amount..."
+              className={`w-full pl-14 pr-6 py-5 rounded-2xl text-[11px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+                theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
+              }`}
+            />
+          </div>
+        </div>
+
+        {/* Gateway Selection */}
+        <div className="space-y-4">
+          <label className={`text-[10px] font-black uppercase tracking-widest px-1 ${
+            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          }`}>Select Payment Gateway</label>
+          <div className="space-y-3">
+            <button
+              onClick={() => {
+                setSelectedGateway('heleket');
+                triggerHaptic('selection');
+              }}
+              className={`w-full p-5 rounded-2xl border transition-all flex items-center justify-between group ${
+                selectedGateway === 'heleket'
+                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20'
+                  : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-gray-500'
+              }`}
+            >
+              <div className="flex items-center gap-4">
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                  selectedGateway === 'heleket' ? 'bg-white/20' : theme === 'dark' ? 'bg-white/5' : 'bg-white'
+                }`}>
+                  <Zap className={`w-5 h-5 ${selectedGateway === 'heleket' ? 'text-white' : 'text-blue-500'}`} />
+                </div>
+                <div className="text-left">
+                  <span className="text-sm font-black uppercase tracking-tight block">Heleket Pay</span>
+                  <span className={`text-[9px] font-black uppercase tracking-widest opacity-60`}>Crypto • Instant • Low Fee</span>
+                </div>
+              </div>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                selectedGateway === 'heleket' ? 'border-white bg-white text-blue-600' : 'border-current opacity-20'
+              }`}>
+                {selectedGateway === 'heleket' && <div className="w-2 h-2 bg-blue-600 rounded-full" />}
+              </div>
+            </button>
+          </div>
+        </div>
+
+        <div className="pt-4">
+          <button 
+            onClick={handleCreateInvoice}
+            disabled={isCreatingInvoice || paymentAmount < 1}
+            className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
+          >
+            {isCreatingInvoice ? (
+              <>
+                <RefreshCcw className="w-5 h-5 animate-spin" />
+                <span className="text-sm">INITIALIZING...</span>
+              </>
+            ) : (
+              <>
+                <ExternalLink className="w-5 h-5" />
+                <span className="text-sm">PROCEED TO PAYMENT</span>
+              </>
+            )}
+          </button>
+          <p className={`text-[8px] font-black uppercase tracking-[0.2em] mt-4 opacity-40 text-center`}>
+            You will be redirected to the secure payment portal
+          </p>
+        </div>
+
+        {/* Transaction History */}
+        <div className="space-y-4">
+          <div className="flex justify-between items-center px-4">
+            <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+            }`}>Recent Transactions</h3>
+            <button 
+              onClick={() => {
+                setHistoryView('transactions');
+                handleTabChange('orders');
+              }}
+              className="text-[9px] font-black text-blue-500 uppercase tracking-widest hover:underline"
+            >
+              View All
+            </button>
+          </div>
+          <div className="space-y-3">
+            {transactions.length === 0 ? (
+              <div className={`p-10 text-center rounded-[32px] border border-dashed ${
+                theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+              }`}>
+                <p className={`text-[10px] font-black uppercase tracking-widest opacity-40`}>No recent transactions</p>
+              </div>
+            ) : (
+              transactions.slice(0, 5).map(tx => (
+                <div key={tx.id} className={`p-4 rounded-3xl border flex items-center justify-between ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100'
+                }`}>
+                  <div className="flex items-center gap-4">
+                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                      tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
+                      tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 'bg-red-500/10 text-red-500'
+                    }`}>
+                      {tx.type === 'add_fund' ? <Plus className="w-5 h-5" /> : 
+                       tx.type === 'refund' ? <Plus className="w-5 h-5" /> : <Minus className="w-5 h-5" />}
+                    </div>
+                    <div>
+                      <span className={`text-xs font-black uppercase tracking-tight block ${
+                        theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>
+                        {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
+                         tx.type === 'order_charge' ? 'Service Payment' :
+                         tx.type === 'refund' ? 'Refund Credited' : 
+                         tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
+                      </span>
+                      <span className={`text-[9px] font-black uppercase tracking-widest opacity-40`}>
+                        {new Date(tx.created_at).toLocaleDateString()}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className={`text-sm font-black block ${
+                      tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
+                    }`}>
+                      {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}{(() => {
+                        const price = getPrice(Math.abs(tx.amount || 0));
+                        return formatPrice(price.amount, price.currency, true);
+                      })()}
+                    </span>
+                    <span className={`text-[8px] font-black uppercase tracking-widest opacity-40`}>{tx.status}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -149,7 +380,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         }`}>
           <div className="flex items-center gap-3 mb-3">
             <div className="w-8 h-8 bg-purple-500/10 rounded-xl flex items-center justify-center">
-              <ShoppingCart className="w-4 h-4 text-purple-400" />
+              <Layers className="w-4 h-4 text-purple-400" />
             </div>
             <span className={`text-[10px] font-black uppercase tracking-widest ${
               theme === 'dark' ? 'text-white/20' : 'text-gray-400'
@@ -209,9 +440,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               </div>
               <div className="text-right space-y-1">
                 <p className={`text-2xl font-black ${theme === 'dark' ? 'text-green-400' : 'text-green-600'}`}>
-                  ${(referralStats?.totalEarnings || 0).toFixed(2)}
+                  {formatPrice(referralStats?.totalEarnings || 0, 'USD', true)}
                 </p>
-                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Earned</p>
+                <p className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Earned</p>
               </div>
             </div>
 
@@ -271,7 +502,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="space-y-6">
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <p className={`text-sm font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Notifications</p>
+                <p className={`text-[10px] font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Notifications</p>
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Order updates & News</p>
               </div>
               <button 
@@ -291,7 +522,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <p className={`text-sm font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Language</p>
+                <p className={`text-[10px] font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Language</p>
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Interface language</p>
               </div>
               <select 
@@ -300,7 +531,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   setSelectedLanguage(e.target.value);
                   triggerHaptic('selection');
                 }}
-                className={`bg-transparent text-[10px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}
+                className={`bg-transparent text-[11px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}
               >
                 <option value="English">English</option>
                 <option value="Russian">Russian</option>
@@ -311,12 +542,12 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
             <div className="flex items-center justify-between">
               <div className="space-y-1">
-                <p className={`text-sm font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>App Theme</p>
+                <p className={`text-[10px] font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>App Theme</p>
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Light or Dark mode</p>
               </div>
               <button 
                 onClick={toggleTheme}
-                className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border transition-all ${
+                className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all ${
                   theme === 'dark' ? 'bg-white/5 border-white/10 text-white hover:bg-white/10' : 'bg-gray-100 border-gray-200 text-gray-900 hover:bg-gray-200'
                 }`}
               >
@@ -336,15 +567,18 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           {allowedCurrencies.map(curr => (
             <button
               key={curr}
-              onClick={() => handleCurrencyChange(curr)}
+              onClick={() => {
+                handleCurrencyChange(curr);
+                triggerHaptic('selection');
+              }}
               disabled={isUpdatingCurrency}
-              className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${
+              className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
                 user?.currency === curr 
-                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
                   : theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'
                     : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-              }`}
+              } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
             >
               {curr}
             </button>

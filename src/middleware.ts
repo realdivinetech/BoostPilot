@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
+import { createClient as createSupabaseClient } from '@supabase/supabase-js'
 
 export async function middleware(req: NextRequest) {
   const url = req.nextUrl
@@ -42,7 +43,24 @@ export async function middleware(req: NextRequest) {
     return NextResponse.redirect(new URL('/login', req.url))
   }
 
-  const { data } = await supabase.from('admin_roles').select('role').eq('email', user.email.toLowerCase()).maybeSingle()
+  // Use a service role client to check roles, bypassing RLS
+  const adminClient = createSupabaseClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    {
+      auth: {
+        autoRefreshToken: false,
+        persistSession: false
+      }
+    }
+  )
+
+  const { data } = await adminClient
+    .from('admin_roles')
+    .select('role')
+    .eq('email', user.email.toLowerCase())
+    .maybeSingle()
+
   if (!data?.role) {
     if (pathname.startsWith('/admin')) {
       return NextResponse.redirect(new URL('/access-denied', req.url))

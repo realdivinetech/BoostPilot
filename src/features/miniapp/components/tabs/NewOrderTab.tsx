@@ -5,7 +5,6 @@ import {
   Copy, 
   X, 
   ChevronDown, 
-  ShoppingCart, 
   ShieldCheck, 
   Loader2, 
   AlertCircle,
@@ -92,7 +91,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         <div className="flex justify-between px-1">
           <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">{selectedService.field_labels?.link || 'Target Link'}</label>
           {selectedService.field_descriptions?.link && (
-            <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
+            <span className="text-[10px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
           )}
         </div>
         <input 
@@ -132,6 +131,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900 shadow-sm'
               }`}
             />
+            {selectedService.field_descriptions?.[field.key] && (
+              <p className={`text-[9px] font-medium px-4 ${
+                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+              }`}>
+                {selectedService.field_descriptions?.[field.key]}
+              </p>
+            )}
           </div>
         );
       });
@@ -159,6 +165,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
             }`}
           />
+          {selectedService.field_descriptions?.quantity && (
+            <p className={`text-[9px] font-medium px-4 ${
+              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+            }`}>
+              {selectedService.field_descriptions?.quantity}
+            </p>
+          )}
         </div>
       );
     }
@@ -185,6 +198,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
             }`}
           />
+          {selectedService.field_descriptions?.comments && (
+            <p className={`text-[9px] font-medium px-4 ${
+              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+            }`}>
+              {selectedService.field_descriptions?.comments}
+            </p>
+          )}
         </div>
       );
     }
@@ -359,7 +379,18 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
       ? (orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim()).length || 0)
       : (orderFormData.quantity || 0);
     const baseCost = (rate / 1000) * qty;
-    return orderFormData.runs > 0 ? baseCost * orderFormData.runs : baseCost;
+    let total = orderFormData.runs > 0 ? baseCost * orderFormData.runs : baseCost;
+
+    // Apply promo discount
+    if (appliedPromo) {
+      if (appliedPromo.discount_type === 'percent') {
+        total = total * (1 - (appliedPromo.value / 100));
+      } else {
+        total = Math.max(0, total - appliedPromo.value);
+      }
+    }
+
+    return total;
   })();
 
   if (loading) {
@@ -403,7 +434,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             }`}
           >
             <span className="text-xl mb-1">🌐</span>
-            <span className="text-[8px] font-black uppercase tracking-tighter">All</span>
+            <span className="text-[10px] font-black uppercase tracking-tighter">All</span>
           </button>
           {dbPlatforms.map(platform => (
             <button
@@ -421,7 +452,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               }`}
             >
               <span className="text-xl mb-1">{getPlatformIcon(platform.name)}</span>
-              <span className="text-[8px] font-black uppercase tracking-tighter truncate w-full text-center">{platform.name}</span>
+              <span className="text-[10px] font-black uppercase tracking-tighter truncate w-full text-center">{platform.name}</span>
             </button>
           ))}
         </div>
@@ -708,7 +739,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     </>
                   ) : (
                     <>
-                      <ShoppingCart className="w-5 h-5" />
+                      <Zap className="w-5 h-5" />
                       <span>Place Order</span>
                     </>
                   )}

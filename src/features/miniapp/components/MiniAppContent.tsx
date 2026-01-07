@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useRouter } from 'next/navigation';
 import { HomeTab } from './tabs/HomeTab';
 import { ServicesTab } from './tabs/ServicesTab';
 import { NewOrderTab } from './tabs/NewOrderTab';
@@ -14,9 +15,15 @@ import {
   ClipboardList, 
   User as UserIcon, 
   LifeBuoy,
-  Loader2
+  Loader2,
+  Sun,
+  Moon,
+  Zap,
+  Layers
 } from 'lucide-react';
+import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
+import { getEffectiveMarkup, formatPrice } from '../utils';
 
 // Mock Skeletons
 const HomeSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-48" />;
@@ -25,125 +32,311 @@ const OrdersSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounde
 const AccountSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-64" />;
 
 export default function MiniAppContent() {
+  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [loading, setLoading] = useState(true);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
-  const [transactions, setTransactions] = useState<any[]>([]);
+  const [fxRates, setFxRates] = useState<any[]>([]);
+  const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedService, setSelectedService] = useState<Service | null>(null);
-  const [orderFormData, setOrderFormData] = useState<any>({
-    link: '',
-    quantity: 0,
-    comments: '',
-    usernames: '',
-    hashtags: '',
-    media_urls: '',
-    custom_data: {}
-  });
-  const [historyView, setHistoryView] = useState<'orders' | 'transactions'>('orders');
-  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'in_progress' | 'completed' | 'partial' | 'canceled' | 'refills'>('all');
-  
-  // Missing states from modular tabs
+  const [promos, setPromos] = useState<any[]>([]);
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [favorites, setFavorites] = useState<number[]>([]);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'default' | 'price_asc' | 'price_desc' | 'popularity' | 'speed'>('default');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dbPlatforms, setDbPlatforms] = useState<any[]>([]);
+  const [dbCategories, setDbCategories] = useState<any[]>([]);
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const [favorites, setFavorites] = useState<number[]>([]);
+  const [selectedService, setSelectedService] = useState<Service | null>(null);
+  const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
   const [showDescription, setShowDescription] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [orderFormData, setOrderFormData] = useState({ 
+    link: '', 
+    quantity: 0, 
+    promo_code: '', 
+    runs: 0, 
+    interval: 0,
+    details: {} as Record<string, any>
+  });
   const [isOrdering, setIsOrdering] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
-  const [tickets, setTickets] = useState<any[]>([]);
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
-  const [referralStats, setReferralStats] = useState({ total_referrals: 0, total_earnings: 0 });
-  const [referralLink, setReferralLink] = useState('');
-  const [referralLeaderboard, setReferralLeaderboard] = useState([]);
-  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [selectedLanguage, setSelectedLanguage] = useState('en');
-  const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
+  const [isCreatingTicket, setIsCreatingTicket] = useState(false);
+  const [isSendingReply, setIsSendingReply] = useState(false);
+  const [replyMessage, setReplyMessage] = useState('');
+  const [ticketFormData, setTicketFormData] = useState({ subject: '', message: '', category: 'general' });
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [historyView, setHistoryView] = useState<'orders' | 'transactions'>('orders');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'in_progress' | 'completed' | 'partial' | 'canceled' | 'refills'>('all');
+  const [navHistory, setNavHistory] = useState<string[]>([]);
 
-  const [fxRates, setFxRates] = useState<Record<string, { rate: number; spread_pct: number }>>({
-    'USD': { rate: 1, spread_pct: 0 }
-  });
+  useEffect(() => {
+    if (selectedServiceId && services.length > 0) {
+      const service = services.find(s => s.id === selectedServiceId);
+      if (service) {
+        setSelectedService(service);
+        setSelectedServiceId(null);
+      }
+    }
+  }, [selectedServiceId, services]);
+  
+  // Referral & Settings State
+  const [referralStats, setReferralStats] = useState<any>(null);
+  const [referralLink, setReferralLink] = useState<string>('');
+  const [referralLeaderboard, setReferralLeaderboard] = useState<any[]>([]);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+  const [selectedLanguage, setSelectedLanguage] = useState('English');
+  const [gateways, setGateways] = useState<any[]>([]);
+  const [paymentAmount, setPaymentAmount] = useState<number>(10);
+  const [selectedGateway, setSelectedGateway] = useState<string>('heleket');
+  const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
+  const [showAddFundsForm, setShowAddFundsForm] = useState(false);
+
+  const getWebApp = useCallback(async () => {
+    if (typeof window !== "undefined") {
+      try {
+        const { default: WebApp } = await import('@twa-dev/sdk');
+        return WebApp;
+      } catch (e) {
+        console.error('Failed to load TWA SDK', e);
+      }
+    }
+    return null;
+  }, []);
+
+  const triggerHaptic = useCallback(async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
+    try {
+      const WebApp = await getWebApp();
+      if (WebApp && WebApp.HapticFeedback) {
+        if (type === 'selection') {
+          WebApp.HapticFeedback.selectionChanged();
+        } else if (['success', 'warning', 'error'].includes(type)) {
+          WebApp.HapticFeedback.notificationOccurred(type as any);
+        } else {
+          WebApp.HapticFeedback.impactOccurred(type as any);
+        }
+      }
+    } catch (e) {}
+  }, [getWebApp]);
 
   const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      const [userRes, servicesRes, ordersRes, ticketsRes, fxRes] = await Promise.all([
-        fetch('/api/miniapp/user'),
-        fetch('/api/miniapp/services'),
-        fetch('/api/miniapp/orders'),
-        fetch('/api/miniapp/tickets'),
-        fetch('/api/miniapp/fx')
+      const WebApp = await getWebApp();
+      const initData = WebApp?.initData || '';
+      const headers = { 'x-telegram-init-data': initData };
+
+      const [userRes, servicesRes, ordersRes, ticketsRes, fxRes, announcementsRes, promosRes, gatewaysRes, transactionsRes, referralsRes, favoritesRes, platformsRes, categoriesRes] = await Promise.all([
+        fetch('/api/miniapp/user', { headers }),
+        fetch('/api/miniapp/services', { headers }),
+        fetch('/api/miniapp/orders', { headers }),
+        fetch('/api/miniapp/tickets', { headers }),
+        fetch('/api/miniapp/fx', { headers }),
+        fetch('/api/miniapp/announcements', { headers }),
+        fetch('/api/miniapp/promos', { headers }),
+        fetch('/api/miniapp/payments/gateways', { headers }),
+        fetch('/api/miniapp/payments/transactions', { headers }),
+        fetch('/api/miniapp/user/referrals', { headers }),
+        fetch('/api/miniapp/user/favorites', { headers }),
+        fetch('/api/miniapp/platforms', { headers }),
+        fetch('/api/miniapp/categories', { headers })
       ]);
 
-      if (userRes.ok) {
-        const userData = await userRes.json();
-        setUser(userData);
-        setFavorites(userData.favorites || []);
-        setReferralLink(`https://t.me/boost_pilotbot?start=ref_${userData.telegram_id}`);
+      if (userRes.ok) setUser(await userRes.json());
+      if (servicesRes.ok) setServices(await servicesRes.json());
+      if (ordersRes.ok) setOrders(await ordersRes.json());
+      if (ticketsRes.ok) setTickets(await ticketsRes.json());
+      if (fxRes.ok) setFxRates(await fxRes.json());
+      if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
+      if (promosRes.ok) setPromos(await promosRes.json());
+      if (gatewaysRes.ok) setGateways(await gatewaysRes.json());
+      if (transactionsRes.ok) setTransactions(await transactionsRes.json());
+      if (favoritesRes.ok) setFavorites(await favoritesRes.json());
+      if (platformsRes.ok) setDbPlatforms(await platformsRes.json());
+      if (categoriesRes.ok) setDbCategories(await categoriesRes.json());
+
+      if (referralsRes.ok) {
+        const referralData = await referralsRes.json();
+        setReferralStats(referralData.stats);
+        setReferralLink(referralData.link);
+        setReferralLeaderboard(referralData.leaderboard);
       }
-      if (servicesRes.ok) {
-        const servicesData = await servicesRes.json();
-        setServices(servicesData);
-      }
-      if (ordersRes.ok) {
-        const ordersData = await ordersRes.json();
-        setOrders(ordersData);
-      }
-      if (ticketsRes.ok) {
-        const ticketsData = await ticketsRes.json();
-        setTickets(ticketsData);
-      }
-      if (fxRes.ok) {
-        const fxData = await fxRes.json();
-        setFxRates(fxData);
-      }
-      
-      setLoading(false);
     } catch (error) {
       console.error('Failed to fetch data:', error);
+    } finally {
       setLoading(false);
+      setIsInitialLoading(false);
+    }
+  }, [getWebApp]);
+
+  const handleTabChange = useCallback((tab: string, pushToHistory = true) => {
+    if (pushToHistory && activeTab !== tab) {
+      setNavHistory(prev => [...prev, activeTab]);
+    }
+    setActiveTab(tab);
+    triggerHaptic('light');
+    
+    if (['account', 'orders', 'support'].includes(tab)) {
+      fetchData();
+    }
+  }, [activeTab, triggerHaptic, fetchData]);
+
+  useEffect(() => {
+    const initWebApp = async () => {
+      try {
+        const WebApp = await getWebApp();
+        if (!WebApp) return;
+
+        WebApp.ready();
+        WebApp.expand();
+
+        // Check for start_param (deep linking)
+        const startParam = WebApp.initDataUnsafe?.start_param;
+        if (startParam) {
+          if (startParam === 'services') handleTabChange('services');
+          else if (startParam === 'orders' || startParam === 'history') handleTabChange('orders');
+          else if (startParam === 'support' || startParam === 'tickets') handleTabChange('support');
+          else if (startParam === 'account') handleTabChange('account');
+          else if (startParam === 'refills') handleTabChange('orders');
+          else if (startParam === 'favorites') {
+            handleTabChange('services');
+            setShowFavoritesOnly(true);
+          }
+          else if (startParam.startsWith('svc_')) {
+            const svcId = parseInt(startParam.replace('svc_', ''));
+            if (!isNaN(svcId)) {
+              setSelectedServiceId(svcId);
+              handleTabChange('services');
+            }
+          }
+        }
+
+        fetchData();
+      } catch (err) {
+        console.error('Error initializing WebApp:', err);
+        if (process.env.NODE_ENV !== 'development') {
+          router.push('/access-denied');
+        } else {
+          setLoading(false);
+          setIsInitialLoading(false);
+        }
+      }
+    };
+
+    initWebApp();
+  }, [getWebApp, handleTabChange, router, fetchData]);
+
+  useEffect(() => {
+    setMounted(true);
+    // Theme initialization
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem('bp_theme');
+        if (stored === 'light' || stored === 'dark') {
+          setTheme(stored);
+          document.documentElement.classList.toggle('dark', stored === 'dark');
+        }
+      } catch (e) {}
     }
   }, []);
 
+  const handleBack = useCallback(() => {
+    if (showTicketModal) {
+      setShowTicketModal(false);
+      triggerHaptic('light');
+    } else if (showAddFundsForm) {
+      setShowAddFundsForm(false);
+      triggerHaptic('light');
+    } else if (selectedTicket) {
+      setSelectedTicket(null);
+      triggerHaptic('light');
+    } else if (selectedService) {
+      setSelectedService(null);
+      triggerHaptic('light');
+    } else if (navHistory.length > 0) {
+      const newHistory = [...navHistory];
+      const prevTab = newHistory.pop() as any;
+      setNavHistory(newHistory);
+      setActiveTab(prevTab);
+      triggerHaptic('light');
+    } else if (activeTab !== 'home') {
+      setActiveTab('home');
+      triggerHaptic('light');
+    }
+  }, [showTicketModal, showAddFundsForm, selectedTicket, selectedService, navHistory, activeTab, triggerHaptic]);
+
+  // Handle Telegram BackButton
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    const syncBackButton = async () => {
+      const WebApp = await getWebApp();
+      if (!WebApp || !WebApp.BackButton) return;
+
+      const shouldShow = navHistory.length > 0 || 
+                         activeTab !== 'home' || 
+                         !!selectedService || 
+                         !!selectedTicket || 
+                         showTicketModal ||
+                         showAddFundsForm;
+
+      if (shouldShow) {
+        WebApp.BackButton.show();
+        WebApp.BackButton.onClick(handleBack);
+      } else {
+        WebApp.BackButton.hide();
+        WebApp.BackButton.offClick(handleBack);
+      }
+    };
+
+    syncBackButton();
+
+    return () => {
+      const cleanup = async () => {
+        const WebApp = await getWebApp();
+        if (WebApp && WebApp.BackButton) {
+          WebApp.BackButton.offClick(handleBack);
+        }
+      };
+      cleanup();
+    };
+  }, [navHistory, activeTab, selectedService, selectedTicket, showTicketModal, showAddFundsForm, handleBack, getWebApp]);
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'light' ? 'dark' : 'light';
+    setTheme(newTheme);
+    if (typeof document !== "undefined") {
+      document.documentElement.classList.toggle('dark', newTheme === 'dark');
+      try {
+        localStorage.setItem('bp_theme', newTheme);
+      } catch (e) {}
+    }
+    triggerHaptic('light');
+  };
 
   const handleAddFunds = async () => {
-    const amount = prompt('Enter amount to add (USD):', '10');
-    if (!amount || isNaN(Number(amount))) return;
-
-    try {
-      const res = await fetch('/api/miniapp/payments/create', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ amountUSD: Number(amount), gateway: 'heleket' })
-      });
-
-      const data = await res.json();
-      if (res.ok && data.payment_url) {
-        window.open(data.payment_url, '_blank');
-      } else {
-        alert(data.error || 'Failed to create payment');
-      }
-    } catch (error) {
-      alert('Error initiating payment');
-    }
+    handleTabChange('account');
+    setShowAddFundsForm(true);
+    triggerHaptic('medium');
   };
 
   const toggleFavorite = async (serviceId: number) => {
     try {
+      const WebApp = await getWebApp();
       const res = await fetch('/api/miniapp/user/favorites', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
         body: JSON.stringify({ serviceId })
       });
       if (res.ok) {
@@ -157,14 +350,18 @@ export default function MiniAppContent() {
   };
 
   const handleApplyPromo = async () => {
-    const code = prompt('Enter promo code:');
+    const code = orderFormData.promo_code;
     if (!code) return;
 
     setIsValidatingPromo(true);
     try {
+      const WebApp = await getWebApp();
       const res = await fetch('/api/miniapp/promo/validate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
         body: JSON.stringify({ code })
       });
       const data = await res.json();
@@ -190,13 +387,21 @@ export default function MiniAppContent() {
     setValidationError(null);
 
     try {
-      const res = await fetch('/api/miniapp/orders/create', {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
         body: JSON.stringify({
-          service_id: selectedService.id,
-          ...orderFormData,
-          promo_code: appliedPromo?.code
+          serviceId: selectedService.id,
+          link: orderFormData.link,
+          quantity: orderFormData.quantity,
+          promo_code: appliedPromo?.code || orderFormData.promo_code,
+          runs: orderFormData.runs > 0 ? orderFormData.runs : undefined,
+          interval: orderFormData.interval > 0 ? orderFormData.interval : undefined,
+          details: orderFormData.details
         })
       });
 
@@ -216,70 +421,262 @@ export default function MiniAppContent() {
     }
   };
 
-  const getPrice = useCallback((amount: number, currency?: string) => {
-    const targetCurrency = currency || user?.currency || 'USD';
-    const rateData = fxRates[targetCurrency] || { rate: 1, spread_pct: 0 };
-    const convertedAmount = amount * rateData.rate * (1 + (rateData.spread_pct / 100));
-    return { amount: convertedAmount, currency: targetCurrency };
-  }, [fxRates, user?.currency]);
+  const fetchReferralData = useCallback(async () => {
+    try {
+      const WebApp = await getWebApp();
+      const headers = { 'x-telegram-init-data': WebApp?.initData || '' };
+      const res = await fetch('/api/miniapp/user/referrals', { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setReferralStats(data.stats);
+        setReferralLink(data.link);
+        setReferralLeaderboard(data.leaderboard);
+      }
+    } catch (error) {
+      console.error('Failed to fetch referral data:', error);
+    }
+  }, [getWebApp]);
 
-  const handleCurrencyChange = async (newCurrency: string) => {
+  const handleCurrencyChange = useCallback(async (currency: string) => {
     if (!user || isUpdatingCurrency) return;
-    
     setIsUpdatingCurrency(true);
     try {
+      const WebApp = await getWebApp();
       const res = await fetch('/api/miniapp/user/currency', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ currency: newCurrency })
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ currency })
       });
 
       if (res.ok) {
-        setUser(prev => prev ? { ...prev, currency: newCurrency } : null);
         triggerHaptic('success');
+        setUser(prev => prev ? { ...prev, currency } : null);
       } else {
-        const data = await res.json();
-        alert(data.error || 'Failed to update currency');
         triggerHaptic('error');
       }
     } catch (error) {
-      alert('Error updating currency');
-      triggerHaptic('error');
+      console.error('Currency update error:', error);
     } finally {
       setIsUpdatingCurrency(false);
     }
+  }, [user, isUpdatingCurrency, getWebApp, triggerHaptic]);
+
+  useEffect(() => {
+    if (user && !user.currency && !isUpdatingCurrency) {
+      handleCurrencyChange('USD');
+    }
+  }, [user, handleCurrencyChange, isUpdatingCurrency]);
+
+  const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
+    try {
+      const WebApp = await getWebApp();
+      triggerHaptic('medium');
+      
+      const response = await fetch(`/api/miniapp/orders/${orderId}/action`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ action })
+      });
+
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Action failed');
+
+      // Update local state
+      setOrders(prev => prev.map(o => 
+        o.id === orderId ? { 
+          ...o, 
+          status: action === 'cancel' ? 'cancelled' : o.status,
+          refill_status: action === 'refill' ? 'pending' : o.refill_status 
+        } : o
+      ));
+      
+      if (WebApp && WebApp.showAlert) {
+        WebApp.showAlert(result.message || `Order ${action} request submitted!`);
+      } else {
+        alert(result.message || `Order ${action} request submitted!`);
+      }
+    } catch (err: any) {
+      const WebApp = await getWebApp();
+      if (WebApp && WebApp.showAlert) {
+        WebApp.showAlert(err.message);
+      } else {
+        alert(err.message);
+      }
+    }
   };
 
-  const allowedCurrencies = useMemo(() => Object.keys(fxRates), [fxRates]);
+  const handleSendReply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedTicket || !replyMessage.trim() || isSendingReply) return;
 
-  const triggerHaptic = useCallback((style: any) => {
-    if (typeof window !== 'undefined' && (window as any).Telegram?.WebApp?.HapticFeedback) {
-      (window as any).Telegram.WebApp.HapticFeedback.impactOccurred(style);
-    }
-  }, []);
+    setIsSendingReply(true);
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch(`/api/miniapp/tickets/${selectedTicket.id}/messages`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ message: replyMessage })
+      });
 
-  const dbPlatforms = useMemo(() => {
-    const platformsMap = new Map();
-    services.forEach(s => {
-      if (s.platforms) {
-        platformsMap.set(s.platforms.id, s.platforms);
-      }
-    });
-    return Array.from(platformsMap.values());
-  }, [services]);
-
-  const dbCategories = useMemo(() => {
-    const categoriesMap = new Map();
-    services.forEach(s => {
-      if (s.categories) {
-        categoriesMap.set(s.categories.id, {
-          ...s.categories,
-          platform_id: s.platforms?.id
+      if (res.ok) {
+        const newMessage = await res.json();
+        triggerHaptic('success');
+        
+        const updateTicket = (t: any) => ({
+          ...t,
+          ticket_messages: [...(t.ticket_messages || []), newMessage],
+          status: t.status === 'closed' ? 'open' : t.status,
+          updated_at: new Date().toISOString()
         });
+
+        setSelectedTicket((prev: any) => prev ? updateTicket(prev) : null);
+        setTickets(prev => prev.map(t => t.id === selectedTicket.id ? updateTicket(t) : t));
+        setReplyMessage('');
+      } else {
+        const err = await res.json();
+        triggerHaptic('error');
+        alert(err.error || 'Failed to send reply');
       }
+    } catch (error) {
+      console.error('Reply error:', error);
+      triggerHaptic('error');
+    } finally {
+      setIsSendingReply(false);
+    }
+  };
+
+  const handleCreateTicket = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isCreatingTicket) return;
+
+    setIsCreatingTicket(true);
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/tickets', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify(ticketFormData)
+      });
+
+      if (res.ok) {
+        const newTicket = await res.json();
+        setTickets(prev => [newTicket, ...prev]);
+        setShowTicketModal(false);
+        setTicketFormData({ subject: '', message: '', category: 'general' });
+        triggerHaptic('success');
+      } else {
+        const err = await res.json();
+        triggerHaptic('error');
+        alert(err.error || 'Failed to create ticket');
+      }
+    } catch (error) {
+      console.error('Error creating ticket:', error);
+      triggerHaptic('error');
+    } finally {
+      setIsCreatingTicket(false);
+    }
+  };
+
+  const handleCreateInvoice = async () => {
+    if (isCreatingInvoice || paymentAmount <= 0) return;
+    setIsCreatingInvoice(true);
+    triggerHaptic('medium');
+
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/payments/create', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ 
+          amountUSD: paymentAmount,
+          gateway: selectedGateway
+        })
+      });
+
+      const data = await res.json();
+      if (res.ok && data.success) {
+        triggerHaptic('success');
+        if (WebApp && WebApp.openLink) {
+          WebApp.openLink(data.paymentUrl);
+        } else {
+          window.open(data.paymentUrl, '_blank');
+        }
+      } else {
+        triggerHaptic('error');
+        alert(data.error || 'Failed to create payment invoice');
+      }
+    } catch (error) {
+      console.error('Payment creation error:', error);
+      triggerHaptic('error');
+      alert('An unexpected error occurred. Please try again.');
+    } finally {
+      setIsCreatingInvoice(false);
+    }
+  };
+
+  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD') => {
+    if (!user) return { amount, currency: fromCurrency };
+    const targetCurrency = user.currency || 'USD';
+    
+    if (fromCurrency === targetCurrency) return { amount, currency: targetCurrency };
+
+    const rates = Array.isArray(fxRates) ? fxRates : [];
+    
+    // 1. Convert source to USD
+    let amountInUSD = amount;
+    if (fromCurrency !== 'USD') {
+      const fromRate = rates.find((r: any) => r && r.target_currency === fromCurrency);
+      if (fromRate) {
+        amountInUSD = amount / (fromRate.rate || 1);
+      }
+    }
+
+    // 2. Convert USD to target
+    if (targetCurrency === 'USD') return { amount: amountInUSD, currency: 'USD' };
+    
+    const targetRate = rates.find((r: any) => r && r.target_currency === targetCurrency);
+    if (!targetRate) return { amount: amountInUSD, currency: 'USD' };
+    
+    const converted = amountInUSD * (targetRate.rate || 1) * (1 + ((targetRate.spread_pct || 0) / 100));
+    return { amount: converted, currency: targetCurrency };
+  }, [user, fxRates]);
+
+  const allowedCurrencies = useMemo(() => {
+    if (Array.isArray(fxRates)) {
+      return fxRates.map((r: any) => r.target_currency);
+    }
+    return ['USD'];
+  }, [fxRates]);
+
+  const filteredOrders = useMemo(() => {
+    if (!Array.isArray(orders)) return [];
+    if (orderFilter === 'all') return orders.filter(Boolean);
+    if (orderFilter === 'refills') return orders.filter(o => o && o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
+    return orders.filter(o => {
+      if (!o || !o.status) return false;
+      const status = o.status.toLowerCase();
+      const filter = orderFilter.toLowerCase();
+      if (filter === 'completed') return status === 'completed' || status === 'complete';
+      if (filter === 'in_progress') return status === 'in_progress' || status === 'inprogress' || status === 'processing';
+      if (filter === 'canceled') return status === 'canceled' || status === 'cancelled';
+      return status === filter;
     });
-    return Array.from(categoriesMap.values());
-  }, [services]);
+  }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
     return services.filter(s => {
@@ -296,12 +693,102 @@ export default function MiniAppContent() {
   }, [services, searchQuery, selectedPlatformId, selectedCategory, showFavoritesOnly, favorites]);
 
   const sortedServices = useMemo(() => {
-    const s = [...filteredServices];
-    if (sortBy === 'price_asc') return s.sort((a, b) => a.rate_per_1000_base - b.rate_per_1000_base);
-    if (sortBy === 'price_desc') return s.sort((a, b) => b.rate_per_1000_base - a.rate_per_1000_base);
-    // Add other sort logics as needed
-    return s;
-  }, [filteredServices, sortBy]);
+    let sorted = [...filteredServices];
+    
+    // If no search query, apply grouping logic
+    if (!searchQuery) {
+      sorted.sort((a, b) => {
+        if (!a || !b) return 0;
+        // 1. Group by platform sort_order, then name
+        const sortA = a.platforms?.sort_order ?? 0;
+        const sortB = b.platforms?.sort_order ?? 0;
+        if (sortA !== sortB) return sortA - sortB;
+        
+        const platA = a.platforms?.name || '';
+        const platB = b.platforms?.name || '';
+        if (platA !== platB) return platA.localeCompare(platB);
+
+        // 2. Group by category sort_order, then name
+        const cSortA = a.categories?.sort_order ?? 0;
+        const cSortB = b.categories?.sort_order ?? 0;
+        if (cSortA !== cSortB) return cSortA - cSortB;
+
+        const catA = a.categories?.name || a.category || '';
+        const catB = b.categories?.name || b.category || '';
+        if (catA !== catB) return catA.localeCompare(catB);
+
+        // 3. Apply selected sort within category
+        const currentCatObj = a.categories;
+        const effectiveSort = sortBy === 'default' ? (currentCatObj?.default_sort || 'default') : sortBy;
+
+        switch (effectiveSort) {
+          case 'price_asc':
+            const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+            const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
+            return priceA - priceB;
+          case 'price_desc':
+            const priceA_desc = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+            const priceB_desc = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
+            return priceB_desc - priceA_desc;
+          case 'popularity':
+            return (b.popularity || 0) - (a.popularity || 0);
+          case 'speed':
+            return (a.eta_hint || '').localeCompare(b.eta_hint || '');
+          case 'default':
+            const sSortA = a.sort_order ?? 0;
+            const sSortB = b.sort_order ?? 0;
+            if (sSortA !== sSortB) return sSortA - sSortB;
+            return a.id - b.id;
+          default:
+            return a.id - b.id;
+        }
+      });
+      return sorted;
+    }
+
+    // If searching, use the selected sort but prioritize search relevance
+    const effectiveSort = sortBy === 'default' ? 'default' : sortBy;
+
+    switch (effectiveSort) {
+      case 'price_asc':
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+          const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
+          return priceA - priceB;
+        });
+        break;
+      case 'price_desc':
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+          const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
+          return priceB - priceA;
+        });
+        break;
+      case 'popularity':
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          return (b.popularity || 0) - (a.popularity || 0);
+        });
+        break;
+      case 'speed':
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          return (a.eta_hint || '').localeCompare(b.eta_hint || '');
+        });
+        break;
+      case 'default':
+      default:
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
+          return (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id;
+        });
+        break;
+    }
+
+    return sorted;
+  }, [filteredServices, sortBy, searchQuery]);
 
   const recommendedServices = useMemo(() => sortedServices.slice(0, 10), [sortedServices]);
 
@@ -309,10 +796,38 @@ export default function MiniAppContent() {
      return !!(selectedService && orderFormData.link && (orderFormData.quantity || selectedService.type === 'custom_comments'));
    }, [selectedService, orderFormData]);
 
-  if (loading && !user) {
+  const canSeeProviders = useMemo(() => {
+    if (!user || !user.role) return false;
+    return user.role === 'owner' || user.role === 'admin';
+  }, [user]);
+
+  if (!mounted) return null;
+
+  if (isInitialLoading) {
     return (
-      <div className="min-h-screen bg-[#050505] flex items-center justify-center">
-        <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
+      <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505]' : 'bg-gray-50'} flex items-center justify-center relative overflow-hidden transition-colors duration-300`}>
+        {/* Background Glows */}
+        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-64 h-64 ${theme === 'dark' ? 'bg-blue-600/20' : 'bg-blue-600/10'} rounded-full blur-[100px] animate-pulse`}></div>
+        <div className={`absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 ${theme === 'dark' ? 'bg-purple-600/10' : 'bg-purple-600/5'} rounded-full blur-[120px] animate-pulse delay-700`}></div>
+
+        <div className="relative z-10 flex flex-col items-center gap-8">
+          <div className="relative">
+            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-[24px] flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} animate-bounce`}>
+              <Zap className="w-10 h-10 text-white" />
+            </div>
+            <div className={`absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 ${theme === 'dark' ? 'border-[#050505]' : 'border-gray-50'} animate-pulse`}></div>
+          </div>
+          
+          <div className="space-y-3 text-center">
+            <h2 className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase tracking-[0.3em] animate-pulse`}>BoostPilot</h2>
+            <div className="flex flex-col items-center gap-2">
+              <div className={`w-48 h-1 ${theme === 'dark' ? 'bg-white/5' : 'bg-gray-200'} rounded-full overflow-hidden`}>
+                <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-loading"></div>
+              </div>
+              <span className={`${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} text-[10px] font-black uppercase tracking-[0.4em]`}>Initializing System...</span>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -326,12 +841,12 @@ export default function MiniAppContent() {
             user={user}
             loading={loading}
             orders={orders}
-            services={recommendedServices} // Show top 10 as recommended
-            promos={[]}
+            services={recommendedServices}
+            promos={promos}
             announcements={announcements}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
-            handleTabChange={setActiveTab}
+            handleTabChange={handleTabChange}
             handleAddFunds={handleAddFunds}
             setSelectedService={setSelectedService}
             setOrderFormData={setOrderFormData}
@@ -363,9 +878,9 @@ export default function MiniAppContent() {
             setSelectedService={setSelectedService}
             triggerHaptic={triggerHaptic}
             getPrice={getPrice}
-            canSeeProviders={false}
+            canSeeProviders={canSeeProviders}
             ServicesSkeleton={ServicesSkeleton}
-            handleTabChange={setActiveTab}
+            handleTabChange={handleTabChange}
           />
         );
       case 'new-order':
@@ -411,7 +926,7 @@ export default function MiniAppContent() {
             setHistoryView={setHistoryView}
             orderFilter={orderFilter}
             setOrderFilter={setOrderFilter}
-            filteredOrders={orders}
+            filteredOrders={filteredOrders}
             transactions={transactions}
             services={services}
             setSelectedService={setSelectedService}
@@ -419,7 +934,8 @@ export default function MiniAppContent() {
             getPrice={getPrice}
             triggerHaptic={triggerHaptic}
             OrdersSkeleton={OrdersSkeleton}
-            handleTabChange={setActiveTab}
+            handleTabChange={handleTabChange}
+            handleOrderAction={handleOrderAction}
           />
         );
       case 'account':
@@ -435,15 +951,25 @@ export default function MiniAppContent() {
             setNotificationsEnabled={setNotificationsEnabled}
             selectedLanguage={selectedLanguage}
             setSelectedLanguage={setSelectedLanguage}
-            toggleTheme={() => setTheme(t => t === 'dark' ? 'light' : 'dark')}
+            toggleTheme={toggleTheme}
             allowedCurrencies={allowedCurrencies}
             handleCurrencyChange={handleCurrencyChange}
             isUpdatingCurrency={isUpdatingCurrency}
             handleAddFunds={handleAddFunds}
-            handleTabChange={setActiveTab}
+            handleTabChange={handleTabChange}
             getPrice={getPrice}
             triggerHaptic={triggerHaptic}
             AccountSkeleton={AccountSkeleton}
+            paymentAmount={paymentAmount}
+            setPaymentAmount={setPaymentAmount}
+            selectedGateway={selectedGateway}
+            setSelectedGateway={setSelectedGateway}
+            isCreatingInvoice={isCreatingInvoice}
+            handleCreateInvoice={handleCreateInvoice}
+            showAddFundsForm={showAddFundsForm}
+            setShowAddFundsForm={setShowAddFundsForm}
+            transactions={transactions}
+            setHistoryView={setHistoryView}
           />
         );
       case 'support':
@@ -456,6 +982,16 @@ export default function MiniAppContent() {
             setSelectedTicket={setSelectedTicket}
             triggerHaptic={triggerHaptic}
             SupportSkeleton={() => <div className="p-4 animate-pulse bg-white/5 rounded-2xl h-48" />}
+            selectedTicket={selectedTicket}
+            replyMessage={replyMessage}
+            setReplyMessage={setReplyMessage}
+            handleSendReply={handleSendReply}
+            isSendingReply={isSendingReply}
+            showTicketModal={showTicketModal}
+            ticketFormData={ticketFormData}
+            setTicketFormData={setTicketFormData}
+            handleCreateTicket={handleCreateTicket}
+            isCreatingTicket={isCreatingTicket}
           />
         );
       default:
@@ -465,34 +1001,92 @@ export default function MiniAppContent() {
 
   return (
     <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505] text-white' : 'bg-gray-50 text-gray-900'} pb-24`}>
+      <header className={`sticky top-0 z-40 backdrop-blur-xl border-b transition-all duration-300 ${
+        theme === 'dark' ? 'bg-[#050505]/80 border-white/5' : 'bg-white/80 border-gray-100'
+      }`}>
+        <div className="max-w-md mx-auto px-4 h-20 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div 
+              onClick={() => handleTabChange('account')}
+              className={`relative group cursor-pointer active:scale-95 transition-all`}
+            >
+              {user?.photo_url ? (
+                <Image 
+                  src={user.photo_url} 
+                  alt="Profile" 
+                  width={40} 
+                  height={40} 
+                  className="rounded-xl border-2 border-blue-500/20 group-hover:border-blue-500/50 transition-all"
+                />
+              ) : (
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center border-2 ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'
+                }`}>
+                  <UserIcon className="w-5 h-5 text-blue-500" />
+                </div>
+              )}
+              <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-[#050505]"></div>
+            </div>
+            <div className="flex flex-col">
+              <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Welcome Back</span>
+              <span className="text-sm font-black truncate max-w-[120px]">
+                {user?.first_name || user?.username || 'Pilot'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div 
+              onClick={handleAddFunds}
+              className={`flex flex-col items-end px-4 py-2 rounded-2xl cursor-pointer active:scale-95 transition-all border ${
+                theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 shadow-sm hover:bg-gray-50'
+            }`}
+          >
+            <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Balance</span>
+            <span className="text-xs font-black text-blue-500">
+              {(() => {
+                const price = getPrice(user?.balance || 0);
+                return formatPrice(price.amount, price.currency, true);
+              })()}
+            </span>
+          </div>
+            
+            <button 
+              onClick={toggleTheme}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all border active:scale-90 ${
+                theme === 'dark' ? 'bg-white/5 border-white/10 text-yellow-400' : 'bg-white border-gray-200 text-indigo-600 shadow-sm'
+              }`}
+            >
+              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
+      </header>
+
       <main className="max-w-md mx-auto px-4 pt-6">
         {renderTab()}
       </main>
 
-      {/* Navigation Bar */}
-      <nav className={`fixed bottom-0 left-0 right-0 z-50 ${theme === 'dark' ? 'bg-black/80' : 'bg-white/80'} backdrop-blur-xl border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-200'}`}>
-        <div className="max-w-md mx-auto px-6 h-20 flex items-center justify-between">
+      <nav className={`fixed bottom-0 left-0 right-0 z-50 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-white/80'} backdrop-blur-xl border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-200'}`}>
+        <div className="max-w-md mx-auto px-4 h-20 flex items-center justify-between">
           {[
             { id: 'home', icon: Home, label: 'Home' },
             { id: 'services', icon: Search, label: 'Search' },
             { id: 'new-order', icon: PlusCircle, label: 'Order' },
-            { id: 'orders', icon: ClipboardList, label: 'History' },
-            { id: 'account', icon: UserIcon, label: 'Profile' }
+            { id: 'orders', icon: ClipboardList, label: 'Activity' },
+            { id: 'account', icon: UserIcon, label: 'Profile' },
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => {
-                setActiveTab(tab.id);
-                triggerHaptic('light');
-              }}
-              className={`flex flex-col items-center gap-1.5 transition-all ${
+              onClick={() => handleTabChange(tab.id)}
+              className={`flex flex-col items-center gap-1.5 transition-all flex-1 ${
                 activeTab === tab.id 
                   ? 'text-blue-500 scale-110' 
                   : theme === 'dark' ? 'text-white/20' : 'text-gray-400'
               }`}
             >
-              <tab.icon className="w-5 h-5" />
-              <span className="text-[8px] font-black uppercase tracking-widest">{tab.label}</span>
+              <tab.icon className={`w-5 h-5 ${activeTab === tab.id ? 'stroke-[2.5px]' : 'stroke-[2px]'}`} />
+              <span className={`text-[9px] font-black uppercase tracking-widest ${activeTab === tab.id ? 'opacity-100' : 'opacity-60'}`}>{tab.label}</span>
             </button>
           ))}
         </div>

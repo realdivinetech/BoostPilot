@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { FileText, Wallet, Plus, Minus } from 'lucide-react';
+import { FileText, Wallet, Plus, Minus, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck, Clock, CheckCircle2, XCircle, HelpCircle } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
 
@@ -21,6 +21,7 @@ interface OrdersTabProps {
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   OrdersSkeleton: React.ComponentType;
   handleTabChange: (tab: string) => void;
+  handleOrderAction: (orderId: string, action: 'cancel' | 'refill') => void;
 }
 
 export const OrdersTab: React.FC<OrdersTabProps> = ({
@@ -38,7 +39,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   getPrice,
   triggerHaptic,
   OrdersSkeleton,
-  handleTabChange
+  handleTabChange,
+  handleOrderAction
 }) => {
   if (loading) {
     return <OrdersSkeleton />;
@@ -83,7 +85,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   setOrderFilter(f as any);
                   triggerHaptic('light');
                 }}
-                className={`text-[8px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap ${
+                className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap ${
                   orderFilter === f 
                     ? 'bg-blue-600 border-blue-400 text-white' 
                     : theme === 'dark' 
@@ -147,16 +149,23 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 <div className="flex justify-between items-start mb-5">
                   <div className="space-y-1.5">
                     <div className="flex items-center gap-2">
-                      <span className={`text-[8px] font-black uppercase tracking-widest ${
+                      <span className={`text-[10px] font-black uppercase tracking-widest ${
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                       }`}>#{String(order.id || '').slice(0, 8)}</span>
                       <Badge className={`
-                        uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
+                        uppercase text-[10px] font-black tracking-widest px-2 py-0.5 rounded-md flex items-center gap-1
                         ${(order.status || '').toLowerCase() === 'completed' || (order.status || '').toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                           ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
                           (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                           'bg-red-500/10 text-red-500 border border-red-500/20'}
                       `}>
+                        {(() => {
+                          const s = (order.status || '').toLowerCase();
+                          if (s === 'completed' || s === 'complete') return <CheckCircle2 className="w-3 h-3" />;
+                          if (['pending', 'processing', 'in_progress', 'inprogress'].includes(s)) return <Clock className="w-3 h-3" />;
+                          if (s === 'canceled' || s === 'cancelled' || s === 'error') return <XCircle className="w-3 h-3" />;
+                          return <HelpCircle className="w-3 h-3" />;
+                        })()}
                         {order.status || 'unknown'}
                       </Badge>
                     </div>
@@ -171,7 +180,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       const price = getPrice(order.charge || 0);
                       return formatPrice(price.amount, price.currency);
                     })()}</span>
-                    <span className={`text-[8px] font-black uppercase tracking-widest block mt-1 ${
+                    <span className={`text-[10px] font-black uppercase tracking-widest block mt-1 ${
                       theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                     }`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'N/A'}</span>
                   </div>
@@ -182,7 +191,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 }`}>
                   <div className="flex gap-4">
                     <div className="flex flex-col">
-                      <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
+                      <span className={`text-[10px] font-black uppercase tracking-widest mb-1 ${
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                       }`}>Quantity</span>
                       <span className={`text-xs font-black ${
@@ -190,13 +199,43 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       }`}>{ (order.quantity || 0).toLocaleString()}</span>
                     </div>
                     <div className="flex flex-col">
-                      <span className={`text-[8px] font-black uppercase tracking-widest mb-1 ${
+                      <span className={`text-[10px] font-black uppercase tracking-widest mb-1 ${
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                       }`}>Type</span>
                       <span className={`text-xs font-black uppercase ${
                         theme === 'dark' ? 'text-white/60' : 'text-gray-700'
                       }`}>Growth</span>
                     </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    {order.has_refill && (order.status || '').toLowerCase() === 'completed' && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOrderAction(order.id, 'refill');
+                        }}
+                        className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                          order.refill_status === 'pending'
+                            ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
+                            : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
+                        }`}
+                        disabled={order.refill_status === 'pending'}
+                      >
+                        {order.refill_status === 'pending' ? 'Refilling...' : 'Refill'}
+                      </button>
+                    )}
+                    {order.has_cancel && ['pending', 'processing', 'in_progress'].includes((order.status || '').toLowerCase()) && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOrderAction(order.id, 'cancel');
+                        }}
+                        className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-90 transition-all"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -225,27 +264,44 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             transactions.map(tx => (
               <div 
                 key={tx.id}
-                className={`p-5 rounded-[32px] border ${
-                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100'
+                className={`p-5 rounded-[32px] border transition-all ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                 }`}
               >
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-4">
                     <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
                       tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
-                      tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 'bg-red-500/10 text-red-500'
+                      tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
+                      tx.status === 'failed' || tx.status === 'canceled' ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-500'
                     }`}>
-                      {tx.type === 'add_fund' || tx.type === 'refund' ? <Plus className="w-6 h-6" /> : <Minus className="w-6 h-6" />}
+                      {(() => {
+                        if (tx.type === 'add_fund') return <ArrowDownLeft className="w-6 h-6" />;
+                        if (tx.type === 'refund') return <RotateCcw className="w-6 h-6" />;
+                        if (tx.type === 'order_charge') return <ArrowUpRight className="w-6 h-6" />;
+                        if (tx.type === 'adjustment') return <ShieldCheck className="w-6 h-6" />;
+                        return tx.amount > 0 ? <Plus className="w-6 h-6" /> : <Minus className="w-6 h-6" />;
+                      })()}
                     </div>
                     <div>
-                      <span className={`text-xs font-black uppercase tracking-tight block ${
-                        theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>
-                        {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
-                         tx.type === 'order_charge' ? 'Service Payment' :
-                         tx.type === 'refund' ? 'Refund Credited' : 
-                         tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xs font-black uppercase tracking-tight block ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>
+                          {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
+                           tx.type === 'order_charge' ? 'Service Payment' :
+                           tx.type === 'refund' ? 'Refund Credited' : 
+                           tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
+                        </span>
+                        <Badge className={`
+                          uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-md border-none
+                          ${tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
+                            tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
+                            'bg-red-500/10 text-red-500'}
+                        `}>
+                          {tx.status}
+                        </Badge>
+                      </div>
                       <span className={`text-[10px] font-bold uppercase tracking-widest opacity-40`}>
                         {new Date(tx.created_at).toLocaleString()}
                       </span>
@@ -260,13 +316,19 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         return formatPrice(price.amount, price.currency);
                       })()}
                     </span>
-                    <span className={`text-[8px] font-black uppercase tracking-widest opacity-40`}>{tx.status}</span>
+                    {tx.metadata?.order_id && (
+                      <span className={`text-[10px] font-black uppercase tracking-widest opacity-30`}>
+                        Order #{String(tx.metadata.order_id).slice(0, 8)}
+                      </span>
+                    )}
                   </div>
                 </div>
                 {tx.reference && (
-                  <div className="flex items-center justify-between pt-4 border-t border-dashed border-white/5">
-                    <span className="text-[8px] font-black uppercase tracking-widest opacity-30">Reference</span>
-                    <span className="text-[8px] font-mono opacity-40">{tx.reference}</span>
+                  <div className={`flex items-center justify-between pt-4 border-t border-dashed ${
+                    theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                  }`}>
+                    <span className="text-[10px] font-black uppercase tracking-widest opacity-30">Reference ID</span>
+                    <span className="text-[10px] font-mono opacity-40 select-all">{tx.reference}</span>
                   </div>
                 )}
               </div>
