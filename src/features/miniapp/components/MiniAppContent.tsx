@@ -27,10 +27,10 @@ import { User, Service, Order, Announcement } from '../types';
 import { getEffectiveMarkup, formatPrice } from '../utils';
 
 // Mock Skeletons
-const HomeSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-48" />;
-const ServicesSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-96" />;
-const OrdersSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-96" />;
-const AccountSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-64" />;
+const HomeSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-48" />;
+const ServicesSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-96" />;
+const OrdersSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-96" />;
+const AccountSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-64" />;
 
 export default function MiniAppContent() {
   const router = useRouter();
@@ -876,7 +876,7 @@ export default function MiniAppContent() {
 
         <div className="relative z-10 flex flex-col items-center gap-8">
           <div className="relative">
-            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-3xl flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} animate-bounce`}>
+            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} animate-bounce`}>
               <Zap className="w-10 h-10 text-white" />
             </div>
             <div className={`absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 ${theme === 'dark' ? 'border-[#050505]' : 'border-gray-50'} animate-pulse`}></div>
@@ -1049,7 +1049,7 @@ export default function MiniAppContent() {
             setShowTicketModal={setShowTicketModal}
             setSelectedTicket={setSelectedTicket}
             triggerHaptic={triggerHaptic}
-            SupportSkeleton={() => <div className="p-4 animate-pulse bg-white/5 rounded-3xl h-48" />}
+            SupportSkeleton={() => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-48" />}
             selectedTicket={selectedTicket}
             replyMessage={replyMessage}
             setReplyMessage={setReplyMessage}
@@ -1082,10 +1082,10 @@ export default function MiniAppContent() {
                   alt="Profile" 
                   width={36} 
                   height={36} 
-                  className="rounded-xl border-2 border-primary/20 group-hover:border-primary/50 transition-all"
+                  className="rounded-full border-2 border-primary/20 group-hover:border-primary/50 transition-all"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center border-2 bg-muted border-border">
+                <div className="w-9 h-9 rounded-full flex items-center justify-center border-2 bg-muted border-border">
                   <UserIcon className="w-4.5 h-4.5 text-primary" />
                 </div>
               )}
@@ -1102,7 +1102,7 @@ export default function MiniAppContent() {
           <div className="flex items-center gap-2">
             <div 
               onClick={handleAddFunds}
-              className="flex items-center gap-2 px-3 h-9 rounded-xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm"
+              className="flex items-center gap-2 px-3 h-9 rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm"
             >
               <Wallet className="w-3.5 h-3.5 text-primary" />
               <span className="text-[11px] font-black text-foreground">
@@ -1115,7 +1115,7 @@ export default function MiniAppContent() {
             
             <button 
               onClick={toggleTheme}
-              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm"
+              className="w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-yellow-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
             </button>

@@ -103,7 +103,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           placeholder="https://..."
           value={orderFormData.link}
           onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, link: e.target.value }))}
-          className={`w-full px-5 py-4 rounded-3xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+          className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
             theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900 shadow-sm'
           }`}
         />
@@ -131,7 +131,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 ...prev, 
                 details: { ...prev.details, [field.key]: field.type === 'number' ? parseInt(e.target.value) || 0 : e.target.value }
               }))}
-              className={`w-full px-5 py-4 rounded-3xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+              className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
                 theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900 shadow-sm'
               }`}
             />
@@ -165,7 +165,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               const val = parseInt(e.target.value) || 0;
               setOrderFormData((prev: any) => ({ ...prev, quantity: val }));
             }}
-            className={`w-full px-5 py-4 rounded-3xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+            className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
               theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
             }`}
           />
@@ -198,7 +198,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               ...prev, 
               details: { ...prev.details, comments: e.target.value }
             }))}
-            className={`w-full px-5 py-4 rounded-3xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all resize-none ${
+            className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all resize-none ${
               theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
             }`}
           />
@@ -227,7 +227,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 ...prev, 
                 details: { ...prev.details, posts: parseInt(e.target.value) || 0 }
               }))}
-              className={`w-full px-5 py-4 rounded-3xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+              className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
                 theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
               }`}
             />
@@ -240,7 +240,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 ...prev, 
                 details: { ...prev.details, delay: parseInt(e.target.value) || 0 }
               }))}
-              className={`w-full px-5 py-4 rounded-3xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
+              className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
                 theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
               }`}
             >
@@ -258,7 +258,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     // Drip-feed option (if supported)
     if (selectedService.has_drip) {
       fields.push(
-        <div key="drip-feed" className={`p-5 rounded-3xl border space-y-4 ${
+        <div key="drip-feed" className={`p-5 rounded-xl border space-y-4 ${
           theme === 'dark' ? 'bg-blue-500/5 border-blue-500/10' : 'bg-blue-50 border-blue-100'
         }`}>
           <div className="flex items-center gap-2 mb-2">
@@ -297,7 +297,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   placeholder="2+"
                   value={orderFormData.runs || ''}
                   onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, runs: parseInt(e.target.value) || 0 }))}
-                  className={`w-full px-6 py-5 rounded-3xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
+                  className={`w-full px-6 py-5 rounded-xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
                     theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' : 'bg-white border-gray-200 text-gray-900 shadow-sm'
                   }`}
                 />
@@ -314,7 +314,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   placeholder="1+"
                   value={orderFormData.interval || ''}
                   onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, interval: parseInt(e.target.value) || 0 }))}
-                  className={`w-full px-6 py-5 rounded-3xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
+                  className={`w-full px-6 py-5 rounded-xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
                     theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' : 'bg-white border-gray-200 text-gray-900 shadow-sm'
                   }`}
                 />
@@ -337,7 +337,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           <input
             type="text"
             placeholder="OPTIONAL"
-            className={`w-full px-6 py-5 rounded-3xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+            className={`w-full px-6 py-5 rounded-xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
               theme === 'dark' 
                 ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
                 : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
@@ -352,7 +352,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             <button
               onClick={handleApplyPromo}
               disabled={isValidatingPromo}
-              className={`absolute right-3 top-1/2 -translate-y-1/2 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+              className={`absolute right-3 top-1/2 -translate-y-1/2 px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-wider transition-all ${
                 isValidatingPromo 
                   ? 'opacity-50 cursor-not-allowed' 
                   : 'hover:scale-105 active:scale-95'
@@ -415,7 +415,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 setIsPlatformCollapsed(!isPlatformCollapsed);
                 triggerHaptic('light');
               }}
-              className={`p-1 rounded-md transition-all ${
+              className={`p-1 rounded-2xl transition-all ${
                 theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-gray-100'
               }`}
             >
@@ -446,7 +446,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 setSelectedService(null);
                 triggerHaptic('selection');
               }}
-              className={`flex flex-col items-center justify-center p-3 rounded-3xl transition-all border ${
+              className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all border ${
                 !selectedPlatformId 
                   ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
                   : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50'
@@ -464,7 +464,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   setSelectedService(null);
                   triggerHaptic('selection');
                 }}
-                className={`flex flex-col items-center justify-center p-3 rounded-3xl transition-all border ${
+                className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all border ${
                   selectedPlatformId === platform.id 
                     ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
                     : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50'
@@ -491,7 +491,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               setSelectedService(null);
               triggerHaptic('selection');
             }}
-            className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border flex items-center gap-2 ${
+            className={`flex-shrink-0 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border flex items-center gap-2 ${
               selectedCategory === 'Favorites' 
                 ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
@@ -512,7 +512,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 setSelectedService(null);
                 triggerHaptic('selection');
               }}
-              className={`flex-shrink-0 px-5 py-2.5 rounded-3xl text-[10px] font-black uppercase tracking-widest transition-all border ${
+              className={`flex-shrink-0 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all border ${
                 selectedCategory === cat 
                   ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
                   : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
@@ -538,7 +538,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 placeholder="SEARCH..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className={`w-full pl-8 pr-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest focus:outline-none transition-all ${
+                className={`w-full pl-8 pr-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest focus:outline-none transition-all ${
                   theme === 'dark' ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10' : 'bg-white border-gray-100 text-gray-900 shadow-sm'
                 }`}
               />
@@ -567,7 +567,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     });
                     triggerHaptic('medium');
                   }}
-                  className={`w-full text-left p-4 rounded-3xl border transition-all active:scale-[0.98] group ${
+                  className={`w-full text-left p-4 rounded-xl border transition-all active:scale-[0.98] group ${
                     theme === 'dark' ? 'bg-white/5 border-white/5 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                   }`}
                 >
@@ -598,7 +598,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             }
           </div>
         ) : (
-          <div className={`p-6 rounded-3xl border space-y-6 animate-in zoom-in-95 duration-300 relative ${
+          <div className={`p-6 rounded-xl border space-y-6 animate-in zoom-in-95 duration-300 relative ${
             theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl'
           }`}>
             <div className="flex justify-between items-center mb-2">
@@ -608,7 +608,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   setShowDescription(false);
                   triggerHaptic('light');
                 }}
-                className={`flex items-center gap-2 px-4 py-2 rounded-3xl transition-all active:scale-95 border ${
+                className={`flex items-center gap-2 px-4 py-2 rounded-2xl transition-all active:scale-95 border ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/10 text-white/40 hover:text-white hover:bg-white/10' 
                     : 'bg-gray-50 border-gray-200 text-gray-500 hover:text-gray-900 hover:bg-gray-100'
@@ -621,7 +621,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-3xl flex items-center justify-center text-2xl ${
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl ${
                   theme === 'dark' ? 'bg-white/5 border border-white/5' : 'bg-gray-50 border border-gray-100'
                 }`}>
                   {getServiceIcon(selectedService)}
@@ -634,7 +634,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         navigator.clipboard.writeText(selectedService.id.toString());
                         triggerHaptic('success');
                       }}
-                      className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border transition-all active:scale-90 flex-shrink-0 ${
+                      className={`flex items-center gap-1 px-1.5 py-0.5 rounded-2xl border transition-all active:scale-90 flex-shrink-0 ${
                         theme === 'dark' ? 'bg-white/5 border-white/5 text-white/20' : 'bg-gray-50 border-gray-200 text-gray-400'
                       }`}
                     >
@@ -650,7 +650,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className={`p-3 rounded-3xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+              <div className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
                 <span className="text-[7px] font-black text-gray-500 uppercase tracking-widest block mb-1">Rate / 1k</span>
                 <span className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                   {(() => {
@@ -659,13 +659,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   })()}
                 </span>
               </div>
-              <div className={`p-3 rounded-3xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+              <div className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
                 <span className="text-[7px] font-black text-gray-500 uppercase tracking-widest block mb-1">Min / Max</span>
                 <span className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                   {selectedService.min_qty.toLocaleString()} - {selectedService.max_qty.toLocaleString()}
                 </span>
               </div>
-              <div className={`p-3 rounded-3xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+              <div className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
                 <span className="text-[7px] font-black text-gray-500 uppercase tracking-widest block mb-1">Avg. Time</span>
                 <span className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{selectedService.eta_hint || 'Instant'}</span>
               </div>
@@ -674,7 +674,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             <div className="space-y-2">
               <button 
                 onClick={() => setShowDescription(!showDescription)}
-                className={`w-full flex items-center justify-between p-4 rounded-3xl border transition-all ${
+                className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all ${
                   theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'
                 }`}
               >
@@ -683,7 +683,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               </button>
               
               {showDescription && (
-                <div className={`p-4 rounded-3xl border animate-in slide-in-from-top-2 duration-300 ${
+                <div className={`p-4 rounded-xl border animate-in slide-in-from-top-2 duration-300 ${
                   theme === 'dark' ? 'bg-white/5 border-white/5 text-white/60' : 'bg-white border-gray-100 text-gray-600'
                 }`}>
                   <p className="text-[10px] leading-relaxed font-medium whitespace-pre-wrap">
@@ -716,7 +716,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             <div className="space-y-6 pt-4 border-t border-white/5">
               {renderDynamicFields()}
 
-              <div className={`p-6 rounded-3xl space-y-4 ${
+              <div className={`p-6 rounded-xl space-y-4 ${
                 theme === 'dark' ? 'bg-blue-600/10' : 'bg-blue-50'
               }`}>
                 <div className="flex justify-between items-center">
@@ -748,7 +748,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
               <div className="space-y-3">
                 {validationError && (
-                  <div className={`flex items-center gap-2 px-4 py-3 rounded-3xl animate-in fade-in slide-in-from-top-1 duration-200 ${
+                  <div className={`flex items-center gap-2 px-4 py-3 rounded-xl animate-in fade-in slide-in-from-top-1 duration-200 ${
                     theme === 'dark' ? 'bg-red-500/10 text-red-400' : 'bg-red-50 text-red-600'
                   }`}>
                     <AlertCircle className="w-4 h-4 shrink-0" />
@@ -759,7 +759,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <button
                   onClick={() => handlePlaceOrder()}
                   disabled={!canPlaceOrder || isOrdering}
-                  className={`w-full py-5 rounded-3xl font-black text-sm uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-3 relative overflow-hidden active:scale-[0.98] ${
+                  className={`w-full py-5 rounded-2xl font-black text-sm uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-3 relative overflow-hidden active:scale-[0.98] ${
                     !canPlaceOrder || isOrdering
                       ? (theme === 'dark' ? 'bg-white/5 text-white/20 cursor-not-allowed' : 'bg-gray-100 text-gray-400 cursor-not-allowed')
                       : 'bg-blue-600 text-white shadow-[0_8px_30px_rgb(37,99,235,0.3)] hover:bg-blue-700 active:shadow-inner'
@@ -784,7 +784,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     setShowDescription(false);
                     triggerHaptic('light');
                   }}
-                  className={`w-full py-4 rounded-3xl font-black text-[10px] uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 active:scale-[0.98] border ${
+                  className={`w-full py-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 active:scale-[0.98] border ${
                     theme === 'dark' 
                       ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
                       : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'

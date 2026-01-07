@@ -51,7 +51,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between px-1">
-        <div className={`flex p-1 rounded-3xl border ${
+        <div className={`flex p-1 rounded-2xl border ${
           theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'
         }`}>
           <button 
@@ -59,7 +59,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('orders');
               triggerHaptic('light');
             }}
-            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+            className={`px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
               historyView === 'orders' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -72,7 +72,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('transactions');
               triggerHaptic('light');
             }}
-            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+            className={`px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
               historyView === 'transactions' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -91,7 +91,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   setOrderFilter(f as any);
                   triggerHaptic('light');
                 }}
-                className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap ${
+                className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-2xl border transition-all whitespace-nowrap ${
                   orderFilter === f 
                     ? 'bg-blue-600 border-blue-400 text-white' 
                     : theme === 'dark' 
@@ -109,7 +109,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
       <div className="grid grid-cols-1 gap-4">
         {historyView === 'orders' ? (
           filteredOrders.length === 0 ? (
-            <div className={`py-24 text-center space-y-4 rounded-3xl border border-dashed ${
+            <div className={`py-24 text-center space-y-4 rounded-xl border border-dashed ${
               theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
             }`}>
               <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
@@ -146,7 +146,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     triggerHaptic('selection');
                   }
                 }}
-                className={`group p-5 rounded-3xl transition-all active:scale-[0.98] cursor-pointer border ${
+                className={`group p-5 rounded-xl transition-all active:scale-[0.98] cursor-pointer border ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
                     : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
@@ -159,7 +159,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                       }`}>#{String(order.id || '').slice(0, 8)}</span>
                       <Badge className={`
-                        uppercase text-[10px] font-black tracking-widest px-2 py-0.5 rounded-md flex items-center gap-1
+                        uppercase text-[10px] font-black tracking-widest px-2 py-0.5 rounded-xl flex items-center gap-1
                         ${(order.status || '').toLowerCase() === 'completed' || (order.status || '').toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                           ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
                           (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
@@ -221,7 +221,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           e.stopPropagation();
                           handleOrderAction(order.id, 'refill');
                         }}
-                        className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                        className={`px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
                           order.refill_status === 'pending'
                             ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
                             : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
@@ -237,7 +237,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           e.stopPropagation();
                           handleOrderAction(order.id, 'cancel');
                         }}
-                        className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-90 transition-all"
+                        className="px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-90 transition-all"
                       >
                         Cancel
                       </button>
@@ -249,7 +249,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
           )
         ) : (
           transactions.length === 0 ? (
-            <div className={`py-24 text-center space-y-4 rounded-[40px] border border-dashed ${
+            <div className={`py-24 text-center space-y-4 rounded-xl border border-dashed ${
               theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
             }`}>
               <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
@@ -270,13 +270,13 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             transactions.map(tx => (
               <div 
                 key={tx.id}
-                className={`p-5 rounded-3xl border transition-all ${
+                className={`p-5 rounded-xl border transition-all ${
                   theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                 }`}
               >
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${
+                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
                       tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
                       tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
                       tx.status === 'failed' || tx.status === 'canceled' ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-500'
@@ -300,7 +300,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                            tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
                         </span>
                         <Badge className={`
-                          uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-md border-none
+                          uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none
                           ${tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
                             tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
                             'bg-red-500/10 text-red-500'}
@@ -314,7 +314,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                               handleCheckPaymentStatus(tx.id);
                               triggerHaptic('light');
                             }}
-                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
+                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
                           >
                             <RefreshCcw className="w-2 h-2" />
                             VERIFY

@@ -77,7 +77,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             <input 
               type="text"
               placeholder="Search services..."
-              className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-3xl py-3.5 pl-11 pr-12 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
+              className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-xl py-3.5 pl-11 pr-12 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -98,7 +98,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               setShowFavoritesOnly(!showFavoritesOnly);
               triggerHaptic('selection');
             }}
-            className={`p-3.5 rounded-3xl transition-all border flex items-center justify-center ${
+            className={`p-3.5 rounded-2xl transition-all border flex items-center justify-center ${
               showFavoritesOnly 
                 ? 'bg-red-500/10 border-red-500/20 text-red-500' 
                 : theme === 'dark' 
@@ -143,7 +143,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               setSelectedCategory(null);
               triggerHaptic('light');
             }}
-            className={`flex flex-col items-center gap-2 p-3 rounded-3xl transition-all border ${
+            className={`flex flex-col items-center gap-2 p-3 rounded-xl transition-all border ${
               !selectedPlatformId 
                 ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
                 : theme === 'dark' 
@@ -164,7 +164,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 setSelectedCategory(null);
                 triggerHaptic('light');
               }}
-              className={`flex flex-col items-center gap-2 p-3 rounded-3xl transition-all border ${
+              className={`flex flex-col items-center gap-2 p-3 rounded-xl transition-all border ${
                 selectedPlatformId === platform.id 
                   ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
                   : theme === 'dark' 
@@ -189,7 +189,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 setSelectedCategory(null);
                 triggerHaptic('light');
               }}
-              className={`flex-shrink-0 px-5 py-2.5 rounded-3xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border flex items-center gap-2 ${
+              className={`flex-shrink-0 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border flex items-center gap-2 ${
                 !selectedCategory 
                   ? 'bg-blue-600 border-blue-400 text-white' 
                   : theme === 'dark' 
@@ -209,7 +209,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     setSelectedCategory(cat.name);
                     triggerHaptic('light');
                   }}
-                  className={`flex-shrink-0 px-5 py-2.5 rounded-3xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border flex items-center gap-2 ${
+                  className={`flex-shrink-0 px-5 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-all border flex items-center gap-2 ${
                     selectedCategory === cat.name 
                       ? 'bg-blue-600 border-blue-400 text-white' 
                       : theme === 'dark' 
@@ -228,7 +228,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
       {/* Enhanced Services Grid */}
       <div className="grid grid-cols-1 gap-4">
         {sortedServices.length === 0 ? (
-          <div className={`py-20 text-center space-y-4 rounded-3xl border border-dashed ${
+          <div className={`py-20 text-center space-y-4 rounded-xl border border-dashed ${
             theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
           }`}>
             <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
@@ -266,7 +266,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             handleTabChange('new-order');
             triggerHaptic('selection');
           }}
-              className={`group relative p-5 rounded-3xl active:scale-[0.98] transition-all cursor-pointer overflow-hidden border hover:scale-[1.01] hover:shadow-xl ${
+              className={`group relative p-5 rounded-xl active:scale-[0.98] transition-all cursor-pointer overflow-hidden border hover:scale-[1.01] hover:shadow-xl ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20 shadow-blue-900/10' 
                   : 'bg-white border-gray-100 hover:bg-gray-50 hover:border-gray-200 shadow-sm hover:shadow-blue-600/5'
@@ -364,7 +364,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
 
                   {/* Guidance Message */}
                   {service.health_status === 'Poor' && (
-                    <div className={`mt-2 py-1 px-2 border rounded-lg ${
+                    <div className={`mt-2 py-1 px-2 border rounded-xl ${
                       theme === 'dark' ? 'bg-red-500/10 border-red-500/20' : 'bg-red-50 border-red-100'
                     }`}>
                       <p className="text-[8px] font-black text-red-500 uppercase tracking-widest">
@@ -373,7 +373,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     </div>
                   )}
                   {service.health_status === 'Good' && (
-                    <div className={`mt-2 py-1 px-2 border rounded-lg ${
+                    <div className={`mt-2 py-1 px-2 border rounded-xl ${
                       theme === 'dark' ? 'bg-green-500/10 border-green-500/20' : 'bg-green-50 border-green-100'
                     }`}>
                       <p className="text-[8px] font-black text-green-500 uppercase tracking-widest">
