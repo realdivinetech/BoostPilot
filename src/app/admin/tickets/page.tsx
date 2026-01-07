@@ -29,20 +29,16 @@ export default async function TicketsPage() {
       </div>
     );
   }
-  const creatorId = 7082006016;
-
   // Fetch tickets with username and message count
   let { data: tickets, error } = await supabase
     .from('tickets')
-    .select('*, users!inner(username, telegram_id), ticket_messages(count)')
-    .neq('users.telegram_id', creatorId)
+    .select('*, users(username, telegram_id), ticket_messages(count)')
     .order('created_at', { ascending: false });
 
   if (error && role === 'owner') {
     const { data: adminTickets } = await createAdminClient()
       .from('tickets')
-      .select('*, users!inner(username, telegram_id), ticket_messages(count)')
-      .neq('users.telegram_id', creatorId)
+      .select('*, users(username, telegram_id), ticket_messages(count)')
       .order('created_at', { ascending: false });
     tickets = adminTickets;
   }

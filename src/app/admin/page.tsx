@@ -45,12 +45,10 @@ export default async function Home() {
     );
   }
   
-  const creatorId = 7082006016;
-  
   const [usersRes, ordersRes, totalBalanceRes] = await Promise.all([
-    supabase.from('users').select('id', { count: 'exact', head: true }).neq('telegram_id', creatorId),
-    supabase.from('orders').select('id, users!inner(telegram_id)', { count: 'exact', head: true }).neq('users.telegram_id', creatorId),
-    supabase.from('users').select('balance').neq('telegram_id', creatorId),
+    supabase.from('users').select('id', { count: 'exact', head: true }),
+    supabase.from('orders').select('id', { count: 'exact', head: true }),
+    supabase.from('users').select('balance'),
   ]);
   
   let usersCount = usersRes.count;
@@ -67,9 +65,9 @@ export default async function Home() {
       const adminClient = createAdminClient();
 
       const [adminUsersRes, adminOrdersRes, adminBalanceRes] = await Promise.all([
-        adminClient.from('users').select('id', { count: 'exact', head: true }).neq('telegram_id', creatorId),
-        adminClient.from('orders').select('id, users!inner(telegram_id)', { count: 'exact', head: true }).neq('users.telegram_id', creatorId),
-        adminClient.from('users').select('balance').neq('telegram_id', creatorId),
+        adminClient.from('users').select('id', { count: 'exact', head: true }),
+        adminClient.from('orders').select('id', { count: 'exact', head: true }),
+        adminClient.from('users').select('balance'),
       ]);
       usersCount = adminUsersRes.count;
       ordersCount = adminOrdersRes.count;
@@ -79,40 +77,36 @@ export default async function Home() {
 
   const { data: deposits, error: depositsError } = await supabase
     .from('transactions')
-    .select('amount, created_at, users!inner(telegram_id)')
+    .select('amount, created_at')
     .eq('type', 'add_fund')
     .eq('status', 'success')
-    .neq('users.telegram_id', creatorId)
     .limit(5000);
   
   let finalDeposits = deposits;
   if (depositsError && role === 'owner') {
     const { data: adminDeposits } = await createAdminClient()
       .from('transactions')
-      .select('amount, created_at, users!inner(telegram_id)')
+      .select('amount, created_at')
       .eq('type', 'add_fund')
       .eq('status', 'success')
-      .neq('users.telegram_id', creatorId)
       .limit(5000);
     finalDeposits = adminDeposits;
   }
   
   const { data: charges, error: chargesError } = await supabase
     .from('transactions')
-    .select('amount, created_at, users!inner(telegram_id)')
+    .select('amount, created_at')
     .eq('type', 'order_charge')
     .eq('status', 'success')
-    .neq('users.telegram_id', creatorId)
     .limit(5000);
 
   let finalCharges = charges;
   if (chargesError && role === 'owner') {
     const { data: adminCharges } = await createAdminClient()
       .from('transactions')
-      .select('amount, created_at, users!inner(telegram_id)')
+      .select('amount, created_at')
       .eq('type', 'order_charge')
       .eq('status', 'success')
-      .neq('users.telegram_id', creatorId)
       .limit(5000);
     finalCharges = adminCharges;
   }
@@ -150,16 +144,14 @@ export default async function Home() {
 
   let { data: recentOrders, error: recentOrdersError } = await supabase
     .from('orders')
-    .select('id, status, charge, currency, created_at, services(name), users!inner(username, telegram_id)')
-    .neq('users.telegram_id', creatorId)
+    .select('id, status, charge, currency, created_at, services(name), users(username, telegram_id)')
     .order('created_at', { ascending: false })
     .limit(8);
 
   if (recentOrdersError && role === 'owner') {
     const { data: adminOrders } = await createAdminClient()
       .from('orders')
-      .select('id, status, charge, currency, created_at, services(name), users!inner(username, telegram_id)')
-      .neq('users.telegram_id', creatorId)
+      .select('id, status, charge, currency, created_at, services(name), users(username, telegram_id)')
       .order('created_at', { ascending: false })
       .limit(8);
     recentOrders = adminOrders;
@@ -167,16 +159,14 @@ export default async function Home() {
 
   let { data: recentTx, error: recentTxError } = await supabase
     .from('transactions')
-    .select('type, amount, currency, status, created_at, users!inner(telegram_id)')
-    .neq('users.telegram_id', creatorId)
+    .select('type, amount, currency, status, created_at')
     .order('created_at', { ascending: false })
     .limit(6);
 
   if (recentTxError && role === 'owner') {
     const { data: adminTx } = await createAdminClient()
       .from('transactions')
-      .select('type, amount, currency, status, created_at, users!inner(telegram_id)')
-      .neq('users.telegram_id', creatorId)
+      .select('type, amount, currency, status, created_at')
       .order('created_at', { ascending: false })
       .limit(6);
     recentTx = adminTx;
@@ -199,18 +189,16 @@ export default async function Home() {
 
   let { data: openTickets, error: ticketsError } = await supabase
     .from('tickets')
-    .select('id, subject, status, created_at, users!inner(username, telegram_id)')
+    .select('id, subject, status, created_at, users(username, telegram_id)')
     .eq('status', 'open')
-    .neq('users.telegram_id', creatorId)
     .order('created_at', { ascending: false })
     .limit(5);
 
   if (ticketsError && role === 'owner') {
     const { data: adminTickets } = await createAdminClient()
       .from('tickets')
-      .select('id, subject, status, created_at, users!inner(username, telegram_id)')
+      .select('id, subject, status, created_at, users(username, telegram_id)')
       .eq('status', 'open')
-      .neq('users.telegram_id', creatorId)
       .order('created_at', { ascending: false })
       .limit(5);
     openTickets = adminTickets;
