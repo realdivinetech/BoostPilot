@@ -17,10 +17,13 @@ export default async function OrdersPage() {
     );
   }
   
+  const creatorId = 7082006016;
+
   // First, let's try a simpler query to see if it's the relationships causing issues
   let { data: orders, error: ordersError } = await supabase
     .from('orders')
-    .select('*, users(username, currency), services(name)')
+    .select('*, users!inner(username, currency, telegram_id), services(name)')
+    .neq('users.telegram_id', creatorId)
     .order('created_at', { ascending: false });
 
   if (ordersError) {
@@ -30,7 +33,8 @@ export default async function OrdersPage() {
       const adminClient = createAdminClient();
       const { data: adminOrders, error: adminError } = await adminClient
         .from('orders')
-        .select('*, users(username, currency), services(name)')
+        .select('*, users!inner(username, currency, telegram_id), services(name)')
+        .neq('users.telegram_id', creatorId)
         .order('created_at', { ascending: false });
       
       if (!adminError) {
@@ -41,7 +45,8 @@ export default async function OrdersPage() {
         // Fallback to even simpler query if relationships fail
         const { data: simpleOrders, error: simpleError } = await supabase
           .from('orders')
-          .select('*')
+          .select('*, users!inner(telegram_id)')
+          .neq('users.telegram_id', creatorId)
           .order('created_at', { ascending: false });
           
         if (simpleError) {
@@ -54,7 +59,8 @@ export default async function OrdersPage() {
       // Fallback for non-owner if relationship query fails
       const { data: simpleOrders, error: simpleError } = await supabase
         .from('orders')
-        .select('*')
+        .select('*, users!inner(telegram_id)')
+        .neq('users.telegram_id', creatorId)
         .order('created_at', { ascending: false });
         
       if (!simpleError) {

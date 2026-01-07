@@ -216,14 +216,14 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
           <button 
             onClick={handleSyncAll}
             disabled={actionLoading['sync-all']}
-            className="hidden sm:flex items-center gap-2 h-8 px-3 rounded-lg bg-white/5 border border-white/10 text-[9px] font-black uppercase tracking-widest text-muted-foreground hover:bg-white/10 hover:text-white transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
+            className="hidden sm:flex items-center gap-2 h-8 px-3 rounded-lg bg-white/5 border border-white/10 text-[11px] font-black uppercase tracking-widest text-muted-foreground hover:bg-white/10 hover:text-white transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`h-3 w-3 ${actionLoading['sync-all'] ? 'animate-spin' : ''}`} />
             {actionLoading['sync-all'] ? 'Syncing...' : 'Sync All'}
           </button>
           <button 
             onClick={handleOpenAdd}
-            className="flex items-center gap-2 h-8 px-4 rounded-lg bg-blue-600 text-[9px] font-black uppercase tracking-widest text-white hover:bg-blue-500 shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
+            className="flex items-center gap-2 h-8 px-4 rounded-lg bg-blue-600 text-[11px] font-black uppercase tracking-widest text-white hover:bg-blue-500 shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Provider
@@ -235,56 +235,56 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="bg-muted/30 border-b border-white/5 h-9">
-                <th className="px-4 text-left text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">ID</th>
-                <th className="px-4 text-left text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Provider Info</th>
-                <th className="px-4 text-left text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden md:table-cell">API URL</th>
-                <th className="px-4 text-left text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Status</th>
-                <th className="px-4 text-left text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden sm:table-cell text-right">Performance</th>
-                <th className="px-4 text-right text-[8px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Actions</th>
+              <tr className="bg-muted/30 border-b border-white/5 h-12">
+                <th className="px-4 text-left text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">ID</th>
+                <th className="px-4 text-left text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Provider Info</th>
+                <th className="px-4 text-left text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden md:table-cell">API URL</th>
+                <th className="px-4 text-left text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Status</th>
+                <th className="px-4 text-left text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden sm:table-cell text-right">Performance</th>
+                <th className="px-4 text-right text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
               {initialProviders.map((prov) => (
                 <tr key={prov.id} className="group hover:bg-white/[0.02] transition-colors">
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <span className="text-[10px] font-mono font-bold text-muted-foreground/50">#{prov.id}</span>
+                  <td className="px-4 py-4 whitespace-nowrap">
+                    <span className="text-[11px] font-mono font-bold text-muted-foreground/50">#{prov.id}</span>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
+                  <td className="px-4 py-4 whitespace-nowrap">
                     <div className="flex flex-col">
-                      <span className="text-xs font-bold text-white group-hover:text-blue-400 transition-colors">{prov.name}</span>
-                      <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
+                      <span className="text-[13px] font-bold text-white group-hover:text-blue-400 transition-colors">{prov.name}</span>
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
                         {prov.markup_pct}% Base Markup
                       </span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap hidden md:table-cell">
-                    <div className="flex items-center gap-1.5 text-[10px] font-medium text-muted-foreground/60 max-w-[150px] truncate">
-                      <Globe className="h-2.5 w-2.5 shrink-0" />
+                  <td className="px-4 py-4 whitespace-nowrap hidden md:table-cell">
+                    <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground/60 max-w-[150px] truncate">
+                      <Globe className="h-3 w-3 shrink-0" />
                       {prov.api_url}
                     </div>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[7px] font-black uppercase tracking-widest border ${
+                  <td className="px-4 py-4 whitespace-nowrap">
+                    <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${
                       prov.status === 'active' 
                         ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
                         : prov.status === 'degraded'
                         ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
                         : 'bg-red-500/10 border-red-500/20 text-red-400'
                     }`}>
-                      <div className={`h-1 w-1 rounded-full ${
+                      <div className={`h-1.5 w-1.5 rounded-full ${
                         prov.status === 'active' ? 'bg-emerald-400' : prov.status === 'degraded' ? 'bg-amber-400' : 'bg-red-400'
                       }`} />
                       {prov.status}
                     </div>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap hidden sm:table-cell text-right">
+                  <td className="px-4 py-4 whitespace-nowrap hidden sm:table-cell text-right">
                     <div className="flex flex-col items-end">
-                      <span className="text-[10px] font-mono font-bold text-white">{prov.latency_ms}ms</span>
-                      <span className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Latency</span>
+                      <span className="text-[11px] font-mono font-bold text-white">{prov.latency_ms}ms</span>
+                      <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Latency</span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 whitespace-nowrap text-right">
+                  <td className="px-4 py-4 whitespace-nowrap text-right">
                     <div className="flex justify-end items-center gap-0.5">
                       <button 
                         onClick={() => handleOpenBrowser(prov)} 
@@ -340,10 +340,10 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
             <div className="relative p-5 pb-0">
               <div className="flex justify-between items-start mb-4">
                 <div className="space-y-0.5">
-                  <h2 className="text-base font-black uppercase tracking-tight text-white">
+                  <h2 className="text-lg font-black uppercase tracking-tight text-white">
                     {currentProvider ? 'Edit Provider' : 'New Provider'}
                   </h2>
-                  <p className="text-[8px] font-bold text-muted-foreground uppercase tracking-widest">
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
                     {currentProvider ? 'Update external API connection' : 'Connect a new SMM provider'}
                   </p>
                 </div>
@@ -351,7 +351,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                   onClick={() => setIsModalOpen(false)} 
                   className="p-1.5 hover:bg-white/5 rounded-full transition-all group"
                 >
-                  <X size={16} className="text-muted-foreground group-hover:text-white transition-colors" />
+                  <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
                 </button>
               </div>
             </div>
@@ -359,10 +359,10 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
             <form onSubmit={handleSubmit} className="p-5 pt-0 space-y-4">
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Name</label>
+                  <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Name</label>
                   <div className="relative group">
                     <div className="absolute left-3 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Globe className="h-3.5 w-3.5 text-muted-foreground" />
+                      <Globe className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <input
                       name="name"
@@ -370,16 +370,16 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       required
                       placeholder="e.g. SMM Main"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-lg pl-9 pr-4 text-[11px] font-bold text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all outline-none"
+                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg pl-10 pr-4 text-sm font-bold text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup</label>
+                  <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup</label>
                   <div className="relative group">
                     <div className="absolute left-3 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Coins className="h-3.5 w-3.5 text-muted-foreground" />
+                      <Coins className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <input
                       name="markup_pct"
@@ -389,17 +389,17 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       required
                       placeholder="0.00"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-lg pl-9 pr-10 text-[11px] font-mono text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg pl-10 pr-10 text-sm font-mono text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
                     />
-                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[10px]">%</div>
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[11px]">%</div>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Endpoint</label>
+                  <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Endpoint</label>
                   <div className="relative group">
                     <div className="absolute left-3 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Activity className="h-3.5 w-3.5 text-muted-foreground" />
+                      <Activity className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <input
                       name="api_url"
@@ -407,16 +407,16 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       required
                       placeholder="https://provider.com/api/v2"
-                      className="w-full h-9 bg-muted/50 border border-white/5 rounded-lg pl-9 pr-4 text-[11px] font-medium text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg pl-10 pr-4 text-sm font-medium text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
+                  <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
                   <div className="relative group">
                     <div className="absolute left-3 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Key className="h-3.5 w-3.5 text-muted-foreground" />
+                      <Key className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <input
                       name="api_key"
@@ -424,28 +424,28 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       type="password"
                       placeholder="••••••••••••••••"
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl pl-11 pr-4 text-sm font-mono text-white focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg pl-10 pr-4 text-sm font-mono text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
+                  <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
                   <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                       <Activity className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <select
                       name="status"
                       value={formData.status || 'active'}
                       onChange={handleChange}
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-2xl pl-11 pr-10 text-sm font-bold text-white focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none"
+                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg pl-10 pr-10 text-sm font-bold text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none appearance-none"
                     >
                       <option value="active">Active</option>
                       <option value="degraded">Degraded</option>
                       <option value="down">Down</option>
                     </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+                    <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
                       <RefreshCw className="h-4 w-4 text-muted-foreground/30" />
                     </div>
                   </div>
@@ -456,14 +456,14 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                 <button 
                   type="button" 
                   onClick={() => setIsModalOpen(false)}
-                  className="flex-1 h-12 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-white/5 hover:text-white transition-all"
+                  className="flex-1 h-11 rounded-xl font-black uppercase tracking-widest text-[11px] text-muted-foreground hover:bg-white/5 hover:text-white transition-all"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
                   disabled={loading}
-                  className="flex-[2] h-12 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl font-black uppercase tracking-widest text-xs text-white shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
+                  className="flex-[2] h-11 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black uppercase tracking-widest text-[11px] text-white shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
                 >
                   {loading ? 'Processing...' : currentProvider ? 'Update Provider' : 'Create Provider'}
                 </button>
@@ -484,10 +484,10 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                   Service Browser
                 </h2>
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold text-blue-400 uppercase tracking-widest bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">
+                  <span className="text-[11px] font-bold text-blue-400 uppercase tracking-widest bg-blue-500/10 px-2 py-0.5 rounded-full border border-blue-500/20">
                     {currentProvider?.name}
                   </span>
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                  <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
                     {browserServices.length} Services Found
                   </span>
                 </div>
@@ -508,7 +508,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                   onClick={() => setIsBrowserOpen(false)} 
                   className="p-2.5 hover:bg-white/5 rounded-full transition-all group shrink-0"
                 >
-                  <X size={20} className="text-muted-foreground group-hover:text-white transition-colors" />
+                  <X size={22} className="text-muted-foreground group-hover:text-white transition-colors" />
                 </button>
               </div>
             </div>
@@ -522,16 +522,16 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                     <RefreshCw className="h-12 w-12 animate-spin text-blue-500 absolute inset-0 blur-sm opacity-50" />
                   </div>
                   <div className="flex flex-col items-center gap-1">
-                    <span className="text-xs font-black uppercase tracking-[0.2em] text-white">Connecting to API</span>
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">Retrieving latest service catalog</span>
+                    <span className="text-sm font-black uppercase tracking-[0.2em] text-white">Connecting to API</span>
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-muted-foreground">Retrieving latest service catalog</span>
                   </div>
                 </div>
               ) : filteredBrowserServices.length === 0 ? (
                 <div className="h-full flex flex-col items-center justify-center gap-4 text-muted-foreground">
                   <div className="p-4 bg-white/5 rounded-full">
-                    <Search className="h-8 w-8 text-white/20" />
+                    <Search className="h-10 w-10 text-white/20" />
                   </div>
-                  <p className="text-sm font-bold uppercase tracking-widest">No services match your search</p>
+                  <p className="text-base font-bold uppercase tracking-widest">No services match your search</p>
                 </div>
               ) : (
                 <div className="min-w-full inline-block align-middle">
@@ -555,11 +555,11 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                               />
                             </div>
                           </th>
-                          <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground">ID / Name</th>
-                          <th className="px-4 py-4 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground">Category</th>
-                          <th className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted-foreground">Rate</th>
-                          <th className="px-4 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted-foreground">Limits</th>
-                          <th className="px-6 py-4 text-right text-[10px] font-black uppercase tracking-widest text-muted-foreground">Status</th>
+                          <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest text-muted-foreground">ID / Name</th>
+                          <th className="px-4 py-4 text-left text-[11px] font-black uppercase tracking-widest text-muted-foreground">Category</th>
+                          <th className="px-4 py-4 text-right text-[11px] font-black uppercase tracking-widest text-muted-foreground">Rate</th>
+                          <th className="px-4 py-4 text-right text-[11px] font-black uppercase tracking-widest text-muted-foreground">Limits</th>
+                          <th className="px-6 py-4 text-right text-[11px] font-black uppercase tracking-widest text-muted-foreground">Status</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-white/5">
@@ -579,41 +579,41 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                             </td>
                             <td className="px-4 py-4">
                               <div className="flex flex-col">
-                                <span className="text-[10px] font-mono font-bold text-muted-foreground">#{s.provider_service_id}</span>
-                                <span className="text-sm font-bold text-white leading-tight group-hover:text-blue-400 transition-colors">{s.name}</span>
+                                <span className="text-[11px] font-mono font-bold text-muted-foreground">#{s.provider_service_id}</span>
+                                <span className="text-base font-bold text-white leading-tight group-hover:text-blue-400 transition-colors">{s.name}</span>
                                 {s.description && (
                                   <div className="flex items-center gap-1.5 mt-1 opacity-50 group-hover:opacity-100 transition-opacity">
-                                    <Info className="h-3 w-3 text-muted-foreground" />
-                                    <span className="text-[10px] text-muted-foreground truncate max-w-[300px]">{s.description}</span>
+                                    <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                                    <span className="text-[11px] text-muted-foreground truncate max-w-[300px]">{s.description}</span>
                                   </div>
                                 )}
                               </div>
                             </td>
                             <td className="px-4 py-4 whitespace-nowrap">
-                              <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg bg-white/5 border border-white/5 text-muted-foreground">
+                              <span className="text-[11px] font-black uppercase tracking-widest px-2.5 py-1 rounded-lg bg-white/5 border border-white/5 text-muted-foreground">
                                 {s.category}
                               </span>
                             </td>
                             <td className="px-4 py-4 text-right whitespace-nowrap">
                               <div className="flex flex-col items-end">
-                                <span className="text-sm font-mono font-bold text-blue-400">${s.rate_per_1000_base.toFixed(4)}</span>
-                                <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Per 1k</span>
+                                <span className="text-base font-mono font-bold text-blue-400">${s.rate_per_1000_base.toFixed(4)}</span>
+                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Per 1k</span>
                               </div>
                             </td>
                             <td className="px-4 py-4 text-right whitespace-nowrap">
                               <div className="flex flex-col items-end">
-                                <span className="text-xs font-bold text-white">{s.min_qty.toLocaleString()} - {s.max_qty.toLocaleString()}</span>
-                                <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest">Quantity</span>
+                                <span className="text-[13px] font-bold text-white">{s.min_qty.toLocaleString()} - {s.max_qty.toLocaleString()}</span>
+                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Quantity</span>
                               </div>
                             </td>
                             <td className="px-6 py-4 text-right whitespace-nowrap">
                               <div className="flex justify-end">
                                 {selectedServiceIds.has(s.provider_service_id) ? (
-                                  <div className="h-6 w-6 rounded-full bg-blue-500 flex items-center justify-center animate-in zoom-in duration-200">
-                                    <Check className="h-3.5 w-3.5 text-white" />
+                                  <div className="h-7 w-7 rounded-full bg-blue-500 flex items-center justify-center animate-in zoom-in duration-200">
+                                    <Check className="h-4 w-4 text-white" />
                                   </div>
                                 ) : (
-                                  <div className="h-6 w-6 rounded-full border border-white/10 group-hover:border-blue-500/50 transition-colors" />
+                                  <div className="h-7 w-7 rounded-full border border-white/10 group-hover:border-blue-500/50 transition-colors" />
                                 )}
                               </div>
                             </td>
@@ -631,14 +631,14 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
               <div className="flex items-center gap-3">
                 <div className={`h-10 px-4 rounded-2xl flex items-center gap-2 border transition-all ${selectedServiceIds.size > 0 ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-white/5 border-white/5 text-muted-foreground'}`}>
                   <Download className="h-4 w-4" />
-                  <span className="text-xs font-black uppercase tracking-widest">
+                  <span className="text-[11px] font-black uppercase tracking-widest">
                     {selectedServiceIds.size} Services Selected
                   </span>
                 </div>
                 {selectedServiceIds.size > 0 && (
                   <button 
                     onClick={() => setSelectedServiceIds(new Set())}
-                    className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-white transition-colors"
+                    className="text-[11px] font-black uppercase tracking-widest text-muted-foreground hover:text-white transition-colors"
                   >
                     Clear All
                   </button>
@@ -648,14 +648,14 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
               <div className="flex items-center gap-3 w-full sm:w-auto">
                 <button 
                   onClick={() => setIsBrowserOpen(false)}
-                  className="flex-1 sm:flex-initial h-11 px-6 rounded-2xl font-black uppercase tracking-widest text-xs text-muted-foreground hover:bg-white/5 hover:text-white transition-all"
+                  className="flex-1 sm:flex-initial h-11 px-6 rounded-2xl font-black uppercase tracking-widest text-[11px] text-muted-foreground hover:bg-white/5 hover:text-white transition-all"
                 >
                   Close
                 </button>
                 <button 
                   onClick={handleImportSelected}
                   disabled={isImporting || selectedServiceIds.size === 0}
-                  className="flex-1 sm:flex-initial h-11 px-8 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl font-black uppercase tracking-widest text-xs text-white shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
+                  className="flex-1 sm:flex-initial h-11 px-8 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl font-black uppercase tracking-widest text-[11px] text-white shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2"
                 >
                   {isImporting ? (
                     <RefreshCw className="h-4 w-4 animate-spin" />

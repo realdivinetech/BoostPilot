@@ -45,12 +45,12 @@ export default async function Home() {
     );
   }
   
-  const creatorId = '7082006016';
+  const creatorId = 7082006016;
   
   const [usersRes, ordersRes, totalBalanceRes] = await Promise.all([
-    supabase.from('users').select('id', { count: 'exact', head: true }).neq('id', creatorId),
-    supabase.from('orders').select('id', { count: 'exact', head: true }).neq('user_id', creatorId),
-    supabase.from('users').select('balance').neq('id', creatorId),
+    supabase.from('users').select('id', { count: 'exact', head: true }).neq('telegram_id', creatorId),
+    supabase.from('orders').select('id, users!inner(telegram_id)', { count: 'exact', head: true }).neq('users.telegram_id', creatorId),
+    supabase.from('users').select('balance').neq('telegram_id', creatorId),
   ]);
   
   let usersCount = usersRes.count;
@@ -65,10 +65,11 @@ export default async function Home() {
     });
     if (role === 'owner') {
       const adminClient = createAdminClient();
+
       const [adminUsersRes, adminOrdersRes, adminBalanceRes] = await Promise.all([
-        adminClient.from('users').select('id', { count: 'exact', head: true }).neq('id', creatorId),
-        adminClient.from('orders').select('id', { count: 'exact', head: true }).neq('user_id', creatorId),
-        adminClient.from('users').select('balance').neq('id', creatorId),
+        adminClient.from('users').select('id', { count: 'exact', head: true }).neq('telegram_id', creatorId),
+        adminClient.from('orders').select('id, users!inner(telegram_id)', { count: 'exact', head: true }).neq('users.telegram_id', creatorId),
+        adminClient.from('users').select('balance').neq('telegram_id', creatorId),
       ]);
       usersCount = adminUsersRes.count;
       ordersCount = adminOrdersRes.count;
@@ -78,40 +79,40 @@ export default async function Home() {
 
   const { data: deposits, error: depositsError } = await supabase
     .from('transactions')
-    .select('amount, created_at')
+    .select('amount, created_at, users!inner(telegram_id)')
     .eq('type', 'add_fund')
     .eq('status', 'success')
-    .neq('user_id', creatorId)
+    .neq('users.telegram_id', creatorId)
     .limit(5000);
   
   let finalDeposits = deposits;
   if (depositsError && role === 'owner') {
     const { data: adminDeposits } = await createAdminClient()
       .from('transactions')
-      .select('amount, created_at')
+      .select('amount, created_at, users!inner(telegram_id)')
       .eq('type', 'add_fund')
       .eq('status', 'success')
-      .neq('user_id', creatorId)
+      .neq('users.telegram_id', creatorId)
       .limit(5000);
     finalDeposits = adminDeposits;
   }
   
   const { data: charges, error: chargesError } = await supabase
     .from('transactions')
-    .select('amount, created_at')
+    .select('amount, created_at, users!inner(telegram_id)')
     .eq('type', 'order_charge')
     .eq('status', 'success')
-    .neq('user_id', creatorId)
+    .neq('users.telegram_id', creatorId)
     .limit(5000);
 
   let finalCharges = charges;
   if (chargesError && role === 'owner') {
     const { data: adminCharges } = await createAdminClient()
       .from('transactions')
-      .select('amount, created_at')
+      .select('amount, created_at, users!inner(telegram_id)')
       .eq('type', 'order_charge')
       .eq('status', 'success')
-      .neq('user_id', creatorId)
+      .neq('users.telegram_id', creatorId)
       .limit(5000);
     finalCharges = adminCharges;
   }
@@ -149,16 +150,16 @@ export default async function Home() {
 
   let { data: recentOrders, error: recentOrdersError } = await supabase
     .from('orders')
-    .select('id, status, charge, currency, created_at, services(name), users(username)')
-    .neq('user_id', creatorId)
+    .select('id, status, charge, currency, created_at, services(name), users!inner(username, telegram_id)')
+    .neq('users.telegram_id', creatorId)
     .order('created_at', { ascending: false })
     .limit(8);
 
   if (recentOrdersError && role === 'owner') {
     const { data: adminOrders } = await createAdminClient()
       .from('orders')
-      .select('id, status, charge, currency, created_at, services(name), users(username)')
-      .neq('user_id', creatorId)
+      .select('id, status, charge, currency, created_at, services(name), users!inner(username, telegram_id)')
+      .neq('users.telegram_id', creatorId)
       .order('created_at', { ascending: false })
       .limit(8);
     recentOrders = adminOrders;
@@ -166,16 +167,16 @@ export default async function Home() {
 
   let { data: recentTx, error: recentTxError } = await supabase
     .from('transactions')
-    .select('type, amount, currency, status, created_at')
-    .neq('user_id', creatorId)
+    .select('type, amount, currency, status, created_at, users!inner(telegram_id)')
+    .neq('users.telegram_id', creatorId)
     .order('created_at', { ascending: false })
     .limit(6);
 
   if (recentTxError && role === 'owner') {
     const { data: adminTx } = await createAdminClient()
       .from('transactions')
-      .select('type, amount, currency, status, created_at')
-      .neq('user_id', creatorId)
+      .select('type, amount, currency, status, created_at, users!inner(telegram_id)')
+      .neq('users.telegram_id', creatorId)
       .order('created_at', { ascending: false })
       .limit(6);
     recentTx = adminTx;
@@ -198,18 +199,18 @@ export default async function Home() {
 
   let { data: openTickets, error: ticketsError } = await supabase
     .from('tickets')
-    .select('id, subject, status, created_at, users(username)')
+    .select('id, subject, status, created_at, users!inner(username, telegram_id)')
     .eq('status', 'open')
-    .neq('user_id', creatorId)
+    .neq('users.telegram_id', creatorId)
     .order('created_at', { ascending: false })
     .limit(5);
 
   if (ticketsError && role === 'owner') {
     const { data: adminTickets } = await createAdminClient()
       .from('tickets')
-      .select('id, subject, status, created_at, users(username)')
+      .select('id, subject, status, created_at, users!inner(username, telegram_id)')
       .eq('status', 'open')
-      .neq('user_id', creatorId)
+      .neq('users.telegram_id', creatorId)
       .order('created_at', { ascending: false })
       .limit(5);
     openTickets = adminTickets;
@@ -298,14 +299,14 @@ export default async function Home() {
         <div className="lg:col-span-2 rounded-lg border bg-card shadow-sm overflow-hidden">
           <div className="px-4 py-3 border-b flex items-center justify-between bg-muted/50">
             <div className="text-[11px] font-black uppercase tracking-widest">Recent Orders</div>
-            <Button asChild variant="ghost" size="sm" className="h-7 text-[10px] font-black uppercase tracking-widest px-3">
+            <Button asChild variant="ghost" size="sm" className="h-7 text-[11px] font-black uppercase tracking-widest px-3">
               <Link href="/admin/orders">View all</Link>
             </Button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-[10px] font-black uppercase tracking-widest text-muted-foreground bg-muted/30">
+                <tr className="text-[11px] font-black uppercase tracking-widest text-muted-foreground bg-muted/30">
                   <th className="text-left p-4">ID</th>
                   <th className="text-left p-4">User</th>
                   <th className="text-left p-4">Service</th>
@@ -317,17 +318,17 @@ export default async function Home() {
                 {(recentOrders || []).map((o) => (
                   <tr key={o.id} className="group hover:bg-muted/50 transition-colors">
                     <td className="p-4 font-mono text-[11px] text-muted-foreground">{String(o.id).slice(0, 8)}</td>
-                    <td className="p-4 font-bold whitespace-nowrap">
+                    <td className="p-4 font-bold whitespace-nowrap text-[13px]">
                       @{Array.isArray((o as any).users)
                         ? (o as any).users[0]?.username || '—'
                         : (o as any).users?.username || '—'}
                     </td>
-                    <td className="p-4 max-w-[200px] truncate">
+                    <td className="p-4 max-w-[200px] truncate text-[13px]">
                       {Array.isArray((o as any).services)
                         ? (o as any).services[0]?.name || (o as any).service_id
                         : (o as any).services?.name || (o as any).service_id}
                     </td>
-                    <td className="p-4 font-bold whitespace-nowrap">
+                    <td className="p-4 font-bold whitespace-nowrap text-[13px]">
                       <Price amount={Number(o.charge || 0)} fromCurrency={o.currency || 'USD'} />
                     </td>
                     <td className="p-4">

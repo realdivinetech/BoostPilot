@@ -29,16 +29,20 @@ export default async function TicketsPage() {
       </div>
     );
   }
+  const creatorId = 7082006016;
+
   // Fetch tickets with username and message count
   let { data: tickets, error } = await supabase
     .from('tickets')
-    .select('*, users(username), ticket_messages(count)')
+    .select('*, users!inner(username, telegram_id), ticket_messages(count)')
+    .neq('users.telegram_id', creatorId)
     .order('created_at', { ascending: false });
 
   if (error && role === 'owner') {
     const { data: adminTickets } = await createAdminClient()
       .from('tickets')
-      .select('*, users(username), ticket_messages(count)')
+      .select('*, users!inner(username, telegram_id), ticket_messages(count)')
+      .neq('users.telegram_id', creatorId)
       .order('created_at', { ascending: false });
     tickets = adminTickets;
   }
@@ -53,30 +57,30 @@ export default async function TicketsPage() {
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Subject</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden sm:table-cell">Category</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
-                  <TableHead className="font-black uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap">ID</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap">User</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap">Subject</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap hidden sm:table-cell">Category</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap">Status</TableHead>
+                  <TableHead className="font-black uppercase text-[11px] tracking-widest text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {tickets?.map((ticket) => (
                   <TableRow key={ticket.id} className="group">
-                    <TableCell className="font-mono text-[10px] text-muted-foreground whitespace-nowrap">{ticket.id.slice(0, 8)}...</TableCell>
-                    <TableCell className="font-bold whitespace-nowrap">@{ticket.users?.username || 'Unknown'}</TableCell>
+                    <TableCell className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">{ticket.id.slice(0, 8)}...</TableCell>
+                    <TableCell className="font-bold whitespace-nowrap text-[13px]">@{ticket.users?.username || 'Unknown'}</TableCell>
                     <TableCell>
                       <div className="flex flex-col min-w-[200px]">
-                        <span className="font-medium line-clamp-1">{ticket.subject}</span>
-                        <span className="text-[10px] text-muted-foreground">{new Date(ticket.created_at).toLocaleString()}</span>
+                        <span className="font-medium line-clamp-1 text-[13px]">{ticket.subject}</span>
+                        <span className="text-[11px] text-muted-foreground">{new Date(ticket.created_at).toLocaleString()}</span>
                       </div>
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
-                      <Badge variant="outline" className="uppercase text-[9px] font-black">{ticket.category}</Badge>
+                      <Badge variant="outline" className="uppercase text-[10px] font-black">{ticket.category}</Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={ticket.status === 'open' ? 'default' : 'secondary'} className="uppercase text-[9px] font-black">
+                      <Badge variant={ticket.status === 'open' ? 'default' : 'secondary'} className="uppercase text-[10px] font-black">
                         {ticket.status}
                       </Badge>
                     </TableCell>

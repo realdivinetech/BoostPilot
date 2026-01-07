@@ -164,12 +164,12 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
       title="Users" 
       actions={
         <div className="relative w-full md:w-56">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             placeholder="Search users..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-7 bg-muted/50 border border-white/5 rounded-md pl-8 pr-3 text-[10px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+            className="w-full h-8 bg-muted/50 border border-white/5 rounded-md pl-9 pr-3 text-[11px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
           />
         </div>
       }
@@ -179,60 +179,60 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow className="border-white/5 hover:bg-transparent">
-                <TableHead className="font-black uppercase text-[7px] tracking-widest py-2 px-3">User</TableHead>
-                <TableHead className="font-black uppercase text-[7px] tracking-widest hidden sm:table-cell py-2 px-3">Telegram ID</TableHead>
-                <TableHead className="font-black uppercase text-[7px] tracking-widest py-2 px-3">Balance</TableHead>
-                <TableHead className="font-black uppercase text-[7px] tracking-widest hidden md:table-cell py-2 px-3">Tier</TableHead>
-                <TableHead className="font-black uppercase text-[7px] tracking-widest py-2 px-3">Status</TableHead>
-                <TableHead className="font-black uppercase text-[7px] tracking-widest text-right py-2 px-3">Actions</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest py-3 px-3">User</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest hidden sm:table-cell py-3 px-3">Telegram ID</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest py-3 px-3">Balance</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest hidden md:table-cell py-3 px-3">Tier</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest py-3 px-3">Status</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest text-right py-3 px-3">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isInitialLoading ? (
                 Array.from({ length: 5 }).map((_, i) => (
                   <TableRow key={i} className="border-white/5">
-                    <TableCell className="py-2 px-3"><div className="h-6 w-24 bg-white/5 animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-2 px-3 hidden sm:table-cell"><div className="h-4 w-16 bg-white/5 animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-2 px-3"><div className="h-4 w-12 bg-white/5 animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-2 px-3 hidden md:table-cell"><div className="h-4 w-10 bg-white/5 animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-2 px-3"><div className="h-4 w-12 bg-white/5 animate-pulse rounded" /></TableCell>
-                    <TableCell className="py-2 px-3"><div className="h-6 w-12 bg-white/5 animate-pulse rounded ml-auto" /></TableCell>
+                    <TableCell className="py-3 px-3"><div className="h-6 w-24 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-3 px-3 hidden sm:table-cell"><div className="h-4 w-16 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-3 px-3"><div className="h-4 w-12 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-3 px-3 hidden md:table-cell"><div className="h-4 w-10 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-3 px-3"><div className="h-4 w-12 bg-white/5 animate-pulse rounded" /></TableCell>
+                    <TableCell className="py-3 px-3"><div className="h-6 w-12 bg-white/5 animate-pulse rounded ml-auto" /></TableCell>
                   </TableRow>
                 ))
               ) : filteredUsers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+                  <TableCell colSpan={6} className="text-center py-12 text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
                     No users found
                   </TableCell>
                 </TableRow>
               ) : filteredUsers.map((user) => (
                 <TableRow key={user.id} className="group border-white/5 hover:bg-white/5 transition-colors">
-                  <TableCell className="py-1.5 px-3">
+                  <TableCell className="py-2.5 px-3">
                     <div className="flex flex-col">
-                      <span className="font-bold whitespace-nowrap text-[9px] tracking-tight">
+                      <span className="font-bold whitespace-nowrap text-[12px] tracking-tight">
                         {user.first_name || user.last_name 
                           ? `${user.first_name || ''} ${user.last_name || ''}`.trim() 
                           : 'Anonymous'}
                       </span>
-                      <span className="text-[7px] font-medium text-muted-foreground uppercase tracking-wider">@{user.username || 'N/A'}</span>
+                      <span className="text-[10px] font-medium text-muted-foreground uppercase tracking-wider">@{user.username || 'N/A'}</span>
                     </div>
                   </TableCell>
-                  <TableCell className="font-mono text-[8px] text-muted-foreground hidden sm:table-cell py-1.5 px-3">{user.telegram_id}</TableCell>
-                  <TableCell className="font-bold whitespace-nowrap text-[9px] py-1.5 px-3">
+                  <TableCell className="font-mono text-[11px] text-muted-foreground hidden sm:table-cell py-2.5 px-3">{user.telegram_id}</TableCell>
+                  <TableCell className="font-bold whitespace-nowrap text-[12px] py-2.5 px-3">
                     <div className="flex flex-col">
                       <div className="flex items-center gap-1">
-                        <span className="text-blue-500 font-black text-[7px] uppercase">{adminCurrency}</span>
+                        <span className="text-blue-500 font-black text-[10px] uppercase">{adminCurrency}</span>
                         <span>{getAmountInAdminCurrency(user.balance).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                       {adminCurrency !== user.currency && (
-                        <span className="text-[6px] text-muted-foreground font-bold uppercase tracking-widest">
+                        <span className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest">
                           {user.currency} {getConvertedBalance(user).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell py-1.5 px-3">
-                    <Badge variant="outline" className={`uppercase text-[6px] font-black px-1 py-0 h-3 border-white/10 ${
+                  <TableCell className="hidden md:table-cell py-2.5 px-3">
+                    <Badge variant="outline" className={`uppercase text-[10px] font-black px-1.5 py-0 h-4 border-white/10 ${
                       user.loyalty_tier === 'gold' ? 'text-yellow-500 border-yellow-500/20 bg-yellow-500/5' : 
                       user.loyalty_tier === 'silver' ? 'text-slate-400 border-slate-400/20 bg-slate-400/5' : 
                       'text-orange-700 border-orange-700/20 bg-orange-700/5'
@@ -240,11 +240,11 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                       {user.loyalty_tier}
                     </Badge>
                   </TableCell>
-                  <TableCell className="py-1.5 px-3">
+                  <TableCell className="py-2.5 px-3">
                     {user.is_blocked ? (
-                      <Badge variant="destructive" className="uppercase text-[6px] font-black px-1 py-0 h-3">Blocked</Badge>
+                      <Badge variant="destructive" className="uppercase text-[10px] font-black px-1.5 py-0 h-4">Blocked</Badge>
                     ) : (
-                      <Badge variant="default" className="uppercase text-[6px] font-black px-1 py-0 h-3 bg-green-500/10 text-green-500 border-green-500/20 hover:bg-green-500/20">Active</Badge>
+                      <Badge variant="default" className="uppercase text-[10px] font-black px-1.5 py-0 h-4 bg-green-500/10 text-green-500 border-green-500/20 hover:bg-green-500/20">Active</Badge>
                     )}
                   </TableCell>
                   <TableCell className="text-right py-1.5 px-3">

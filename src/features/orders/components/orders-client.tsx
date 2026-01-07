@@ -107,16 +107,17 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
     return `${symbol}${chargeInCurrency.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${userCurrency})`;
   };
 
-  const getAmountInAdminCurrency = (amountNGN: number) => {
-    if (adminCurrency === 'NGN') return `₦${amountNGN.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    
-    const ngnRate = fxRates.find(r => r.target_currency === 'NGN')?.rate || 1500;
-    const amountUSD = amountNGN / ngnRate;
-    
-    if (adminCurrency === 'USD') return `$${amountUSD.toFixed(2)}`;
+  const getAmountInAdminCurrency = (amountUSD: number) => {
+    if (adminCurrency === 'USD') return `$${amountUSD.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     
     const targetRate = fxRates.find(r => r.target_currency === adminCurrency)?.rate || 1;
-    return `${adminCurrency} ${(amountUSD * targetRate).toFixed(2)}`;
+    const amountInCurrency = amountUSD * targetRate;
+    
+    // Simple symbol mapping
+    const symbols: Record<string, string> = { 'NGN': '₦', 'EUR': '€', 'GBP': '£' };
+    const symbol = symbols[adminCurrency] || '';
+    
+    return `${symbol}${amountInCurrency.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${adminCurrency})`;
   };
 
   return (
@@ -124,12 +125,12 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
       title="Orders" 
       actions={
         <div className="relative w-full md:w-56">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             placeholder="Search orders..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-8 bg-muted/40 border-none rounded-md pl-8 pr-3 text-[11px] focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+            className="w-full h-8 bg-muted/40 border-none rounded-md pl-9 pr-3 text-[11px] focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
           />
         </div>
       }
@@ -139,68 +140,68 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">ID / Date</TableHead>
-                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Service / Link</TableHead>
-                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">User / Provider</TableHead>
-                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Qty / Start</TableHead>
-                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Charge / Remains</TableHead>
-                <TableHead className="font-bold uppercase text-[7px] tracking-widest whitespace-nowrap h-8">Status</TableHead>
-                <TableHead className="font-bold uppercase text-[7px] tracking-widest text-right h-8">Actions</TableHead>
+                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">ID / Date</TableHead>
+                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Service / Link</TableHead>
+                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">User / Provider</TableHead>
+                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Qty / Start</TableHead>
+                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Charge / Remains</TableHead>
+                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Status</TableHead>
+                <TableHead className="font-bold uppercase text-[11px] tracking-widest text-right h-10">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredOrders.map((order) => (
                 <TableRow key={order.id} className="group hover:bg-muted/10">
-                  <TableCell className="whitespace-nowrap py-1.5">
+                  <TableCell className="whitespace-nowrap py-3">
                     <div className="flex flex-col">
-                      <span className="font-mono text-[7px] text-muted-foreground" title={order.id}>
+                      <span className="font-mono text-[11px] text-muted-foreground" title={order.id}>
                         {order.id.slice(0, 8)}...
                       </span>
-                      <span className="text-[6px] text-muted-foreground/60 uppercase font-black tracking-widest">
+                      <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest">
                         {new Date(order.created_at).toLocaleDateString()}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="py-1.5">
-                    <div className="flex flex-col max-w-[180px]">
-                      <span className="text-[9px] font-bold line-clamp-1" title={order.service?.name || `Service #${order.service_id}`}>
+                  <TableCell className="py-3">
+                    <div className="flex flex-col max-w-[200px]">
+                      <span className="text-[12px] font-bold line-clamp-1" title={order.service?.name || `Service #${order.service_id}`}>
                         {order.service?.name || `Service #${order.service_id}`}
                       </span>
-                      <span className="text-[7px] text-blue-500/80 font-medium truncate" title={order.link}>
+                      <span className="text-[10px] text-blue-500/80 font-medium truncate" title={order.link}>
                         {order.link}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap py-1.5">
+                  <TableCell className="whitespace-nowrap py-3">
                     <div className="flex flex-col">
-                      <span className="font-bold text-[9px] text-blue-600/80">@{getUsername(order)}</span>
-                      <span className="text-[6px] text-muted-foreground/50 font-mono uppercase tracking-widest">
+                      <span className="font-bold text-[11px] text-blue-600/80">@{getUsername(order)}</span>
+                      <span className="text-[10px] text-muted-foreground/50 font-mono uppercase tracking-widest">
                         PID: {order.provider_order_id || '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap py-1.5">
+                  <TableCell className="whitespace-nowrap py-3">
                     <div className="flex flex-col">
-                      <span className="font-bold text-[9px]">{order.quantity.toLocaleString()}</span>
-                      <span className="text-[6px] text-muted-foreground/50 uppercase font-black tracking-widest">
+                      <span className="font-bold text-[11px]">{order.quantity.toLocaleString()}</span>
+                      <span className="text-[10px] text-muted-foreground/50 uppercase font-black tracking-widest">
                         Start: {order.start_count ?? '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap py-1.5">
+                  <TableCell className="whitespace-nowrap py-3">
                     <div className="flex flex-col">
-                      <span className="font-bold text-[9px] text-green-600/80">
+                      <span className="font-bold text-[11px] text-green-600/80">
                         {getAmountInAdminCurrency(order.charge || 0)}
                       </span>
-                      <span className="text-[6px] text-muted-foreground/50 uppercase font-black tracking-widest">
+                      <span className="text-[9px] text-muted-foreground/50 uppercase font-black tracking-widest">
                         {getDisplayCharge(order)}
                       </span>
-                      <span className="text-[6px] text-muted-foreground/50 uppercase font-black tracking-widest">
+                      <span className="text-[9px] text-muted-foreground/50 uppercase font-black tracking-widest">
                         Remains: {order.remaining ?? '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="py-1.5">
+                  <TableCell className="py-3">
                     <Badge variant={
                       order.status === 'completed' ? 'default' : 
                       order.status === 'processing' ? 'secondary' : 
@@ -210,7 +211,7 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                       order.status === 'refilling' ? 'secondary' : 
                       order.status === 'cancelled' ? 'destructive' : 
                       order.status === 'failed' ? 'destructive' : 'outline'
-                    } className="uppercase text-[6px] font-black px-1 py-0 h-3 tracking-tighter">
+                    } className="uppercase text-[10px] font-black px-1.5 py-0.5 h-5 tracking-tighter">
                       {order.status}
                     </Badge>
                   </TableCell>

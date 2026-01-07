@@ -20,7 +20,6 @@ export default async function UsersPage() {
   const creatorId = '7082006016';
   let { data: users, error } = await supabase.from('users')
     .select('*')
-    .neq('id', creatorId)
     .neq('telegram_id', parseInt(creatorId))
     .order('created_at', { ascending: false });
 
@@ -30,7 +29,6 @@ export default async function UsersPage() {
       const { data: adminUsers, error: adminError } = await createAdminClient()
         .from('users')
         .select('*')
-        .neq('id', creatorId)
         .neq('telegram_id', parseInt(creatorId))
         .order('created_at', { ascending: false });
       
