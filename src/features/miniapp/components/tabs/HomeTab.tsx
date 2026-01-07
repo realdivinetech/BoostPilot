@@ -57,20 +57,20 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               Ignite Your Growth, <br/>{user?.first_name || 'Pilot'}!
             </h2>
           </div>
-          <div className="flex gap-3">
-            <button 
-              onClick={() => handleTabChange('services')}
-              className="px-6 py-3.5 bg-white text-blue-600 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-blue-50 transition-all active:scale-95 shadow-xl"
-            >
-              Start Boosting
-            </button>
-            <button 
-              onClick={handleAddFunds}
-              className="px-6 py-3.5 bg-white/10 text-white border border-white/20 rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-white/20 transition-all active:scale-95"
-            >
-              Add Funds
-            </button>
-          </div>
+        <div className="flex gap-3">
+          <button 
+            onClick={() => handleTabChange('services')}
+            className={`px-6 py-3.5 ${theme === 'dark' ? 'bg-white text-blue-600 hover:bg-blue-50' : 'bg-blue-600 text-white hover:bg-blue-700'} rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-xl`}
+          >
+            Start Boosting
+          </button>
+          <button 
+            onClick={handleAddFunds}
+            className={`px-6 py-3.5 ${theme === 'dark' ? 'bg-white/10 text-white border-white/20 hover:bg-white/20' : 'bg-gray-100 text-gray-900 border-gray-200 hover:bg-gray-200'} border rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95`}
+          >
+            Add Funds
+          </button>
+        </div>
         </div>
         {/* Decorative Elements */}
         <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>

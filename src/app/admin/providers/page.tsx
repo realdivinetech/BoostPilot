@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -16,11 +17,30 @@ export default async function ProvidersPage() {
       </div>
     );
   }
-  const { data: providers } = await supabase.from('providers').select('*').order('id', { ascending: true });
+  let { data: providers, error } = await supabase
+    .from('providers')
+    .select('*')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Database error fetching providers:', error);
+    if (role === 'owner') {
+      const { data: adminProviders, error: adminError } = await createAdminClient()
+        .from('providers')
+        .select('*')
+        .order('created_at', { ascending: false });
+      
+      if (adminError) {
+        console.error('Admin client also failed to fetch providers:', adminError);
+      } else {
+        providers = adminProviders;
+      }
+    }
+  }
 
   return (
     <div className="container mx-auto py-10">
-      <ProvidersClient initialProviders={providers || []} />
+      <ProvidersClient initialProviders={providers || []} role={role} />
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -23,10 +24,18 @@ export default async function AnnouncementsPage() {
     );
   }
 
-  const { data: announcements } = await supabase
+  let { data: announcements, error } = await supabase
     .from('announcements')
     .select('*')
     .order('created_at', { ascending: false });
+
+  if (error && role === 'owner') {
+    const { data: adminAnnouncements } = await createAdminClient()
+      .from('announcements')
+      .select('*')
+      .order('created_at', { ascending: false });
+    announcements = adminAnnouncements;
+  }
 
   return <AnnouncementsClient initialAnnouncements={announcements || []} />;
 }

@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { Badge } from "@/components/ui/badge"
 
 export const dynamic = 'force-dynamic';
@@ -18,33 +19,35 @@ import Link from 'next/link';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 export default async function TicketsPage() {
-  try {
-    const supabase = createClient();
-    const { user, role } = await getAdminContext();
-    if (!user || !canAccess(role, 'tickets')) {
-      return (
-        <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-4">
-          <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-          <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
-        </div>
-      );
-    }
-    // Fetch tickets with username and message count
-    const { data: tickets, error } = await supabase
+  const supabase = createClient();
+  const { user, role } = await getAdminContext();
+  if (!user || !canAccess(role, 'tickets')) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-4">
+        <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
+        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+      </div>
+    );
+  }
+  // Fetch tickets with username and message count
+  let { data: tickets, error } = await supabase
+    .from('tickets')
+    .select('*, users(username), ticket_messages(count)')
+    .order('created_at', { ascending: false });
+
+  if (error && role === 'owner') {
+    const { data: adminTickets } = await createAdminClient()
       .from('tickets')
       .select('*, users(username), ticket_messages(count)')
       .order('created_at', { ascending: false });
+    tickets = adminTickets;
+  }
 
-    if (error) {
-      console.error('Database error fetching tickets:', error);
-      throw error;
-    }
-
-    return (
-      <AdminPageShell 
-        title="Support Tickets" 
-        subtitle="Manage user inquiries and issues"
-      >
+  return (
+    <AdminPageShell 
+      title="Support Tickets" 
+      subtitle="Manage user inquiries and issues"
+    >
         <div className="border rounded-xl bg-card overflow-hidden">
           <div className="overflow-x-auto">
             <Table>
@@ -99,22 +102,5 @@ export default async function TicketsPage() {
         </div>
       </AdminPageShell>
     );
-  } catch (error) {
-    console.error('Failed to render TicketsPage:', error);
-    return (
-      <div className="container mx-auto py-10">
-        <div className="bg-destructive/10 border border-destructive/20 p-6 rounded-2xl text-center max-w-lg mx-auto">
-          <h1 className="text-xl font-black text-destructive uppercase tracking-tight mb-2">Error Loading Tickets</h1>
-          <p className="text-sm text-muted-foreground mb-4">Something went wrong while loading the tickets list.</p>
-          <a 
-            href="/admin/tickets"
-            className="inline-block px-4 py-2 bg-destructive text-white rounded-xl text-xs font-black uppercase tracking-widest"
-          >
-            Retry
-          </a>
-        </div>
-      </div>
-    );
-  }
 }
 

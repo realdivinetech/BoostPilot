@@ -54,7 +54,15 @@ export function verifyTelegramInitData(initData: string, botToken: string): any 
     const userStr = urlParams.get('user');
     if (!userStr) return null;
 
-    return JSON.parse(userStr);
+    const user = JSON.parse(userStr);
+    
+    // Add start_param if it exists for referral tracking
+    const startParam = urlParams.get('start_param');
+    if (startParam) {
+      user.start_param = startParam;
+    }
+
+    return user;
   } catch (error) {
     console.error('Error verifying Telegram initData:', error);
     return null;

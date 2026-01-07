@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,6 +9,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { Price } from '@/features/admin/components/Price';
 
 export default async function Home() {
   const supabase = createClient();
@@ -43,27 +45,65 @@ export default async function Home() {
     );
   }
   
-  const [{ count: usersCount }, { count: ordersCount }] = await Promise.all([
+  const [usersRes, ordersRes] = await Promise.all([
     supabase.from('users').select('id', { count: 'exact', head: true }),
     supabase.from('orders').select('id', { count: 'exact', head: true }),
   ]);
   
-  const { data: deposits } = await supabase
+  let usersCount = usersRes.count;
+  let ordersCount = ordersRes.count;
+
+  if (usersRes.error || ordersRes.error) {
+    console.error('Admin Dashboard: Error fetching counts with regular client:', { usersError: usersRes.error, ordersError: ordersRes.error });
+    if (role === 'owner') {
+      const adminClient = createAdminClient();
+      const [adminUsersRes, adminOrdersRes] = await Promise.all([
+        adminClient.from('users').select('id', { count: 'exact', head: true }),
+        adminClient.from('orders').select('id', { count: 'exact', head: true }),
+      ]);
+      usersCount = adminUsersRes.count;
+      ordersCount = adminOrdersRes.count;
+    }
+  }
+
+  const { data: deposits, error: depositsError } = await supabase
     .from('transactions')
-    .select('amount')
+    .select('amount, created_at')
     .eq('type', 'add_fund')
     .eq('status', 'success')
     .limit(5000);
   
-  const { data: charges } = await supabase
+  let finalDeposits = deposits;
+  if (depositsError && role === 'owner') {
+    const { data: adminDeposits } = await createAdminClient()
+      .from('transactions')
+      .select('amount, created_at')
+      .eq('type', 'add_fund')
+      .eq('status', 'success')
+      .limit(5000);
+    finalDeposits = adminDeposits;
+  }
+  
+  const { data: charges, error: chargesError } = await supabase
     .from('transactions')
-    .select('amount')
+    .select('amount, created_at')
     .eq('type', 'order_charge')
     .eq('status', 'success')
     .limit(5000);
-  
-  const gmv = Math.abs((charges || []).reduce((sum, t) => sum + Number(t.amount || 0), 0));
-  const totalDeposits = (deposits || []).reduce((sum, t) => sum + Number(t.amount || 0), 0);
+
+  let finalCharges = charges;
+  if (chargesError && role === 'owner') {
+    const { data: adminCharges } = await createAdminClient()
+      .from('transactions')
+      .select('amount, created_at')
+      .eq('type', 'order_charge')
+      .eq('status', 'success')
+      .limit(5000);
+    finalCharges = adminCharges;
+  }
+
+  const gmv = Math.abs((finalCharges || []).reduce((sum, t) => sum + Number(t.amount || 0), 0));
+  const totalDeposits = Math.abs((finalDeposits || []).reduce((sum, t) => sum + Number(t.amount || 0), 0));
 
   function lastNDays(n: number) {
     const days: Date[] = [];
@@ -90,33 +130,70 @@ export default async function Home() {
     });
   }
 
-  const gmvSeries = seriesByDay(charges || [], 14);
-  const depositSeries = seriesByDay(deposits || [], 14);
+  const gmvSeries = seriesByDay(finalCharges || [], 14);
+  const depositSeries = seriesByDay(finalDeposits || [], 14);
 
-  const { data: recentOrders } = await supabase
+  let { data: recentOrders, error: recentOrdersError } = await supabase
     .from('orders')
     .select('id, status, charge, currency, created_at, services(name), users(username)')
     .order('created_at', { ascending: false })
     .limit(8);
 
-  const { data: recentTx } = await supabase
+  if (recentOrdersError && role === 'owner') {
+    const { data: adminOrders } = await createAdminClient()
+      .from('orders')
+      .select('id, status, charge, currency, created_at, services(name), users(username)')
+      .order('created_at', { ascending: false })
+      .limit(8);
+    recentOrders = adminOrders;
+  }
+
+  let { data: recentTx, error: recentTxError } = await supabase
     .from('transactions')
     .select('type, amount, currency, status, created_at')
     .order('created_at', { ascending: false })
     .limit(6);
 
-  const { data: providers } = await supabase
+  if (recentTxError && role === 'owner') {
+    const { data: adminTx } = await createAdminClient()
+      .from('transactions')
+      .select('type, amount, currency, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(6);
+    recentTx = adminTx;
+  }
+
+  let { data: providers, error: providersError } = await supabase
     .from('providers')
     .select('name, status, latency_ms, error_rate')
     .order('name', { ascending: true })
     .limit(6);
 
-  const { data: openTickets } = await supabase
+  if (providersError && role === 'owner') {
+    const { data: adminProviders } = await createAdminClient()
+      .from('providers')
+      .select('name, status, latency_ms, error_rate')
+      .order('name', { ascending: true })
+      .limit(6);
+    providers = adminProviders;
+  }
+
+  let { data: openTickets, error: ticketsError } = await supabase
     .from('tickets')
     .select('id, subject, status, created_at, users(username)')
     .eq('status', 'open')
     .order('created_at', { ascending: false })
     .limit(5);
+
+  if (ticketsError && role === 'owner') {
+    const { data: adminTickets } = await createAdminClient()
+      .from('tickets')
+      .select('id, subject, status, created_at, users(username)')
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(5);
+    openTickets = adminTickets;
+  }
 
   return (
     <AdminPageShell
@@ -158,7 +235,9 @@ export default async function Home() {
             <div className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">GMV</div>
             <DollarSign className="h-3.5 w-3.5 text-muted-foreground" />
           </div>
-          <div className="text-xl md:text-2xl font-black mt-1">${gmv.toFixed(0)}</div>
+          <div className="text-xl md:text-2xl font-black mt-1">
+            <Price amount={gmv} />
+          </div>
           <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
             <Sparkline values={gmvSeries} />
           </div>
@@ -170,7 +249,9 @@ export default async function Home() {
             <div className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Deposits</div>
             <Wallet className="h-3.5 w-3.5 text-muted-foreground" />
           </div>
-          <div className="text-xl md:text-2xl font-black mt-1">${totalDeposits.toFixed(0)}</div>
+          <div className="text-xl md:text-2xl font-black mt-1">
+            <Price amount={totalDeposits} />
+          </div>
           <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
             <Sparkline values={depositSeries} />
           </div>
@@ -212,7 +293,9 @@ export default async function Home() {
                         ? (o as any).services[0]?.name || (o as any).service_id
                         : (o as any).services?.name || (o as any).service_id}
                     </td>
-                    <td className="p-3 font-bold whitespace-nowrap">USD {Number(o.charge || 0).toFixed(2)}</td>
+                    <td className="p-3 font-bold whitespace-nowrap">
+                      <Price amount={Number(o.charge || 0)} fromCurrency={o.currency || 'USD'} />
+                    </td>
                     <td className="p-3">
                       <span className={`px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase ${
                         o.status === 'complete' ? 'bg-green-500/10 text-green-500' :
@@ -293,7 +376,10 @@ export default async function Home() {
             {(recentTx || []).map((t, i) => (
               <div key={i} className="flex items-center justify-between">
                 <div className="text-[11px]">
-                  <span className="font-black uppercase text-[9px]">{t.type}</span> <span className="font-bold">{t.currency} {Number(t.amount).toFixed(2)}</span>
+                  <span className="font-black uppercase text-[9px]">{t.type}</span>{" "}
+                  <span className="font-bold">
+                    <Price amount={Number(t.amount)} fromCurrency={t.currency || 'USD'} />
+                  </span>
                 </div>
                 <div className={`text-[8px] font-black uppercase ${
                   t.status === 'success' ? 'text-green-500' :

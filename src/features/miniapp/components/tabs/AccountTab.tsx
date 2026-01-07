@@ -326,15 +326,11 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </div>
           
           <div className="space-y-1">
-            <h2 className={`text-2xl font-black uppercase tracking-tight ${
-              theme === 'dark' ? 'text-white' : 'text-gray-900'
-            }`}>
+            <h2 className="text-2xl font-black uppercase tracking-tight text-white">
               {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
             </h2>
             <div className="flex items-center justify-center gap-2">
-              <Badge className={`border-none text-[9px] font-black uppercase tracking-widest px-3 py-1 ${
-                theme === 'dark' ? 'bg-white/10 hover:bg-white/20 text-white/80' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
-              }`}>
+              <Badge className="border-none text-[9px] font-black uppercase tracking-widest px-3 py-1 bg-white/10 hover:bg-white/20 text-white/80">
                 ID: {user?.telegram_id}
               </Badge>
               <Badge className="bg-blue-400 text-blue-900 border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
@@ -395,6 +391,39 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <p className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${
             theme === 'dark' ? 'text-white/20' : 'text-gray-400'
           }`}>Lifetime value</p>
+        </div>
+      </div>
+
+      {/* Currency Selector */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between px-1">
+          <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          }`}>Display Currency</h3>
+          {isUpdatingCurrency && (
+            <div className="h-3 w-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+          )}
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+          {allowedCurrencies.map(curr => (
+            <button
+              key={curr}
+              onClick={() => {
+                handleCurrencyChange(curr);
+                triggerHaptic('selection');
+              }}
+              disabled={isUpdatingCurrency}
+              className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
+                user?.currency === curr 
+                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
+                  : theme === 'dark' 
+                    ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'
+                    : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+              } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
+            >
+              {curr}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -555,34 +584,6 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               </button>
             </div>
           </div>
-        </div>
-      </div>
-
-      {/* Currency Selector */}
-      <div className="space-y-4">
-        <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-        }`}>Display Currency</h3>
-        <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
-          {allowedCurrencies.map(curr => (
-            <button
-              key={curr}
-              onClick={() => {
-                handleCurrencyChange(curr);
-                triggerHaptic('selection');
-              }}
-              disabled={isUpdatingCurrency}
-              className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
-                user?.currency === curr 
-                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
-                  : theme === 'dark' 
-                    ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'
-                    : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-              } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
-            >
-              {curr}
-            </button>
-          ))}
         </div>
       </div>
 

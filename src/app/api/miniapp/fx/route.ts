@@ -25,15 +25,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const ratesMap: Record<string, { rate: number; spread_pct: number }> = { 
-    'USD': { rate: 1, spread_pct: 0 } 
-  };
+  const rates = [
+    { target_currency: 'USD', rate: 1, spread_pct: 0 }
+  ];
+  
   fxRates?.forEach(row => {
-    ratesMap[row.target_currency] = { 
-      rate: row.rate, 
-      spread_pct: row.spread_pct || 0 
-    };
+    if (row.target_currency !== 'USD') {
+      rates.push({
+        target_currency: row.target_currency,
+        rate: row.rate,
+        spread_pct: row.spread_pct || 0
+      });
+    }
   });
 
-  return NextResponse.json(ratesMap);
+  return NextResponse.json(rates);
 }

@@ -18,41 +18,57 @@ export async function refreshFXRates() {
       'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
     ];
 
-    // Using exchangerate-api.com which is generally reliable for free tier
+    // Primary: exchangerate-api.com, Fallback: open.er-api.com
+    let data;
+    let fetchError;
+
     try {
-      const res = await fetch('https://api.exchangerate-api.com/v4/latest/USD');
-      if (!res.ok) throw new Error(`API returned ${res.status}`);
-      const data = await res.json();
-
-      if (data && data.rates) {
-        // Fetch existing rates to preserve manual spread_pct
-        const { data: existingRates } = await supabase.from('fx_rates').select('target_currency, spread_pct');
-        const spreadMap = new Map(existingRates?.map(r => [r.target_currency, r.spread_pct]) || []);
-
-        const upserts = targetCurrencies.map(target => {
-          const rate = data.rates[target];
-          if (!rate) return null;
-          return {
-            base_currency: 'USD',
-            target_currency: target,
-            rate: rate,
-            spread_pct: spreadMap.get(target) ?? 0,
-            source: 'exchangerate-api.com',
-            updated_at: new Date().toISOString(),
-          };
-        }).filter(Boolean);
-
-        if (upserts.length > 0) {
-          const { error } = await supabase
-            .from('fx_rates')
-            .upsert(upserts as any[], { onConflict: 'target_currency' });
-          
-          if (error) throw error;
-        }
+      const res = await fetch('https://api.exchangerate-api.com/v4/latest/USD', { next: { revalidate: 0 } });
+      if (!res.ok) throw new Error(`Primary API returned ${res.status}`);
+      data = await res.json();
+    } catch (err: any) {
+      console.warn('Primary FX API failed, trying fallback:', err.message);
+      try {
+        const res = await fetch('https://open.er-api.com/v6/latest/USD', { next: { revalidate: 0 } });
+        if (!res.ok) throw new Error(`Fallback API returned ${res.status}`);
+        data = await res.json();
+      } catch (fallbackErr: any) {
+        fetchError = fallbackErr;
+        console.error('All FX APIs failed:', fallbackErr);
       }
-    } catch (fetchError: any) {
-      console.error('Failed to fetch from external FX API:', fetchError);
+    }
+
+    if (data && data.rates) {
+      // Fetch existing rates to preserve manual spread_pct
+      const { data: existingRates, error: dbError } = await supabase.from('fx_rates').select('target_currency, spread_pct');
+      if (dbError) throw dbError;
+      
+      const spreadMap = new Map(existingRates?.map(r => [r.target_currency, r.spread_pct]) || []);
+
+      const upserts = targetCurrencies.map(target => {
+        const rate = data.rates[target];
+        if (!rate) return null;
+        return {
+          base_currency: 'USD',
+          target_currency: target,
+          rate: rate,
+          spread_pct: spreadMap.get(target) ?? 0,
+          source: data.provider || 'exchange-api',
+          updated_at: new Date().toISOString(),
+        };
+      }).filter(Boolean);
+
+      if (upserts.length > 0) {
+        const { error } = await supabase
+          .from('fx_rates')
+          .upsert(upserts as any[], { onConflict: 'target_currency' });
+        
+        if (error) throw error;
+      }
+    } else if (fetchError) {
       return { success: false, error: `External API error: ${fetchError.message}` };
+    } else {
+      return { success: false, error: 'Could not fetch exchange rates from any source' };
     }
 
     revalidatePath('/admin/fx');

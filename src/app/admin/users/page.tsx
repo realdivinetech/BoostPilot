@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -16,8 +17,28 @@ export default async function UsersPage() {
       </div>
     );
   }
-  const { data: users } = await supabase.from('users').select('*').order('created_at', { ascending: false });
-  const { data: fxRates } = await supabase.from('fx_rates').select('*');
+  let { data: users, error } = await supabase.from('users').select('*').order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('Database error fetching users:', error);
+    if (role === 'owner') {
+      const { data: adminUsers, error: adminError } = await createAdminClient()
+        .from('users')
+        .select('*')
+        .order('created_at', { ascending: false });
+      
+      if (adminError) {
+        console.error('Admin client also failed to fetch users:', adminError);
+      } else {
+        users = adminUsers;
+      }
+    }
+  }
+  let { data: fxRates, error: fxError } = await supabase.from('fx_rates').select('*');
+  if (fxError && role === 'owner') {
+    const { data: adminFx } = await createAdminClient().from('fx_rates').select('*');
+    fxRates = adminFx;
+  }
 
   return <UsersClient initialUsers={users || []} fxRates={fxRates || []} />;
 }

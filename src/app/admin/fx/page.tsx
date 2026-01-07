@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,10 +21,18 @@ export default async function FXPage() {
     );
   }
 
-  const { data: rates } = await supabase
+  let { data: rates, error } = await supabase
     .from('fx_rates')
     .select('*')
     .order('target_currency', { ascending: true });
+
+  if (error && role === 'owner') {
+    const { data: adminRates } = await createAdminClient()
+      .from('fx_rates')
+      .select('*')
+      .order('target_currency', { ascending: true });
+    rates = adminRates;
+  }
 
   return (
     <AdminPageShell

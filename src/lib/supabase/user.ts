@@ -8,6 +8,21 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
     .single();
 
   if (error || !dbUser) {
+    let referredBy = null;
+    
+    // Handle referral if start_param exists
+    if (telegramUser.start_param) {
+      const { data: referrer } = await supabase
+        .from('users')
+        .select('id')
+        .eq('referral_code', telegramUser.start_param)
+        .maybeSingle();
+      
+      if (referrer) {
+        referredBy = referrer.id;
+      }
+    }
+
     const { data: newUser, error: createError } = await supabase
       .from('users')
       .insert({
@@ -17,6 +32,8 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
         last_name: telegramUser.last_name || '',
         photo_url: telegramUser.photo_url || '',
         last_seen: new Date().toISOString(),
+        referral_code: telegramUser.id.toString(), // Use TG ID as referral code
+        referred_by: referredBy,
       })
       .select()
       .single();
@@ -29,23 +46,26 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
   }
 
   // Update last_seen and other details if changed
-  await supabase
-    .from('users')
-    .update({ 
-      last_seen: new Date().toISOString(),
-      photo_url: telegramUser.photo_url || dbUser.photo_url,
-      username: telegramUser.username || dbUser.username,
-      first_name: telegramUser.first_name || dbUser.first_name,
-      last_name: telegramUser.last_name || dbUser.last_name,
-    })
-    .eq('id', dbUser.id);
-
-  return {
-    ...dbUser,
+  // Ensure existing users have a referral_code if they don't yet
+  const updates: any = { 
     last_seen: new Date().toISOString(),
     photo_url: telegramUser.photo_url || dbUser.photo_url,
     username: telegramUser.username || dbUser.username,
     first_name: telegramUser.first_name || dbUser.first_name,
     last_name: telegramUser.last_name || dbUser.last_name,
+  };
+
+  if (!dbUser.referral_code) {
+    updates.referral_code = dbUser.telegram_id.toString();
+  }
+
+  await supabase
+    .from('users')
+    .update(updates)
+    .eq('id', dbUser.id);
+
+  return {
+    ...dbUser,
+    ...updates
   };
 }

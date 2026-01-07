@@ -6,12 +6,16 @@ type CurrencyContextType = {
   currency: string;
   setCurrency: (currency: string) => void;
   isReady: boolean;
+  fxRates: any[];
+  setFxRates: (rates: any[]) => void;
+  formatPrice: (amount: number, fromCurrency?: string) => string;
 };
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrencyState] = useState('NGN');
+  const [fxRates, setFxRates] = useState<any[]>([]);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -27,8 +31,43 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('admin_display_currency', curr);
   };
 
+  const formatPrice = (amount: number, fromCurrency: string = 'USD') => {
+    if (!amount) return `${currency} 0.00`;
+    
+    // 1. Convert to USD first if not already USD
+    let amountInUsd = amount;
+    if (fromCurrency !== 'USD') {
+      const fromRate = fxRates.find(r => r.target_currency === fromCurrency);
+      if (fromRate) {
+        amountInUsd = amount / fromRate.rate;
+      }
+    }
+
+    // 2. Convert from USD to target currency
+    let finalAmount = amountInUsd;
+    if (currency !== 'USD') {
+      const targetRate = fxRates.find(r => r.target_currency === currency);
+      if (targetRate) {
+        finalAmount = amountInUsd * targetRate.rate;
+      } else if (currency === 'NGN') {
+        // Fallback for NGN if not in rates
+        const ngnRate = fxRates.find(r => r.target_currency === 'NGN');
+        if (ngnRate) finalAmount = amountInUsd * ngnRate.rate;
+      }
+    }
+
+    return `${currency} ${finalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
   return (
-    <CurrencyContext.Provider value={{ currency, setCurrency, isReady }}>
+    <CurrencyContext.Provider value={{ 
+      currency, 
+      setCurrency, 
+      isReady, 
+      fxRates, 
+      setFxRates,
+      formatPrice 
+    }}>
       {children}
     </CurrencyContext.Provider>
   );

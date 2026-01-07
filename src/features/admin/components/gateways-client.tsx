@@ -77,7 +77,7 @@ export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-4">
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
-                  gateway.enabled ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' : 'bg-muted text-muted-foreground'
+                  gateway.enabled ? 'bg-blue-600 text-primary-foreground shadow-lg shadow-blue-600/20' : 'bg-muted text-muted-foreground'
                 }`}>
                   <Zap size={24} />
                 </div>

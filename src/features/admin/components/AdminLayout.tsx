@@ -26,19 +26,26 @@ function NavItem({ href, icon: Icon, label, active, onClick }: NavItemProps) {
       onClick={onClick}
       className={`flex items-center gap-2 px-2 py-1.5 rounded-md transition-all ${
         active 
-          ? 'bg-blue-600 text-white shadow-sm shadow-blue-600/20' 
+          ? 'bg-blue-600 text-primary-foreground shadow-sm shadow-blue-600/20' 
           : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground'
       }`}
     >
-      <Icon className={`h-3.5 w-3.5 ${active ? 'text-white' : ''}`} />
+      <Icon className={`h-3.5 w-3.5 ${active ? 'text-primary-foreground' : ''}`} />
       <span className="text-xs font-medium">{label}</span>
     </Link>
   );
 }
 
 export default function AdminLayout({ role, children, fxRates }: { role: string; children: React.ReactNode; fxRates: any[] }) {
-  const { currency, setCurrency } = useCurrency();
+  const { currency, setCurrency, setFxRates } = useCurrency();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (fxRates && fxRates.length > 0) {
+      setFxRates(fxRates);
+    }
+  }, [fxRates, setFxRates]);
+
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
       return (localStorage.getItem('theme') as 'light' | 'dark') || 'dark';
@@ -99,7 +106,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
         <div className="p-3 flex flex-col gap-1.5 h-full">
           <div className="flex items-center gap-2 px-2 py-2.5 border-b mb-1.5">
             <div className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-600/20">
-              <Package className="h-4 w-4 text-white" />
+              <Package className="h-4 w-4 text-primary-foreground" />
             </div>
             <span className="font-black tracking-tight uppercase text-base">BoostPilot</span>
           </div>
@@ -161,7 +168,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
         <header className="md:hidden flex items-center justify-between p-3 border-b bg-card">
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 bg-blue-600 rounded-lg flex items-center justify-center">
-              <Package className="h-4 w-4 text-white" />
+              <Package className="h-4 w-4 text-primary-foreground" />
             </div>
             <span className="font-black tracking-tight uppercase text-base">BoostPilot</span>
           </div>
@@ -181,7 +188,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
               <div className="p-4 flex items-center justify-between border-b mb-2">
                 <div className="flex items-center gap-2">
                   <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
-                    <Package className="h-5 w-5 text-white" />
+                    <Package className="h-5 w-5 text-primary-foreground" />
                   </div>
                   <span className="font-black tracking-tight uppercase">Admin</span>
                 </div>
@@ -202,17 +209,17 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
                 ))}
               </nav>
               <div className="p-4 border-t space-y-2 bg-muted/30">
-                <div className="flex items-center gap-2 px-3 py-2 bg-background/50 rounded-lg border border-white/5">
+                <div className="flex items-center gap-2 px-3 py-2 bg-background/50 rounded-lg border">
                   <Coins className="h-4 w-4 text-blue-500" />
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="flex-1 bg-transparent text-sm font-bold uppercase tracking-widest outline-none cursor-pointer"
+                    className="flex-1 bg-transparent text-sm font-bold uppercase tracking-widest outline-none cursor-pointer text-foreground"
                   >
-                    <option value="NGN">NGN (₦)</option>
-                    <option value="USD">USD ($)</option>
+                    <option value="NGN" className="bg-background text-foreground">NGN (₦)</option>
+                    <option value="USD" className="bg-background text-foreground">USD ($)</option>
                     {fxRates.filter(r => r.target_currency !== 'NGN' && r.target_currency !== 'USD').map(r => (
-                      <option key={r.target_currency} value={r.target_currency}>
+                      <option key={r.target_currency} value={r.target_currency} className="bg-background text-foreground">
                         {r.target_currency}
                       </option>
                     ))}
