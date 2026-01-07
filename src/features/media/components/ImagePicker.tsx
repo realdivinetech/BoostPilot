@@ -33,10 +33,11 @@ export default function ImagePicker({ value, onChange, label, className }: Image
       >
         {value ? (
           <>
-            <image 
+            <Image 
               src={value} 
               alt="Selected" 
-              className="w-full h-full object-contain p-2.5"
+              fill
+              className="object-contain p-2.5"
             />
             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
               <div className="flex items-center gap-2.5 bg-background/80 backdrop-blur-md px-4 py-2 rounded-full border border-white/10 shadow-xl scale-90 group-hover:scale-100 transition-transform">

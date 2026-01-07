@@ -15,10 +15,9 @@ import {
   HardDrive
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { AdminPageShell } from '@/features/admin/components/AdminPageShell';
+import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { uploadMedia, deleteMedia } from '../actions';
-import { toast } from 'sonner';
-import { cn } from '@/lib/utils';
+import { cn, toast } from '@/lib/shared/utils';
 import Image from 'next/image';
 
 interface MediaItem {
