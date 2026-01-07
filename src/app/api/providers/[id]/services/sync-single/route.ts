@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { requireAdminAuth } from '@/lib/api/auth'
 import { NormalizedService } from '@/lib/providers/adapters'
 
@@ -8,6 +9,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!auth.ok) return auth.response
 
   const supabase = createClient()
+  const admin = createAdminClient()
   const pid = Number(params.id)
   const service: NormalizedService = await req.json()
 
@@ -16,7 +18,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
 
   // Check if service already exists
-  const { data: existing } = await supabase
+  const { data: existing } = await admin
     .from('services')
     .select('id')
     .eq('provider_id', pid)

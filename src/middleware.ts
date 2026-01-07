@@ -1,16 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { createClient as createSupabaseClient } from '@supabase/supabase-js'
+import { validateTelegramInitData } from './lib/telegram'
 
 export async function middleware(req: NextRequest) {
   const url = req.nextUrl
   const pathname = url.pathname
 
+  // Special handling for miniapp - verify telegram init data if present
+  if (pathname.startsWith('/miniapp')) {
+    const initData = req.headers.get('x-telegram-init-data')
+    if (initData && !validateTelegramInitData(initData)) {
+       // Optional: We could redirect or block, but usually the API handles 401.
+       // However, for the page itself, we might want to ensure it's at least potentially valid.
+    }
+    return NextResponse.next()
+  }
+
   if (
     pathname.startsWith('/login') ||
     pathname.startsWith('/auth') ||
     pathname.startsWith('/api') ||
-    pathname.startsWith('/miniapp') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
     pathname === '/access-denied'

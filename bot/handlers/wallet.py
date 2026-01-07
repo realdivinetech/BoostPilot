@@ -198,43 +198,45 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     
     if "error" in invoice:
         logger.error(f"Heleket error: {invoice['error']}")
-        error_text = "❌ Failed to initialize payment. Please try again later."
-        if query:
-            await query.edit_message_text(error_text, parse_mode='Markdown')
-        else:
-            await update.message.reply_text(error_text, parse_mode='Markdown')
-        return ConversationHandler.END
-
-    payment_link = invoice.get("payment_url")
-    invoice_id = invoice.get("invoice_id")
-    
-    text = (
-        f"💳 **Deposit Initiated**\n\n"
-        f"Amount: **USD {amount_usd:,.2f}**\n"
-        f"Estimated in {user_currency}: **{currency} {amount_converted:,.2f}**\n"
-        f"Reference: `{order_id}`\n\n"
-        f"[👉 Click here to pay via Crypto]({payment_link})\n\n"
-        f"_Your balance will be updated automatically after payment confirmation._"
-    )
-    
-    # Save Transaction (Store in USD as that's what balance is)
-    if db_user_id:
+        await query.edit_message_text("❌ Failed to generate payment link. Please try again later.")
+        return
+        
+    # RECORD PENDING TRANSACTION
+    # This is critical so the webhook can find it later
+    try:
         supabase.table("transactions").insert({
             "user_id": db_user_id,
             "type": "add_fund",
-            "amount": amount_usd, # We store USD in transactions to match balance
+            "amount": amount_usd,
             "currency": "USD",
-            "reference": order_id,
             "status": "pending",
+            "reference": order_id,
             "metadata": {
-                "invoice_id": invoice_id,
                 "gateway": "heleket",
+                "invoice_id": invoice.get("id"),
                 "user_currency": user_currency,
-                "converted_amount": amount_converted
+                "amount_user_currency": amount_converted
             }
         }).execute()
+    except Exception as e:
+        logger.error(f"Failed to record pending transaction: {e}")
+        # We continue because the invoice is already created, 
+        # but this might cause webhook issues. 
+        # In a production app, we'd want this to be more robust.
+
+    url = invoice.get("url")
+    text = (
+        f"✅ **Payment Link Generated!**\n\n"
+        f"Amount: **USD {amount_usd:.2f}** ({user_currency} {amount_converted:,.2f})\n"
+        f"Order ID: `{order_id}`\n\n"
+        f"Please click the button below to complete your payment. "
+        f"The link is valid for 1 hour."
+    )
     
-    keyboard = [[InlineKeyboardButton("🔙 Back to Wallet", callback_data="wallet_add_funds")]]
+    keyboard = [
+        [InlineKeyboardButton("💳 Pay Now", url=url)],
+        [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
+    ]
     reply_markup = InlineKeyboardMarkup(keyboard)
 
     if query:

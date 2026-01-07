@@ -1,29 +1,53 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
+import { getAdminContext, canAccess } from '@/lib/auth';
+
+const VALID_PROVIDER_FIELDS = ['name', 'api_url', 'api_key', 'status', 'markup_pct', 'metadata'];
+
+function sanitizeProviderData(data: any) {
+  const sanitized: any = {};
+  VALID_PROVIDER_FIELDS.forEach(field => {
+    if (field in data) sanitized[field] = data[field];
+  });
+  return sanitized;
+}
 
 export async function createProvider(data: any) {
-  const supabase = createClient();
-  const { error } = await supabase.from('providers').insert(data);
+  const { role } = await getAdminContext();
+  if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
+
+  const admin = createAdminClient();
+  const sanitizedData = sanitizeProviderData(data);
+  const { error } = await admin.from('providers').insert(sanitizedData);
   if (error) {
+    console.error('[AdminAction] Error creating provider:', error);
     throw new Error(error.message);
   }
   revalidatePath('/admin/providers');
 }
 
 export async function updateProvider(id: number, data: any) {
-  const supabase = createClient();
-  const { error } = await supabase.from('providers').update(data).eq('id', id);
+  const { role } = await getAdminContext();
+  if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
+
+  const admin = createAdminClient();
+  const sanitizedData = sanitizeProviderData(data);
+  const { error } = await admin.from('providers').update(sanitizedData).eq('id', id);
   if (error) {
+    console.error('[AdminAction] Error updating provider:', error);
     throw new Error(error.message);
   }
   revalidatePath('/admin/providers');
 }
 
 export async function deleteProvider(id: number) {
-  const supabase = createClient();
-  const { error } = await supabase.from('providers').delete().eq('id', id);
+  const { role } = await getAdminContext();
+  if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
+
+  const admin = createAdminClient();
+  const { error } = await admin.from('providers').delete().eq('id', id);
   if (error) {
     throw new Error(error.message);
   }

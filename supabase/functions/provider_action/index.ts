@@ -32,6 +32,7 @@ serve(async (req: Request) => {
       .select(`
         id,
         provider_order_id,
+        refill_id,
         status,
         user_id,
         services (
@@ -59,26 +60,37 @@ serve(async (req: Request) => {
       })
     }
 
-    // 2. Execute Action
+    // 2. Execute Action with Retry Logic
     const payload = new URLSearchParams()
     payload.append('key', provider.api_key)
-    payload.append('action', action === 'refill_status' ? 'refill_status' : action)
     
     if (action === 'refill_status') {
-      // For refill_status, some APIs might need the refill ID or order ID
-      // Usually it's the refill ID, but we might store it in metadata
-      // Let's assume order ID for now if refill ID is missing
-      payload.append('refill', String(order.provider_order_id)) 
+      payload.append('action', 'refill_status')
+      payload.append('refill', String(order.refill_id || order.provider_order_id)) 
     } else {
+      payload.append('action', action)
       payload.append('order', String(order.provider_order_id))
     }
 
-    const res = await fetch(provider.api_url, {
-      method: 'POST',
-      body: payload,
-    })
+    let attempts = 0;
+    let res;
+    let data;
+    const maxAttempts = 3;
 
-    const data = await res.json()
+    while (attempts < maxAttempts) {
+      try {
+        res = await fetch(provider.api_url, {
+          method: 'POST',
+          body: payload,
+        })
+        data = await res.json()
+        break;
+      } catch (e) {
+        attempts++;
+        if (attempts === maxAttempts) throw e;
+        await new Promise(r => setTimeout(r, 1000 * attempts));
+      }
+    }
 
     if (data.error) {
       return new Response(JSON.stringify({ error: data.error }), { 
@@ -104,6 +116,7 @@ serve(async (req: Request) => {
         await supabaseClient
           .from('orders')
           .update({ 
+            refill_id: refillId ? String(refillId) : null,
             refill_status: 'pending',
             updated_at: new Date().toISOString() 
           })
@@ -114,6 +127,16 @@ serve(async (req: Request) => {
           action: 'refill_requested',
           metadata: { refill_id: refillId, provider_response: data }
         })
+      } else if (action === 'refill_status') {
+        const rawRefillStatus = (data.status || '').toLowerCase();
+        let newRefillStatus = 'pending';
+        if (['completed', 'success'].includes(rawRefillStatus)) newRefillStatus = 'completed';
+        else if (['rejected', 'failed'].includes(rawRefillStatus)) newRefillStatus = 'rejected';
+        
+        await supabaseClient.rpc('sync_refill_status', {
+          p_order_id: order.id,
+          p_new_refill_status: newRefillStatus
+        });
       }
     }
 

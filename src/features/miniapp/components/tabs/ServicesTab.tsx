@@ -70,7 +70,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Sticky Search & Sort */}
-      <div className={`sticky top-[80px] z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
+      <div className={`sticky top-16 z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-3 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-md space-y-4`}>
         <div className="flex items-center gap-3">
           <div className="relative group flex-1">
             <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />

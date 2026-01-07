@@ -73,16 +73,16 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
       title={ticket.subject}
       subtitle={`${ticket.category} • @${ticket.users?.username || 'unknown'} (${ticket.users?.telegram_id})`}
       actions={
-        <div className="flex items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="hidden sm:flex h-8 px-3 rounded-lg text-[9px] font-black uppercase tracking-widest">
+        <div className="flex items-center gap-3">
+          <Button asChild variant="outline" className="hidden sm:flex h-11 px-5 rounded-xl text-[12px] font-black uppercase tracking-widest border-white/10 hover:bg-white/5">
             <Link href="/admin/tickets">
-              <ArrowLeft className="h-3.5 w-3.5 mr-1.5" /> Back
+              <ArrowLeft className="h-4.5 w-4.5 mr-2" /> Back
             </Link>
           </Button>
           <select
             value={status}
             onChange={(e) => handleStatusChange(e.target.value)}
-            className="h-8 bg-background border rounded-lg px-2 text-[10px] font-black uppercase tracking-widest focus:outline-none focus:ring-1 focus:ring-blue-500/50"
+            className="h-11 bg-white/5 border border-white/10 rounded-xl px-4 text-[13px] font-black uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-all cursor-pointer"
           >
             <option value="open">Open</option>
             <option value="pending">Pending</option>
@@ -91,30 +91,30 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
         </div>
       }
     >
-      <div className="flex flex-col gap-4 max-w-4xl mx-auto">
-        <div className="border rounded-xl bg-card overflow-hidden flex flex-col min-h-[350px] md:min-h-[450px]">
-          <div className="flex-1 p-3 md:p-5 space-y-5 overflow-y-auto max-h-[500px]">
+      <div className="flex flex-col gap-6 max-w-5xl mx-auto">
+        <div className="border rounded-2xl bg-card overflow-hidden flex flex-col min-h-[400px] md:min-h-[550px] shadow-2xl shadow-black/20">
+          <div className="flex-1 p-4 md:p-8 space-y-8 overflow-y-auto max-h-[600px] scrollbar-thin scrollbar-thumb-white/10">
             {ticket.ticket_messages.map((msg) => (
               <div key={msg.id} className={`flex ${msg.sender === 'admin' ? 'justify-end' : 'justify-start'}`}>
-                <div className={`max-w-[90%] md:max-w-[80%] space-y-1 ${msg.sender === 'admin' ? 'items-end' : 'items-start'} flex flex-col`}>
-                  <div className="flex items-center gap-1.5 px-1">
+                <div className={`max-w-[90%] md:max-w-[80%] space-y-2 ${msg.sender === 'admin' ? 'items-end' : 'items-start'} flex flex-col`}>
+                  <div className="flex items-center gap-2 px-1">
                     {msg.sender === 'admin' ? (
                       <>
-                        <span className="text-[7px] font-black uppercase text-blue-500 tracking-widest">Support Agent</span>
-                        <Shield className="h-2.5 w-2.5 text-blue-500" />
+                        <span className="text-[10px] font-black uppercase text-blue-500 tracking-widest">Support Agent</span>
+                        <Shield className="h-3.5 w-3.5 text-blue-500" />
                       </>
                     ) : (
                       <>
-                        <User className="h-2.5 w-2.5 text-muted-foreground" />
-                        <span className="text-[7px] font-black uppercase text-muted-foreground tracking-widest">User</span>
+                        <User className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">User</span>
                       </>
                     )}
-                    <span className="text-[7px] text-muted-foreground/60 font-bold uppercase tracking-tight">{new Date(msg.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span>
+                    <span className="text-[10px] text-muted-foreground/60 font-bold uppercase tracking-tight">{new Date(msg.created_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}</span>
                   </div>
-                  <div className={`rounded-xl px-3 py-1.5 text-[12px] leading-relaxed ${
+                  <div className={`rounded-2xl px-5 py-3.5 text-[15px] leading-relaxed shadow-lg ${
                     msg.sender === 'admin' 
-                      ? 'bg-blue-600 text-white rounded-tr-none shadow-sm shadow-blue-500/20' 
-                      : 'bg-muted/50 text-foreground rounded-tl-none'
+                      ? 'bg-blue-600 text-white rounded-tr-none shadow-blue-500/20' 
+                      : 'bg-muted/50 text-foreground rounded-tl-none border border-white/5'
                   }`}>
                     {msg.message}
                   </div>
@@ -123,17 +123,17 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
             ))}
           </div>
 
-          <div className="p-3 md:p-5 bg-muted/30 border-t">
-            <form onSubmit={handleReply} className="space-y-3">
+          <div className="p-4 md:p-8 bg-muted/30 border-t border-white/5">
+            <form onSubmit={handleReply} className="space-y-4">
               <Textarea
                 placeholder="Type your reply here..."
                 value={reply}
                 onChange={(e) => setReply(e.target.value)}
-                className="min-h-[80px] bg-background border-none ring-1 ring-border/50 focus-visible:ring-1 focus-visible:ring-blue-500/50 text-[12px] rounded-lg"
+                className="min-h-[120px] bg-background/50 border-white/10 focus-visible:ring-2 focus-visible:ring-blue-500/50 text-[15px] rounded-xl p-4 resize-none"
               />
               <div className="flex justify-end">
-                <Button type="submit" disabled={isSubmitting || !reply.trim()} className="gap-2 h-9 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 font-black uppercase tracking-widest text-[10px] shadow-lg shadow-blue-600/20 transition-all active:scale-[0.98]">
-                  <Send className="h-3.5 w-3.5" /> Send Reply
+                <Button type="submit" disabled={isSubmitting || !reply.trim()} className="gap-3 h-12 px-8 rounded-xl bg-blue-600 hover:bg-blue-700 font-black uppercase tracking-widest text-[12px] shadow-xl shadow-blue-600/30 transition-all active:scale-[0.98]">
+                  <Send className="h-4.5 w-4.5" /> Send Reply
                 </Button>
               </div>
             </form>

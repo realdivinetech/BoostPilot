@@ -1,7 +1,28 @@
 from supabase import create_client, Client
 from config import SUPABASE_URL, SUPABASE_KEY
+import time
 
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+
+# Simple cache for FX rates to avoid excessive DB calls
+_fx_cache = {}
+_fx_cache_time = 0
+CACHE_TTL = 300 # 5 minutes
+
+def _get_fx_rate(target_currency: str):
+    global _fx_cache, _fx_cache_time
+    
+    now = time.time()
+    if now - _fx_cache_time > CACHE_TTL:
+        try:
+            res = supabase.table("fx_rates").select("*").execute()
+            if res.data:
+                _fx_cache = {r['target_currency']: r for r in res.data}
+                _fx_cache_time = now
+        except Exception as e:
+            print(f"Error fetching FX rates: {e}")
+            
+    return _fx_cache.get(target_currency)
 
 def get_price(usd_amount: float, target_currency: str):
     """
@@ -10,12 +31,11 @@ def get_price(usd_amount: float, target_currency: str):
     if not target_currency or target_currency == 'USD':
         return usd_amount, 'USD'
     
-    try:
-        res = supabase.table("fx_rates").select("*").eq("target_currency", target_currency).execute()
-        if not res.data:
-            return usd_amount, 'USD'
+    rate_data = _get_fx_rate(target_currency)
+    if not rate_data:
+        return usd_amount, 'USD'
         
-        rate_data = res.data[0]
+    try:
         rate = rate_data['rate']
         spread_pct = rate_data.get('spread_pct', 0.0)
         
@@ -31,12 +51,11 @@ def convert_to_usd(amount: float, from_currency: str):
     if not from_currency or from_currency == 'USD':
         return amount
     
-    try:
-        res = supabase.table("fx_rates").select("*").eq("target_currency", from_currency).execute()
-        if not res.data:
-            return amount # Fallback
+    rate_data = _get_fx_rate(from_currency)
+    if not rate_data:
+        return amount
         
-        rate_data = res.data[0]
+    try:
         rate = rate_data['rate']
         spread_pct = rate_data.get('spread_pct', 0.0)
 

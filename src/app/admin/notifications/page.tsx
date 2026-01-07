@@ -31,46 +31,46 @@ export default async function NotificationsPage() {
       title="Notification Center"
       subtitle="View recent system and user notifications."
     >
-      <div className="border rounded-xl bg-card overflow-hidden">
+      <div className="border rounded-xl bg-card overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">ID</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Type</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden md:table-cell">Payload</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap text-right">Date</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">ID</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">User</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">Type</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">Status</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6 hidden md:table-cell">Payload</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6 text-right">Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {notifications?.map((n) => (
-                <TableRow key={n.id} className="group">
-                  <TableCell className="font-mono text-[10px] text-muted-foreground">{String(n.id).slice(0, 8)}</TableCell>
-                  <TableCell className="font-mono text-xs truncate max-w-[100px]">{n.user_id}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className="uppercase text-[9px] font-black">
+                <TableRow key={n.id} className="group hover:bg-muted/30 transition-colors">
+                  <TableCell className="px-6 py-4 font-mono text-[12px] font-bold text-muted-foreground">{String(n.id).slice(0, 8)}</TableCell>
+                  <TableCell className="px-6 py-4 font-mono text-[13px] truncate max-w-[150px] font-medium">{n.user_id}</TableCell>
+                  <TableCell className="px-6 py-4">
+                    <Badge variant="outline" className="uppercase text-[10px] font-black px-2 py-0.5">
                       {n.type}
                     </Badge>
                   </TableCell>
-                  <TableCell>
-                    <Badge variant={n.status === 'sent' ? 'default' : 'secondary'} className="uppercase text-[9px] font-black">
+                  <TableCell className="px-6 py-4">
+                    <Badge variant={n.status === 'sent' ? 'default' : 'secondary'} className="uppercase text-[10px] font-black px-2 py-0.5">
                       {n.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="hidden md:table-cell max-w-[300px] truncate text-xs text-muted-foreground font-mono">
+                  <TableCell className="px-6 py-4 hidden md:table-cell max-w-[400px] truncate text-[12px] text-muted-foreground font-mono bg-muted/20">
                     {JSON.stringify(n.payload)}
                   </TableCell>
-                  <TableCell className="text-right text-xs text-muted-foreground whitespace-nowrap">
+                  <TableCell className="px-6 py-4 text-right text-[13px] text-muted-foreground whitespace-nowrap font-medium">
                     {new Date(n.created_at).toLocaleString()}
                   </TableCell>
                 </TableRow>
               ))}
               {(!notifications || notifications.length === 0) && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-20 text-muted-foreground text-[10px] font-black uppercase tracking-widest">
-                    <Bell className="h-10 w-10 mx-auto mb-4 opacity-10" />
+                  <TableCell colSpan={6} className="text-center py-24 text-muted-foreground text-[11px] font-black uppercase tracking-widest">
+                    <Bell className="h-12 w-12 mx-auto mb-5 opacity-20 text-blue-500" />
                     No notifications found
                   </TableCell>
                 </TableRow>

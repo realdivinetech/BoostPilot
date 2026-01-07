@@ -30,58 +30,58 @@ export default async function DepositsPage() {
       title="Deposits"
       subtitle="View and manage user deposit transactions."
     >
-      <div className="border rounded-xl bg-card overflow-hidden">
+      <div className="border rounded-2xl bg-card overflow-hidden shadow-xl shadow-blue-500/5">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Ref / Gateway</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">User</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Amount</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Status</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Date</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Ref / Gateway</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">User</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Amount</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Status</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {txs?.map((t) => (
-                <TableRow key={t.id} className="group">
-                  <TableCell>
-                    <div className="flex flex-col gap-0.5">
-                      <span className="font-mono text-[10px] text-muted-foreground">{t.reference || t.id.slice(0, 8)}</span>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[8px] font-black uppercase tracking-widest opacity-40">{ (t.metadata as any)?.gateway || 'Manual' }</span>
-                        { (t.metadata as any)?.invoice_id && (
-                          <span className="text-[8px] font-medium text-muted-foreground/30 font-mono">ID: {(t.metadata as any).invoice_id.slice(0, 8)}...</span>
+                <TableRow key={t.id} className="group hover:bg-blue-500/[0.02] transition-colors">
+                  <TableCell className="px-8 py-6">
+                    <div className="flex flex-col gap-2">
+                      <span className="font-mono text-[14px] font-black text-muted-foreground">{t.reference || t.id.slice(0, 8)}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[12px] font-black uppercase tracking-widest bg-blue-500/10 px-2 py-1 rounded-lg text-blue-600">{(t.metadata as any)?.gateway || 'Manual'}</span>
+                        {(t.metadata as any)?.invoice_id && (
+                          <span className="text-[11px] font-bold text-muted-foreground/40 font-mono">ID: {(t.metadata as any).invoice_id.slice(0, 8)}...</span>
                         )}
                       </div>
-                      { (t.metadata as any)?.user_currency && (t.metadata as any)?.user_currency !== 'USD' && (
-                        <span className="text-[8px] font-bold text-blue-500/50 uppercase tracking-tighter">
+                      {(t.metadata as any)?.user_currency && (t.metadata as any)?.user_currency !== 'USD' && (
+                        <span className="text-[12px] font-black text-blue-500/60 uppercase tracking-tight">
                           Orig: {(t.metadata as any).user_currency} {(t.metadata as any).converted_amount?.toFixed(2)}
                         </span>
                       )}
                     </div>
                   </TableCell>
-                  <TableCell className="font-bold">
-                    {Array.isArray((t as any).users)
+                  <TableCell className="px-8 py-6 font-black text-[16px]">
+                    @{Array.isArray((t as any).users)
                       ? (t as any).users[0]?.username || 'Unknown'
                       : (t as any).users?.username || 'Unknown'}
                   </TableCell>
-                  <TableCell className="font-black">
+                  <TableCell className="px-8 py-6 font-black text-[18px] text-blue-600 dark:text-blue-400">
                     {t.currency} {t.amount}
                   </TableCell>
-                  <TableCell>
-                    <Badge variant={t.status === 'success' ? 'default' : t.status === 'pending' ? 'secondary' : 'destructive'} className="uppercase text-[9px] font-black">
+                  <TableCell className="px-8 py-6">
+                    <Badge variant={t.status === 'success' ? 'default' : t.status === 'pending' ? 'secondary' : 'destructive'} className="uppercase text-[12px] font-black px-3 py-1 rounded-lg tracking-widest shadow-sm">
                       {t.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-xs text-muted-foreground">
+                  <TableCell className="px-8 py-6 text-[15px] text-muted-foreground font-medium whitespace-nowrap">
                     {new Date(t.created_at).toLocaleString()}
                   </TableCell>
                 </TableRow>
               ))}
               {(!txs || txs.length === 0) && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-20 text-muted-foreground text-[10px] font-black uppercase tracking-widest">
+                  <TableCell colSpan={5} className="text-center py-32 text-muted-foreground text-[16px] font-black uppercase tracking-widest">
                     No deposits found
                   </TableCell>
                 </TableRow>

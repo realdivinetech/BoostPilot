@@ -34,6 +34,14 @@ export function verifyTelegramInitData(initData: string, botToken: string): any 
     const hash = urlParams.get('hash');
     urlParams.delete('hash');
 
+    // Check expiration (24 hours default)
+    const authDate = parseInt(urlParams.get('auth_date') || '0');
+    const now = Math.floor(Date.now() / 1000);
+    if (!authDate || now - authDate > 86400) {
+      console.error('MiniApp: initData expired', { authDate, now });
+      return null;
+    }
+
     // Sort parameters alphabetically
     const params = Array.from(urlParams.entries())
       .map(([key, value]) => `${key}=${value}`)
@@ -41,13 +49,14 @@ export function verifyTelegramInitData(initData: string, botToken: string): any 
       .join('\n');
 
     // Create secret key using bot token
-    const secretKey = CryptoJS.HmacSHA256(botToken, 'WebAppData').toString(CryptoJS.enc.Hex);
+    // CORRECT HMAC: key is "WebAppData", message is botToken
+    const secretKey = CryptoJS.HmacSHA256(botToken, 'WebAppData');
     
     // Create hash of the sorted parameters
-    const calculatedHash = CryptoJS.HmacSHA256(params, CryptoJS.enc.Hex.parse(secretKey)).toString(CryptoJS.enc.Hex);
+    const calculatedHash = CryptoJS.HmacSHA256(params, secretKey).toString(CryptoJS.enc.Hex);
 
     if (calculatedHash !== hash) {
-      console.error('MiniApp: Hash mismatch', { calculated: calculatedHash, received: hash });
+      console.error('MiniApp: Hash mismatch');
       return null;
     }
 

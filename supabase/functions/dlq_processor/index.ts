@@ -17,54 +17,92 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     )
 
-    // Scan for failed orders to retry provider operations
-    const { data: failedOrders } = await supabase
+    // 1. Scan for "pending" orders that might have failed provider placement
+    const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString()
+    const { data: pendingOrders } = await supabase
       .from("orders")
-      .select("id, user_id, service_id, provider_order_id, status, cost, currency")
-      .eq("status", "failed")
-      .limit(50)
+      .select(`
+        *,
+        services (
+          *,
+          providers (*)
+        )
+      `)
+      .eq("status", "pending")
+      .lt("created_at", fiveMinutesAgo)
+      .limit(20)
 
     const retried: string[] = []
 
-    for (const order of failedOrders ?? []) {
+    for (const order of pendingOrders ?? []) {
       try {
-        // Insert a notification for admin for visibility
-        await supabase.from("notifications").insert({
-          user_id: order.user_id,
-          type: "dlq_attempt",
-          payload: { order_id: order.id, when: new Date().toISOString() },
-          status: "queued",
-        })
-
-        // Attempt retry logic (placeholder)
-        const success = Math.random() > 0.7
-
-        if (success) {
-          await supabase
-            .from("orders")
-            .update({ status: "processing", updated_at: new Date().toISOString() })
-            .eq("id", order.id)
-          retried.push(order.id)
-        } else {
-          // Escalate after threshold: could track attempts in audit_logs
-          await supabase.from("audit_logs").insert({
-            actor_type: "system",
-            actor_id: "dlq_processor",
-            action: "retry_failed",
-            entity_type: "order",
-            entity_id: order.id,
-            after_state: { message: "Retry attempt failed" },
-          })
+        const service = order.services as any
+        const provider = service?.providers
+        
+        if (!provider || !provider.api_url || !provider.api_key) {
+          // No provider info, mark as failed
+          await supabase.rpc('sync_order_status', {
+            p_order_id: order.id,
+            p_new_status: 'failed',
+            p_remains: order.quantity,
+            p_start_count: 0,
+            p_refund_amount: order.charge,
+            p_refund_reason: 'DLQ: Missing provider configuration'
+          });
+          continue;
         }
+
+        // Attempt Provider Placement
+        const payload = new URLSearchParams();
+        payload.append('key', provider.api_key);
+        payload.append('action', 'add');
+        payload.append('service', service.provider_service_id);
+        if (order.link) payload.append('link', order.link);
+        payload.append('quantity', String(order.quantity));
+        
+        if (order.drip) {
+          if (order.drip.runs) payload.append('runs', String(order.drip.runs));
+          if (order.drip.interval) payload.append('interval', String(order.drip.interval));
+        }
+
+        if (order.details && typeof order.details === 'object') {
+          for (const [key, value] of Object.entries(order.details)) {
+            if (value !== undefined && value !== null) {
+              payload.append(key, String(value));
+            }
+          }
+        }
+
+        const res = await fetch(provider.api_url, { method: 'POST', body: payload });
+        const providerResponse = await res.json();
+
+        if (providerResponse.order || providerResponse.id) {
+          const providerOrderId = providerResponse.order || providerResponse.id;
+          await supabase.from('orders').update({
+            provider_order_id: providerOrderId,
+            status: 'processing',
+            updated_at: new Date().toISOString()
+          }).eq('id', order.id);
+          
+          retried.push(order.id);
+        } else {
+          // Still failing at provider, could be a permanent error
+          // For now, let's keep it pending or mark as failed if it's too old (e.g. 1 hour)
+          const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+          if (order.created_at < oneHourAgo) {
+            await supabase.rpc('sync_order_status', {
+              p_order_id: order.id,
+              p_new_status: 'failed',
+              p_remains: order.quantity,
+              p_start_count: 0,
+              p_refund_amount: order.charge,
+              p_refund_reason: `DLQ: Provider placement failed repeatedly: ${providerResponse.error || 'Unknown error'}`
+            });
+          }
+        }
+
       } catch (e) {
-        await supabase.from("audit_logs").insert({
-          actor_type: "system",
-          actor_id: "dlq_processor",
-          action: "retry_exception",
-          entity_type: "order",
-          entity_id: order.id,
-          after_state: { error: String(e) },
-        })
+        console.error(`DLQ Error for order ${order.id}:`, e);
       }
     }
 

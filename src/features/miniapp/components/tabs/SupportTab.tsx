@@ -73,7 +73,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
 
       <div className="grid grid-cols-1 gap-4">
         {tickets.length === 0 ? (
-          <div className={`py-20 text-center space-y-4 rounded-[32px] border border-dashed ${
+          <div className={`py-20 text-center space-y-4 rounded-3xl border border-dashed ${
             theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
           }`}>
             <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${

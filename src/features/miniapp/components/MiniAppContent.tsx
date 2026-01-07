@@ -19,7 +19,8 @@ import {
   Sun,
   Moon,
   Zap,
-  Layers
+  Layers,
+  Wallet
 } from 'lucide-react';
 import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
@@ -53,7 +54,8 @@ export default function MiniAppContent() {
   const [dbPlatforms, setDbPlatforms] = useState<any[]>([]);
   const [dbCategories, setDbCategories] = useState<any[]>([]);
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>('Favorites');
+  const [isPlatformCollapsed, setIsPlatformCollapsed] = useState(false);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
   const [showDescription, setShowDescription] = useState(false);
@@ -739,7 +741,15 @@ export default function MiniAppContent() {
         s.category.toLowerCase().includes(searchQuery.toLowerCase());
       
       const matchesPlatform = !selectedPlatformId || s.platforms?.id === selectedPlatformId;
-      const matchesCategory = !selectedCategory || s.category === selectedCategory;
+      
+      // Handle "Favorites" virtual category
+      let matchesCategory = false;
+      if (selectedCategory === 'Favorites') {
+        matchesCategory = favorites.includes(s.id);
+      } else {
+        matchesCategory = !selectedCategory || (s.categories?.name || s.category) === selectedCategory;
+      }
+
       const matchesFavorite = !showFavoritesOnly || favorites.includes(s.id);
 
       return matchesSearch && matchesPlatform && matchesCategory && matchesFavorite;
@@ -947,6 +957,8 @@ export default function MiniAppContent() {
             setSelectedPlatformId={setSelectedPlatformId}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
+            isPlatformCollapsed={isPlatformCollapsed}
+            setIsPlatformCollapsed={setIsPlatformCollapsed}
             selectedService={selectedService}
             setSelectedService={setSelectedService}
             services={services}
@@ -1058,8 +1070,8 @@ export default function MiniAppContent() {
   return (
     <div className="min-h-screen bg-background text-foreground pb-24 transition-colors duration-300">
       <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-300">
-        <div className="max-w-md mx-auto px-4 h-20 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
             <div 
               onClick={() => handleTabChange('account')}
               className="relative group cursor-pointer active:scale-95 transition-all"
@@ -1068,20 +1080,20 @@ export default function MiniAppContent() {
                 <Image 
                   src={user.photo_url} 
                   alt="Profile" 
-                  width={40} 
-                  height={40} 
+                  width={36} 
+                  height={36} 
                   className="rounded-xl border-2 border-primary/20 group-hover:border-primary/50 transition-all"
                 />
               ) : (
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center border-2 bg-muted border-border">
-                  <UserIcon className="w-5 h-5 text-primary" />
+                <div className="w-9 h-9 rounded-xl flex items-center justify-center border-2 bg-muted border-border">
+                  <UserIcon className="w-4.5 h-4.5 text-primary" />
                 </div>
               )}
-              <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-background"></div>
+              <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-background"></div>
             </div>
-            <div className="flex flex-col">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Welcome Back</span>
-              <span className="text-sm font-black truncate max-w-[120px]">
+            <div className="flex flex-col -space-y-0.5">
+              <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Welcome</span>
+              <span className="text-xs font-black truncate max-w-[100px]">
                 {user?.first_name || user?.username || 'Pilot'}
               </span>
             </div>
@@ -1090,10 +1102,10 @@ export default function MiniAppContent() {
           <div className="flex items-center gap-2">
             <div 
               onClick={handleAddFunds}
-              className="flex flex-col items-end px-4 py-2 rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card border-border hover:bg-accent shadow-sm"
+              className="flex items-center gap-2 px-3 h-9 rounded-xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm"
             >
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Balance</span>
-              <span className="text-xs font-black text-primary">
+              <Wallet className="w-3.5 h-3.5 text-primary" />
+              <span className="text-[11px] font-black text-foreground">
                 {(() => {
                   const price = getPrice(user?.balance || 0);
                   return formatPrice(price.amount, price.currency, true);
@@ -1103,7 +1115,7 @@ export default function MiniAppContent() {
             
             <button 
               onClick={toggleTheme}
-              className="w-10 h-10 rounded-xl flex items-center justify-center transition-all border bg-card border-border active:scale-90 hover:bg-accent shadow-sm"
+              className="w-9 h-9 rounded-xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm"
             >
               {theme === 'dark' ? <Sun className="w-4 h-4 text-yellow-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
             </button>

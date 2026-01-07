@@ -19,18 +19,18 @@ export default function AdminPageShell({
   className
 }: AdminPageShellProps) {
   return (
-    <div className={cn("space-y-2 pb-4", className)}>
-      <div className="flex flex-col gap-1 md:flex-row md:items-center md:justify-between">
+    <div className={cn("space-y-8 pb-12", className)}>
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between px-1">
         <div>
-          <h1 className="text-lg md:text-xl font-black uppercase tracking-tight">{title}</h1>
+          <h1 className="text-3xl md:text-4xl font-black uppercase tracking-tight">{title}</h1>
           {subtitle && (
-            <p className="text-[11px] text-muted-foreground font-bold uppercase tracking-widest text-blue-500/80">
+            <p className="text-[13px] md:text-[15px] text-muted-foreground font-bold uppercase tracking-widest text-blue-500/80 mt-2">
               {subtitle}
             </p>
           )}
         </div>
         {actions && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-3">
             {actions}
           </div>
         )}

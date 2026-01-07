@@ -23,6 +23,7 @@ serve(async (req: Request) => {
       .select(`
         id, 
         provider_order_id, 
+        refill_id,
         service_id, 
         status, 
         refill_status,
@@ -44,12 +45,23 @@ serve(async (req: Request) => {
       `)
       .or('status.in.(pending,processing,refilling),refill_status.in.(pending,processing)')
       .not('provider_order_id', 'is', null)
-      .limit(50) // Increased batch size
+      .limit(50)
 
     if (error) throw error
     if (!orders || orders.length === 0) {
         return new Response(JSON.stringify({ message: 'No orders to sync' }), { headers: corsHeaders })
     }
+
+    // 1b. Pre-fetch User Data and FX Rates for notifications
+    const userIds = [...new Set(orders.map(o => o.user_id))];
+    const { data: usersData } = await supabaseClient
+      .from('users')
+      .select('id, telegram_id, currency')
+      .in('id', userIds);
+    
+    const userMap = new Map(usersData?.map(u => [u.id, u]) || []);
+    const { data: fxRates } = await supabaseClient.from('fx_rates').select('target_currency, rate, spread_pct');
+    const fxMap = new Map(fxRates?.map(fx => [fx.target_currency, fx]) || []);
 
     // 2. Group orders by provider
     const providerOrders = new Map<string, { provider: any, orders: any[] }>()
@@ -104,65 +116,33 @@ serve(async (req: Request) => {
                 const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
                 const startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : undefined
                 
-                const updateData: any = { 
-                  status: newStatus, 
-                  delivered: remainsCount !== undefined ? (order.quantity - remainsCount) : undefined,
-                  remaining: remainsCount,
-                  start_count: startCount,
-                  updated_at: new Date().toISOString() 
-                }
-
-                if (['completed', 'partial', 'cancelled', 'refunded', 'failed'].includes(newStatus)) {
-                  updateData.completed_at = new Date().toISOString()
-                }
-
-                await supabaseClient.from('orders').update(updateData).eq('id', order.id)
-
-                // Trigger health recalculation if status became terminal
-                if (['completed', 'partial', 'cancelled', 'refunded', 'failed'].includes(newStatus)) {
-                  await supabaseClient.rpc('recalculate_service_health', { p_service_id: order.service_id })
-                }
-
-                // Refund Logic
+                // Calculate refund amount if terminal
+                let refundAmount = 0;
                 if (['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
-                  let refundAmount = order.charge || order.cost || 0;
-                  
+                  refundAmount = order.charge || order.cost || 0;
                   if (newStatus === 'partial' && remainsCount !== undefined && order.quantity > 0) {
                     const unitPrice = (order.charge || order.cost || 0) / order.quantity;
                     refundAmount = Math.floor(remainsCount * unitPrice * 100) / 100;
                   }
+                }
 
-                  if (refundAmount > 0) {
-                    await supabaseClient.rpc('increment_balance', { 
-                      p_user_id: order.user_id, 
-                      p_amount: refundAmount 
-                    });
-                    
-                    await supabaseClient.from('transactions').insert({
-                      user_id: order.user_id,
-                      type: 'refund',
-                      amount: refundAmount,
-                      currency: 'USD',
-                      status: 'success',
-                      metadata: { 
-                        order_id: order.id, 
-                        reason: `Auto-sync: ${newStatus}`,
-                        original_charge: order.charge,
-                        original_cost: order.cost,
-                        quantity: order.quantity,
-                        remains: remainsCount
-                      }
-                    });
-                  }
+                // Atomic Update and Refund
+                const { error: rpcError } = await supabaseClient.rpc('sync_order_status', {
+                  p_order_id: order.id,
+                  p_new_status: newStatus,
+                  p_remains: remainsCount,
+                  p_start_count: startCount,
+                  p_refund_amount: refundAmount,
+                  p_refund_reason: `Auto-sync: ${newStatus}`
+                });
+
+                if (rpcError) {
+                  console.error(`RPC Error syncing order ${order.id}:`, rpcError);
+                  continue;
                 }
                 
-                // Telegram Notification
-                const { data: userData } = await supabaseClient
-                  .from('users')
-                  .select('telegram_id, currency')
-                  .eq('id', order.user_id)
-                  .single();
-
+                // Telegram Notification using pre-fetched data
+                const userData = userMap.get(order.user_id);
                 if (userData?.telegram_id && botToken) {
                   const statusEmoji = {
                     'pending': '⏳',
@@ -176,17 +156,12 @@ serve(async (req: Request) => {
                     'failed': '❌'
                   }[newStatus] || 'ℹ️';
 
-                  // Convert USD charge to user's display currency
                   let displayCharge = order.charge || 0;
                   let displayCurrency = 'USD';
                   const userPrefCurrency = userData.currency || 'USD';
                   
                   if (userPrefCurrency !== 'USD') {
-                    const { data: fx } = await supabaseClient
-                      .from('fx_rates')
-                      .select('rate, spread_pct')
-                      .eq('target_currency', userPrefCurrency)
-                      .single();
+                    const fx = fxMap.get(userPrefCurrency);
                     if (fx) {
                       displayCharge = displayCharge * fx.rate * (1 + (fx.spread_pct / 100));
                       displayCurrency = userPrefCurrency;
@@ -215,7 +190,7 @@ serve(async (req: Request) => {
                       text: message,
                       parse_mode: 'Markdown'
                     })
-                  });
+                  }).catch(e => console.error('Telegram Notify Error:', e));
                 }
               }
             }
@@ -225,17 +200,7 @@ serve(async (req: Request) => {
         // B. Handle Refill Status Polling
         const refillOrders = groupOrders.filter(o => ['pending', 'processing'].includes(o.refill_status) || o.status === 'refilling');
         for (const order of refillOrders) {
-          // Find the last refill ID from logs or metadata
-          const { data: log } = await supabaseClient
-            .from('order_logs')
-            .select('metadata')
-            .eq('order_id', order.id)
-            .eq('action', 'refill_requested')
-            .order('created_at', { ascending: false })
-            .limit(1)
-            .single();
-          
-          const refillId = log?.metadata?.refill_id;
+          const refillId = order.refill_id;
           if (!refillId) continue;
 
           const refillPayload = new URLSearchParams()
@@ -247,16 +212,18 @@ serve(async (req: Request) => {
           const refillData = await refillRes.json()
 
           if (refillData && !refillData.error) {
-            const newRefillStatus = (refillData.status || '').toLowerCase();
+            const rawRefillStatus = (refillData.status || '').toLowerCase();
+            let newRefillStatus = order.refill_status;
+            
+            if (['completed', 'success'].includes(rawRefillStatus)) newRefillStatus = 'completed';
+            else if (['rejected', 'failed'].includes(rawRefillStatus)) newRefillStatus = 'rejected';
+            else if (['processing', 'inprogress'].includes(rawRefillStatus)) newRefillStatus = 'processing';
+
             if (newRefillStatus !== order.refill_status) {
-              await supabaseClient
-                .from('orders')
-                .update({ 
-                  refill_status: newRefillStatus,
-                  status: newRefillStatus === 'completed' ? 'completed' : order.status,
-                  updated_at: new Date().toISOString() 
-                })
-                .eq('id', order.id)
+              await supabaseClient.rpc('sync_refill_status', {
+                p_order_id: order.id,
+                p_new_refill_status: newRefillStatus
+              });
             }
           }
         }

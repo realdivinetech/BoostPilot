@@ -7,7 +7,6 @@ export const dynamic = 'force-dynamic';
 import ProvidersClient from '@/features/providers/components/providers-client';
 
 export default async function ProvidersPage() {
-  const supabase = createClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'providers')) {
     return (
@@ -17,25 +16,15 @@ export default async function ProvidersPage() {
       </div>
     );
   }
-  let { data: providers, error } = await supabase
+  
+  const admin = createAdminClient();
+  const { data: providers, error } = await admin
     .from('providers')
     .select('*')
     .order('created_at', { ascending: false });
 
   if (error) {
     console.error('Database error fetching providers:', error);
-    if (role === 'owner') {
-      const { data: adminProviders, error: adminError } = await createAdminClient()
-        .from('providers')
-        .select('*')
-        .order('created_at', { ascending: false });
-      
-      if (adminError) {
-        console.error('Admin client also failed to fetch providers:', adminError);
-      } else {
-        providers = adminProviders;
-      }
-    }
   }
 
   return (

@@ -124,84 +124,86 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
     <AdminPageShell 
       title="Orders" 
       actions={
-        <div className="relative w-full md:w-56">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <div className="relative w-full md:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
           <input
             placeholder="Search orders..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-8 bg-muted/40 border-none rounded-md pl-9 pr-3 text-[11px] focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+            className="w-full h-11 bg-muted/40 border-none rounded-xl pl-10 pr-4 text-[13px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
           />
         </div>
       }
     >
-      <div className="border rounded-lg bg-card/50 overflow-hidden">
+      <div className="border rounded-xl bg-card/50 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="bg-muted/30">
               <TableRow>
-                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">ID / Date</TableHead>
-                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Service / Link</TableHead>
-                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">User / Provider</TableHead>
-                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Qty / Start</TableHead>
-                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Charge / Remains</TableHead>
-                <TableHead className="font-bold uppercase text-[11px] tracking-widest whitespace-nowrap h-10">Status</TableHead>
-                <TableHead className="font-bold uppercase text-[11px] tracking-widest text-right h-10">Actions</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">ID / Date</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">Service / Link</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">User / Provider</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">Qty / Start</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">Charge / Remains</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest whitespace-nowrap h-12 px-6">Status</TableHead>
+                <TableHead className="font-black uppercase text-[11px] tracking-widest text-right h-12 px-6">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredOrders.map((order) => (
-                <TableRow key={order.id} className="group hover:bg-muted/10">
-                  <TableCell className="whitespace-nowrap py-3">
-                    <div className="flex flex-col">
-                      <span className="font-mono text-[11px] text-muted-foreground" title={order.id}>
+                <TableRow key={order.id} className="group hover:bg-muted/10 transition-colors">
+                  <TableCell className="whitespace-nowrap px-6 py-5">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-mono text-[12px] font-bold text-muted-foreground" title={order.id}>
                         {order.id.slice(0, 8)}...
                       </span>
-                      <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest">
+                      <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest bg-muted/50 px-1.5 py-0.5 rounded w-fit">
                         {new Date(order.created_at).toLocaleDateString()}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="py-3">
-                    <div className="flex flex-col max-w-[200px]">
-                      <span className="text-[12px] font-bold line-clamp-1" title={order.service?.name || `Service #${order.service_id}`}>
+                  <TableCell className="px-6 py-5">
+                    <div className="flex flex-col max-w-[250px] gap-1">
+                      <span className="text-[14px] font-black line-clamp-1 text-primary" title={order.service?.name || `Service #${order.service_id}`}>
                         {order.service?.name || `Service #${order.service_id}`}
                       </span>
-                      <span className="text-[10px] text-blue-500/80 font-medium truncate" title={order.link}>
+                      <span className="text-[11px] text-blue-500 font-bold truncate hover:underline cursor-pointer" title={order.link}>
                         {order.link}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap py-3">
-                    <div className="flex flex-col">
-                      <span className="font-bold text-[11px] text-blue-600/80">@{getUsername(order)}</span>
-                      <span className="text-[10px] text-muted-foreground/50 font-mono uppercase tracking-widest">
-                        PID: {order.provider_order_id || '—'}
+                  <TableCell className="whitespace-nowrap px-6 py-5">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-black text-[13px] text-blue-600/90">@{getUsername(order)}</span>
+                      <span className="text-[10px] text-muted-foreground/60 font-mono uppercase tracking-widest flex items-center gap-1">
+                        <span className="opacity-40">PID:</span> {order.provider_order_id || '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap py-3">
-                    <div className="flex flex-col">
-                      <span className="font-bold text-[11px]">{order.quantity.toLocaleString()}</span>
-                      <span className="text-[10px] text-muted-foreground/50 uppercase font-black tracking-widest">
+                  <TableCell className="whitespace-nowrap px-6 py-5">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-black text-[13px]">{order.quantity.toLocaleString()}</span>
+                      <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest">
                         Start: {order.start_count ?? '—'}
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap py-3">
-                    <div className="flex flex-col">
-                      <span className="font-bold text-[11px] text-green-600/80">
+                  <TableCell className="whitespace-nowrap px-6 py-5">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-black text-[13px] text-green-600 dark:text-green-400">
                         {getAmountInAdminCurrency(order.charge || 0)}
                       </span>
-                      <span className="text-[9px] text-muted-foreground/50 uppercase font-black tracking-widest">
-                        {getDisplayCharge(order)}
-                      </span>
-                      <span className="text-[9px] text-muted-foreground/50 uppercase font-black tracking-widest">
-                        Remains: {order.remaining ?? '—'}
-                      </span>
+                      <div className="flex flex-col opacity-60">
+                        <span className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                          {getDisplayCharge(order)}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                          Remains: {order.remaining ?? '—'}
+                        </span>
+                      </div>
                     </div>
                   </TableCell>
-                  <TableCell className="py-3">
+                  <TableCell className="px-6 py-5">
                     <Badge variant={
                       order.status === 'completed' ? 'default' : 
                       order.status === 'processing' ? 'secondary' : 
@@ -211,14 +213,14 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                       order.status === 'refilling' ? 'secondary' : 
                       order.status === 'cancelled' ? 'destructive' : 
                       order.status === 'failed' ? 'destructive' : 'outline'
-                    } className="uppercase text-[10px] font-black px-1.5 py-0.5 h-5 tracking-tighter">
+                    } className="uppercase text-[10px] font-black px-2 py-0.5 h-6 tracking-tighter shadow-sm">
                       {order.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-right py-1.5">
-                    <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-5 w-5">
-                        <Edit className="h-2.5 w-2.5" />
+                  <TableCell className="text-right px-6 py-5">
+                    <div className="flex justify-end gap-1.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-9 w-9 rounded-lg hover:bg-blue-500/10 hover:text-blue-500">
+                        <Edit className="h-4.5 w-4.5" />
                       </Button>
                     </div>
                   </TableCell>
@@ -230,34 +232,54 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[2px]">
-          <div className="bg-background rounded-xl shadow-2xl w-full max-w-[320px] overflow-hidden border border-white/5">
-            <div className="flex justify-between items-center p-3.5 border-b bg-muted/30">
-              <h2 className="text-sm font-black uppercase tracking-tight">Update Status</h2>
-              <button onClick={() => setIsModalOpen(false)} className="p-1 hover:bg-accent rounded-full transition-colors">
-                <X size={14} />
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-[360px] sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
+            <div className="flex justify-between items-center p-5 sm:p-6 border-b border-white/5 bg-muted/30">
+              <div>
+                <h2 className="text-lg font-black uppercase tracking-tight">Update Status</h2>
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Order identification & control</p>
+              </div>
+              <button 
+                onClick={() => setIsModalOpen(false)} 
+                className="p-2 hover:bg-white/10 rounded-full transition-all active:scale-90"
+              >
+                <X size={20} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-4 space-y-3.5">
-              <div className="space-y-1">
-                <label className="text-[8px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
-                <select
-                  value={newStatus}
-                  onChange={(e) => setNewStatus(e.target.value)}
-                  className="w-full h-8 bg-muted/50 border border-white/5 rounded-md px-3 text-[11px] focus:ring-1 focus:ring-blue-500/50 transition-all outline-none appearance-none"
-                >
-                  <option value="pending">Pending</option>
-                  <option value="processing">Processing</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="completed">Completed</option>
-                  <option value="partial">Partial</option>
-                  <option value="cancelled">Cancelled</option>
-                  <option value="refilling">Refilling</option>
-                  <option value="failed">Failed</option>
-                </select>
+            <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-6">
+              <div className="space-y-2">
+                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
+                <div className="relative">
+                  <select
+                    value={newStatus}
+                    onChange={(e) => setNewStatus(e.target.value)}
+                    className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-[13px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none"
+                  >
+                    <option value="pending">Pending</option>
+                    <option value="processing">Processing</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="completed">Completed</option>
+                    <option value="partial">Partial</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="refilling">Refilling</option>
+                    <option value="failed">Failed</option>
+                  </select>
+                </div>
               </div>
-              <div className="pt-0.5">
-                <Button type="submit" className="w-full h-8 rounded-md font-black uppercase tracking-widest text-[9px]" disabled={loading}>
+              <div className="pt-2 flex gap-2">
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  onClick={() => setIsModalOpen(false)} 
+                  className="flex-1 h-11 rounded-xl font-black uppercase tracking-widest text-[11px]"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={loading} 
+                  className="flex-1 h-11 px-6 rounded-xl font-black uppercase tracking-widest text-[11px] shadow-lg shadow-blue-600/20"
+                >
                   {loading ? 'Updating...' : 'Save Changes'}
                 </Button>
               </div>

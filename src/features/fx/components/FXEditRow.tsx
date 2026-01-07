@@ -43,38 +43,38 @@ export default function FXEditRow({ rate: r }: FXEditRowProps) {
   if (isEditing) {
     return (
       <tr className="border-b transition-colors hover:bg-muted/50">
-        <td className="px-4 py-2.5 align-middle font-bold text-[11px]">{r.base_currency}</td>
-        <td className="px-4 py-2.5 align-middle font-bold text-[11px]">{r.target_currency}</td>
-        <td className="px-4 py-2.5 align-middle">
+        <td className="px-8 py-6 align-middle font-black text-[15px]">{r.base_currency}</td>
+        <td className="px-8 py-6 align-middle font-black text-[15px]">{r.target_currency}</td>
+        <td className="px-8 py-6 align-middle">
           <Input 
             type="number" 
             value={rate} 
             onChange={(e) => setRate(parseFloat(e.target.value))}
-            className="h-7 w-20 font-black text-[10px] bg-muted/30 border-none"
+            className="h-12 w-32 font-black text-[15px] bg-muted/30 border-none rounded-xl focus:ring-2 focus:ring-blue-500/50 transition-all"
             step="0.0001"
           />
         </td>
-        <td className="px-4 py-2.5 align-middle">
-          <div className="flex items-center gap-1">
+        <td className="px-8 py-6 align-middle">
+          <div className="flex items-center gap-3">
             <Input 
               type="number" 
               value={spread} 
               onChange={(e) => setSpread(parseFloat(e.target.value))}
-              className="h-7 w-14 font-black text-[10px] bg-muted/30 border-none"
+              className="h-12 w-24 font-black text-[15px] bg-muted/30 border-none rounded-xl focus:ring-2 focus:ring-blue-500/50 transition-all"
               step="0.1"
             />
-            <span className="text-[8px] font-black uppercase">%</span>
+            <span className="text-[14px] font-black uppercase text-muted-foreground">%</span>
           </div>
         </td>
-        <td className="px-4 py-2.5 align-middle hidden sm:table-cell text-[8px] text-muted-foreground uppercase tracking-widest font-bold">
+        <td className="px-8 py-6 align-middle hidden sm:table-cell text-[13px] text-muted-foreground uppercase tracking-widest font-black">
           {r.source}
         </td>
-        <td className="px-4 py-2.5 align-middle text-right flex justify-end gap-1">
-          <Button size="icon" variant="ghost" className="h-7 w-7 text-green-500 hover:bg-green-500/10" onClick={handleSave} disabled={loading}>
-            <Check className="h-3.5 w-3.5" />
+        <td className="px-8 py-6 align-middle text-right flex justify-end gap-3">
+          <Button size="icon" variant="ghost" className="h-11 w-11 text-green-500 hover:bg-green-500/10 rounded-xl" onClick={handleSave} disabled={loading}>
+            <Check className="h-6 w-6" />
           </Button>
-          <Button size="icon" variant="ghost" className="h-7 w-7 text-red-500 hover:bg-red-500/10" onClick={() => setIsEditing(false)} disabled={loading}>
-            <X className="h-3.5 w-3.5" />
+          <Button size="icon" variant="ghost" className="h-11 w-11 text-red-500 hover:bg-red-500/10 rounded-xl" onClick={() => setIsEditing(false)} disabled={loading}>
+            <X className="h-6 w-6" />
           </Button>
         </td>
       </tr>
@@ -83,30 +83,28 @@ export default function FXEditRow({ rate: r }: FXEditRowProps) {
 
   return (
     <tr className="border-b transition-colors hover:bg-muted/50 group">
-      <td className="px-4 py-2.5 align-middle font-bold text-[11px]">{r.base_currency}</td>
-      <td className="px-4 py-2.5 align-middle font-bold text-[11px]">{r.target_currency}</td>
-      <td className="px-4 py-2.5 align-middle font-black text-[11px]">{r.rate}</td>
-      <td className="px-4 py-2.5 align-middle">
-        <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[8px] font-black bg-blue-500/10 text-blue-500 uppercase">
+      <td className="px-8 py-6 align-middle font-black text-[15px]">{r.base_currency}</td>
+      <td className="px-8 py-6 align-middle font-black text-[15px]">{r.target_currency}</td>
+      <td className="px-8 py-6 align-middle font-black text-[16px] text-blue-500">{r.rate}</td>
+      <td className="px-8 py-6 align-middle">
+        <span className="inline-flex items-center px-3 py-1.5 rounded-xl text-[13px] font-black bg-blue-500/10 text-blue-500 uppercase tracking-widest shadow-sm">
           {r.spread_pct}%
         </span>
       </td>
-      <td className="px-4 py-2.5 align-middle hidden sm:table-cell text-[8px] text-muted-foreground uppercase tracking-widest font-bold">
+      <td className="px-8 py-6 align-middle hidden sm:table-cell text-[13px] text-muted-foreground uppercase tracking-widest font-black">
         {r.source}
       </td>
-      <td className="px-4 py-2.5 align-middle text-right">
-        <div className="flex justify-end items-center gap-3">
-          <span className="text-[9px] text-muted-foreground whitespace-nowrap uppercase font-bold tracking-tight">
+      <td className="px-8 py-6 align-middle text-right">
+        <div className="flex justify-end items-center gap-6">
+          <span className="text-[13px] text-muted-foreground whitespace-nowrap uppercase font-black tracking-widest opacity-60">
             {new Date(r.updated_at).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}
           </span>
-          <Button 
-            size="icon" 
-            variant="ghost" 
-            className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity"
+          <button 
             onClick={() => setIsEditing(true)}
+            className="p-3.5 hover:bg-blue-500/10 hover:text-blue-500 rounded-xl opacity-0 group-hover:opacity-100 transition-all active:scale-90"
           >
-            <Edit2 className="h-3.5 w-3.5" />
-          </Button>
+            <Edit2 size={22} />
+          </button>
         </div>
       </td>
     </tr>

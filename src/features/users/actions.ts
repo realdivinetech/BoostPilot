@@ -35,6 +35,13 @@ export async function updateUser(id: string, data: any) {
     const newBalance = data.balance !== undefined ? data.balance : oldBalance;
     const balanceDiff = newBalance - oldBalance;
 
+    // Filter only valid database fields for update
+    const VALID_USER_FIELDS = ['balance', 'loyalty_tier', 'currency', 'is_blocked', 'total_spent_usd', 'spent_balance'];
+    const sanitizedData: any = {};
+    VALID_USER_FIELDS.forEach(field => {
+      if (field in data) sanitizedData[field] = data[field];
+    });
+
     if (Math.abs(balanceDiff) > 0.001) {
       // Log as a transaction
       const { error: txError } = await supabase.from('transactions').insert({
@@ -57,7 +64,7 @@ export async function updateUser(id: string, data: any) {
 
     // If upgrading to Gold (Premium), ensure total_spent_usd is high enough
     // so the auto-tier trigger doesn't revert it.
-    if (data.loyalty_tier === 'gold') {
+    if (sanitizedData.loyalty_tier === 'gold') {
       const { data: user, error: userError } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
       if (userError) {
         console.error('[AdminAction] Error fetching user for tier upgrade:', userError);
@@ -65,13 +72,13 @@ export async function updateUser(id: string, data: any) {
       }
 
       if (user && (user.total_spent_usd || 0) < 500) {
-        data.total_spent_usd = 500;
+        sanitizedData.total_spent_usd = 500;
         // Base Storage is USD, so spent_balance should also be 500
         if ((user.spent_balance || 0) < 500) {
-          data.spent_balance = 500;
+          sanitizedData.spent_balance = 500;
         }
       }
-    } else if (data.loyalty_tier === 'silver') {
+    } else if (sanitizedData.loyalty_tier === 'silver') {
       const { data: user, error: userError } = await supabase.from('users').select('total_spent_usd, spent_balance').eq('id', id).single();
       if (userError) {
         console.error('[AdminAction] Error fetching user for tier upgrade:', userError);
@@ -79,20 +86,20 @@ export async function updateUser(id: string, data: any) {
       }
 
       if (user && (user.total_spent_usd || 0) < 100) {
-        data.total_spent_usd = 100;
+        sanitizedData.total_spent_usd = 100;
         if ((user.spent_balance || 0) < 100) {
-          data.spent_balance = 100;
+          sanitizedData.spent_balance = 100;
         }
       }
     }
     
-    const { error } = await supabase.from('users').update(data).eq('id', id);
+    const { error } = await supabase.from('users').update(sanitizedData).eq('id', id);
     if (error) {
       console.error(`[AdminAction] Error updating user ${id}:`, error);
       throw new Error(error.message);
     }
 
-    console.log(`[AdminAction] User ${id} updated by ${adminUser?.email}:`, data);
+    console.log(`[AdminAction] User ${id} updated by ${adminUser?.email}:`, sanitizedData);
     revalidatePath('/admin/users');
   } catch (error: any) {
     console.error(`[AdminAction] updateUser failed:`, error);

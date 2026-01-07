@@ -108,7 +108,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         </div>
 
         {/* Current Balance Card */}
-        <div className="p-6 rounded-[32px] border relative overflow-hidden bg-card border-border shadow-xl shadow-blue-900/5">
+        <div className="p-6 rounded-3xl border relative overflow-hidden bg-card border-border shadow-xl shadow-blue-900/5">
           <div className="relative z-10">
             <p className="text-[9px] font-black uppercase tracking-[0.3em] mb-2 text-muted-foreground/60">Current Balance</p>
             <div className="text-3xl font-black text-foreground">
@@ -559,7 +559,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         <div className="grid grid-cols-1 gap-3">
           <button 
             onClick={handleAddFunds}
-            className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
+            className={`flex items-center justify-between w-full p-5 rounded-3xl transition-all active:scale-[0.98] group border ${
             theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
           }`}>
             <div className="flex items-center gap-4">
@@ -582,7 +582,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
           <button 
             onClick={() => handleTabChange('support')}
-            className={`flex items-center justify-between w-full p-5 rounded-[24px] transition-all active:scale-[0.98] group border ${
+            className={`flex items-center justify-between w-full p-5 rounded-3xl transition-all active:scale-[0.98] group border ${
               theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
             }`}
           >

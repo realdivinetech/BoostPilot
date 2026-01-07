@@ -24,6 +24,8 @@ interface NewOrderTabProps {
   setSelectedPlatformId: (id: number | null) => void;
   selectedCategory: string | null;
   setSelectedCategory: (cat: string | null) => void;
+  isPlatformCollapsed: boolean;
+  setIsPlatformCollapsed: (collapsed: boolean) => void;
   selectedService: any;
   setSelectedService: (service: any) => void;
   services: any[];
@@ -56,6 +58,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   setSelectedPlatformId,
   selectedCategory,
   setSelectedCategory,
+  isPlatformCollapsed,
+  setIsPlatformCollapsed,
   selectedService,
   setSelectedService,
   services,
@@ -402,14 +406,27 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
       {/* Platform Selector */}
       <div className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
-            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-          }`}>Select Platform</h3>
+          <div className="flex items-center gap-2">
+            <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+            }`}>Select Platform</h3>
+            <button 
+              onClick={() => {
+                setIsPlatformCollapsed(!isPlatformCollapsed);
+                triggerHaptic('light');
+              }}
+              className={`p-1 rounded-md transition-all ${
+                theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-gray-100'
+              }`}
+            >
+              <ChevronDown size={14} className={`transition-transform duration-300 ${isPlatformCollapsed ? '-rotate-90' : ''}`} />
+            </button>
+          </div>
           {selectedPlatformId && (
             <button 
               onClick={() => {
                 setSelectedPlatformId(null);
-                setSelectedCategory(null);
+                setSelectedCategory('Favorites');
                 setSelectedService(null);
                 triggerHaptic('light');
               }}
@@ -419,75 +436,93 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             </button>
           )}
         </div>
-        <div className="grid grid-cols-4 gap-2">
-          <button
-            onClick={() => {
-              setSelectedPlatformId(null);
-              setSelectedCategory(null);
-              setSelectedService(null);
-              triggerHaptic('selection');
-            }}
-            className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all border ${
-              !selectedPlatformId 
-                ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
-                : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50'
-            }`}
-          >
-            <span className="text-xl mb-1">🌐</span>
-            <span className="text-[10px] font-black uppercase tracking-tighter">All</span>
-          </button>
-          {dbPlatforms.map(platform => (
+        
+        {!isPlatformCollapsed && (
+          <div className="grid grid-cols-4 gap-2 animate-in fade-in slide-in-from-top-2 duration-300">
             <button
-              key={platform.id}
               onClick={() => {
-                setSelectedPlatformId(platform.id);
-                setSelectedCategory(null);
+                setSelectedPlatformId(null);
+                setSelectedCategory('Favorites');
                 setSelectedService(null);
                 triggerHaptic('selection');
               }}
               className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all border ${
-                selectedPlatformId === platform.id 
+                !selectedPlatformId 
                   ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
                   : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50'
               }`}
             >
-              <span className="text-xl mb-1">{getPlatformIcon(platform.name)}</span>
-              <span className="text-[10px] font-black uppercase tracking-tighter truncate w-full text-center">{platform.name}</span>
+              <span className="text-xl mb-1">🌐</span>
+              <span className="text-[10px] font-black uppercase tracking-tighter">All</span>
+            </button>
+            {dbPlatforms.map(platform => (
+              <button
+                key={platform.id}
+                onClick={() => {
+                  setSelectedPlatformId(platform.id);
+                  setSelectedCategory(null);
+                  setSelectedService(null);
+                  triggerHaptic('selection');
+                }}
+                className={`flex flex-col items-center justify-center p-3 rounded-2xl transition-all border ${
+                  selectedPlatformId === platform.id 
+                    ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                    : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50'
+                }`}
+              >
+                <span className="text-xl mb-1">{getPlatformIcon(platform.name)}</span>
+                <span className="text-[10px] font-black uppercase tracking-tighter truncate w-full text-center">{platform.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Category Selector */}
+      <div className="space-y-4 animate-in slide-in-from-top-4 duration-300">
+        <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+        }`}>Categories</h3>
+        <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
+          {/* Favorites Virtual Category */}
+          <button
+            onClick={() => {
+              setSelectedCategory('Favorites');
+              setSelectedService(null);
+              triggerHaptic('selection');
+            }}
+            className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border flex items-center gap-2 ${
+              selectedCategory === 'Favorites' 
+                ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+            }`}
+          >
+            <span className="text-xs">⭐</span>
+            Favorites
+          </button>
+
+          {Array.from(new Set(services
+            .filter(s => !selectedPlatformId || s.platforms?.id === selectedPlatformId)
+            .map(s => s.categories?.name || s.category || 'General')
+          )).sort().map(cat => (
+            <button
+              key={cat}
+              onClick={() => {
+                setSelectedCategory(cat);
+                setSelectedService(null);
+                triggerHaptic('selection');
+              }}
+              className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border ${
+                selectedCategory === cat 
+                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
+                  : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+              }`}
+            >
+              {cat}
             </button>
           ))}
         </div>
       </div>
-
-      {/* Category Selector (if platform selected) */}
-      {selectedPlatformId && (
-        <div className="space-y-4 animate-in slide-in-from-top-4 duration-300">
-          <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-          }`}>Categories</h3>
-          <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
-            {Array.from(new Set(services
-              .filter(s => s.platforms?.id === selectedPlatformId)
-              .map(s => s.categories?.name || s.category || 'General')
-            )).sort().map(cat => (
-              <button
-                key={cat}
-                onClick={() => {
-                  setSelectedCategory(cat);
-                  setSelectedService(null);
-                  triggerHaptic('selection');
-                }}
-                className={`flex-shrink-0 px-5 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border ${
-                  selectedCategory === cat 
-                    ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20' 
-                    : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Service Selection or List */}
       <div className="space-y-4">
@@ -514,8 +549,6 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         {!selectedService ? (
           <div className="space-y-3">
             {sortedServices
-              .filter(s => !selectedPlatformId || s.platforms?.id === selectedPlatformId)
-              .filter(s => !selectedCategory || (s.categories?.name || s.category) === selectedCategory)
               .slice(0, 15) // Limit initial list for performance
               .map(service => (
                 <button
@@ -534,7 +567,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     });
                     triggerHaptic('medium');
                   }}
-                  className={`w-full text-left p-4 rounded-[24px] border transition-all active:scale-[0.98] group ${
+                  className={`w-full text-left p-4 rounded-3xl border transition-all active:scale-[0.98] group ${
                     theme === 'dark' ? 'bg-white/5 border-white/5 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
                   }`}
                 >

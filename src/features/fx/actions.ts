@@ -1,17 +1,20 @@
 'use server'
 
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
-export async function refreshFXRates() {
+export async function refreshFXRates(isCron = false) {
   try {
-    const { user, role } = await getAdminContext();
-    if (!user || !canAccess(role, 'fx')) {
-      return { success: false, error: 'Unauthorized' };
+    if (!isCron) {
+      const { user, role } = await getAdminContext();
+      if (!user || !canAccess(role, 'fx')) {
+        return { success: false, error: 'Unauthorized' };
+      }
     }
 
-    const supabase = createClient();
+    const supabase = isCron ? createAdminClient() : createClient();
     
     // List of currencies requested by user
     const targetCurrencies = [
@@ -39,21 +42,28 @@ export async function refreshFXRates() {
     }
 
     if (data && data.rates) {
-      // Fetch existing rates to preserve manual spread_pct
-      const { data: existingRates, error: dbError } = await supabase.from('fx_rates').select('target_currency, spread_pct');
+      // Fetch existing rates to preserve manual spread_pct and check is_manual
+      const { data: existingRates, error: dbError } = await supabase
+        .from('fx_rates')
+        .select('target_currency, spread_pct, is_manual');
+      
       if (dbError) throw dbError;
       
-      const spreadMap = new Map(existingRates?.map(r => [r.target_currency, r.spread_pct]) || []);
+      const existingMap = new Map(existingRates?.map(r => [r.target_currency, r]) || []);
 
       const upserts = targetCurrencies.map(target => {
+        const existing = existingMap.get(target);
+        if (existing?.is_manual) return null; // Skip manual rates
+
         const rate = data.rates[target];
         if (!rate) return null;
         return {
           base_currency: 'USD',
           target_currency: target,
           rate: rate,
-          spread_pct: spreadMap.get(target) ?? 0,
+          spread_pct: existing?.spread_pct ?? 0,
           source: data.provider || 'exchange-api',
+          is_manual: false,
           updated_at: new Date().toISOString(),
         };
       }).filter(Boolean);
@@ -65,6 +75,14 @@ export async function refreshFXRates() {
         
         if (error) throw error;
       }
+
+      // Update last auto-refresh timestamp
+      await supabase
+        .from('settings')
+        .upsert({ 
+          key: 'last_fx_auto_refresh', 
+          value: JSON.stringify(new Date().toISOString()) 
+        });
     } else if (fetchError) {
       return { success: false, error: `External API error: ${fetchError.message}` };
     } else {
@@ -76,6 +94,22 @@ export async function refreshFXRates() {
   } catch (error: any) {
     console.error('FX Refresh Error:', error);
     return { success: false, error: error.message || 'Failed to refresh FX rates' };
+  }
+}
+
+export async function getLastFXAutoRefresh() {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('settings')
+      .select('value')
+      .eq('key', 'last_fx_auto_refresh')
+      .maybeSingle();
+    
+    if (error || !data) return null;
+    return JSON.parse(data.value);
+  } catch {
+    return null;
   }
 }
 
@@ -93,6 +127,7 @@ export async function updateFXRate(targetCurrency: string, rate: number, spreadP
         rate, 
         spread_pct: spreadPct,
         source: 'manual',
+        is_manual: true,
         updated_at: new Date().toISOString()
       })
       .eq('target_currency', targetCurrency);

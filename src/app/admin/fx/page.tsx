@@ -42,17 +42,17 @@ export default async function FXPage() {
         <FXRefreshButton />
       }
     >
-      <div className="border rounded-xl bg-card overflow-hidden">
+      <div className="border rounded-2xl bg-card overflow-hidden shadow-xl shadow-blue-500/5">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader className="bg-muted/50">
               <TableRow>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Base</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Target</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Rate</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap">Spread %</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap hidden sm:table-cell">Source</TableHead>
-                <TableHead className="font-black uppercase text-[10px] tracking-widest whitespace-nowrap text-right">Updated</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-18 px-8">Base</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-18 px-8">Target</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-18 px-8">Rate</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-18 px-8">Spread %</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-18 px-8 hidden sm:table-cell">Source</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-18 px-8 text-right">Updated</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -61,7 +61,7 @@ export default async function FXPage() {
               ))}
               {(!rates || rates.length === 0) && (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-20 text-muted-foreground text-[10px] font-black uppercase tracking-widest">
+                  <TableCell colSpan={6} className="text-center py-40 text-muted-foreground text-[16px] font-black uppercase tracking-widest">
                     No exchange rates found
                   </TableCell>
                 </TableRow>

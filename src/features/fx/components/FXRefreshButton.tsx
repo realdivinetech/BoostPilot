@@ -1,12 +1,17 @@
 'use client'
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { RefreshCw } from 'lucide-react';
-import { refreshFXRates } from '../actions';
+import { RefreshCw, Clock } from 'lucide-react';
+import { refreshFXRates, getLastFXAutoRefresh } from '../actions';
 
 export default function FXRefreshButton() {
   const [loading, setLoading] = useState(false);
+  const [lastRefresh, setLastRefresh] = useState<string | null>(null);
+
+  useEffect(() => {
+    getLastFXAutoRefresh().then(setLastRefresh);
+  }, []);
 
   const handleRefresh = async () => {
     try {
@@ -14,6 +19,7 @@ export default function FXRefreshButton() {
       const result = await refreshFXRates();
       if (result.success) {
         (window as any)?.bpToast?.show?.('FX rates updated successfully', 'success');
+        getLastFXAutoRefresh().then(setLastRefresh);
       } else {
         (window as any)?.bpToast?.show?.(result.error || 'Failed to update FX rates', 'error');
       }
@@ -25,14 +31,31 @@ export default function FXRefreshButton() {
   };
 
   return (
-    <Button 
-      onClick={handleRefresh} 
-      disabled={loading}
-      size="sm" 
-      className="gap-2 h-8 px-3 rounded-lg font-black uppercase tracking-widest text-[9px]"
-    >
-      <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} /> 
-      {loading ? 'Updating...' : 'Refresh Rates'}
-    </Button>
+    <div className="flex items-center gap-6">
+      {lastRefresh && (
+        <div className="hidden lg:flex flex-col items-end">
+          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Last Auto Refresh</span>
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Clock size={14} className="text-blue-500/50" />
+            <span className="text-[13px] font-bold">
+              {new Date(lastRefresh).toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              })}
+            </span>
+          </div>
+        </div>
+      )}
+      <Button 
+        onClick={handleRefresh} 
+        disabled={loading}
+        className="gap-3 h-12 px-7 rounded-xl font-black uppercase tracking-widest text-[15px] shadow-xl shadow-blue-600/30"
+      >
+        <RefreshCw className={`h-6 w-6 ${loading ? 'animate-spin' : ''}`} /> 
+        {loading ? 'Updating Rates...' : 'Refresh FX Rates'}
+      </Button>
+    </div>
   );
 }
