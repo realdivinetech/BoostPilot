@@ -46,27 +46,27 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Hero Section */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[32px] p-6 sm:p-8 shadow-2xl shadow-blue-600/20 border border-white/10">
-        <div className="relative z-10 space-y-5">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-3 py-1 rounded-full border border-white/10">
-              <span className="flex h-2 w-2 rounded-full bg-green-400 animate-pulse"></span>
-              <span className="text-[9px] font-black text-white uppercase tracking-[0.2em]">System Online</span>
+      <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[28px] p-6 shadow-2xl shadow-blue-600/20 border border-white/10">
+        <div className="relative z-10 space-y-4">
+          <div className="space-y-1.5">
+            <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/10">
+              <span className="flex h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse"></span>
+              <span className="text-[8px] font-black text-white uppercase tracking-[0.2em]">System Online</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
+            <h2 className="text-xl sm:text-2xl font-black text-white leading-tight">
               Ignite Your Growth, <br/>{user?.first_name || 'Pilot'}!
             </h2>
           </div>
-        <div className="flex gap-3">
+        <div className="flex gap-2.5">
           <button 
             onClick={() => handleTabChange('services')}
-            className={`px-6 py-3.5 ${theme === 'dark' ? 'bg-white text-blue-600 hover:bg-blue-50' : 'bg-blue-600 text-white hover:bg-blue-700'} rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-xl`}
+            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white text-blue-600 hover:bg-blue-50' : 'bg-blue-600 text-white hover:bg-blue-700'} rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-xl`}
           >
             Start Boosting
           </button>
           <button 
             onClick={handleAddFunds}
-            className={`px-6 py-3.5 ${theme === 'dark' ? 'bg-white/10 text-white border-white/20 hover:bg-white/20' : 'bg-gray-100 text-gray-900 border-gray-200 hover:bg-gray-200'} border rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95`}
+            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white/10 text-white border-white/20 hover:bg-white/20' : 'bg-gray-100 text-gray-900 border-gray-200 hover:bg-gray-200'} border rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95`}
           >
             Add Funds
           </button>
@@ -115,25 +115,25 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 
       {/* Quick Stats */}
       <div className="grid grid-cols-2 gap-4">
-        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
+        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-[20px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
           <div className="flex justify-between items-start mb-2">
-            <div className="p-2 bg-blue-500/10 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
-              <FileText className="w-4 h-4 text-blue-400 group-hover:text-white" />
+            <div className="p-1.5 bg-blue-500/10 rounded-lg group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
+              <FileText className="w-3.5 h-3.5" />
             </div>
-            <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[8px] font-black group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
+            <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[7px] font-black group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
           </div>
-          <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1 group-hover:text-blue-400/60 transition-colors`}>Total Orders</span>
-          <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{Array.isArray(orders) ? orders.length : 0}</span>
+          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-blue-400/60 transition-colors`}>Total Orders</span>
+          <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{Array.isArray(orders) ? orders.length : 0}</span>
         </div>
-        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
+        <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-[20px] backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
           <div className="flex justify-between items-start mb-2">
-            <div className="p-2 bg-purple-500/10 rounded-lg group-hover:bg-purple-500 group-hover:text-white transition-all duration-300">
-              <Wallet className="w-4 h-4 text-purple-400 group-hover:text-white" />
+            <div className="p-1.5 bg-purple-500/10 rounded-lg group-hover:bg-purple-500 group-hover:text-white transition-all duration-300">
+              <Wallet className="w-3.5 h-3.5" />
             </div>
-            <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[8px] font-black group-hover:border-purple-400 group-hover:text-purple-400">INVESTED</Badge>
+            <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[7px] font-black group-hover:border-purple-400 group-hover:text-purple-400">INVESTED</Badge>
           </div>
-          <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
-          <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
+          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
+          <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
             const price = getPrice(user?.spent_balance || 0);
             return formatPrice(price.amount, price.currency, true);
           })()}</span>
@@ -144,10 +144,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       {Array.isArray(orders) && orders.filter(Boolean).length > 0 && (
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
-            <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
-              <FileText className="w-3.5 h-3.5" /> Quick Reorder
+            <h2 className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
+              <FileText className="w-3 h-3" /> Quick Reorder
             </h2>
-            <button onClick={() => handleTabChange('orders')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
+            <button onClick={() => handleTabChange('orders')} className="text-[9px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
             {orders.filter(Boolean).slice(0, 3).map(order => (
@@ -170,24 +170,24 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     triggerHaptic('selection');
                   }
                 }}
-                className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] transition-all border cursor-pointer group active:scale-[0.98] w-[280px] flex-shrink-0 hover:scale-[1.02]`}
+                className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-[20px] transition-all border cursor-pointer group active:scale-[0.98] w-[240px] flex-shrink-0 hover:scale-[1.02]`}
               >
-                <div className="flex justify-between items-start mb-4">
-                  <div className="bg-blue-600/10 text-blue-400 p-2 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-                    <Plus className="w-4 h-4" />
+                <div className="flex justify-between items-start mb-3">
+                  <div className="bg-blue-600/10 text-blue-400 p-1.5 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
+                    <Plus className="w-3.5 h-3.5" />
                   </div>
-                  <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-1 rounded-lg ${
+                  <Badge className={`uppercase text-[7px] font-black tracking-widest px-1.5 py-0.5 rounded-md ${
                     order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
                     'bg-blue-500/10 text-blue-500'
                   }`}>
                     {order.status || 'unknown'}
                   </Badge>
                 </div>
-                <h4 className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-1`}>{order.services?.name || 'Unknown Service'}</h4>
-                <p className={`text-[10px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-4`}>{order.link || 'No link'}</p>
-                <div className={`flex items-center justify-between pt-4 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
-                  <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
-                  <span className="text-xs font-black text-blue-400">{(() => {
+                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-0.5`}>{order.services?.name || 'Unknown Service'}</h4>
+                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-3`}>{order.link || 'No link'}</p>
+                <div className={`flex items-center justify-between pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
+                  <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
+                  <span className="text-[10px] font-black text-blue-400">{(() => {
                     const price = getPrice(order.charge || 0);
                     return formatPrice(price.amount, price.currency);
                   })()}</span>

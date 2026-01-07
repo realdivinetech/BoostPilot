@@ -95,52 +95,46 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               setShowAddFundsForm(false);
               triggerHaptic('light');
             }}
-            className={`p-3 rounded-2xl transition-all ${
-              theme === 'dark' ? 'bg-white/5 text-white hover:bg-white/10' : 'bg-white shadow-sm text-gray-900 hover:bg-gray-50'
-            }`}
+            className="p-3 rounded-2xl transition-all bg-card text-foreground hover:bg-accent border border-border shadow-sm"
           >
             <ChevronLeft className="w-5 h-5" />
           </button>
           <div className="flex-1">
-            <h2 className={`text-xl font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Add Funds</h2>
-            <p className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Top up your balance</p>
+            <h2 className="text-lg font-black uppercase tracking-tight text-foreground">Add Funds</h2>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60">Top up your balance</p>
           </div>
         </div>
 
         {/* Current Balance Card */}
-        <div className={`p-8 rounded-[40px] border relative overflow-hidden ${
-          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl shadow-blue-900/5'
-        }`}>
+        <div className="p-6 rounded-[32px] border relative overflow-hidden bg-card border-border shadow-xl shadow-blue-900/5">
           <div className="relative z-10">
-            <p className={`text-[10px] font-black uppercase tracking-[0.3em] mb-2 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Current Balance</p>
-            <div className={`text-4xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+            <p className="text-[9px] font-black uppercase tracking-[0.3em] mb-2 text-muted-foreground/60">Current Balance</p>
+            <div className="text-3xl font-black text-foreground">
               {(() => {
                 const price = getPrice(user?.balance || 0);
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
           </div>
-          <div className="absolute top-0 right-0 p-8 opacity-10">
-            <Wallet className={`w-24 h-24 ${theme === 'dark' ? 'text-white' : 'text-blue-600'}`} />
+          <div className="absolute top-0 right-0 p-6 opacity-10">
+            <Wallet className="w-16 h-16 text-primary" />
           </div>
         </div>
 
         {/* Amount Selection */}
         <div className="space-y-6">
           <div className="grid grid-cols-3 gap-3">
-            {[10, 25, 50, 100, 250, 500].map(amount => (
+            {[5, 10, 20, 50, 100, 250].map(amount => (
               <button
                 key={amount}
                 onClick={() => {
                   setPaymentAmount(amount);
                   triggerHaptic('selection');
                 }}
-                className={`py-4 rounded-2xl text-[11px] font-black transition-all border ${
+                className={`py-3 rounded-2xl text-[10px] font-black transition-all border ${
                   paymentAmount === amount 
-                    ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
-                    : theme === 'dark' 
-                      ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
-                      : 'bg-white border-gray-100 text-gray-400 hover:bg-gray-50 shadow-sm'
+                    ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
+                    : 'bg-muted/50 border-border text-muted-foreground/60 hover:bg-muted shadow-sm'
                 }`}
               >
                 {formatPrice(amount, 'USD', true)}
@@ -149,51 +143,47 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </div>
 
           <div className="relative">
-            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[10px] font-black text-blue-500">USD</span>
+            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[9px] font-black text-primary">USD</span>
             <input 
               type="number"
               value={paymentAmount || ''}
               onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
               placeholder="Custom amount..."
-              className={`w-full pl-14 pr-6 py-5 rounded-2xl text-[11px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
-                theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
-              }`}
+              className="w-full pl-14 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground/30"
             />
           </div>
         </div>
 
         {/* Gateway Selection */}
         <div className="space-y-4">
-          <label className={`text-[10px] font-black uppercase tracking-widest px-1 ${
-            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-          }`}>Select Payment Gateway</label>
+          <label className="text-[9px] font-black uppercase tracking-widest px-1 text-muted-foreground/60">Select Payment Gateway</label>
           <div className="space-y-3">
             <button
               onClick={() => {
                 setSelectedGateway('heleket');
                 triggerHaptic('selection');
               }}
-              className={`w-full p-5 rounded-2xl border transition-all flex items-center justify-between group ${
+              className={`w-full p-4 rounded-2xl border transition-all flex items-center justify-between group ${
                 selectedGateway === 'heleket'
-                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20'
-                  : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-gray-500'
+                  ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20'
+                  : 'bg-muted/50 border-border text-muted-foreground/60 hover:bg-muted'
               }`}
             >
               <div className="flex items-center gap-4">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                  selectedGateway === 'heleket' ? 'bg-white/20' : theme === 'dark' ? 'bg-white/5' : 'bg-white'
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                  selectedGateway === 'heleket' ? 'bg-white/20' : 'bg-muted'
                 }`}>
-                  <Zap className={`w-5 h-5 ${selectedGateway === 'heleket' ? 'text-white' : 'text-blue-500'}`} />
+                  <Zap className={`w-4 h-4 ${selectedGateway === 'heleket' ? 'text-white' : 'text-primary'}`} />
                 </div>
                 <div className="text-left">
-                  <span className="text-sm font-black uppercase tracking-tight block">Heleket Pay</span>
-                  <span className={`text-[9px] font-black uppercase tracking-widest opacity-60`}>Crypto • Instant • Low Fee</span>
+                  <span className="text-xs font-black uppercase tracking-tight block">Heleket Pay</span>
+                  <span className="text-[8px] font-black uppercase tracking-widest opacity-60">Crypto • Instant • Low Fee</span>
                 </div>
               </div>
-              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
-                selectedGateway === 'heleket' ? 'border-white bg-white text-blue-600' : 'border-current opacity-20'
+              <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
+                selectedGateway === 'heleket' ? 'border-white bg-white text-primary' : 'border-current opacity-20'
               }`}>
-                {selectedGateway === 'heleket' && <div className="w-2 h-2 bg-blue-600 rounded-full" />}
+                {selectedGateway === 'heleket' && <div className="w-1.5 h-1.5 bg-primary rounded-full" />}
               </div>
             </button>
           </div>
@@ -203,17 +193,17 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <button 
             onClick={handleCreateInvoice}
             disabled={isCreatingInvoice || paymentAmount < 1}
-            className="w-full py-6 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[24px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
+            className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-[20px] shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
           >
             {isCreatingInvoice ? (
               <>
-                <RefreshCcw className="w-5 h-5 animate-spin" />
-                <span className="text-sm">INITIALIZING...</span>
+                <RefreshCcw className="w-4 h-4 animate-spin" />
+                <span className="text-xs">INITIALIZING...</span>
               </>
             ) : (
               <>
-                <ExternalLink className="w-5 h-5" />
-                <span className="text-sm">PROCEED TO PAYMENT</span>
+                <ExternalLink className="w-4 h-4" />
+                <span className="text-xs">PROCEED TO PAYMENT</span>
               </>
             )}
           </button>
@@ -225,31 +215,25 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         {/* Transaction History */}
         <div className="space-y-4">
           <div className="flex justify-between items-center px-4">
-            <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
-              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-            }`}>Recent Transactions</h3>
+            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground/60">Recent Transactions</h3>
             <button 
               onClick={() => {
                 setHistoryView('transactions');
                 handleTabChange('orders');
               }}
-              className="text-[9px] font-black text-blue-500 uppercase tracking-widest hover:underline"
+              className="text-[9px] font-black text-primary uppercase tracking-widest hover:underline"
             >
               View All
             </button>
           </div>
           <div className="space-y-3">
             {transactions.length === 0 ? (
-              <div className={`p-10 text-center rounded-[32px] border border-dashed ${
-                theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
-              }`}>
-                <p className={`text-[10px] font-black uppercase tracking-widest opacity-40`}>No recent transactions</p>
+              <div className="p-10 text-center rounded-[32px] border border-dashed bg-muted/30 border-border">
+                <p className="text-[10px] font-black uppercase tracking-widest opacity-40">No recent transactions</p>
               </div>
             ) : (
               transactions.slice(0, 5).map(tx => (
-                <div key={tx.id} className={`p-4 rounded-3xl border flex items-center justify-between ${
-                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100'
-                }`}>
+                <div key={tx.id} className="p-4 rounded-3xl border flex items-center justify-between bg-card border-border shadow-sm">
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
                       tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
@@ -259,15 +243,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                        tx.type === 'refund' ? <Plus className="w-5 h-5" /> : <Minus className="w-5 h-5" />}
                     </div>
                     <div>
-                      <span className={`text-xs font-black uppercase tracking-tight block ${
-                        theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>
+                      <span className="text-xs font-black uppercase tracking-tight block text-foreground">
                         {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
                          tx.type === 'order_charge' ? 'Service Payment' :
                          tx.type === 'refund' ? 'Refund Credited' : 
                          tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
                       </span>
-                      <span className={`text-[9px] font-black uppercase tracking-widest opacity-40`}>
+                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">
                         {new Date(tx.created_at).toLocaleDateString()}
                       </span>
                     </div>
@@ -281,7 +263,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                         return formatPrice(price.amount, price.currency, true);
                       })()}
                     </span>
-                    <span className={`text-[8px] font-black uppercase tracking-widest opacity-40`}>{tx.status}</span>
+                    <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground/60">{tx.status}</span>
                   </div>
                 </div>
               ))
@@ -293,49 +275,32 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
-      {/* Profile Card */}
-      <div className="relative bg-gradient-to-br from-blue-600 to-indigo-700 rounded-[40px] p-8 text-center overflow-hidden shadow-2xl shadow-blue-600/20 border border-white/10">
-        {/* Decorative Background */}
-        <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }}></div>
-        <div className="absolute -top-24 -right-24 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-        <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-indigo-400/20 rounded-full blur-3xl"></div>
-
-        <div className="relative z-10 space-y-4">
-          <div className="relative inline-block">
-            {user?.photo_url ? (
-              <Image 
-                src={user.photo_url} 
-                alt="Profile" 
-                width={96} 
-                height={96} 
-                className={`w-24 h-24 rounded-[32px] border-4 shadow-2xl mx-auto object-cover ${
-                  theme === 'dark' ? 'border-white/20' : 'border-white shadow-blue-900/10'
-                }`} 
-              />
-            ) : (
-              <div className={`w-24 h-24 backdrop-blur-md rounded-[32px] flex items-center justify-center mx-auto border-4 shadow-2xl ${
-                theme === 'dark' ? 'bg-white/10 border-white/20' : 'bg-white border-white shadow-blue-900/10'
-              }`}>
-                <UserIcon className={`w-12 h-12 ${theme === 'dark' ? 'text-white' : 'text-gray-400'}`} />
-              </div>
-            )}
-            <div className={`absolute -bottom-2 -right-2 bg-green-500 w-6 h-6 rounded-full border-4 shadow-lg ${
-              theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'
-            }`}></div>
-          </div>
-          
-          <div className="space-y-1">
-            <h2 className="text-2xl font-black uppercase tracking-tight text-white">
-              {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
-            </h2>
-            <div className="flex items-center justify-center gap-2">
-              <Badge className="border-none text-[9px] font-black uppercase tracking-widest px-3 py-1 bg-white/10 hover:bg-white/20 text-white/80">
-                ID: {user?.telegram_id}
-              </Badge>
-              <Badge className="bg-blue-400 text-blue-900 border-none text-[9px] font-black uppercase tracking-widest px-3 py-1">
-                Verified
-              </Badge>
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+      {/* Profile Header */}
+      <div className="flex items-center gap-5 p-2">
+        <div className="relative group">
+          <div className="absolute -inset-1 bg-gradient-to-r from-primary to-blue-600 rounded-2xl blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
+          {user?.photo_url ? (
+            <Image 
+              src={user.photo_url} 
+              alt="Profile" 
+              width={72} 
+              height={72} 
+              className="relative rounded-2xl border-2 border-background object-cover" 
+            />
+          ) : (
+            <div className="relative w-16 h-16 rounded-2xl bg-muted border-2 border-background flex items-center justify-center">
+              <UserIcon className="w-8 h-8 text-primary" />
+            </div>
+          )}
+        </div>
+        <div className="flex-1 min-w-0">
+          <h2 className="text-xl font-black text-foreground truncate leading-none mb-1">
+            {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
+          </h2>
+          <div className="flex items-center gap-2">
+            <div className="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
+              <span className="text-[8px] font-black uppercase tracking-widest text-primary">Verified Pilot</span>
             </div>
           </div>
         </div>
@@ -343,65 +308,54 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-4">
-        <div className={`p-6 rounded-[32px] border backdrop-blur-md relative overflow-hidden ${
-          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
-        }`}>
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 bg-blue-500/10 rounded-xl flex items-center justify-center">
-                <Wallet className="w-4 h-4 text-blue-400" />
-              </div>
-              <span className={`text-[10px] font-black uppercase tracking-widest ${
-                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-              }`}>Balance</span>
+        <div className="p-5 rounded-[28px] border bg-card border-border shadow-sm hover:shadow-md transition-all group">
+          <div className="flex items-center gap-3 mb-3">
+            <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Wallet className="w-4 h-4 text-blue-500" />
+            </div>
+            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Balance</span>
+          </div>
+          <div className="flex items-end justify-between gap-2">
+            <div className="text-xl font-black text-foreground">
+              {(() => {
+                const price = getPrice(user?.balance || 0);
+                return formatPrice(price.amount, price.currency, true);
+              })()}
             </div>
             <button 
               onClick={handleAddFunds}
-              className="px-3 py-1 rounded-lg bg-blue-600 text-[10px] font-black uppercase tracking-widest text-white hover:bg-blue-700 transition-colors"
+              className="px-2.5 py-1 rounded-lg bg-primary text-[8px] font-black uppercase tracking-widest text-primary-foreground hover:bg-primary/90 transition-colors"
             >
               Top Up
             </button>
           </div>
-          <div className={`text-2xl font-black ${
-            theme === 'dark' ? 'text-white' : 'text-gray-900'
-          }`}>{(() => {
-            const price = getPrice(user?.balance || 0);
-            return formatPrice(price.amount, price.currency, true);
-          })()}</div>
-          <p className="text-[9px] font-bold text-green-500/60 uppercase tracking-widest mt-1">Ready to boost</p>
         </div>
-        
-        <div className={`p-6 rounded-[32px] border backdrop-blur-md ${
-          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
-        }`}>
+
+        <div className="p-5 rounded-[28px] border bg-card border-border shadow-sm hover:shadow-md transition-all group">
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-8 h-8 bg-purple-500/10 rounded-xl flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-purple-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Layers className="w-4 h-4 text-purple-400" />
             </div>
-            <span className={`text-[10px] font-black uppercase tracking-widest ${
-              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-            }`}>Invested</span>
+            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Invested</span>
           </div>
-          <div className={`text-2xl font-black ${
-            theme === 'dark' ? 'text-white' : 'text-gray-900'
-          }`}>{(() => {
-            const price = getPrice(user?.spent_balance || 0);
-            return formatPrice(price.amount, price.currency, true);
-          })()}</div>
-          <p className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${
-            theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-          }`}>Lifetime value</p>
+          <div className="flex items-end justify-between gap-2">
+            <div className="text-xl font-black text-foreground">
+              {(() => {
+                const price = getPrice(user?.spent_balance || 0);
+                return formatPrice(price.amount, price.currency, true);
+              })()}
+            </div>
+            <div className="text-[8px] font-bold text-muted-foreground/40 uppercase tracking-tighter">Value</div>
+          </div>
         </div>
       </div>
 
       {/* Currency Selector */}
       <div className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${
-            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-          }`}>Display Currency</h3>
+          <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground/60">Display Currency</h3>
           {isUpdatingCurrency && (
-            <div className="h-3 w-3 border-2 border-blue-500 border-t-transparent rounded-full animate-spin" />
+            <div className="h-3 w-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           )}
         </div>
         <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
@@ -415,10 +369,8 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               disabled={isUpdatingCurrency}
               className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
                 user?.currency === curr 
-                  ? 'bg-blue-600 border-blue-400 text-white shadow-lg shadow-blue-600/20 scale-95' 
-                  : theme === 'dark' 
-                    ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'
-                    : 'bg-white border-gray-200 text-gray-500 hover:bg-gray-50'
+                  ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
+                  : 'bg-card border-border text-muted-foreground/60 hover:bg-accent'
               } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
             >
               {curr}
@@ -428,24 +380,20 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       </div>
 
       {/* Profile Details */}
-      <div className={`p-6 rounded-[32px] border ${
-        theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
-      }`}>
-        <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] mb-4 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-        }`}>Profile Information</h3>
+      <div className="p-6 rounded-[32px] border bg-card border-border shadow-sm">
+        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] mb-4 text-muted-foreground/60">Profile Information</h3>
         <div className="space-y-4">
           <div className="flex justify-between items-center">
-            <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Username</span>
-            <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>@{user?.username || 'N/A'}</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Username</span>
+            <span className="text-sm font-black text-foreground">@{user?.username || 'N/A'}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Telegram ID</span>
-            <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{user?.telegram_id || 'N/A'}</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Telegram ID</span>
+            <span className="text-sm font-black text-foreground">{user?.telegram_id || 'N/A'}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Email</span>
-            <span className={`text-sm font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{user?.email || 'Not Linked'}</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Email</span>
+            <span className="text-sm font-black text-foreground">{user?.email || 'Not Linked'}</span>
           </div>
         </div>
       </div>

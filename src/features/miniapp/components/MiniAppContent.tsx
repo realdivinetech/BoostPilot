@@ -184,6 +184,7 @@ export default function MiniAppContent() {
       setNavHistory(prev => [...prev, activeTab]);
     }
     setActiveTab(tab);
+    setShowAddFundsForm(false); // Reset Add Funds form when switching tabs
     triggerHaptic('light');
     
     if (['account', 'orders', 'support'].includes(tab)) {
@@ -454,6 +455,7 @@ export default function MiniAppContent() {
       if (res.ok) {
         triggerHaptic('success');
         setUser(prev => prev ? { ...prev, currency } : null);
+        fetchData(); // Refresh all data to ensure latest rates and balance
       } else {
         triggerHaptic('error');
       }
@@ -462,7 +464,7 @@ export default function MiniAppContent() {
     } finally {
       setIsUpdatingCurrency(false);
     }
-  }, [user, isUpdatingCurrency, getWebApp, triggerHaptic]);
+  }, [user, isUpdatingCurrency, getWebApp, triggerHaptic, fetchData]);
 
   useEffect(() => {
     if (user && !user.currency && !isUpdatingCurrency) {
@@ -1000,15 +1002,13 @@ export default function MiniAppContent() {
   };
 
   return (
-    <div className={`min-h-screen ${theme === 'dark' ? 'bg-[#050505] text-white' : 'bg-gray-50 text-gray-900'} pb-24`}>
-      <header className={`sticky top-0 z-40 backdrop-blur-xl border-b transition-all duration-300 ${
-        theme === 'dark' ? 'bg-[#050505]/80 border-white/5' : 'bg-white/80 border-gray-100'
-      }`}>
+    <div className="min-h-screen bg-background text-foreground pb-24 transition-colors duration-300">
+      <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-300">
         <div className="max-w-md mx-auto px-4 h-20 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div 
               onClick={() => handleTabChange('account')}
-              className={`relative group cursor-pointer active:scale-95 transition-all`}
+              className="relative group cursor-pointer active:scale-95 transition-all"
             >
               {user?.photo_url ? (
                 <Image 
@@ -1016,19 +1016,17 @@ export default function MiniAppContent() {
                   alt="Profile" 
                   width={40} 
                   height={40} 
-                  className="rounded-xl border-2 border-blue-500/20 group-hover:border-blue-500/50 transition-all"
+                  className="rounded-xl border-2 border-primary/20 group-hover:border-primary/50 transition-all"
                 />
               ) : (
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center border-2 ${
-                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'
-                }`}>
-                  <UserIcon className="w-5 h-5 text-blue-500" />
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center border-2 bg-muted border-border">
+                  <UserIcon className="w-5 h-5 text-primary" />
                 </div>
               )}
-              <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-[#050505]"></div>
+              <div className="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-background"></div>
             </div>
             <div className="flex flex-col">
-              <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Welcome Back</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Welcome Back</span>
               <span className="text-sm font-black truncate max-w-[120px]">
                 {user?.first_name || user?.username || 'Pilot'}
               </span>
@@ -1038,26 +1036,22 @@ export default function MiniAppContent() {
           <div className="flex items-center gap-2">
             <div 
               onClick={handleAddFunds}
-              className={`flex flex-col items-end px-4 py-2 rounded-2xl cursor-pointer active:scale-95 transition-all border ${
-                theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 shadow-sm hover:bg-gray-50'
-            }`}
-          >
-            <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Balance</span>
-            <span className="text-xs font-black text-blue-500">
-              {(() => {
-                const price = getPrice(user?.balance || 0);
-                return formatPrice(price.amount, price.currency, true);
-              })()}
-            </span>
-          </div>
+              className="flex flex-col items-end px-4 py-2 rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card border-border hover:bg-accent shadow-sm"
+            >
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Balance</span>
+              <span className="text-xs font-black text-primary">
+                {(() => {
+                  const price = getPrice(user?.balance || 0);
+                  return formatPrice(price.amount, price.currency, true);
+                })()}
+              </span>
+            </div>
             
             <button 
               onClick={toggleTheme}
-              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all border active:scale-90 ${
-                theme === 'dark' ? 'bg-white/5 border-white/10 text-yellow-400' : 'bg-white border-gray-200 text-indigo-600 shadow-sm'
-              }`}
+              className="w-10 h-10 rounded-xl flex items-center justify-center transition-all border bg-card border-border active:scale-90 hover:bg-accent shadow-sm"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {theme === 'dark' ? <Sun className="w-4 h-4 text-yellow-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
             </button>
           </div>
         </div>
@@ -1067,7 +1061,7 @@ export default function MiniAppContent() {
         {renderTab()}
       </main>
 
-      <nav className={`fixed bottom-0 left-0 right-0 z-50 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-white/80'} backdrop-blur-xl border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-200'}`}>
+      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-t border-border">
         <div className="max-w-md mx-auto px-4 h-20 flex items-center justify-between">
           {[
             { id: 'home', icon: Home, label: 'Home' },
@@ -1081,8 +1075,8 @@ export default function MiniAppContent() {
               onClick={() => handleTabChange(tab.id)}
               className={`flex flex-col items-center gap-1.5 transition-all flex-1 ${
                 activeTab === tab.id 
-                  ? 'text-blue-500 scale-110' 
-                  : theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  ? 'text-primary scale-110' 
+                  : 'text-muted-foreground/40'
               }`}
             >
               <tab.icon className={`w-5 h-5 ${activeTab === tab.id ? 'stroke-[2.5px]' : 'stroke-[2px]'}`} />

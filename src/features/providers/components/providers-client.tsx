@@ -18,7 +18,7 @@ import { apiGet, apiPost } from '@/lib/api/client';
 import { Provider, ProvidersClientProps } from '@/lib/shared/types';
 import { NormalizedService } from '@/lib/providers/adapters';
 
-export default function ProvidersClient({ initialProviders }: ProvidersClientProps) {
+export default function ProvidersClient({ initialProviders, role }: ProvidersClientProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBrowserOpen, setIsBrowserOpen] = useState(false);
   const [browserServices, setBrowserServices] = useState<NormalizedService[]>([]);
