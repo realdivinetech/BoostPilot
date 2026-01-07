@@ -3,6 +3,8 @@ import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   const user = getTelegramUser(req);
   if (!user) {
@@ -35,7 +37,7 @@ export async function GET(req: NextRequest) {
 
     // 2. Generate referral link
     // We need the bot username. For now, we'll use a placeholder or try to get it from environment
-    const botUsername = process.env.BOT_USERNAME || 'BoostPilotBot';
+    const botUsername = process.env.BOT_USERNAME || 'boost_pilotbot';
     const referralLink = `https://t.me/${botUsername}?start=${dbUser.referral_code}`;
 
     // 3. Get leaderboard (top 5 referrers)

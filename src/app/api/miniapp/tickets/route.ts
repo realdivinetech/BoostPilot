@@ -3,6 +3,8 @@ import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 import { NextRequest, NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   const telegramUser = getTelegramUser(req);
   if (!telegramUser) {

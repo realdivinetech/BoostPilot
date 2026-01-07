@@ -18,8 +18,8 @@ interface HomeTabProps {
   handleAddFunds: () => void;
   setSelectedService: (service: any) => void;
   setOrderFormData: (data: any) => void;
-  getPrice: (amount: number, currency: string) => { amount: number; currency: string };
-  triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error') => void;
+  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
+  triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   HomeSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
 }
 
@@ -134,7 +134,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
           <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-1 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
           <span className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
-            const price = getPrice(user?.spent_balance || 0, 'USD');
+            const price = getPrice(user?.spent_balance || 0);
             return `${price.currency} ${price.amount.toFixed(2)}`;
           })()}</span>
         </div>
@@ -158,6 +158,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
                   if (svc) {
                     setSelectedService(svc);
+                    handleTabChange('new-order');
                     setOrderFormData({ 
                       link: order.link || '', 
                       quantity: order.quantity || 0, 
@@ -166,6 +167,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       interval: 0,
                       details: {}
                     });
+                    triggerHaptic('selection');
                   }
                 }}
                 className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-5 rounded-[24px] transition-all border cursor-pointer group active:scale-[0.98] w-[280px] flex-shrink-0 hover:scale-[1.02]`}
@@ -186,7 +188,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 <div className={`flex items-center justify-between pt-4 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
                   <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
                   <span className="text-xs font-black text-blue-400">{(() => {
-                    const price = getPrice(order.charge || 0, 'USD');
+                    const price = getPrice(order.charge || 0);
                     return formatPrice(price.amount, price.currency);
                   })()}</span>
                 </div>
@@ -222,7 +224,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <div className="flex items-center justify-between">
                     <Badge className="bg-blue-600 text-white font-black uppercase text-[8px] tracking-widest px-2 py-1 rounded-lg">
                       {promo.discount_type === 'percent' ? `${promo.value}% OFF` : `${(() => {
-                        const price = getPrice(promo.value || 0, 'USD');
+                        const price = getPrice(promo.value || 0);
                         return formatPrice(price.amount, price.currency);
                       })()} OFF`}
                     </Badge>

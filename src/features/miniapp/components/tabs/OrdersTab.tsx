@@ -17,9 +17,10 @@ interface OrdersTabProps {
   services: any[];
   setSelectedService: (service: any) => void;
   setOrderFormData: (data: any) => void;
-  getPrice: (amount: number, currency: string) => { amount: number; currency: string };
+  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   OrdersSkeleton: React.ComponentType;
+  handleTabChange: (tab: string) => void;
 }
 
 export const OrdersTab: React.FC<OrdersTabProps> = ({
@@ -36,7 +37,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   setOrderFormData,
   getPrice,
   triggerHaptic,
-  OrdersSkeleton
+  OrdersSkeleton,
+  handleTabChange
 }) => {
   if (loading) {
     return <OrdersSkeleton />;
@@ -124,6 +126,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   const svc = services.find(s => s.id === order.service_id);
                   if (svc) {
                     setSelectedService(svc);
+                    handleTabChange('new-order');
                     setOrderFormData({ 
                       link: order.link, 
                       quantity: order.quantity, 
@@ -132,6 +135,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       interval: 0,
                       details: {}
                     });
+                    triggerHaptic('selection');
                   }
                 }}
                 className={`group p-5 rounded-[32px] transition-all active:scale-[0.98] cursor-pointer border ${
@@ -164,8 +168,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     <span className={`text-sm font-black ${
                       theme === 'dark' ? 'text-white' : 'text-gray-900'
                     }`}>{(() => {
-                      const price = getPrice(order.charge || 0, 'USD');
-                      return `${price.currency} ${price.amount.toFixed(2)}`;
+                      const price = getPrice(order.charge || 0);
+                      return formatPrice(price.amount, price.currency);
                     })()}</span>
                     <span className={`text-[8px] font-black uppercase tracking-widest block mt-1 ${
                       theme === 'dark' ? 'text-white/20' : 'text-gray-400'
@@ -252,7 +256,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
                     }`}>
                       {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}{(() => {
-                        const price = getPrice(Math.abs(tx.amount || 0), 'USD');
+                        const price = getPrice(Math.abs(tx.amount || 0));
                         return formatPrice(price.amount, price.currency);
                       })()}
                     </span>

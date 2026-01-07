@@ -11,7 +11,8 @@ import {
   AlertCircle,
   RefreshCcw,
   Clock,
-  Zap
+  Zap,
+  ArrowLeft
 } from 'lucide-react';
 import Image from 'next/image';
 import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice } from '../../utils';
@@ -39,7 +40,7 @@ interface NewOrderTabProps {
   canPlaceOrder: boolean;
   isOrdering: boolean;
   user: any;
-  getPrice: (amount: number, currency: string) => { amount: number; currency: string };
+  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   ServicesSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
   handleApplyPromo: () => void;
@@ -511,7 +512,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       theme === 'dark' ? 'text-white' : 'text-gray-900'
                     }`}>{service.name}</span>
                     <span className="text-xs font-black text-blue-500 whitespace-nowrap">
-                      {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD').amount, user?.currency || 'USD')}
+                      {(() => {
+                        const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
+                        return formatPrice(price.amount, price.currency);
+                      })()}
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -530,9 +534,27 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             }
           </div>
         ) : (
-          <div className={`p-6 rounded-[32px] border space-y-6 animate-in zoom-in-95 duration-300 ${
+          <div className={`p-6 rounded-[32px] border space-y-6 animate-in zoom-in-95 duration-300 relative ${
             theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl'
           }`}>
+            <div className="flex justify-between items-center mb-2">
+              <button 
+                onClick={() => {
+                  setSelectedService(null);
+                  setShowDescription(false);
+                  triggerHaptic('light');
+                }}
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl transition-all active:scale-95 border ${
+                  theme === 'dark' 
+                    ? 'bg-white/5 border-white/10 text-white/40 hover:text-white hover:bg-white/10' 
+                    : 'bg-gray-50 border-gray-200 text-gray-500 hover:text-gray-900 hover:bg-gray-100'
+                }`}
+              >
+                <ArrowLeft className="w-4 h-4" />
+                <span className="text-[10px] font-black uppercase tracking-widest">Back to List</span>
+              </button>
+            </div>
+
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-4">
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl ${
@@ -540,15 +562,15 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 }`}>
                   {getServiceIcon(selectedService)}
                 </div>
-                <div className="space-y-1">
+                <div className="space-y-1 flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">{selectedService.platforms?.name}</span>
+                    <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest truncate">{selectedService.platforms?.name}</span>
                     <button 
                       onClick={() => {
                         navigator.clipboard.writeText(selectedService.id.toString());
                         triggerHaptic('success');
                       }}
-                      className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border transition-all active:scale-90 ${
+                      className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md border transition-all active:scale-90 flex-shrink-0 ${
                         theme === 'dark' ? 'bg-white/5 border-white/5 text-white/20' : 'bg-gray-50 border-gray-200 text-gray-400'
                       }`}
                     >
@@ -556,28 +578,21 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       <Copy className="w-2 h-2" />
                     </button>
                   </div>
-                  <h4 className={`text-lg font-black uppercase tracking-tight leading-tight ${
+                  <h4 className={`text-lg font-black uppercase tracking-tight leading-tight break-all sm:break-words line-clamp-3 ${
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
                   }`}>{selectedService.name}</h4>
                 </div>
               </div>
-              <button 
-                onClick={() => {
-                  setSelectedService(null);
-                  setShowDescription(false);
-                  triggerHaptic('light');
-                }}
-                className={`p-2 rounded-xl transition-all active:scale-90 ${theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-400'}`}
-              >
-                <X className="w-4 h-4" />
-              </button>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <div className={`p-3 rounded-2xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
                 <span className="text-[7px] font-black text-gray-500 uppercase tracking-widest block mb-1">Rate / 1k</span>
                 <span className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                  {formatPrice(getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD').amount, user?.currency || 'USD')}
+                  {(() => {
+                    const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)));
+                    return formatPrice(price.amount, price.currency);
+                  })()}
                 </span>
               </div>
               <div className={`p-3 rounded-2xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
@@ -644,7 +659,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   <div className="space-y-1">
                     <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest block">Total Charge</span>
                     <span className={`text-[8px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
-                      Balance: {formatPrice(getPrice(user?.balance || 0, 'USD').amount, user?.currency || 'USD', true)}
+                      Balance: {(() => {
+                        const price = getPrice(user?.balance || 0);
+                        return formatPrice(price.amount, price.currency, true);
+                      })()}
                     </span>
                   </div>
                   <div className="text-right">
@@ -694,6 +712,22 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       <span>Place Order</span>
                     </>
                   )}
+                </button>
+
+                <button
+                  onClick={() => {
+                    setSelectedService(null);
+                    setShowDescription(false);
+                    triggerHaptic('light');
+                  }}
+                  className={`w-full py-4 rounded-[20px] font-black text-[10px] uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 active:scale-[0.98] border ${
+                    theme === 'dark' 
+                      ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
+                      : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
+                  }`}
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Cancel & Go Back</span>
                 </button>
 
                 <div className="flex items-center justify-center gap-2 py-2">

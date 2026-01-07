@@ -113,7 +113,7 @@ async def test_referral_dashboard():
     update.callback_query = AsyncMock()
     update.callback_query.edit_message_text = AsyncMock()
     context = MagicMock()
-    context.bot.username = "BoostPilotBot"
+    context.bot.username = "boost_pilotbot"
     
     mock_user_data = {
         'id': 'user-uuid',
@@ -136,5 +136,5 @@ async def test_referral_dashboard():
         args, kwargs = update.callback_query.edit_message_text.call_args
         assert "Referral Program" in args[0]
         assert "REF123" in args[0]
-        assert "t.me/BoostPilotBot?start=REF123" in args[0]
+        assert "t.me/boost_pilotbot?start=REF123" in args[0]
         assert "Referrals:** 5" in args[0]

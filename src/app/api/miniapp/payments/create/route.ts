@@ -4,6 +4,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getOrCreateUser } from '@/lib/supabase/user';
 import crypto from 'crypto';
 
+export const dynamic = 'force-dynamic';
+
 const HELEKET_API_KEY = process.env.HELEKET_API_KEY;
 const HELEKET_SHOP_ID = process.env.HELEKET_SHOP_ID;
 const HELEKET_MERCHANT_ID = process.env.HELEKET_MERCHANT_ID;

@@ -3,6 +3,8 @@ import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   const telegramUser = getTelegramUser(req);
   if (!telegramUser) {
@@ -16,16 +18,21 @@ export async function GET(req: NextRequest) {
 
   const { data: fxRates, error } = await supabase
     .from('fx_rates')
-    .select('*');
+    .select('target_currency, rate, spread_pct');
 
   if (error) {
     console.error('Database error fetching FX rates:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
-  const ratesMap: Record<string, number> = { 'USD': 1 };
+  const ratesMap: Record<string, { rate: number; spread_pct: number }> = { 
+    'USD': { rate: 1, spread_pct: 0 } 
+  };
   fxRates?.forEach(row => {
-    ratesMap[row.target_currency] = row.rate;
+    ratesMap[row.target_currency] = { 
+      rate: row.rate, 
+      spread_pct: row.spread_pct || 0 
+    };
   });
 
   return NextResponse.json(ratesMap);

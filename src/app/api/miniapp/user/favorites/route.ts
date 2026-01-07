@@ -3,6 +3,8 @@ import { getTelegramUser } from '@/lib/telegram';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: NextRequest) {
   const tgUser = getTelegramUser(req);
   if (!tgUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });

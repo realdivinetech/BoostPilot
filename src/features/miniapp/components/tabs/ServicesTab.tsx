@@ -26,6 +26,7 @@ interface ServicesTabProps {
   getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
   canSeeProviders: boolean;
   ServicesSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
+  handleTabChange: (tab: string) => void;
 }
 
 export const ServicesTab: React.FC<ServicesTabProps> = ({
@@ -50,7 +51,8 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   triggerHaptic,
   getPrice,
   canSeeProviders,
-  ServicesSkeleton
+  ServicesSkeleton,
+  handleTabChange
 }) => {
   if (loading) return <ServicesSkeleton theme={theme} />;
 
@@ -249,9 +251,10 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             <div 
               key={service.id}
               onClick={() => {
-                setSelectedService(service);
-                triggerHaptic('selection');
-              }}
+            setSelectedService(service);
+            handleTabChange('new-order');
+            triggerHaptic('selection');
+          }}
               className={`group relative p-5 rounded-[28px] active:scale-[0.98] transition-all cursor-pointer overflow-hidden border hover:scale-[1.01] hover:shadow-xl ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20 shadow-blue-900/10' 
@@ -323,9 +326,9 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                       <Badge className="bg-blue-500/10 text-blue-500 border-none text-[7px] font-black uppercase tracking-[0.2em] px-1.5 py-0.5">Drip</Badge>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xl">{getServiceIcon(service)}</span>
-                    <h3 className={`font-black text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors ${
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xl flex-shrink-0">{getServiceIcon(service)}</span>
+                    <h3 className={`font-black text-base sm:text-lg leading-tight group-hover:text-blue-400 transition-colors truncate ${
                       theme === 'dark' ? 'text-white' : 'text-gray-900'
                     }`}>{service.name}</h3>
                   </div>

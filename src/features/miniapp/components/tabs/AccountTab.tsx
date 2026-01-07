@@ -31,7 +31,7 @@ interface AccountTabProps {
   isUpdatingCurrency: boolean;
   handleAddFunds: () => void;
   handleTabChange: (tab: string) => void;
-  getPrice: (amount: number, currency: string) => { amount: number; currency: string };
+  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   AccountSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
 }
@@ -138,7 +138,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className={`text-2xl font-black ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>{(() => {
-            const price = getPrice(user?.balance || 0, 'USD');
+            const price = getPrice(user?.balance || 0);
             return formatPrice(price.amount, price.currency, true);
           })()}</div>
           <p className="text-[9px] font-bold text-green-500/60 uppercase tracking-widest mt-1">Ready to boost</p>
@@ -158,7 +158,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className={`text-2xl font-black ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>{(() => {
-            const price = getPrice(user?.spent_balance || 0, 'USD');
+            const price = getPrice(user?.spent_balance || 0);
             return formatPrice(price.amount, price.currency, true);
           })()}</div>
           <p className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${
