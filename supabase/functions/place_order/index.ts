@@ -7,18 +7,25 @@ const corsHeaders = {
 }
 
 serve(async (req) => {
+  console.log('[Edge Function] Request received:', req.method);
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
 
   try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+    console.log('[Edge Function] Initializing Supabase client...');
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+
+    if (!supabaseUrl || !supabaseKey) {
+        console.error('[Edge Function] Supabase config missing');
+        throw new Error('SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is not set');
+    }
+
+    const supabaseClient = createClient(supabaseUrl, supabaseKey);
 
     const headers = Object.fromEntries(req.headers.entries());
-    console.log("Incoming Request Headers:", JSON.stringify(headers));
+    console.log("[Edge Function] Incoming Request Headers:", JSON.stringify(headers));
 
     const authHeader = req.headers.get('authorization') || ''
     const botKeyHeader = req.headers.get('x-bot-key') || req.headers.get('X-Bot-Key') || ''
@@ -26,16 +33,25 @@ serve(async (req) => {
     const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
     const usingBotKey = botKeyHeader && botInternalKey && botKeyHeader === botInternalKey
 
+    console.log('[Edge Function] Auth check:', { 
+      usingBotKey, 
+      hasToken: !!token, 
+      hasBotKeyHeader: !!botKeyHeader,
+      botInternalKeySet: !!botInternalKey
+    });
+
     const body = await req.json();
-    console.log("Incoming Request Body:", JSON.stringify(body));
+    console.log("[Edge Function] Incoming Request Body:", JSON.stringify(body));
     const { user_id, service_id, link, quantity, promo_code, runs, interval, details } = body;
     const idempotencyKey = req.headers.get('x-idempotency-key') || req.headers.get('X-Idempotency-Key')
 
     if (!user_id || !service_id || (!link && !details?.username) || !quantity) {
+      console.error('[Edge Function] Missing fields:', { user_id, service_id, quantity, link, hasUsername: !!details?.username });
       return new Response(JSON.stringify({ 
         success: false, 
         error: 'Missing required fields', 
-        code: 'MISSING_FIELDS' 
+        code: 'MISSING_FIELDS',
+        received: { user_id, service_id, quantity, link, hasUsername: !!details?.username }
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
     }
 
@@ -55,14 +71,16 @@ serve(async (req) => {
       }
     }
 
+    if (!usingBotKey && !token) {
+      console.error('[Edge Function] Unauthorized - No valid token or bot key');
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Unauthorized', 
+        code: 'UNAUTHORIZED' 
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
+    }
+
     if (!usingBotKey) {
-      if (!token) {
-        return new Response(JSON.stringify({ 
-          success: false, 
-          error: 'Unauthorized', 
-          code: 'UNAUTHORIZED' 
-        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
-      }
       const { data: authUser, error: authErr } = await supabaseClient.auth.getUser(token as any)
       if (authErr || !authUser?.user?.id || String(authUser.user.id) !== String(user_id)) {
         return new Response(JSON.stringify({ 
@@ -74,6 +92,7 @@ serve(async (req) => {
     }
 
     // 1. Fetch Service Details with Provider Info
+    console.log('[Edge Function] Fetching service info for ID:', service_id);
     const { data: service, error: serviceError } = await supabaseClient
       .from('services')
       .select('*, providers:provider_id(*), categories:category_id(*), platforms:platform_id(*)')
@@ -81,12 +100,15 @@ serve(async (req) => {
       .single()
 
     if (serviceError || !service) {
+      console.error('[Edge Function] Service not found:', serviceError);
       return new Response(JSON.stringify({ 
         success: false, 
         error: 'Service not found or inactive', 
-        code: 'SERVICE_NOT_FOUND' 
+        code: 'SERVICE_NOT_FOUND',
+        details: serviceError?.message
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 404 })
     }
+    console.log('[Edge Function] Service found');
 
     // 1b. Validate Required Fields
     if (service.required_fields && Array.isArray(service.required_fields)) {

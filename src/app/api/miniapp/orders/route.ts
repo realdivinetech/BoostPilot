@@ -38,7 +38,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const { serviceId, link, quantity, promo_code, runs, interval, details } = await req.json();
+  const body = await req.json();
+  const { serviceId, link, quantity, promo_code, runs, interval, details } = body;
 
   const supabase = createAdminClient();
   const dbUser = await getOrCreateUser(supabase, user);
@@ -47,43 +48,44 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  // Invoke place_order Edge Function
-  console.log('Invoking place_order with body:', {
-    user_id: dbUser.id,
-    service_id: serviceId,
-    link,
+  console.log('[Order API] Received request:', {
+    userId: dbUser.id,
+    serviceId,
     quantity,
-    promo_code,
-    runs,
-    interval,
-    details
+    hasPromo: !!promo_code,
+    isDrip: !!runs
   });
 
+  // Ensure numeric types are correct
+  const payload = {
+    user_id: dbUser.id,
+    service_id: Number(serviceId),
+    link,
+    quantity: Number(quantity),
+    promo_code: promo_code || null,
+    runs: runs ? Number(runs) : null,
+    interval: interval ? Number(interval) : null,
+    details: details || {}
+  };
+
+  console.log('[Order API] Invoking place_order with:', payload);
+
   const { data, error } = await supabase.functions.invoke('place_order', {
-    body: {
-      user_id: dbUser.id,
-      service_id: serviceId,
-      link,
-      quantity,
-      promo_code,
-      runs,
-      interval,
-      details
-    },
+    body: payload,
     headers: {
       'x-bot-key': process.env.BOT_INTERNAL_KEY || ''
     }
   });
 
   if (error) {
-    console.error('Edge Function Error:', error);
+    console.error('[Order API] Edge Function Error:', error);
     return NextResponse.json({ 
       error: error.message,
-      context: 'Edge Function Invoke Failed'
+      details: error instanceof Error ? error.stack : undefined
     }, { status: 500 });
   }
 
-  console.log('Edge Function Success Data:', data);
+  console.log('[Order API] Edge Function Success:', data);
 
   return NextResponse.json(data);
 }
