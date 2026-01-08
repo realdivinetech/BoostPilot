@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 import { HomeTab } from './tabs/HomeTab';
 import { ServicesTab } from './tabs/ServicesTab';
 import { NewOrderTab } from './tabs/NewOrderTab';
@@ -260,6 +261,12 @@ export default function MiniAppContent() {
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const [showAddFundsForm, setShowAddFundsForm] = useState(false);
 
+  // Use a ref to access latest orders in real-time subscription without resubscribing
+  const ordersRef = useRef<Order[]>([]);
+  useEffect(() => {
+    ordersRef.current = orders;
+  }, [orders]);
+
   const getWebApp = useCallback(async () => {
     if (typeof window !== "undefined") {
       try {
@@ -287,6 +294,60 @@ export default function MiniAppContent() {
     } catch (e) {}
   }, [getWebApp]);
 
+  // Real-time subscription for orders
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const supabase = createClient();
+    console.log('MiniApp: Subscribing to real-time orders for user:', user.id);
+
+    const subscription = supabase
+      .channel(`user-orders-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*', // Listen to all changes (INSERT, UPDATE, DELETE)
+          schema: 'public',
+          table: 'orders',
+          filter: `user_id=eq.${user.id}`
+        },
+        (payload) => {
+          console.log('MiniApp: Real-time order change received:', payload);
+          
+          if (payload.eventType === 'INSERT') {
+            const newOrder = payload.new as Order;
+            setOrders(prev => {
+              // Avoid duplicates
+              if (prev.some(o => o.id === newOrder.id)) return prev;
+              return [newOrder, ...prev];
+            });
+            triggerHaptic('light');
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedOrder = payload.new as Order;
+            setOrders(prev => prev.map(o => 
+              o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
+            ));
+            
+            // Show notification if status changed to completed/cancelled
+            const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
+            if (oldOrder && oldOrder.status !== updatedOrder.status) {
+              if (['completed', 'cancelled', 'failed', 'partial'].includes(updatedOrder.status)) {
+                triggerHaptic('success');
+              }
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setOrders(prev => prev.filter(o => o.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      console.log('MiniApp: Unsubscribing from real-time orders');
+      supabase.removeChannel(subscription);
+    };
+  }, [user?.id, triggerHaptic]);
+
   const fetchInitialData = useCallback(async () => {
     try {
       setLoading(true);
@@ -296,8 +357,11 @@ export default function MiniAppContent() {
       const timestamp = Date.now();
 
       const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { headers });
+      console.log('MiniApp: init response status:', res.status);
       if (res.ok) {
         const data = await res.json();
+        console.log('MiniApp: init data platforms:', data.platforms?.length);
+        console.log('MiniApp: init data categories:', data.categories?.length);
         setUser(data.user);
         setAnnouncements(data.announcements);
         setPromos(data.promos);
@@ -347,9 +411,13 @@ export default function MiniAppContent() {
       for (let i = 0; i < responses.length; i++) {
         const res = responses[i];
         const url = currentEndpoints[i];
+        console.log(`MiniApp: tab ${tab} response ${url} status:`, res.status);
         if (res.ok) {
           const data = await res.json();
-          if (url.includes('/services')) setServices(data);
+          if (url.includes('/services')) {
+            console.log('MiniApp: fetched services:', data.length);
+            setServices(data);
+          }
           if (url.includes('/favorites')) setFavorites(data);
           if (url.includes('/orders')) setOrders(data);
           if (url.includes('/tickets')) setTickets(data);
@@ -995,19 +1063,29 @@ export default function MiniAppContent() {
   }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
+    if (services.length > 0) {
+      console.log('MiniApp: filtering services. Count:', services.length);
+      const firstSvc = services[0];
+      console.log('MiniApp: first service platforms:', JSON.stringify(firstSvc.platforms));
+      console.log('MiniApp: first service categories:', JSON.stringify(firstSvc.categories));
+    }
+
     return services.filter(s => {
       const matchesSearch = !searchQuery || 
         s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        s.category.toLowerCase().includes(searchQuery.toLowerCase());
+        (s.category && s.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (s.categories?.name && s.categories.name.toLowerCase().includes(searchQuery.toLowerCase()));
       
-      const matchesPlatform = !selectedPlatformId || s.platforms?.id === selectedPlatformId;
+      const platformId = s.platforms?.id || s.platform_id;
+      const matchesPlatform = !selectedPlatformId || platformId === selectedPlatformId;
       
       // Handle "Favorites" virtual category
       let matchesCategory = false;
       if (selectedCategory === 'Favorites') {
         matchesCategory = favorites.includes(s.id);
       } else {
-        matchesCategory = !selectedCategory || (s.categories?.name || s.category) === selectedCategory;
+        const categoryName = s.categories?.name || s.category;
+        matchesCategory = !selectedCategory || categoryName === selectedCategory;
       }
 
       const matchesFavorite = !showFavoritesOnly || favorites.includes(s.id);

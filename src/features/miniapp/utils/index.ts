@@ -53,13 +53,14 @@ export const formatPrice = (amount: number, currency: string, isBalance: boolean
   if (amount === 0) return `${currency} 0.00`;
   
   if (amount < 0.01) {
-    // For very small numbers, show up to 6 decimal places
+    // For very small numbers, show up to 8 decimal places
     const formatted = amount.toLocaleString(undefined, {
       minimumFractionDigits: 2,
-      maximumFractionDigits: 6,
+      maximumFractionDigits: 8,
     });
     // Remove trailing zeros but keep at least 2 decimal places
-    return `${currency} ${formatted.replace(/(\.[0-9]{2})[0]+$/, '$1')}`;
+    // This regex correctly handles cases like 0.000100 -> 0.0001
+    return `${currency} ${formatted.replace(/(\.[0-9]*[1-9])0+$/, '$1').replace(/\.0+$/, '.00')}`;
   }
   
   // For normal numbers, just 2 decimal places

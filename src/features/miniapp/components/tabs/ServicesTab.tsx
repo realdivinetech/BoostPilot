@@ -62,6 +62,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   ServicesSkeleton,
   handleTabChange
 }) => {
+  console.log('ServicesTab: dbPlatforms:', dbPlatforms?.length, 'dbCategories:', dbCategories?.length, 'sortedServices:', sortedServices?.length);
   if (loading) return <ServicesSkeleton theme={theme} />;
 
   return (

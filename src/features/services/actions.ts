@@ -29,6 +29,39 @@ export async function createService(data: any) {
     if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
     const admin = createAdminClient();
+
+    // Handle automatic category creation if category_name is provided but category_id is missing
+    if (!data.category_id && data.category && data.platform_id) {
+      const { data: existingCat } = await admin
+        .from('categories')
+        .select('id')
+        .eq('name', data.category)
+        .eq('platform_id', data.platform_id)
+        .maybeSingle();
+
+      if (existingCat) {
+        data.category_id = existingCat.id;
+      } else {
+        const { data: newCat, error: catErr } = await admin
+          .from('categories')
+          .insert({
+            name: data.category,
+            platform_id: data.platform_id,
+            is_active: true,
+            sort_order: 0,
+            markup_pct: 0
+          })
+          .select()
+          .single();
+
+        if (catErr) {
+          console.error('[AdminAction] Error creating auto-category:', catErr);
+        } else if (newCat) {
+          data.category_id = newCat.id;
+        }
+      }
+    }
+
     const sanitizedData = sanitizeServiceData(data);
     const { error } = await admin.from('services').insert(sanitizedData);
     if (error) {

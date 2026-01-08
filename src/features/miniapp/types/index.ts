@@ -63,6 +63,7 @@ export interface Service {
   providers?: { id: number; name: string; markup_pct: number };
   icon?: string;
   sort_order?: number;
+  platform_id?: number;
 }
 
 export interface Order {

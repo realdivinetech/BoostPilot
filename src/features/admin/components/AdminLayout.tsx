@@ -6,7 +6,8 @@ import { usePathname } from 'next/navigation';
 import { 
   LayoutDashboard, Users, ShoppingCart, Package, Server, 
   Ticket, Wallet, Percent, LineChart, FileDown, Shield, 
-  Menu, X, Bell, Moon, Sun, LogOut, Coins, Zap, Image as ImageIcon
+  Menu, X, Bell, Moon, Sun, LogOut, Coins, Zap, Image as ImageIcon,
+  ChevronDown
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCurrency } from '../context/CurrencyContext';
@@ -24,14 +25,14 @@ function NavItem({ href, icon: Icon, label, active, onClick }: NavItemProps) {
     <Link 
       href={href} 
       onClick={onClick}
-      className={`flex items-center gap-3 px-4 py-2 rounded-lg transition-all ${
+      className={`flex items-center gap-3 px-4 py-2.5 rounded-xl transition-all duration-200 ${
         active 
-          ? 'bg-blue-600 text-primary-foreground shadow-md shadow-blue-600/20' 
-          : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground'
+          ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20 scale-[1.02]' 
+          : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground hover:translate-x-1'
       }`}
     >
-      <Icon className={`h-4 w-4 ${active ? 'text-primary-foreground' : ''}`} />
-      <span className="text-[13px] font-black uppercase tracking-tight">{label}</span>
+      <Icon className={`h-4 w-4 ${active ? 'text-primary-foreground' : 'text-muted-foreground/70'}`} />
+      <span className="text-[11px] font-black uppercase tracking-widest">{label}</span>
     </Link>
   );
 }
@@ -106,13 +107,13 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex md:w-64 border-r bg-card flex-col flex-shrink-0 h-screen sticky top-0">
         <div className="p-4 flex flex-col gap-2 h-full">
-          <div className="flex items-center gap-3 px-2 py-3 border-b mb-2">
-            <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-600/20">
+          <div className="flex items-center gap-3 px-3 py-4 border-b mb-4">
+            <div className="w-9 h-9 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
               <Package className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="font-black tracking-tight uppercase text-lg">BoostPilot</span>
+            <span className="font-black tracking-tight uppercase text-lg text-foreground">BoostPilot</span>
           </div>
-          <div className="flex-1 overflow-y-auto space-y-0.5 no-scrollbar">
+          <div className="flex-1 overflow-y-auto space-y-1 no-scrollbar px-1">
             {navItems.map((item) => (
               checkAccess(item.permission, item.isOwnerOnly) && (
                 <NavItem 
@@ -123,13 +124,15 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
               )
             ))}
           </div>
-          <div className="pt-2 border-t space-y-1">
-            <div className="px-4 py-2 flex items-center gap-3 group">
-              <Coins className="h-4 w-4 text-muted-foreground group-hover:text-blue-500 transition-colors" />
+          <div className="pt-4 border-t space-y-2">
+            <div className="relative group px-1">
+              <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 pointer-events-none">
+                <Coins className="h-4 w-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
+              </div>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="flex-1 bg-transparent text-[11px] font-black uppercase tracking-widest text-muted-foreground outline-none cursor-pointer hover:text-foreground transition-colors appearance-none"
+                className="w-full bg-muted/50 hover:bg-muted border border-transparent hover:border-border rounded-xl pl-10 pr-10 py-2.5 text-[11px] font-black uppercase tracking-widest text-muted-foreground focus:text-foreground outline-none cursor-pointer transition-all appearance-none"
               >
                 <option value="NGN">NGN (₦)</option>
                 <option value="USD">USD ($)</option>
@@ -139,10 +142,11 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
                   </option>
                 ))}
               </select>
+              <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             </div>
             <button
               onClick={toggleTheme}
-              className="w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-accent text-muted-foreground transition-all"
+              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-accent text-muted-foreground hover:text-foreground transition-all"
             >
               {theme === 'light' ? (
                 <>
@@ -156,7 +160,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
                 </>
               )}
             </button>
-            <button className="w-full flex items-center gap-3 px-4 py-2 rounded-lg hover:bg-red-500/10 text-red-500 transition-all">
+            <button className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-destructive/10 text-destructive transition-all">
               <LogOut className="h-4 w-4" />
               <span className="text-[11px] font-black uppercase tracking-widest">Logout</span>
             </button>
@@ -165,20 +169,20 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
       </aside>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden relative">
         {/* Mobile Header */}
-        <header className="md:hidden flex items-center justify-between p-4 border-b bg-card">
+        <header className="md:hidden flex items-center justify-between p-4 border-b bg-card/80 backdrop-blur-md sticky top-0 z-50">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20">
+            <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-lg shadow-primary/20">
               <Package className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="font-black tracking-tight uppercase text-lg">BoostPilot</span>
+            <span className="font-black tracking-tight uppercase text-lg text-foreground">BoostPilot</span>
           </div>
-          <div className="flex items-center gap-1">
-            <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-9 w-9 rounded-xl">
-              {theme === 'dark' ? <Sun className="h-5 w-5 text-yellow-400" /> : <Moon className="h-5 w-5 text-blue-600" />}
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-10 w-10 rounded-xl hover:bg-accent transition-colors">
+              {theme === 'dark' ? <Sun className="h-5 w-5 text-yellow-500" /> : <Moon className="h-5 w-5 text-blue-600" />}
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(true)} className="h-9 w-9 rounded-xl">
+            <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(true)} className="h-10 w-10 rounded-xl hover:bg-accent transition-colors">
               <Menu className="h-6 w-6" />
             </Button>
           </div>
@@ -188,22 +192,22 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
         {isMobileMenuOpen && (
           <>
             <div 
-              className="md:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-[60] animate-in fade-in duration-300"
+              className="md:hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-[60] animate-in fade-in duration-300"
               onClick={() => setIsMobileMenuOpen(false)}
             />
-            <aside className="md:hidden fixed left-0 top-0 h-full w-[300px] bg-card border-r z-[70] animate-in slide-in-from-left duration-300 flex flex-col">
-              <div className="p-6 flex items-center justify-between border-b mb-4">
+            <aside className="md:hidden fixed left-0 top-0 h-full w-[300px] bg-card border-r z-[70] animate-in slide-in-from-left duration-300 flex flex-col shadow-2xl">
+              <div className="p-6 flex items-center justify-between border-b mb-2">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-xl shadow-blue-600/30">
+                  <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-xl shadow-primary/30">
                     <Package className="h-6 w-6 text-primary-foreground" />
                   </div>
-                  <span className="font-black tracking-tight uppercase text-xl">Admin</span>
+                  <span className="font-black tracking-tight uppercase text-xl text-foreground">Admin</span>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(false)} className="h-11 w-11">
+                <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(false)} className="h-11 w-11 rounded-xl">
                   <X className="h-6 w-6" />
                 </Button>
               </div>
-              <nav className="flex-1 overflow-y-auto p-6 flex flex-col gap-2">
+              <nav className="flex-1 overflow-y-auto p-4 flex flex-col gap-1 no-scrollbar">
                 {navItems.map((item) => (
                   checkAccess(item.permission, item.isOwnerOnly) && (
                     <NavItem 
@@ -215,40 +219,45 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
                   )
                 ))}
               </nav>
-              <div className="p-6 border-t space-y-3 bg-muted/30">
-                <div className="flex items-center gap-3 px-4 py-3 bg-background/50 rounded-xl border">
-                  <Coins className="h-5 w-5 text-blue-500" />
+              <div className="p-6 border-t space-y-4 bg-muted/20">
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 flex items-center gap-2 pointer-events-none">
+                    <Coins className="h-5 w-5 text-primary" />
+                  </div>
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="flex-1 bg-transparent text-[14px] font-black uppercase tracking-widest outline-none cursor-pointer text-foreground"
+                    className="w-full bg-background border rounded-xl pl-12 pr-10 py-3.5 text-[13px] font-black uppercase tracking-widest outline-none cursor-pointer text-foreground shadow-sm appearance-none"
                   >
-                    <option value="NGN" className="bg-background text-foreground">NGN (₦)</option>
-                    <option value="USD" className="bg-background text-foreground">USD ($)</option>
+                    <option value="NGN">NGN (₦)</option>
+                    <option value="USD">USD ($)</option>
                     {fxRates.filter(r => r.target_currency !== 'NGN' && r.target_currency !== 'USD').map(r => (
-                      <option key={r.target_currency} value={r.target_currency} className="bg-background text-foreground">
+                      <option key={r.target_currency} value={r.target_currency}>
                         {r.target_currency}
                       </option>
                     ))}
                   </select>
+                  <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
                 </div>
-                <Button variant="outline" size="sm" className="w-full h-12 gap-3 justify-start rounded-xl font-bold" asChild>
-                  <Link href="/api/export/transactions">
-                    <FileDown className="h-5 w-5" /> Export CSV
-                  </Link>
-                </Button>
-                <form action="/auth/signout" method="post" className="w-full">
-                  <Button type="submit" variant="destructive" size="sm" className="w-full h-12 gap-3 justify-start rounded-xl font-bold">
-                    <LogOut className="h-5 w-5" /> Sign Out
+                <div className="grid grid-cols-2 gap-2">
+                  <Button variant="outline" size="sm" className="h-12 gap-2 rounded-xl font-black uppercase text-[10px] tracking-widest" asChild>
+                    <Link href="/api/export/transactions">
+                      <FileDown className="h-4 w-4" /> Export
+                    </Link>
                   </Button>
-                </form>
+                  <form action="/auth/signout" method="post" className="w-full">
+                    <Button type="submit" variant="destructive" size="sm" className="w-full h-12 gap-2 rounded-xl font-black uppercase text-[10px] tracking-widest">
+                      <LogOut className="h-4 w-4" /> Sign Out
+                    </Button>
+                  </form>
+                </div>
               </div>
             </aside>
           </>
         )}
 
-        <main className="flex-1 overflow-y-auto p-6 md:p-10 bg-background/50">
-          <div className="max-w-[1400px] mx-auto">
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-10 bg-muted/30 scroll-smooth">
+          <div className="max-w-[1400px] mx-auto bp-fade-in">
             {children}
           </div>
         </main>

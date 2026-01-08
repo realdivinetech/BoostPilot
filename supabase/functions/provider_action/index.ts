@@ -151,13 +151,27 @@ serve(async (req: Request) => {
     
     if (isSuccess) {
       if (action === 'cancel') {
-        await supabaseClient
-          .from('orders')
-          .update({ 
-            status: 'cancelled', 
-            updated_at: new Date().toISOString() 
-          })
-          .eq('id', order.id)
+        // Use sync_order_status RPC to handle refund atomically
+        const { error: rpcError } = await supabaseClient.rpc('sync_order_status', {
+          p_order_id: order.id,
+          p_new_status: 'cancelled',
+          p_remains: null,
+          p_start_count: null,
+          p_refund_amount: order.charge || 0, // Full refund for cancellation
+          p_refund_reason: 'User cancelled order'
+        });
+
+        if (rpcError) {
+          console.error('[Provider Action] RPC Error for cancel:', rpcError);
+          // Fallback to manual update if RPC fails
+          await supabaseClient
+            .from('orders')
+            .update({ 
+              status: 'cancelled', 
+              updated_at: new Date().toISOString() 
+            })
+            .eq('id', order.id);
+        }
       } else if (action === 'refill') {
         const refillId = firstItem.refill || firstItem.refill_id || firstItem.id;
         await supabaseClient

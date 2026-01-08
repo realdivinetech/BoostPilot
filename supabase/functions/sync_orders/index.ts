@@ -45,9 +45,10 @@ serve(async (req: Request) => {
           )
         )
       `)
-      .or('status.in.(pending,processing,refilling),refill_status.in.(pending,processing)')
+      .or('status.in.(pending,processing,refilling,inprogress,in_progress),refill_status.in.(pending,processing)')
       .not('provider_order_id', 'is', null)
-      .limit(100)
+      .order('updated_at', { ascending: true }) // Sync oldest first
+      .limit(500)
 
     if (error) throw error
     if (!orders || orders.length === 0) {
@@ -69,10 +70,13 @@ serve(async (req: Request) => {
     const providerOrders = new Map<string, { provider: any, orders: any[] }>()
     
     for (const order of orders) {
-      const provider = (order.services as any)?.providers
-      if (!provider || !provider.api_url || !provider.api_key) continue
+      const provider = (order.services as any)?.providers || order.services?.providers
+      if (!provider || !provider.api_url || !provider.api_key) {
+        console.warn(`[Sync Orders] Order ${order.id} missing provider info`);
+        continue
+      }
       
-      const providerId = provider.id
+      const providerId = String(provider.id)
       if (!providerOrders.has(providerId)) {
         providerOrders.set(providerId, { provider, orders: [] })
       }
@@ -154,9 +158,10 @@ serve(async (req: Request) => {
                 // Calculate refund amount if terminal and status changed
                 let refundAmount = 0;
                 if (statusChanged && ['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
-                  refundAmount = order.charge || order.cost || 0;
+                  // Charge is in user currency
+                  refundAmount = order.charge || 0;
                   if (newStatus === 'partial' && remainsCount !== undefined && order.quantity > 0) {
-                    const unitPrice = (order.charge || order.cost || 0) / order.quantity;
+                    const unitPrice = (order.charge || 0) / order.quantity;
                     refundAmount = Math.floor(remainsCount * unitPrice * 100) / 100;
                   }
                 }
@@ -167,7 +172,7 @@ serve(async (req: Request) => {
                   p_new_status: newStatus,
                   p_remains: remainsCount,
                   p_start_count: startCount,
-                  p_refund_amount: refundAmount,
+                  p_refund_amount: refundAmount, // refundAmount is now correctly in user currency
                   p_refund_reason: `Auto-sync: ${newStatus}`
                 });
 

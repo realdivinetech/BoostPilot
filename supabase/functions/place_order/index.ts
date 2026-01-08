@@ -263,23 +263,39 @@ serve(async (req) => {
     }
 
     // Round to 6 decimal places for DB compatibility (NUMERIC(15,6))
-    const finalCostUSDRounded = Math.round(finalCostUSD * 1000000) / 1000000
     const baseCostUSDRounded = Math.round(((rate / 1000) * totalQuantity) * 1000000) / 1000000
     const discountAmountUSDRounded = Math.round(discountAmountUSD * 1000000) / 1000000
     
+    // Calculate User Charge (Apply FX if needed)
+    let finalCharge = finalCostUSD
+    if (user.currency !== 'USD') {
+        // Apply exchange rate and spread
+        // exchangeRate is target/USD (e.g. 1 USD = 0.92 EUR)
+        // finalCharge (EUR) = USD * rate * (1 + spread)
+        finalCharge = finalCostUSD * exchangeRate * (1 + (spreadPct / 100))
+    }
+    const finalChargeRounded = Math.round(finalCharge * 1000000) / 1000000
+
     // 5. Create Order Atomically (Deducts balance, inserts transaction, inserts order)
     const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
         p_user_id: user_id,
         p_service_id: service_id,
         p_quantity: totalQuantity,
-        p_charge: finalCostUSDRounded,
-        p_cost: baseCostUSDRounded,
+        p_charge: finalChargeRounded, // This is in user's currency
+        p_cost: baseCostUSDRounded,   // Cost is always in USD (provider cost)
         p_link: link,
         p_details: details,
         p_promo_code: discountAmountUSDRounded > 0 ? promo_code : null,
         p_discount_amount: discountAmountUSDRounded,
         p_drip: runs ? { runs, interval, quantity_per_run: quantity } : null
     });
+
+    if (!createError && orderId) {
+        // Update currency in order record if not USD
+        if (user.currency !== 'USD') {
+            await supabaseClient.from('orders').update({ currency: user.currency }).eq('id', orderId);
+        }
+    }
 
     if (createError) {
         console.error('[Edge Function] RPC Error:', createError);
