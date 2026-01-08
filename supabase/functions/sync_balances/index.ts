@@ -31,7 +31,23 @@ async function getBalance(apiUrl: string, apiKey: string) {
     const currency = String(data?.currency ?? 'USD')
     if (!isNaN(balance)) return { balance, currency }
   } catch (e) {
-    console.error(`Error fetching balance from ${apiUrl}:`, e)
+    console.error(`Error fetching balance (POST) from ${apiUrl}:`, e)
+  }
+
+  // Fallback: Try /balance endpoint or GET
+  try {
+    const u = new URL(apiUrl)
+    if (!u.pathname.endsWith('/balance')) {
+        u.pathname += u.pathname.endsWith('/') ? 'balance' : '/balance'
+    }
+    u.searchParams.set('key', apiKey)
+    const res = await fetch(u.toString(), { method: 'GET' })
+    const data = await tryJson(res)
+    const balance = Number(data?.balance ?? data?.funds ?? 0)
+    const currency = String(data?.currency ?? 'USD')
+    if (!isNaN(balance)) return { balance, currency }
+  } catch (e) {
+    console.error(`Error fetching balance (Fallback/GET) from ${apiUrl}:`, e)
   }
   
   return null

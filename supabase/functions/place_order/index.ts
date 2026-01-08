@@ -324,13 +324,36 @@ serve(async (req) => {
                 }
             }
 
-            const res = await fetch(apiUrl, {
+            let res = await fetch(apiUrl, {
                 method: 'POST',
                 body: payload,
             });
 
-            const responseText = await res.text();
+            let responseText = await res.text();
             console.log(`Provider Response (${res.status}):`, responseText);
+
+            // Fallback: Try /add endpoint if first attempt fails or returns 404/405
+            if (res.status === 404 || res.status === 405 || responseText.includes('action_not_found')) {
+                try {
+                    const u = new URL(apiUrl);
+                    if (!u.pathname.endsWith('/add')) {
+                        u.pathname += u.pathname.endsWith('/') ? 'add' : '/add';
+                    }
+                    console.log(`Trying fallback URL: ${u.toString()}`);
+                    const fallbackRes = await fetch(u.toString(), {
+                        method: 'POST',
+                        body: payload,
+                    });
+                    const fallbackText = await fallbackRes.text();
+                    if (fallbackRes.ok) {
+                        res = fallbackRes;
+                        responseText = fallbackText;
+                        console.log(`Fallback Success (${res.status}):`, responseText);
+                    }
+                } catch (fallbackErr) {
+                    console.error("Fallback attempt failed:", fallbackErr);
+                }
+            }
 
             try {
                 providerResponse = JSON.parse(responseText);
@@ -351,13 +374,13 @@ serve(async (req) => {
                 status_code: res.status
             });
 
-            if (providerResponse.order) {
-                providerOrderId = providerResponse.order;
+            if (providerResponse.order || providerResponse.order_id) {
+                providerOrderId = String(providerResponse.order || providerResponse.order_id);
                 orderStatus = 'processing';
             } else if (providerResponse.error) {
                  throw new Error(providerResponse.error);
             } else {
-                 providerOrderId = providerResponse.id || null;
+                 providerOrderId = providerResponse.id ? String(providerResponse.id) : null;
                  if (providerOrderId) orderStatus = 'processing';
             }
 

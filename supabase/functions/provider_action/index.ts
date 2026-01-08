@@ -84,6 +84,10 @@ serve(async (req: Request) => {
     } else {
       payload.append('action', action)
       payload.append('order', String(order.provider_order_id))
+      // Some v2 APIs expect 'orders' (plural) for cancel even if it's just one
+      if (action === 'cancel') {
+        payload.append('orders', String(order.provider_order_id))
+      }
     }
 
     let attempts = 0;
@@ -97,7 +101,27 @@ serve(async (req: Request) => {
           method: 'POST',
           body: payload,
         })
-        data = await res.json()
+        const text = await res.text()
+        
+        // If 404/405 or action_not_found, try fallback URL
+        if (res.status === 404 || res.status === 405 || text.includes('action_not_found')) {
+            try {
+                const u = new URL(provider.api_url)
+                const fallbackPath = action === 'refill_status' ? '/refill_status' : `/${action}`
+                if (!u.pathname.endsWith(fallbackPath)) {
+                    u.pathname += u.pathname.endsWith('/') ? fallbackPath.slice(1) : fallbackPath
+                }
+                const fallbackRes = await fetch(u.toString(), { method: 'POST', body: payload })
+                if (fallbackRes.ok) {
+                    data = await fallbackRes.json()
+                    break
+                }
+            } catch (err) {
+                console.error('Fallback attempt failed:', err)
+            }
+        }
+
+        data = JSON.parse(text)
         break;
       } catch (e) {
         attempts++;
@@ -114,12 +138,16 @@ serve(async (req: Request) => {
     }
 
     // 3. Update Database based on action
-    const isSuccess = data.status === 'Success' || 
-                      data.success === true || 
-                      data.refill || 
-                      data.cancel || 
-                      (action === 'cancel' && (data.status === '1' || data.result === 'success')) ||
-                      (action === 'refill' && (data.status === '1' || data.result === 'success' || data.refill_id));
+    const isArray = Array.isArray(data);
+    const firstItem = isArray ? data[0] : data;
+    
+    const isSuccess = firstItem.status === 'Success' || 
+                      firstItem.success === true || 
+                      firstItem.ok === true ||
+                      firstItem.refill || 
+                      firstItem.cancel || 
+                      (action === 'cancel' && (firstItem.status === '1' || firstItem.result === 'success' || (isArray && firstItem.order))) ||
+                      (action === 'refill' && (firstItem.status === '1' || firstItem.result === 'success' || firstItem.refill_id));
     
     if (isSuccess) {
       if (action === 'cancel') {
@@ -131,7 +159,7 @@ serve(async (req: Request) => {
           })
           .eq('id', order.id)
       } else if (action === 'refill') {
-        const refillId = data.refill || data.id || data.refill_id;
+        const refillId = firstItem.refill || firstItem.refill_id || firstItem.id;
         await supabaseClient
           .from('orders')
           .update({ 

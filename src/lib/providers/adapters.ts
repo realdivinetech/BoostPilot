@@ -48,8 +48,8 @@ function mapService(raw: any): NormalizedService | null {
   const delivery_time = String(
     raw?.time ?? raw?.eta ?? raw?.delivery ?? raw?.delivery_time ?? ''
   ).trim()
-  const refill = Boolean(raw?.refill ?? raw?.can_refill ?? false)
-  const cancel = Boolean(raw?.cancel ?? raw?.can_cancel ?? false)
+  const refill = Boolean(raw?.refill === true || raw?.refill === 'true' || raw?.can_refill === true || raw?.can_refill === 'true')
+  const cancel = Boolean(raw?.cancel === true || raw?.cancel === 'true' || raw?.can_cancel === true || raw?.can_cancel === 'true')
   if (!id || !name) return null
   return {
     provider_service_id: id,
@@ -221,6 +221,13 @@ export async function cancelOrder(meta: ProviderMeta, orderId: string | number):
     const data = await tryJson(res)
     return data
   } catch {}
+  try {
+    const u = new URL(url)
+    u.pathname += u.pathname.endsWith('/') ? 'cancel' : '/cancel'
+    const res = await fetch(u.toString(), { method: 'POST', body })
+    const data = await tryJson(res)
+    return data
+  } catch {}
   return { error: 'cancel_unavailable' }
 }
 
@@ -235,6 +242,13 @@ export async function refillOrder(meta: ProviderMeta, orderId: string | number):
     const data = await tryJson(res)
     return data
   } catch {}
+  try {
+    const u = new URL(url)
+    u.pathname += u.pathname.endsWith('/') ? 'refill' : '/refill'
+    const res = await fetch(u.toString(), { method: 'POST', body })
+    const data = await tryJson(res)
+    return data
+  } catch {}
   return { error: 'refill_unavailable' }
 }
 
@@ -246,6 +260,13 @@ export async function refillStatus(meta: ProviderMeta, refillId: string | number
   body.append('refill', String(refillId))
   try {
     const res = await fetch(url, { method: 'POST', body })
+    const data = await tryJson(res)
+    return data
+  } catch {}
+  try {
+    const u = new URL(url)
+    u.pathname += u.pathname.endsWith('/') ? 'refill_status' : '/refill_status'
+    const res = await fetch(u.toString(), { method: 'POST', body })
     const data = await tryJson(res)
     return data
   } catch {}

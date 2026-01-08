@@ -95,8 +95,33 @@ serve(async (req: Request) => {
           payload.append('action', 'status')
           payload.append('orders', orderIds)
 
-          const res = await fetch(provider.api_url, { method: 'POST', body: payload })
-          const statusData = await res.json()
+          let res = await fetch(provider.api_url, { method: 'POST', body: payload })
+          let responseText = await res.text()
+          
+          // Fallback for v2 path-based API (/status)
+          if (res.status === 404 || res.status === 405 || responseText.includes('action_not_found')) {
+            try {
+              const u = new URL(provider.api_url)
+              if (!u.pathname.endsWith('/status')) {
+                u.pathname += u.pathname.endsWith('/') ? 'status' : '/status'
+              }
+              const fallbackRes = await fetch(u.toString(), { method: 'POST', body: payload })
+              if (fallbackRes.ok) {
+                res = fallbackRes
+                responseText = await res.text()
+              }
+            } catch (e) {
+              console.error(`Status fallback failed for ${provider.api_url}:`, e)
+            }
+          }
+
+          let statusData
+          try {
+            statusData = JSON.parse(responseText)
+          } catch (e) {
+            console.error(`Failed to parse status response from ${provider.api_url}:`, responseText)
+            continue
+          }
           
           if (statusData && !statusData.error) {
             for (const order of statusOrders) {

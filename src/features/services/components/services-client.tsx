@@ -166,8 +166,21 @@ const ServiceRow = memo(({
           <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-blue-500/10 hover:text-blue-500 transition-all active:scale-90">
             <Pencil className="h-5 w-5" />
           </Button>
-          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-red-500/10 hover:text-red-500 transition-all active:scale-90">
+          <Button 
+            onClick={() => handleDelete(svc.id)} 
+            variant="ghost" 
+            size="icon" 
+            className={cn(
+              "h-10 w-10 rounded-xl transition-all active:scale-90",
+              confirmDeleteId === svc.id 
+                ? "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 w-auto px-4 gap-2" 
+                : "hover:bg-red-500/10 hover:text-red-500"
+            )}
+          >
             <Trash2 className="h-5 w-5" />
+            {confirmDeleteId === svc.id && (
+              <span className="text-[10px] font-black uppercase tracking-widest">Confirm?</span>
+            )}
           </Button>
         </div>
       </TableCell>
@@ -267,6 +280,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const [categoryFormData, setCategoryFormData] = useState<Partial<Category>>({});
   
   const [loading, setLoading] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [mode, setMode] = useState<'manual' | 'automatic'>('manual');
   const [providerServices, setProviderServices] = useState<any[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
@@ -395,13 +409,18 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   };
 
   const handleDelete = async (id: number) => {
-    if (confirm('Are you sure you want to delete this service?')) {
-      try {
-        await deleteService(id);
-      } catch (e) {
-        alert('Failed to delete service');
-        console.error(e);
-      }
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      setTimeout(() => setConfirmDeleteId(prev => prev === id ? null : prev), 3000);
+      return;
+    }
+
+    setConfirmDeleteId(null);
+    try {
+      await deleteService(id);
+    } catch (e) {
+      alert('Failed to delete service');
+      console.error(e);
     }
   };
 

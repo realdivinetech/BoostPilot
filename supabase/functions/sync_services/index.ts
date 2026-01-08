@@ -28,6 +28,8 @@ function mapService(raw: any) {
   const max = Number(raw?.max ?? raw?.max_qty ?? raw?.maximum ?? 0)
   const description = String(raw?.desc ?? raw?.description ?? raw?.details ?? '').trim()
   const delivery_time = String(raw?.time ?? raw?.eta ?? raw?.delivery ?? raw?.delivery_time ?? '').trim()
+  const refill = Boolean(raw?.refill === true || raw?.refill === 'true' || raw?.can_refill === true || raw?.can_refill === 'true')
+  const cancel = Boolean(raw?.cancel === true || raw?.cancel === 'true' || raw?.can_cancel === true || raw?.can_cancel === 'true')
   
   if (!id || !name) return null
   return {
@@ -39,6 +41,8 @@ function mapService(raw: any) {
     max_qty: Number(max) || 0,
     description: description || undefined,
     delivery_time: delivery_time || undefined,
+    has_refill: refill,
+    has_cancel: cancel,
   }
 }
 
@@ -58,7 +62,25 @@ async function listServices(apiUrl: string, apiKey: string) {
     }
     if (results.length > 0) return results
   } catch (e) {
-    console.error(`Error fetching services from ${apiUrl}:`, e)
+    console.error(`Error fetching services (POST) from ${apiUrl}:`, e)
+  }
+
+  // Fallback: Try /services endpoint or GET
+  try {
+    const u = new URL(apiUrl)
+    if (!u.pathname.endsWith('/services')) {
+        u.pathname += u.pathname.endsWith('/') ? 'services' : '/services'
+    }
+    u.searchParams.set('key', apiKey)
+    const res = await fetch(u.toString(), { method: 'GET' })
+    const data = await tryJson(res)
+    const arr = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : Array.isArray(data?.services) ? data.services : []
+    for (const item of arr) {
+      const mapped = mapService(item)
+      if (mapped) results.push(mapped)
+    }
+  } catch (e) {
+    console.error(`Error fetching services (Fallback/GET) from ${apiUrl}:`, e)
   }
   
   return results

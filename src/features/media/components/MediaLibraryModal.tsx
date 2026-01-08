@@ -27,6 +27,8 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
   const [media, setMedia] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUrl, setSelectedUrl] = useState(currentValue || '');
 
@@ -69,9 +71,19 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
 
   async function handleDelete(e: React.MouseEvent, item: MediaItem) {
     e.stopPropagation();
-    if (!confirm('Are you sure you want to delete this image?')) return;
+    
+    // First click: set confirmation state
+    if (confirmDeleteId !== item.id) {
+      setConfirmDeleteId(item.id);
+      // Reset confirmation after 3 seconds if not clicked again
+      setTimeout(() => setConfirmDeleteId(prev => prev === item.id ? null : prev), 3000);
+      return;
+    }
 
+    // Second click: perform deletion
     try {
+      setDeletingId(item.id);
+      setConfirmDeleteId(null);
       await deleteMedia(item.id, item.file_path);
       await fetchMedia();
       toast.success('Image deleted');
@@ -79,6 +91,8 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
     } catch (error: any) {
       console.error('Delete failed:', error);
       toast.error(error.message || 'Delete failed');
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -163,9 +177,24 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     <button 
                       onClick={(e) => handleDelete(e, item)}
-                      className="p-2 bg-red-500 hover:bg-red-600 rounded-lg text-white transition-colors"
+                      disabled={deletingId === item.id}
+                      className={cn(
+                        "p-2 rounded-lg text-white transition-all flex items-center gap-2",
+                        confirmDeleteId === item.id 
+                          ? "bg-amber-500 hover:bg-amber-600 px-3" 
+                          : "bg-red-500 hover:bg-red-600"
+                      )}
                     >
-                      <Trash2 size={18} />
+                      {deletingId === item.id ? (
+                        <Loader2 size={18} className="animate-spin" />
+                      ) : confirmDeleteId === item.id ? (
+                        <>
+                          <Trash2 size={18} />
+                          <span className="text-[10px] font-black uppercase tracking-widest">Confirm?</span>
+                        </>
+                      ) : (
+                        <Trash2 size={18} />
+                      )}
                     </button>
                   </div>
 

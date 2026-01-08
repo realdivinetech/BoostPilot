@@ -34,6 +34,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
   const [formData, setFormData] = useState<Partial<Provider>>({});
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
 
   const setBtnLoading = (id: string, isLoading: boolean) => {
     setActionLoading(prev => ({ ...prev, [id]: isLoading }));
@@ -127,18 +128,23 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
   };
 
   const handleDelete = async (id: number) => {
-    if (confirm('Are you sure you want to delete this provider?')) {
-      const btnId = `delete-${id}`;
-      setBtnLoading(btnId, true);
-      try {
-        await deleteProvider(id);
-        (window as any)?.bpToast?.show?.('Provider deleted successfully', 'success');
-      } catch (e: any) {
-        (window as any)?.bpToast?.show?.(e.message || 'Failed to delete provider', 'error');
-        console.error(e);
-      } finally {
-        setBtnLoading(btnId, false);
-      }
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      setTimeout(() => setConfirmDeleteId(prev => prev === id ? null : prev), 3000);
+      return;
+    }
+
+    const btnId = `delete-${id}`;
+    setBtnLoading(btnId, true);
+    setConfirmDeleteId(null);
+    try {
+      await deleteProvider(id);
+      (window as any)?.bpToast?.show?.('Provider deleted successfully', 'success');
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to delete provider', 'error');
+      console.error(e);
+    } finally {
+      setBtnLoading(btnId, false);
     }
   };
 
@@ -341,10 +347,18 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       <button 
                         onClick={() => handleDelete(prov.id)} 
                         disabled={actionLoading[`delete-${prov.id}`]}
-                        className="p-3 hover:bg-red-500/10 rounded-xl text-muted-foreground/60 hover:text-red-500 transition-all disabled:opacity-50"
-                        title="Delete Provider"
+                        className={cn(
+                          "p-3 rounded-xl transition-all disabled:opacity-50 flex items-center gap-2",
+                          confirmDeleteId === prov.id 
+                            ? "bg-amber-500/10 text-amber-500 px-4" 
+                            : "hover:bg-red-500/10 text-muted-foreground/60 hover:text-red-500"
+                        )}
+                        title={confirmDeleteId === prov.id ? "Click again to confirm" : "Delete Provider"}
                       >
                         <Trash2 className={`h-5 w-5 ${actionLoading[`delete-${prov.id}`] ? 'animate-spin' : ''}`} />
+                        {confirmDeleteId === prov.id && (
+                          <span className="text-[10px] font-black uppercase tracking-widest">Confirm?</span>
+                        )}
                       </button>
                     </div>
                   </td>
@@ -417,9 +431,12 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Endpoint</label>
+                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1 flex items-center justify-between">
+                    API Endpoint
+                    <span className="text-[10px] font-bold text-blue-500/60 lowercase tracking-normal">e.g. /api/v2</span>
+                  </label>
                   <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                       <Activity className="h-5.5 w-5.5 text-muted-foreground" />
                     </div>
                     <input
@@ -428,7 +445,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       required
                       placeholder="https://provider.com/api/v2"
-                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-4 text-[16px] font-medium text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-4 text-[16px] font-bold text-white placeholder:text-muted-foreground/30 focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
@@ -436,7 +453,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                 <div className="space-y-2">
                   <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
                   <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                       <Key className="h-5.5 w-5.5 text-muted-foreground" />
                     </div>
                     <input
@@ -445,7 +462,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       type="password"
                       placeholder="••••••••••••••••"
-                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-4 text-[16px] font-mono text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-4 text-[16px] font-mono text-white placeholder:text-muted-foreground/30 focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
@@ -460,14 +477,14 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       name="status"
                       value={formData.status || 'active'}
                       onChange={handleChange}
-                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-12 text-[16px] font-bold text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none appearance-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-12 text-[16px] font-bold text-white focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all outline-none appearance-none cursor-pointer"
                     >
                       <option value="active">Active</option>
                       <option value="degraded">Degraded</option>
                       <option value="down">Down</option>
                     </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                      <RefreshCw className="h-5.5 w-5.5 text-muted-foreground/30" />
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground group-focus-within:text-blue-500 transition-colors">
+                      <RefreshCw className="h-4.5 w-4.5" />
                     </div>
                   </div>
                 </div>
