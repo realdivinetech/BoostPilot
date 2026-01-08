@@ -46,7 +46,7 @@ serve(async (req: Request) => {
           )
         )
       `)
-      .or('status.in.(pending,processing,refilling,inprogress,in_progress),refill_status.in.(pending,processing)')
+      .or('status.in.(pending,processing,refilling,in_progress),refill_status.in.(pending,processing)')
       .not('provider_order_id', 'is', null)
       .eq('is_manual_override', false)
       .order('updated_at', { ascending: true }) // Sync oldest first
@@ -92,7 +92,7 @@ serve(async (req: Request) => {
     for (const [providerId, { provider, orders: groupOrders }] of providerOrders) {
       try {
         // A. Handle Bulk Status Polling
-        const statusOrders = groupOrders.filter(o => ['pending', 'processing'].includes(o.status));
+        const statusOrders = groupOrders.filter(o => ['pending', 'processing', 'in_progress', 'refilling'].includes(o.status));
         if (statusOrders.length > 0) {
           const orderIds = statusOrders.map(o => o.provider_order_id).join(',')
           
@@ -132,18 +132,33 @@ serve(async (req: Request) => {
           if (statusData && !statusData.error) {
             for (const order of statusOrders) {
               const providerStatus = statusData[order.provider_order_id]
-              if (!providerStatus || providerStatus.error) continue
+              
+              if (!providerStatus) {
+                console.warn(`[Sync Orders] No status found for provider order ${order.provider_order_id} (Order ID: ${order.id})`);
+                continue
+              }
+              
+              if (providerStatus.error) {
+                console.error(`[Sync Orders] Provider error for order ${order.provider_order_id}: ${providerStatus.error}`);
+                continue
+              }
 
-              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/\s+/g, '');
+              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/\s+/g, '').replace(/_/g, '');
               let newStatus = order.status
 
-              if (['completed', 'complete', 'finished', 'done', 'success'].includes(rawStatus)) newStatus = 'completed'
-              else if (['processing', 'inprogress', 'in_progress', 'pending'].includes(rawStatus)) {
-                // If provider says pending, we keep our pending or move to processing if it was pending
-                newStatus = rawStatus === 'pending' ? 'pending' : 'processing'
+              if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish'].includes(rawStatus)) newStatus = 'completed'
+              else if (['processing', 'inprogress', 'inprogress', 'pending', 'awaiting', 'ready'].includes(rawStatus)) {
+                // Map both 'inprogress' and 'in_progress' to our 'processing' or 'in_progress'
+                // Our DB uses 'processing' or 'in_progress'
+                if (rawStatus === 'pending' || rawStatus === 'awaiting') newStatus = 'pending'
+                else if (['processing', 'inprogress', 'ready'].includes(rawStatus)) {
+                    // Check if our enum has 'in_progress' or 'processing'
+                    // The query above uses both, but let's stick to a safe mapping
+                    newStatus = 'processing' 
+                }
               }
-              else if (['partial'].includes(rawStatus)) newStatus = 'partial'
-              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error'].includes(rawStatus)) {
+              else if (['partial', 'partiallycompleted'].includes(rawStatus)) newStatus = 'partial'
+              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail'].includes(rawStatus)) {
                 newStatus = ['cancelled', 'canceled', 'rejected'].includes(rawStatus) ? 'cancelled' : 
                             rawStatus === 'refunded' ? 'refunded' : 'failed'
               }

@@ -55,3 +55,23 @@ export async function updateReferralConfig(config: any) {
   revalidatePath('/api/miniapp/user/referrals');
   return { success: true };
 }
+
+export async function getReferralLeaderboard(limit = 10) {
+  const supabase = createClient();
+  const { user, role } = await getAdminContext();
+
+  if (!user || !canAccess(role, 'fx')) {
+    throw new Error('Unauthorized');
+  }
+
+  const { data, error } = await supabase.rpc('get_referral_leaderboard', { 
+    limit_count: limit 
+  });
+
+  if (error) {
+    console.error('Get Leaderboard Error:', error);
+    throw new Error(error.message);
+  }
+
+  return data;
+}

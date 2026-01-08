@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { updateReferralConfig } from '../actions';
 import { cn, toast } from "@/lib/shared/utils";
 import { Save, Users, Percent, Wallet, ArrowRight } from "lucide-react";
+import Image from "next/image";
 
 interface ReferralConfig {
   commission_pct: number;
@@ -17,7 +18,21 @@ interface ReferralConfig {
   min_order_for_bonus: number;
 }
 
-export default function ReferralSettingsClient({ initialConfig }: { initialConfig: ReferralConfig }) {
+interface LeaderboardEntry {
+  user_id: string;
+  username: string;
+  first_name: string;
+  photo_url: string;
+  referral_count: number;
+}
+
+export default function ReferralSettingsClient({ 
+  initialConfig, 
+  leaderboard 
+}: { 
+  initialConfig: ReferralConfig;
+  leaderboard: LeaderboardEntry[];
+}) {
   const [config, setConfig] = useState<ReferralConfig>(initialConfig);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -156,6 +171,75 @@ export default function ReferralSettingsClient({ initialConfig }: { initialConfi
               If you set <span className="text-foreground font-bold">Fixed Amount</span>, the referrer gets a flat {config.bonus_value} USD.
             </p>
           </div>
+        </div>
+      </Card>
+
+      <Card className="p-8 border-none bg-muted/30 shadow-none rounded-3xl mt-6">
+        <div className="flex items-center gap-4 mb-8">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center">
+            <Users className="w-6 h-6 text-amber-500" />
+          </div>
+          <div>
+            <h3 className="text-lg font-black uppercase tracking-tight">Referral Leaderboard</h3>
+            <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest">Top referrers by count</p>
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-2xl border border-white/5 bg-background/50">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-white/5">
+                <th className="px-6 py-4 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Rank</th>
+                <th className="px-6 py-4 text-[11px] font-black uppercase tracking-widest text-muted-foreground">User</th>
+                <th className="px-6 py-4 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Referrals</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {leaderboard.length > 0 ? (
+                leaderboard.map((entry, index) => (
+                  <tr key={entry.user_id} className="hover:bg-white/5 transition-colors group">
+                    <td className="px-6 py-4">
+                      <span className={cn(
+                        "w-7 h-7 rounded-lg flex items-center justify-center text-[13px] font-black",
+                        index === 0 ? "bg-amber-500 text-black" : 
+                        index === 1 ? "bg-slate-300 text-black" : 
+                        index === 2 ? "bg-amber-700 text-white" : "bg-muted text-muted-foreground"
+                      )}>
+                        {index + 1}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-3">
+                        {entry.photo_url ? (
+                          <Image src={entry.photo_url} width={32} height={32} className="rounded-full bg-muted" alt="" />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center text-[10px] font-black text-blue-500">
+                            {entry.first_name[0]}
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-[14px] font-bold leading-none">{entry.first_name}</p>
+                          {entry.username && <p className="text-[11px] font-medium text-muted-foreground mt-1">@{entry.username}</p>}
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[16px] font-black text-foreground">{entry.referral_count}</span>
+                        <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">users</span>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={3} className="px-6 py-12 text-center text-muted-foreground font-medium italic">
+                    No referral data available yet
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </Card>
     </div>

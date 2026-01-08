@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import ReferralSettingsClient from '@/features/admin/components/referral-settings-client';
+import { getReferralLeaderboard } from '@/features/admin/actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,13 +43,17 @@ export default async function ReferralsPage() {
   };
 
   const config = setting?.value || defaultConfig;
+  const leaderboard = await getReferralLeaderboard(10);
 
   return (
     <AdminPageShell
       title="Referral Program"
       subtitle="Manage global referral bonuses and commission display settings."
     >
-      <ReferralSettingsClient initialConfig={config} />
+      <ReferralSettingsClient 
+        initialConfig={config} 
+        leaderboard={leaderboard || []} 
+      />
     </AdminPageShell>
   );
 }
