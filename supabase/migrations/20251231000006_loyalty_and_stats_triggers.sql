@@ -12,7 +12,7 @@ DECLARE
     v_refund_usd NUMERIC := 0;
 BEGIN
     -- Only proceed if status changed to a "done" state
-    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('complete', 'partial')) THEN
+    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('completed', 'partial')) THEN
         -- Calculate USD cost of this order
         v_cost_usd := NEW.cost; -- Default if USD
         IF NEW.currency <> 'USD' THEN
@@ -132,7 +132,7 @@ BEGIN
         END
     ) INTO v_total_revenue_usd 
     FROM public.orders o 
-    WHERE status IN ('complete', 'partial');
+    WHERE status IN ('completed', 'partial');
 
     SELECT COUNT(*) INTO v_active_tickets FROM public.tickets WHERE status IN ('open', 'pending');
     

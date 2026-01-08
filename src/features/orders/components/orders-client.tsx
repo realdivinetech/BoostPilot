@@ -30,8 +30,11 @@ interface Order {
   remaining?: number;
   created_at: string;
   users?: { username: string; currency: string } | { username: string; currency: string }[];
-  service?: {
+  services?: {
     name: string;
+    providers?: {
+      name: string;
+    }
   };
 }
 
@@ -43,9 +46,10 @@ interface FXRate {
 interface OrdersClientProps {
   initialOrders: Order[];
   fxRates: FXRate[];
+  role?: string;
 }
 
-export default function OrdersClient({ initialOrders, fxRates }: OrdersClientProps) {
+export default function OrdersClient({ initialOrders, fxRates, role }: OrdersClientProps) {
   const { currency: adminCurrency } = useCurrency();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
@@ -60,7 +64,9 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
            o.id.includes(searchQuery) ||
            o.link.toLowerCase().includes(searchQuery.toLowerCase());
     
-    const matchesStatus = statusFilter === 'all' || o.status.toLowerCase() === statusFilter.toLowerCase();
+    const statusValue = o.status.toLowerCase();
+    const normalizedFilter = statusFilter === 'completed' ? 'completed' : statusFilter.toLowerCase();
+    const matchesStatus = statusFilter === 'all' || statusValue === normalizedFilter;
     
     return matchesSearch && matchesStatus;
   });
@@ -132,19 +138,19 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
         <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
           <div className="relative w-full md:w-48">
             <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer text-muted-foreground hover:text-foreground"
-            >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="processing">Processing</option>
-              <option value="inprogress">In Progress</option>
-              <option value="completed">Completed</option>
-              <option value="partial">Partial</option>
-              <option value="canceled">Canceled</option>
-              <option value="error">Error</option>
-            </select>
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="w-full h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer text-muted-foreground hover:text-foreground"
+              >
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="processing">Processing</option>
+                <option value="inprogress">In Progress</option>
+                <option value="completed">Completed</option>
+                <option value="partial">Partial</option>
+                <option value="canceled">Canceled</option>
+                <option value="error">Error</option>
+              </select>
             <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
               <ChevronDown size={16} />
             </div>
@@ -169,7 +175,9 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
               <TableRow>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">ID / Date</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Service / Details</TableHead>
-                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden lg:table-cell">User / Provider</TableHead>
+                {(role === 'owner' || role === 'admin') && (
+                  <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden lg:table-cell">User / Provider</TableHead>
+                )}
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden md:table-cell">Qty / Start</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden sm:table-cell">Charge / Remains</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Status</TableHead>
@@ -191,8 +199,8 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                   </TableCell>
                   <TableCell className="px-6 py-5">
                     <div className="flex flex-col max-w-[250px] gap-1.5">
-                      <span className="text-[15px] font-black line-clamp-1 text-primary group-hover:text-blue-500 transition-colors" title={order.service?.name || `Service #${order.service_id}`}>
-                        {order.service?.name || `Service #${order.service_id}`}
+                      <span className="text-[15px] font-black line-clamp-1 text-primary group-hover:text-blue-500 transition-colors" title={order.services?.name || `Service #${order.service_id}`}>
+                        {order.services?.name || `Service #${order.service_id}`}
                       </span>
                       <span className="text-[12px] text-blue-500 font-bold truncate hover:underline cursor-pointer" title={order.link}>
                         {order.link}
@@ -201,6 +209,9 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                       {/* Mobile Details */}
                       <div className="flex flex-wrap items-center gap-2 mt-1 lg:hidden">
                         <span className="text-[11px] font-black text-blue-600/90 bg-blue-500/5 px-1.5 py-0.5 rounded border border-blue-500/10">@{getUsername(order)}</span>
+                        {order.services?.providers?.name && (
+                          <span className="text-[11px] font-black text-purple-600/90 bg-purple-500/5 px-1.5 py-0.5 rounded border border-purple-500/10">{order.services.providers.name}</span>
+                        )}
                         <div className="md:hidden flex items-center gap-1 text-[11px] font-bold text-muted-foreground/60">
                           <span>{order.quantity.toLocaleString()}</span>
                           <span className="opacity-40 uppercase text-[9px] font-black">Qty</span>
@@ -211,14 +222,23 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-5 hidden lg:table-cell">
-                    <div className="flex flex-col gap-1.5">
-                      <span className="font-black text-[14px] text-blue-600/90">@{getUsername(order)}</span>
-                      <span className="text-[11px] text-muted-foreground/60 font-mono uppercase tracking-widest flex items-center gap-1.5">
-                        <span className="opacity-40">PID:</span> {order.provider_order_id || '—'}
-                      </span>
-                    </div>
-                  </TableCell>
+                  {(role === 'owner' || role === 'admin') && (
+                    <TableCell className="whitespace-nowrap px-6 py-5 hidden lg:table-cell">
+                      <div className="flex flex-col gap-1.5">
+                        <span className="font-black text-[14px] text-blue-600/90">@{getUsername(order)}</span>
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[11px] text-muted-foreground/60 font-mono uppercase tracking-widest flex items-center gap-1.5">
+                            <span className="opacity-40">PID:</span> {order.provider_order_id || '—'}
+                          </span>
+                          {order.services?.providers?.name && (
+                            <span className="text-[11px] text-purple-600/90 font-black uppercase tracking-widest">
+                              {order.services.providers.name}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </TableCell>
+                  )}
                   <TableCell className="whitespace-nowrap px-6 py-5 hidden md:table-cell">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-black text-[14px]">{order.quantity.toLocaleString()}</span>

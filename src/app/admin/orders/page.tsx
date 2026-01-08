@@ -20,7 +20,7 @@ export default async function OrdersPage() {
   // First, let's try a simpler query to see if it's the relationships causing issues
   let { data: orders, error: ordersError } = await supabase
     .from('orders')
-    .select('*, users(username, currency, telegram_id), services(name)')
+    .select('*, users(username, currency, telegram_id), services(name, providers(name))')
     .order('created_at', { ascending: false });
 
   if (ordersError) {
@@ -30,7 +30,7 @@ export default async function OrdersPage() {
       const adminClient = createAdminClient();
       const { data: adminOrders, error: adminError } = await adminClient
         .from('orders')
-        .select('*, users(username, currency, telegram_id), services(name)')
+        .select('*, users(username, currency, telegram_id), services(name, providers(name))')
         .order('created_at', { ascending: false });
       
       if (!adminError) {
@@ -74,5 +74,5 @@ export default async function OrdersPage() {
     fxRates = adminFx;
   }
 
-  return <OrdersClient initialOrders={orders || []} fxRates={fxRates || []} />;
+  return <OrdersClient initialOrders={orders || []} fxRates={fxRates || []} role={role} />;
 }

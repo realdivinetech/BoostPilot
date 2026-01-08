@@ -28,12 +28,153 @@ import {
 import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
 import { getEffectiveMarkup, formatPrice } from '../utils';
+import { Skeleton } from "@/components/ui/skeleton";
 
-// Mock Skeletons
-const HomeSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-48" />;
-const ServicesSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-96" />;
-const OrdersSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-96" />;
-const AccountSkeleton = () => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-64" />;
+// --- Skeletons ---
+
+const HomeSkeleton = () => (
+  <div className="space-y-8 animate-in fade-in duration-700">
+    {/* Hero Skeleton */}
+    <div className="relative overflow-hidden rounded-[2rem] p-8 bg-muted/50 border border-border/50">
+      <div className="space-y-6">
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-32 rounded-full" />
+          <div className="space-y-2">
+            <Skeleton className="h-10 w-3/4 rounded-xl" />
+            <Skeleton className="h-10 w-1/2 rounded-xl" />
+          </div>
+          <Skeleton className="h-3 w-24 rounded-full" />
+        </div>
+        <div className="flex gap-3 pt-2">
+          <Skeleton className="h-12 flex-1 rounded-2xl" />
+          <Skeleton className="h-12 flex-1 rounded-2xl" />
+        </div>
+      </div>
+    </div>
+    
+    {/* Stats Skeleton */}
+    <div className="grid grid-cols-2 gap-4">
+      <Skeleton className="h-32 rounded-[24px]" />
+      <Skeleton className="h-32 rounded-[24px]" />
+    </div>
+
+    {/* Quick Reorder Skeleton */}
+    <div className="space-y-4">
+      <div className="flex justify-between items-center px-1">
+        <Skeleton className="h-4 w-32" />
+        <Skeleton className="h-4 w-12" />
+      </div>
+      <div className="flex gap-4 overflow-x-hidden -mx-4 px-4">
+        <Skeleton className="h-[180px] w-[260px] flex-shrink-0 rounded-2xl" />
+        <Skeleton className="h-[180px] w-[260px] flex-shrink-0 rounded-2xl" />
+      </div>
+    </div>
+
+    {/* Announcements Skeleton */}
+    <div className="space-y-4">
+      <Skeleton className="h-4 w-40" />
+      <div className="space-y-3">
+        <Skeleton className="h-24 w-full rounded-2xl" />
+        <Skeleton className="h-24 w-full rounded-2xl" />
+      </div>
+    </div>
+  </div>
+);
+
+const ServicesSkeleton = () => (
+  <div className="space-y-6 animate-in fade-in duration-500">
+    {/* Search & Filter Skeleton */}
+    <div className="flex gap-2 -mx-1">
+      <Skeleton className="h-10 flex-1 rounded-xl" />
+      <Skeleton className="h-10 w-10 rounded-xl" />
+    </div>
+
+    {/* Platforms Skeleton */}
+    <div className="flex gap-2 overflow-x-hidden">
+      {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-9 w-24 flex-shrink-0 rounded-full" />)}
+    </div>
+
+    {/* Category Dropdown Skeleton */}
+    <Skeleton className="h-14 w-full rounded-xl" />
+
+    {/* Services List Skeleton */}
+    <div className="rounded-2xl border border-border/50 overflow-hidden bg-muted/20">
+       {[1, 2, 3, 4, 5, 6].map(i => (
+         <div key={i} className="flex items-center gap-3 p-4 border-b border-border/50 last:border-0">
+           <Skeleton className="h-8 w-8 rounded-lg" />
+           <Skeleton className="h-4 w-4 rounded-full opacity-50" />
+           <div className="flex-1 space-y-2">
+             <div className="flex items-center gap-2">
+               <Skeleton className="h-3 w-8 opacity-20" />
+               <Skeleton className="h-4 w-3/4 rounded-md" />
+             </div>
+             <Skeleton className="h-2 w-24 ml-12 opacity-30" />
+           </div>
+           <div className="text-right space-y-1">
+             <Skeleton className="h-4 w-12 ml-auto" />
+             <Skeleton className="h-2 w-8 ml-auto" />
+           </div>
+         </div>
+       ))}
+     </div>
+   </div>
+ );
+ 
+ const OrdersSkeleton = () => (
+   <div className="space-y-6 animate-in fade-in duration-500">
+     <div className="flex justify-between items-center px-1">
+       <div className="space-y-2">
+         <Skeleton className="h-3 w-24" />
+         <Skeleton className="h-2 w-16" />
+       </div>
+       <div className="flex gap-2">
+         {[1, 2, 3].map(i => <Skeleton key={i} className="h-8 w-16 rounded-xl" />)}
+       </div>
+     </div>
+     <div className="space-y-4">
+       {[1, 2, 3, 4].map(i => (
+         <Skeleton key={i} className="h-32 w-full rounded-[32px]" />
+       ))}
+     </div>
+   </div>
+ );
+ 
+ const SupportSkeleton = () => (
+   <div className="space-y-6 animate-in fade-in duration-500">
+     <div className="flex justify-between items-center px-1">
+       <div className="space-y-2">
+         <Skeleton className="h-3 w-24" />
+         <Skeleton className="h-2 w-16" />
+       </div>
+       <Skeleton className="h-10 w-32 rounded-2xl" />
+     </div>
+     <div className="space-y-4">
+       {[1, 2, 3].map(i => (
+         <Skeleton key={i} className="h-24 w-full rounded-[32px]" />
+       ))}
+     </div>
+   </div>
+ );
+ 
+ const AccountSkeleton = () => (
+  <div className="space-y-8 animate-in fade-in duration-500">
+    {/* Profile Card Skeleton */}
+    <Skeleton className="h-[300px] w-full rounded-[40px]" />
+    
+    {/* Settings Grid Skeleton */}
+    <div className="grid grid-cols-2 gap-4">
+      {[1, 2, 3, 4].map(i => (
+        <Skeleton key={i} className="h-24 rounded-[24px]" />
+      ))}
+    </div>
+
+    {/* Footer Skeleton */}
+    <div className="flex flex-col items-center gap-2 py-4">
+      <Skeleton className="h-4 w-32" />
+      <Skeleton className="h-3 w-24" />
+    </div>
+  </div>
+);
 
 export default function MiniAppContent() {
   const router = useRouter();
@@ -42,6 +183,15 @@ export default function MiniAppContent() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [loading, setLoading] = useState(true);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [loadingStates, setLoadingStates] = useState({
+    services: false,
+    orders: false,
+    tickets: false,
+    referrals: false,
+    gateways: false,
+    transactions: false,
+    favorites: false
+  });
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
@@ -137,57 +287,102 @@ export default function MiniAppContent() {
     } catch (e) {}
   }, [getWebApp]);
 
-  const fetchData = useCallback(async (silent = false) => {
+  const fetchInitialData = useCallback(async () => {
     try {
-      if (!silent) setLoading(true);
+      setLoading(true);
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
       const headers = { 'x-telegram-init-data': initData };
       const timestamp = Date.now();
 
-      const [userRes, servicesRes, ordersRes, ticketsRes, fxRes, announcementsRes, promosRes, gatewaysRes, transactionsRes, referralsRes, favoritesRes, platformsRes, categoriesRes] = await Promise.all([
-        fetch(`/api/miniapp/user?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/services?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/orders?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/tickets?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/fx?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/announcements?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/promos?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/payments/gateways?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/payments/transactions?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/user/referrals?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/user/favorites?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/platforms?t=${timestamp}`, { headers }),
-        fetch(`/api/miniapp/categories?t=${timestamp}`, { headers })
-      ]);
-
-      if (userRes.ok) setUser(await userRes.json());
-      if (servicesRes.ok) setServices(await servicesRes.json());
-      if (ordersRes.ok) setOrders(await ordersRes.json());
-      if (ticketsRes.ok) setTickets(await ticketsRes.json());
-      if (fxRes.ok) setFxRates(await fxRes.json());
-      if (announcementsRes.ok) setAnnouncements(await announcementsRes.json());
-      if (promosRes.ok) setPromos(await promosRes.json());
-      if (gatewaysRes.ok) setGateways(await gatewaysRes.json());
-      if (transactionsRes.ok) setTransactions(await transactionsRes.json());
-      if (favoritesRes.ok) setFavorites(await favoritesRes.json());
-      if (platformsRes.ok) setDbPlatforms(await platformsRes.json());
-      if (categoriesRes.ok) setDbCategories(await categoriesRes.json());
-
-      if (referralsRes.ok) {
-        const referralData = await referralsRes.json();
-        setReferralStats(referralData.stats);
-        setReferralLink(referralData.link);
-        setReferralLeaderboard(referralData.leaderboard);
-        setReferralConfig(referralData.config);
+      const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setUser(data.user);
+        setAnnouncements(data.announcements);
+        setPromos(data.promos);
+        setDbPlatforms(data.platforms);
+        setDbCategories(data.categories);
+        setFxRates(data.fxRates);
       }
     } catch (error) {
-      console.error('Failed to fetch data:', error);
+      console.error('Failed to fetch initial data:', error);
     } finally {
       setLoading(false);
       setIsInitialLoading(false);
     }
   }, [getWebApp]);
+
+  const fetchTabSpecificData = useCallback(async (tab: string, silent = false) => {
+    try {
+      const WebApp = await getWebApp();
+      const initData = WebApp?.initData || '';
+      const headers = { 'x-telegram-init-data': initData };
+      const timestamp = Date.now();
+
+      if (!silent) {
+        setLoadingStates(prev => ({
+          ...prev,
+          [tab === 'services' ? 'services' : 
+           tab === 'orders' ? 'orders' : 
+           tab === 'support' ? 'tickets' : 
+           tab === 'account' ? 'referrals' : tab]: true
+        }));
+      }
+
+      const endpoints: Record<string, string[]> = {
+        services: ['/api/miniapp/services', '/api/miniapp/user/favorites'],
+        orders: ['/api/miniapp/orders'],
+        support: ['/api/miniapp/tickets'],
+        account: ['/api/miniapp/user/referrals', '/api/miniapp/payments/gateways', '/api/miniapp/payments/transactions']
+      };
+
+      const currentEndpoints = endpoints[tab] || [];
+      if (currentEndpoints.length === 0) return;
+
+      const responses = await Promise.all(
+        currentEndpoints.map(url => fetch(`${url}?t=${timestamp}`, { headers }))
+      );
+
+      for (let i = 0; i < responses.length; i++) {
+        const res = responses[i];
+        const url = currentEndpoints[i];
+        if (res.ok) {
+          const data = await res.json();
+          if (url.includes('/services')) setServices(data);
+          if (url.includes('/favorites')) setFavorites(data);
+          if (url.includes('/orders')) setOrders(data);
+          if (url.includes('/tickets')) setTickets(data);
+          if (url.includes('/referrals')) {
+            setReferralStats(data.stats);
+            setReferralLink(data.link);
+            setReferralLeaderboard(data.leaderboard);
+            setReferralConfig(data.config);
+          }
+          if (url.includes('/gateways')) setGateways(data);
+          if (url.includes('/transactions')) setTransactions(data);
+        }
+      }
+    } catch (error) {
+      console.error(`Failed to fetch ${tab} data:`, error);
+    } finally {
+      setLoadingStates(prev => ({
+        ...prev,
+        [tab === 'services' ? 'services' : 
+         tab === 'orders' ? 'orders' : 
+         tab === 'support' ? 'tickets' : 
+         tab === 'account' ? 'referrals' : tab]: false
+      }));
+    }
+  }, [getWebApp]);
+
+  const fetchData = useCallback(async (silent = false) => {
+    // This is now a wrapper to fetch initial and current tab data
+    await fetchInitialData();
+    if (activeTab !== 'home') {
+      await fetchTabSpecificData(activeTab, silent);
+    }
+  }, [fetchInitialData, fetchTabSpecificData, activeTab]);
 
   const handleTabChange = useCallback((tab: string, pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {
@@ -197,13 +392,12 @@ export default function MiniAppContent() {
     setShowAddFundsForm(false);
     triggerHaptic('light');
     
-    // Only fetch data if it hasn't been fetched recently or is specifically needed
-    if (['account', 'orders', 'support'].includes(tab)) {
+    // Fetch tab-specific data lazily
+    if (['services', 'account', 'orders', 'support'].includes(tab)) {
       // Small delay to ensure smooth transition before fetching
-      // Use silent fetch if we already have initial data to avoid flickering
-      setTimeout(() => fetchData(true), 100);
+      setTimeout(() => fetchTabSpecificData(tab, true), 100);
     }
-  }, [activeTab, triggerHaptic, fetchData]);
+  }, [activeTab, triggerHaptic, fetchTabSpecificData]);
 
   useEffect(() => {
     const initWebApp = async () => {
@@ -793,7 +987,7 @@ export default function MiniAppContent() {
       if (!o || !o.status) return false;
       const status = o.status.toLowerCase();
       const filter = orderFilter.toLowerCase();
-      if (filter === 'completed') return status === 'completed' || status === 'complete';
+      if (filter === 'completed') return status === 'completed';
       if (filter === 'in_progress') return status === 'in_progress' || status === 'inprogress' || status === 'processing';
       if (filter === 'canceled') return status === 'canceled' || status === 'cancelled';
       return status === filter;
@@ -1000,8 +1194,6 @@ export default function MiniAppContent() {
             services={recommendedServices}
             promos={promos}
             announcements={announcements}
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
             handleTabChange={handleTabChange}
             handleAddFunds={handleAddFunds}
             setSelectedService={setSelectedService}
@@ -1015,7 +1207,7 @@ export default function MiniAppContent() {
         return (
           <ServicesTab 
             theme={theme}
-            loading={loading}
+            loading={loadingStates.services && services.length === 0}
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             showFavoritesOnly={showFavoritesOnly}
@@ -1043,7 +1235,7 @@ export default function MiniAppContent() {
         return (
           <NewOrderTab 
             theme={theme}
-            loading={loading}
+            loading={loadingStates.services && services.length === 0}
             dbPlatforms={dbPlatforms}
             selectedPlatformId={selectedPlatformId}
             setSelectedPlatformId={setSelectedPlatformId}
@@ -1079,7 +1271,7 @@ export default function MiniAppContent() {
         return (
           <OrdersTab 
             theme={theme}
-            loading={loading}
+            loading={loadingStates.orders && orders.length === 0}
             historyView={historyView}
             setHistoryView={setHistoryView}
             orderFilter={orderFilter}
@@ -1101,7 +1293,7 @@ export default function MiniAppContent() {
         return (
           <AccountTab 
             theme={theme}
-            loading={loading}
+            loading={loadingStates.referrals && !referralStats}
             user={user}
             referralStats={referralStats}
               referralLink={referralLink}
@@ -1137,12 +1329,12 @@ export default function MiniAppContent() {
         return (
           <SupportTab 
             theme={theme}
-            loading={loading}
+            loading={loadingStates.tickets && tickets.length === 0}
             tickets={tickets}
             setShowTicketModal={setShowTicketModal}
             setSelectedTicket={setSelectedTicket}
             triggerHaptic={triggerHaptic}
-            SupportSkeleton={() => <div className="p-4 animate-pulse bg-white/5 rounded-xl h-48" />}
+            SupportSkeleton={SupportSkeleton}
             selectedTicket={selectedTicket}
             replyMessage={replyMessage}
             setReplyMessage={setReplyMessage}

@@ -160,14 +160,14 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       }`}>#{String(order.id || '').slice(0, 8)}</span>
                       <Badge className={`
                         uppercase text-[10px] font-black tracking-widest px-2 py-0.5 rounded-xl flex items-center gap-1
-                        ${(order.status || '').toLowerCase() === 'completed' || (order.status || '').toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                        ${(order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                           ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
                           (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                           'bg-red-500/10 text-red-500 border border-red-500/20'}
                       `}>
                         {(() => {
                           const s = (order.status || '').toLowerCase();
-                          if (s === 'completed' || s === 'complete') return <CheckCircle2 className="w-3 h-3" />;
+                          if (s === 'completed') return <CheckCircle2 className="w-3 h-3" />;
                           if (['pending', 'processing', 'in_progress', 'inprogress'].includes(s)) return <Clock className="w-3 h-3" />;
                           if (s === 'canceled' || s === 'cancelled' || s === 'error') return <XCircle className="w-3 h-3" />;
                           return <HelpCircle className="w-3 h-3" />;
@@ -207,10 +207,18 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     <div className="flex flex-col">
                       <span className={`text-[10px] font-black uppercase tracking-widest mb-1 ${
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                      }`}>Type</span>
-                      <span className={`text-xs font-black uppercase ${
+                      }`}>Start</span>
+                      <span className={`text-xs font-black ${
                         theme === 'dark' ? 'text-white/60' : 'text-gray-700'
-                      }`}>Growth</span>
+                      }`}>{order.start_count ?? '—'}</span>
+                    </div>
+                    <div className="flex flex-col">
+                      <span className={`text-[10px] font-black uppercase tracking-widest mb-1 ${
+                        theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                      }`}>Remains</span>
+                      <span className={`text-xs font-black ${
+                        theme === 'dark' ? 'text-white/60' : 'text-gray-700'
+                      }`}>{order.remaining ?? '—'}</span>
                     </div>
                   </div>
 

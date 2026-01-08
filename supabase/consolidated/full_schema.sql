@@ -21,7 +21,7 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
-    CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'complete', 'partial', 'refunded', 'failed', 'cancelled', 'refilling', 'in_progress');
+    CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'completed', 'partial', 'refunded', 'failed', 'cancelled', 'refilling', 'in_progress');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -111,7 +111,8 @@ CREATE OR REPLACE FUNCTION public.sync_order_status(
     p_remains INT,
     p_start_count INT,
     p_refund_amount NUMERIC,
-    p_refund_reason TEXT
+    p_refund_reason TEXT,
+    p_cost NUMERIC DEFAULT NULL
 )
 RETURNS VOID AS $$
 DECLARE
@@ -133,8 +134,9 @@ BEGIN
         status = p_new_status,
         remaining = p_remains,
         start_count = p_start_count,
+        cost = COALESCE(p_cost, cost),
         delivered = CASE WHEN p_remains IS NOT NULL THEN quantity - p_remains ELSE delivered END,
-        completed_at = CASE WHEN p_new_status IN ('complete', 'partial', 'cancelled', 'refunded', 'failed') THEN NOW() ELSE completed_at END,
+        completed_at = CASE WHEN p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN NOW() ELSE completed_at END,
         updated_at = NOW()
     WHERE id = p_order_id;
 
@@ -151,7 +153,7 @@ BEGIN
         );
     END IF;
 
-    IF p_new_status IN ('complete', 'partial', 'cancelled', 'refunded', 'failed') THEN
+    IF p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN
         PERFORM public.recalculate_service_health(v_service_id);
     END IF;
 END;
@@ -172,13 +174,13 @@ BEGIN
             EXTRACT(EPOCH FROM (completed_at - created_at)) / 60 as completion_minutes
         FROM public.orders
         WHERE service_id = p_service_id
-        AND status IN ('complete', 'partial', 'cancelled', 'refunded', 'failed')
+        AND status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed')
         ORDER BY created_at DESC
         LIMIT 5
     )
     SELECT 
-        AVG(completion_minutes) FILTER (WHERE status = 'complete'),
-        (COUNT(*) FILTER (WHERE status = 'complete')::FLOAT / NULLIF(COUNT(*), 0)::FLOAT) * 100,
+        AVG(completion_minutes) FILTER (WHERE status = 'completed'),
+        (COUNT(*) FILTER (WHERE status = 'completed')::FLOAT / NULLIF(COUNT(*), 0)::FLOAT) * 100,
         COUNT(*)
     INTO v_avg_completion_time, v_success_rate, v_sample_size
     FROM recent_orders;
@@ -238,7 +240,7 @@ DECLARE
     v_referred_by UUID;
 BEGIN
     -- Only proceed if status changed to a "done" state
-    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('complete', 'partial')) THEN
+    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('completed', 'partial')) THEN
         -- Calculate USD cost of this order
         v_cost_usd := NEW.cost; -- Default if USD
         IF NEW.currency <> 'USD' THEN

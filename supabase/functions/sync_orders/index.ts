@@ -31,6 +31,8 @@ serve(async (req: Request) => {
         cost, 
         charge,
         quantity, 
+        remaining,
+        start_count,
         currency, 
         services (
           name,
@@ -45,7 +47,7 @@ serve(async (req: Request) => {
       `)
       .or('status.in.(pending,processing,refilling),refill_status.in.(pending,processing)')
       .not('provider_order_id', 'is', null)
-      .limit(50)
+      .limit(100)
 
     if (error) throw error
     if (!orders || orders.length === 0) {
@@ -101,24 +103,32 @@ serve(async (req: Request) => {
               const providerStatus = statusData[order.provider_order_id]
               if (!providerStatus || providerStatus.error) continue
 
-              const rawStatus = (providerStatus.status || '').toLowerCase()
+              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/\s+/g, '');
               let newStatus = order.status
 
               if (['completed', 'complete', 'finished'].includes(rawStatus)) newStatus = 'completed'
-              else if (['processing', 'inprogress', 'in progress', 'in_progress'].includes(rawStatus)) newStatus = 'processing'
-              else if (['pending'].includes(rawStatus)) newStatus = 'pending'
+              else if (['processing', 'inprogress', 'in_progress', 'pending'].includes(rawStatus)) {
+                // If provider says pending, we keep our pending or move to processing if it was pending
+                newStatus = rawStatus === 'pending' ? 'pending' : 'processing'
+              }
               else if (['partial'].includes(rawStatus)) newStatus = 'partial'
-              else if (['cancelled', 'canceled', 'rejected'].includes(rawStatus)) newStatus = 'cancelled'
-              else if (['refunded'].includes(rawStatus)) newStatus = 'refunded'
-              else if (['failed', 'error'].includes(rawStatus)) newStatus = 'failed'
+              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error'].includes(rawStatus)) {
+                newStatus = ['cancelled', 'canceled', 'rejected'].includes(rawStatus) ? 'cancelled' : 
+                            rawStatus === 'refunded' ? 'refunded' : 'failed'
+              }
               
-              if (newStatus !== order.status) {
-                const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
-                const startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : undefined
-                
-                // Calculate refund amount if terminal
+              const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
+              const startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : undefined
+              const actualCost = providerStatus.charge !== undefined ? Number(providerStatus.charge) : undefined
+              
+              const statusChanged = newStatus !== order.status;
+              const countsChanged = remainsCount !== order.remaining || startCount !== order.start_count;
+              const costChanged = actualCost !== undefined && actualCost !== order.cost;
+
+              if (statusChanged || countsChanged || costChanged) {
+                // Calculate refund amount if terminal and status changed
                 let refundAmount = 0;
-                if (['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
+                if (statusChanged && ['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
                   refundAmount = order.charge || order.cost || 0;
                   if (newStatus === 'partial' && remainsCount !== undefined && order.quantity > 0) {
                     const unitPrice = (order.charge || order.cost || 0) / order.quantity;
@@ -141,56 +151,58 @@ serve(async (req: Request) => {
                   continue;
                 }
                 
-                // Telegram Notification using pre-fetched data
-                const userData = userMap.get(order.user_id);
-                if (userData?.telegram_id && botToken) {
-                  const statusEmoji = {
-                    'pending': '⏳',
-                    'processing': '⚙️',
-                    'in_progress': '🔄',
-                    'completed': '✅',
-                    'partial': '⚠️',
-                    'cancelled': '🚫',
-                    'refilling': '♻️',
-                    'refunded': '↩️',
-                    'failed': '❌'
-                  }[newStatus] || 'ℹ️';
+                // Telegram Notification only if status actually changed
+                if (statusChanged) {
+                  const userData = userMap.get(order.user_id);
+                  if (userData?.telegram_id && botToken) {
+                    const statusEmoji = {
+                      'pending': '⏳',
+                      'processing': '⚙️',
+                      'in_progress': '🔄',
+                      'completed': '✅',
+                      'partial': '⚠️',
+                      'cancelled': '🚫',
+                      'refilling': '♻️',
+                      'refunded': '↩️',
+                      'failed': '❌'
+                    }[newStatus] || 'ℹ️';
 
-                  let displayCharge = order.charge || 0;
-                  let displayCurrency = 'USD';
-                  const userPrefCurrency = userData.currency || 'USD';
-                  
-                  if (userPrefCurrency !== 'USD') {
-                    const fx = fxMap.get(userPrefCurrency);
-                    if (fx) {
-                      displayCharge = displayCharge * fx.rate * (1 + (fx.spread_pct / 100));
-                      displayCurrency = userPrefCurrency;
+                    let displayCharge = order.charge || 0;
+                    let displayCurrency = 'USD';
+                    const userPrefCurrency = userData.currency || 'USD';
+                    
+                    if (userPrefCurrency !== 'USD') {
+                      const fx = fxMap.get(userPrefCurrency);
+                      if (fx) {
+                        displayCharge = displayCharge * fx.rate * (1 + (fx.spread_pct / 100));
+                        displayCurrency = userPrefCurrency;
+                      }
                     }
+
+                    const message = newStatus === 'completed'
+                      ? `🎉 *Order Completed!*\n\n` +
+                        `Your order for *${order.services.name}* is now finished.\n\n` +
+                        `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
+                        `🔢 Quantity: ${order.quantity}\n` +
+                        `✅ Status: COMPLETED\n\n` +
+                        `Thank you for choosing BoostPilot! 🚀`
+                      : `🔔 *Order Update*\n\n` +
+                        `Your order for *${order.services.name}* has been updated to *${newStatus.toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
+                        `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
+                        `🔢 Quantity: ${order.quantity}\n` +
+                        `💰 Cost: ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
+                        `Check details in the Mini App!`;
+
+                    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        chat_id: userData.telegram_id,
+                        text: message,
+                        parse_mode: 'Markdown'
+                      })
+                    }).catch(e => console.error('Telegram Notify Error:', e));
                   }
-
-                  const message = newStatus === 'completed'
-                    ? `🎉 *Order Completed!*\n\n` +
-                      `Your order for *${order.services.name}* is now finished.\n\n` +
-                      `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-                      `🔢 Quantity: ${order.quantity}\n` +
-                      `✅ Status: COMPLETED\n\n` +
-                      `Thank you for choosing BoostPilot! 🚀`
-                    : `🔔 *Order Update*\n\n` +
-                      `Your order for *${order.services.name}* has been updated to *${newStatus.toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
-                      `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
-                      `🔢 Quantity: ${order.quantity}\n` +
-                      `💰 Cost: ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
-                      `Check details in the Mini App!`;
-
-                  await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      chat_id: userData.telegram_id,
-                      text: message,
-                      parse_mode: 'Markdown'
-                    })
-                  }).catch(e => console.error('Telegram Notify Error:', e));
                 }
               }
             }
@@ -229,6 +241,7 @@ serve(async (req: Request) => {
         }
 
       } catch (err) {
+
         console.error(`Failed to sync orders for provider ${providerId}:`, err)
       }
     }

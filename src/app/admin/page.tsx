@@ -321,7 +321,7 @@ export default async function Home() {
                     </td>
                     <td className="p-5">
                       <span className={`px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider ${
-                        o.status === 'complete' ? 'bg-green-500/10 text-green-500' :
+                        o.status === 'completed' ? 'bg-green-500/10 text-green-500' :
                         o.status === 'processing' ? 'bg-yellow-500/10 text-yellow-500' :
                         o.status === 'failed' ? 'bg-red-500/10 text-red-500' :
                         'bg-muted text-muted-foreground'

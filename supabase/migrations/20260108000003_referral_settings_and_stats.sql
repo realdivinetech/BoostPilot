@@ -31,7 +31,7 @@ DECLARE
     v_referred_by UUID;
 BEGIN
     -- Only proceed if status changed to a "done" state
-    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('complete', 'partial')) THEN
+    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('completed', 'partial')) THEN
         -- Calculate USD cost of this order
         v_cost_usd := NEW.cost; -- Default if USD
         IF NEW.currency <> 'USD' THEN

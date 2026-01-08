@@ -238,7 +238,7 @@ export default function MiniAppContent() {
   
   const [activeTab, setActiveTab] = useState<TabType>('home');
   const [navHistory, setNavHistory] = useState<string[]>([]);
-  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'completed' | 'partial' | 'in_progress' | 'canceled' | 'refills'>('all');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'in_progress' | 'completed' | 'partial' | 'canceled' | 'refills'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
@@ -703,7 +703,7 @@ export default function MiniAppContent() {
       if (!o || !o.status) return false;
       const status = o.status.toLowerCase();
       const filter = orderFilter.toLowerCase();
-      if (filter === 'completed') return status === 'completed' || status === 'complete';
+      if (filter === 'completed') return status === 'completed';
       if (filter === 'in_progress') return status === 'in_progress' || status === 'inprogress' || status === 'processing';
       if (filter === 'canceled') return status === 'canceled' || status === 'cancelled';
       return status === filter;
@@ -1303,7 +1303,7 @@ export default function MiniAppContent() {
                           <Plus className="w-4 h-4" />
                         </div>
                         <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-1 rounded-lg ${
-                          order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
+                          order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
                           'bg-blue-500/10 text-blue-500'
                         }`}>
                           {order.status || 'unknown'}
@@ -1439,7 +1439,7 @@ export default function MiniAppContent() {
                           <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                         </div>
                         <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-lg ${
-                          order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
+                          order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
                           'bg-blue-500/10 text-blue-500'
                         }`}>
                           {order.status || 'unknown'}
@@ -1951,7 +1951,7 @@ export default function MiniAppContent() {
                               }`}>#{String(order.id || '').slice(0, 8)}</span>
                               <Badge className={`
                                 uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-md
-                                ${(order.status || '').toLowerCase() === 'completed' || (order.status || '').toLowerCase() === 'complete' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                                ${(order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                                   ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
                                   (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                                   'bg-red-500/10 text-red-500 border border-red-500/20'}

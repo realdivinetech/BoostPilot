@@ -9,7 +9,7 @@ CREATE SCHEMA IF NOT EXISTS private;
 CREATE TYPE public.user_loyalty_tier AS ENUM ('bronze', 'silver', 'gold');
 CREATE TYPE public.transaction_type AS ENUM ('add_fund', 'order_charge', 'refund', 'adjustment', 'reward');
 CREATE TYPE public.transaction_status AS ENUM ('pending', 'success', 'failed');
-CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'complete', 'partial', 'refunded', 'failed', 'cancelled');
+CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'completed', 'partial', 'refunded', 'failed', 'cancelled');
 CREATE TYPE public.ticket_status AS ENUM ('open', 'pending', 'closed');
 CREATE TYPE public.ticket_sender AS ENUM ('user', 'admin');
 CREATE TYPE public.notification_status AS ENUM ('queued', 'sent', 'failed');

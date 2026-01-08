@@ -12,8 +12,6 @@ interface HomeTabProps {
   services: any[];
   promos: any[];
   announcements: any[];
-  searchQuery: string;
-  setSearchQuery: (query: string) => void;
   handleTabChange: (tab: string) => void;
   handleAddFunds: () => void;
   setSelectedService: (service: any) => void;
@@ -31,8 +29,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   services,
   promos,
   announcements,
-  searchQuery,
-  setSearchQuery,
   handleTabChange,
   handleAddFunds,
   setSelectedService,
@@ -92,41 +88,6 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.05),transparent_70%)] pointer-events-none"></div>
         
         <Zap className="absolute -right-4 -bottom-4 w-40 h-40 text-white/5 -rotate-12 transition-all duration-1000 group-hover:scale-110 group-hover:rotate-0 group-hover:text-white/[0.08] will-change-transform" />
-      </div>
-
-      {/* Quick Search */}
-      <div className="space-y-4">
-        <div className="flex justify-between items-center px-1">
-          <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
-            <Search className="w-3.5 h-3.5" /> Quick Find
-          </h2>
-        </div>
-        <div className="relative group">
-           <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} group-focus-within:text-blue-500 transition-colors`} />
-           <input 
-             type="text"
-             placeholder="Search 10,000+ services..."
-             className={`w-full ${theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-white border-gray-200 text-gray-900 shadow-sm'} rounded-xl py-4 pl-11 pr-12 text-sm font-medium focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20 transition-all placeholder:${theme === 'dark' ? 'text-white/10' : 'text-gray-400'}`}
-             value={searchQuery}
-             onChange={(e) => {
-               setSearchQuery(e.target.value);
-               if (e.target.value.length > 0) {
-                 handleTabChange('services');
-               }
-             }}
-           />
-           {searchQuery && (
-             <button 
-               onClick={() => {
-                 setSearchQuery('');
-                 triggerHaptic('light');
-               }}
-               className={`absolute right-4 top-1/2 -translate-y-1/2 p-1 rounded-full ${theme === 'dark' ? 'hover:bg-white/10 text-white/40' : 'hover:bg-gray-100 text-gray-400'} transition-all`}
-             >
-               <X className="w-4 h-4" />
-             </button>
-           )}
-         </div>
       </div>
 
       {/* Quick Stats */}
@@ -193,7 +154,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     <Plus className="w-3.5 h-3.5" />
                   </div>
                   <Badge className={`uppercase text-[7px] font-black tracking-widest px-1.5 py-0.5 rounded-full ${
-                    order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
+                    order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
                     'bg-blue-500/10 text-blue-500'
                   }`}>
                     {order.status || 'unknown'}
@@ -329,7 +290,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                 </div>
                 <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full ${
-                  order.status === 'complete' ? 'bg-green-500/10 text-green-500' : 
+                  order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
                   'bg-blue-500/10 text-blue-500'
                 }`}>
                   {order.status || 'unknown'}
