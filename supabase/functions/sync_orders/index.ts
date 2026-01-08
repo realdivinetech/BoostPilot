@@ -197,17 +197,9 @@ serve(async (req: Request) => {
                       'failed': '❌'
                     }[newStatus] || 'ℹ️';
 
-                    let displayCharge = order.charge || 0;
-                    let displayCurrency = 'USD';
-                    const userPrefCurrency = userData.currency || 'USD';
-                    
-                    if (userPrefCurrency !== 'USD') {
-                      const fx = fxMap.get(userPrefCurrency);
-                      if (fx) {
-                        displayCharge = displayCharge * fx.rate * (1 + (fx.spread_pct / 100));
-                        displayCurrency = userPrefCurrency;
-                      }
-                    }
+                    // Display charge in the currency it was placed in
+                    const displayCharge = order.charge || 0;
+                    const displayCurrency = order.currency || 'USD';
 
                     const message = newStatus === 'completed'
                       ? `🎉 *Order Completed!*\n\n` +
