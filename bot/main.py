@@ -132,7 +132,7 @@ async def webhook(request: Request):
             try:
                 now = datetime.datetime.now(datetime.timezone.utc).isoformat()
                 # Check if user exists first to avoid overwriting settings
-                res = supabase.table("users").select("id").eq("telegram_id", user.id).execute()
+                res = supabase.table("users").select("id, total_spent_usd, loyalty_tier").eq("telegram_id", user.id).execute()
                 
                 user_data = {
                     "telegram_id": user.id,
@@ -144,10 +144,25 @@ async def webhook(request: Request):
                 
                 if res.data:
                     # Update existing user
+                    existing_user = res.data[0]
+                    total_spent = float(existing_user.get('total_spent_usd') or 0)
+                    
+                    # Calculate expected tier
+                    if total_spent >= 500:
+                        new_tier = 'gold'
+                    elif total_spent >= 100:
+                        new_tier = 'silver'
+                    else:
+                        new_tier = 'bronze'
+                        
+                    if existing_user.get('loyalty_tier') != new_tier:
+                        user_data["loyalty_tier"] = new_tier
+                        
                     supabase.table("users").update(user_data).eq("telegram_id", user.id).execute()
                 else:
                     # Insert new user with default currency
                     user_data["currency"] = "USD"
+                    user_data["loyalty_tier"] = "bronze"
                     # Generate a simple referral code if needed
                     user_data["referral_code"] = str(user.id)
                     supabase.table("users").insert(user_data).execute()

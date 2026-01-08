@@ -49,11 +49,12 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         }
         
         # Check if user exists to handle first-time welcome vs return
-        existing_user = supabase.table("users").select("id").eq("telegram_id", telegram_id).execute()
-        is_new_user = not existing_user.data
+        existing_user_res = supabase.table("users").select("id, total_spent_usd, loyalty_tier").eq("telegram_id", telegram_id).execute()
+        is_new_user = not existing_user_res.data
 
         if is_new_user:
             data["currency"] = "USD"
+            data["loyalty_tier"] = "bronze"
             if referrer_id:
                 data["referred_by"] = referrer_id
             
@@ -73,7 +74,21 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"👇 **Select an option below to get started:**"
             )
         else:
-            # For returning users, use update to preserve currency and other settings
+            # For returning users, update tier based on spend
+            user_rec = existing_user_res.data[0]
+            total_spent = float(user_rec.get('total_spent_usd') or 0)
+            
+            if total_spent >= 500:
+                new_tier = 'gold'
+            elif total_spent >= 100:
+                new_tier = 'silver'
+            else:
+                new_tier = 'bronze'
+            
+            if user_rec.get('loyalty_tier') != new_tier:
+                data["loyalty_tier"] = new_tier
+
+            # Use update to preserve currency and other settings
             supabase.table("users").update(data).eq("telegram_id", telegram_id).execute()
             logger.info(f"User returned: {telegram_id} ({username})")
             welcome_text = (

@@ -19,8 +19,17 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     usd_balance = float(user.get('balance', 0))
     user_currency = user.get('currency', 'USD')
     
-    # Convert balance for display
+    # Get referral stats
+    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", user['id']).single().execute()
+    ref_stats = ref_res.data or {}
+    
+    # Get total referral earnings
+    earn_res = supabase.table("transactions").select("amount").eq("user_id", user['id']).eq("type", "reward").eq("status", "success").execute()
+    total_earned_usd = sum(float(t['amount']) for t in earn_res.data or [])
+    
+    # Convert balance and earnings for display
     balance, currency = get_price(usd_balance, user_currency)
+    earnings, _ = get_price(total_earned_usd, user_currency)
     
     text = (
         f"👤 **Your Pilot Profile**\n"
@@ -30,7 +39,10 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"**Balance:** {currency} {balance:.2f}\n"
         f"**Loyalty Tier:** {user['loyalty_tier'].upper()}\n"
         f"**Member Since:** {datetime.fromisoformat(user['created_at'].replace('Z', '+00:00')).strftime('%b %d, %Y')}\n\n"
-        f"🎁 **Referral Code:** `{user['referral_code']}`\n\n"
+        f"🤝 **Referral Stats**\n"
+        f"• **Referrals:** {ref_stats.get('referral_count', 0)}\n"
+        f"• **Total Earnings:** {currency} {earnings:.2f}\n"
+        f"• **Code:** `{user['referral_code']}`\n\n"
         f"💡 _Share your code to earn 5% commission on every friend's deposit!_"
     )
     

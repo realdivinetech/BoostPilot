@@ -139,7 +139,7 @@ async def promo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    Show referral stats and link (Callback or Command).
+    Show referral stats, link, and leaderboard.
     """
     user = update.effective_user
     if not user: return
@@ -153,13 +153,34 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         u = user_res.data
         referral_code = u.get('referral_code', 'N/A')
         
-        # Get referral count
-        ref_count_res = supabase.table("users").select("id", count="exact").eq("referred_by", u['id']).execute()
-        ref_count = ref_count_res.count
+        # Get user referral stats
+        ref_stats_res = supabase.table("user_referral_stats").select("*").eq("user_id", u['id']).single().execute()
+        ref_stats = ref_stats_res.data or {}
+        
+        # Get total referral earnings
+        earn_res = supabase.table("transactions").select("amount").eq("user_id", u['id']).eq("type", "reward").eq("status", "success").execute()
+        total_earned_usd = sum(float(t['amount']) for t in earn_res.data or [])
+        
+        # Get leaderboard
+        try:
+            leaderboard_res = supabase.rpc("get_referral_leaderboard", {"limit_count": 5}).execute()
+            leaderboard = leaderboard_res.data or []
+        except Exception as e:
+            logger.error(f"Error fetching referral leaderboard: {e}")
+            leaderboard = []
         
         # Determine bot username for link
         bot_username = context.bot.username
         ref_link = f"https://t.me/{bot_username}?start={referral_code}"
+        
+        if leaderboard:
+            leaderboard_text = "\n🏆 **Top Referrers**\n"
+            for i, entry in enumerate(leaderboard, 1):
+                name = entry.get('username') or entry.get('first_name') or 'Pilot'
+                if name.startswith('@'): name = name[1:]
+                leaderboard_text += f"{i}. {name} — {entry['referral_count']} referrals\n"
+        else:
+            leaderboard_text = "\n🏆 **Top Referrers**\n_No referrals recorded yet. Be the first!_\n"
         
         text = (
             "🤝 **Referral Program**\n"
@@ -167,8 +188,10 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
             "Share your link with friends and earn rewards for every deposit they make!\n\n"
             f"🔗 **Your Referral Link:**\n`{ref_link}`\n\n"
             f"📊 **Your Statistics:**\n"
-            f"• 👥 **Total Referrals:** {ref_count}\n"
-            f"• 💰 **Total Earnings:** $0.00\n\n"
+            f"• 👥 **Total Referrals:** {ref_stats.get('referral_count', 0)}\n"
+            f"• 💰 **Total Earnings:** ${total_earned_usd:.2f}\n"
+            f"• 🎖️ **Rank:** _Coming soon_\n\n"
+            f"{leaderboard_text}\n"
             "✨ _Bonus: You get 5% of all their deposits!_"
         )
         

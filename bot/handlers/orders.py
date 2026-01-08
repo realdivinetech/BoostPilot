@@ -10,21 +10,6 @@ logger = logging.getLogger(__name__)
 # Stages
 SELECT_SERVICE, ENTER_LINK, ENTER_QUANTITY, ENTER_PROMO, CONFIRM_ORDER, SEARCH_QUERY = range(6)
 
-def parse_category(cat: str):
-    """
-    Try to split 'Platform - Subcategory' or 'Platform: Subcategory'
-    Returns (platform, subcategory)
-    """
-    if not cat:
-        return ("Other", "General")
-    if " - " in cat:
-        parts = cat.split(" - ", 1)
-        return (parts[0].strip(), parts[1].strip())
-    if ":" in cat:
-        parts = cat.split(":", 1)
-        return (parts[0].strip(), parts[1].strip())
-    return (cat.strip(), "General")
-
 def get_effective_markup(service):
     """
     Hierarchical markup logic: service > category > platform > provider
@@ -55,19 +40,25 @@ def get_effective_markup(service):
 
 async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
-    /services command. Lists platforms (top-level categories).
+    /services command. Lists platforms from the database.
     """
-    res = supabase.table("services").select("category").eq("is_active", True).execute()
-    platforms = {}
-    for item in res.data or []:
-        plat, _ = parse_category(item.get('category', ''))
-        platforms[plat] = platforms.get(plat, 0) + 1
-    names = sorted(platforms.keys())
+    res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", ascending=True).execute()
+    platforms = res.data or []
+    
+    # Get count of services for each platform
+    svc_counts = supabase.table("services").select("platform_id").eq("is_active", True).execute()
+    counts = {}
+    for svc in svc_counts.data or []:
+        pid = svc.get('platform_id')
+        if pid:
+            counts[pid] = counts.get(pid, 0) + 1
+
     keyboard = []
     row = []
-    for name in names:
-        label = f"📂 {name} ({platforms[name]})"
-        row.append(InlineKeyboardButton(label, callback_data=f"plat_{name}"))
+    for plat in platforms:
+        count = counts.get(plat['id'], 0)
+        label = f"📂 {plat['name']} ({count})"
+        row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat['id']}"))
         if len(row) == 2:
             keyboard.append(row)
             row = []
@@ -86,19 +77,30 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     await query.answer()
-    platform = query.data.split("_", 1)[1]
-    res = supabase.table("services").select("category").eq("is_active", True).execute()
-    subcats = {}
-    for item in res.data or []:
-        plat, sub = parse_category(item.get('category', ''))
-        if plat == platform:
-            subcats[sub] = subcats.get(sub, 0) + 1
-    names = sorted(subcats.keys())
+    platform_id = int(query.data.split("_", 1)[1])
+    
+    # Get platform name
+    plat_res = supabase.table("platforms").select("name").eq("id", platform_id).single().execute()
+    platform_name = plat_res.data.get('name', 'Unknown') if plat_res.data else 'Unknown'
+    
+    # Get categories for this platform
+    res = supabase.table("categories").select("id, name").eq("platform_id", platform_id).eq("is_active", True).order("sort_order", ascending=True).execute()
+    categories = res.data or []
+    
+    # Get count of services for each category
+    svc_counts = supabase.table("services").select("category_id").eq("platform_id", platform_id).eq("is_active", True).execute()
+    counts = {}
+    for svc in svc_counts.data or []:
+        cid = svc.get('category_id')
+        if cid:
+            counts[cid] = counts.get(cid, 0) + 1
+
     keyboard = []
     row = []
-    for name in names:
-        label = f"{name} ({subcats[name]})"
-        row.append(InlineKeyboardButton(label, callback_data=f"sub_{platform}::{name}"))
+    for cat in categories:
+        count = counts.get(cat['id'], 0)
+        label = f"{cat['name']} ({count})"
+        row.append(InlineKeyboardButton(label, callback_data=f"sub_{platform_id}::{cat['id']}"))
         if len(row) == 2:
             keyboard.append(row)
             row = []
@@ -106,7 +108,7 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
         keyboard.append(row)
     keyboard.append([InlineKeyboardButton("🔙 Back to Platforms", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await query.edit_message_text(f"📂 **{platform}**\nSelect a subcategory:", reply_markup=reply_markup, parse_mode='Markdown')
+    await query.edit_message_text(f"📂 **{platform_name}**\nSelect a category:", reply_markup=reply_markup, parse_mode='Markdown')
 
 async def show_services_in_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -115,20 +117,20 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
     data = query.data
     if data.startswith("sub_"):
         _, rest = data.split("_", 1)
-        platform, subcat = rest.split("::", 1)
-        # Filter by parsed category
-        all_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("is_active", True).execute()
-        services = []
-        for svc in all_res.data or []:
-            plat, sub = parse_category(svc.get('category', ''))
-            if plat == platform and sub == subcat:
-                services.append(svc)
-        category_label = f"{platform} > {subcat}"
+        platform_id, category_id = map(int, rest.split("::", 1))
+        
+        # Get category name
+        cat_res = supabase.table("categories").select("name").eq("id", category_id).single().execute()
+        category_label = cat_res.data.get('name', 'Unknown') if cat_res.data else 'Unknown'
+        
+        services_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True).execute()
+        services = services_res.data or []
     else:
-        category = data.split("_")[1]
-        res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category).eq("is_active", True).execute()
+        # Fallback for old style if any remains
+        category_name = data.split("_")[1]
+        res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category_name).eq("is_active", True).execute()
         services = res.data or []
-        category_label = category
+        category_label = category_name
     
     # Get user currency for price display
     user_res = supabase.table("users").select("currency").eq("telegram_id", update.effective_user.id).single().execute()
@@ -172,13 +174,31 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_res = supabase.table("users").select("currency").eq("telegram_id", update.effective_user.id).single().execute()
     user_currency = user_res.data.get('currency', 'USD') if user_res.data else 'USD'
     
-    # Also search category if name yields too few
+    # Also search categories and platforms if name yields too few
     if len(data) < 5:
-        cat_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("category", f"%{q}%").eq("is_active", True).limit(10).execute()
-        names = {d['id'] for d in data}
-        for s in cat_res.data or []:
-            if s['id'] not in names:
-                data.append(s)
+        # Search categories
+        cat_ids_res = supabase.table("categories").select("id").ilike("name", f"%{q}%").execute()
+        cat_ids = [c['id'] for c in cat_ids_res.data or []]
+        
+        # Search platforms
+        plat_ids_res = supabase.table("platforms").select("id").ilike("name", f"%{q}%").execute()
+        plat_ids = [p['id'] for p in plat_ids_res.data or []]
+        
+        if cat_ids or plat_ids:
+            query = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("is_active", True)
+            
+            filters = []
+            if cat_ids:
+                filters.append(f"category_id.in.({','.join(map(str, cat_ids))})")
+            if plat_ids:
+                filters.append(f"platform_id.in.({','.join(map(str, plat_ids))})")
+            
+            if filters:
+                extra_res = query.or_(",".join(filters)).limit(10).execute()
+                ids = {d['id'] for d in data}
+                for s in extra_res.data or []:
+                    if s['id'] not in ids:
+                        data.append(s)
     if not data:
         await update.message.reply_text("No services found. Try another keyword.")
         return SEARCH_QUERY
@@ -191,8 +211,10 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Convert to user currency
         price_val, price_curr = get_price(price_usd, user_currency)
         
-        plat, sub = parse_category(svc.get('category', ''))
-        label = f"{svc['name']} • {plat}/{sub} • {price_curr} {price_val:.2f}/1k"
+        plat_name = svc.get('platforms', {}).get('name', 'Other') if svc.get('platforms') else 'Other'
+        cat_name = svc.get('categories', {}).get('name', 'General') if svc.get('categories') else 'General'
+        
+        label = f"{svc['name']} • {plat_name}/{cat_name} • {price_curr} {price_val:.2f}/1k"
         keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc['id']}")])
     keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -250,9 +272,18 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         order_list_text = header
         for order in orders_res.data:
-            status_emoji = "⏳" if order['status'] == 'pending' else \
-                          "🟢" if order['status'] in ['completed', 'partial'] else \
-                          "🔴" if order['status'] in ['canceled', 'error'] else "🔵"
+            status = order['status']
+            status_emoji = {
+                'pending': "⏳",
+                'processing': "⚙️",
+                'completed': "✅",
+                'partial': "⚠️",
+                'refunded': "💰",
+                'failed': "❌",
+                'cancelled': "🚫",
+                'error': "🔴",
+                'canceled': "🚫"
+            }.get(status, "🔵")
             
             service_name = order.get('services', {}).get('name', 'Unknown Service')
             # Truncate service name for list view
