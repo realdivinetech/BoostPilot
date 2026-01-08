@@ -16,18 +16,24 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({
   className = '',
   theme = 'dark'
 }) => {
+  // Resolve the icon source
+  let src = icon || '';
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   
-  // Resolve the icon source
-  let src = icon;
-  const isStoragePath = icon && !icon.startsWith('http') && !icon.startsWith('/') && (icon.includes('/') || icon.includes('.'));
+  // Robust check for storage paths or URLs
+  const isRelativeStoragePath = src && !src.startsWith('http') && !src.startsWith('/') && (src.includes('/') || src.includes('.'));
   
-  if (isStoragePath && supabaseUrl) {
-    // If it's a storage path like 'library/image.png', convert to full Supabase URL
-    src = `${supabaseUrl}/storage/v1/object/public/media/${icon}`;
+  if (isRelativeStoragePath && supabaseUrl) {
+    src = `${supabaseUrl}/storage/v1/object/public/media/${src}`;
   }
 
-  const isUrl = src && (src.startsWith('http') || src.startsWith('/') || src.includes('.'));
+  // Improved URL detection: starts with http, starts with /, or looks like a storage path
+  const isUrl = src && (
+    src.startsWith('http') || 
+    src.startsWith('/') || 
+    src.includes('/storage/') ||
+    (/\.(jpg|jpeg|png|webp|avif|gif|svg)$/i).test(src)
+  );
   
   const sizeClasses = {
     'xs': 'w-4 h-4 text-[10px]',
