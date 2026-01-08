@@ -104,9 +104,9 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               setSelectedCategory(null);
               triggerHaptic('light');
             }}
-            className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full transition-all border text-[9px] font-black uppercase tracking-widest active:scale-95 ${
+            className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
               !selectedPlatformId 
-                ? 'bg-blue-600 border-blue-500 text-white shadow-md' 
+                ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                 : theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white/40' 
                   : 'bg-white border-gray-200 text-gray-500 shadow-sm'
@@ -125,12 +125,12 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 setSelectedCategory(null);
                 triggerHaptic('light');
               }}
-              className={`flex-shrink-0 flex items-center gap-2 px-4 py-2 rounded-full transition-all border text-[9px] font-black uppercase tracking-widest active:scale-95 ${
+              className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
                 selectedPlatformId === platform.id 
-                  ? 'bg-blue-600 border-blue-500 text-white shadow-md' 
+                  ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                   : theme === 'dark' 
-                    ? 'bg-white/5 border-white/5 text-white/40' 
-                    : 'bg-white border-gray-200 text-gray-500 shadow-sm'
+                    ? 'bg-white border-white/5 text-white/40' 
+                    : 'bg-white border-gray-100 text-gray-500 shadow-sm'
               }`}
             >
               <div className="w-4 h-4 flex items-center justify-center">
@@ -152,7 +152,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               <Plus className="w-3.5 h-3.5 text-blue-500" />
             </div>
             <span className="text-[10px] font-black uppercase tracking-widest">
-              {selectedCategory || 'All Categories'}
+              {selectedCategory || 'ALL CATEGORIES'}
             </span>
           </div>
           <ChevronDown className="w-3.5 h-3.5 opacity-30" />
@@ -165,7 +165,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               triggerHaptic('selection');
             }}
           >
-            <option value="">All Categories</option>
+            <option value="">ALL CATEGORIES</option>
             {[...(dbCategories || [])]
               .filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId)
               .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
@@ -209,34 +209,32 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   <Heart className={`w-4 h-4 ${favorites.includes(service.id) ? 'fill-red-500 text-red-500 opacity-100' : ''}`} />
                 </div>
                 
-                <span className={`text-[9px] font-black min-w-[30px] opacity-30`}>
-                  #{service.id}
-                </span>
-
                 <div className="flex-1 min-w-0">
-                  <h3 className={`text-[11px] font-bold leading-tight truncate ${
-                    theme === 'dark' ? 'text-white' : 'text-gray-900'
-                  }`}>
-                    {service.name}
-                  </h3>
-                  <div className="flex items-center gap-2 mt-1">
-                    {service.health_status === 'Good' && (
-                      <span className="w-1 h-1 rounded-full bg-green-500" />
-                    )}
-                    <span className="text-[8px] font-black uppercase tracking-widest opacity-30">
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[9px] font-black opacity-20 min-w-[40px]`}>
+                      #{service.id}
+                    </span>
+                    <h3 className={`text-[11px] font-black leading-tight truncate ${
+                      theme === 'dark' ? 'text-white' : 'text-gray-900'
+                    }`}>
+                      {service.name}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2 mt-0.5 ml-[48px]">
+                    <span className="text-[8px] font-bold uppercase tracking-widest opacity-30">
                       {service.categories?.name || service.category}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-right">
+                <div className="text-right flex flex-col items-end">
                   <div className={`text-[11px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                     {(() => {
                       const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </div>
-                  <div className="text-[7px] font-bold uppercase tracking-widest opacity-20">Per 1k</div>
+                  <div className="text-[7px] font-black uppercase tracking-widest opacity-20 leading-none">Per 1k</div>
                 </div>
               </div>
             ))}

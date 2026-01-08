@@ -54,7 +54,7 @@ export default function MiniAppContent() {
   const [dbPlatforms, setDbPlatforms] = useState<any[]>([]);
   const [dbCategories, setDbCategories] = useState<any[]>([]);
   const [selectedPlatformId, setSelectedPlatformId] = useState<number | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>('Favorites');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [isPlatformCollapsed, setIsPlatformCollapsed] = useState(false);
   const [selectedService, setSelectedService] = useState<Service | null>(null);
   const [selectedServiceId, setSelectedServiceId] = useState<number | null>(null);
