@@ -881,9 +881,35 @@ export default function MiniAppContent() {
 
   const recommendedServices = useMemo(() => sortedServices.slice(0, 10), [sortedServices]);
 
+  const isLinkValid = useCallback((link: string, label: string = '') => {
+    if (!link) return false;
+    
+    const lowerLabel = label.toLowerCase();
+    // If the label explicitly asks for a username, handle, or ID, just ensure it's not empty
+    if (lowerLabel.includes('username') || lowerLabel.includes('user') || lowerLabel.includes('id') || lowerLabel.includes('handle') || lowerLabel.includes('@')) {
+      return link.trim().length > 0;
+    }
+
+    try {
+      // Relaxed pattern: matches a URL OR a simple username/handle (alphanumeric with some symbols)
+      const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/i;
+      const usernamePattern = /^[a-zA-Z0-9._@\-]+$/;
+      
+      return urlPattern.test(link) || usernamePattern.test(link);
+    } catch {
+      return false;
+    }
+  }, []);
+
   const canPlaceOrder = useMemo(() => {
-     return !!(selectedService && orderFormData.link && (orderFormData.quantity || selectedService.type === 'custom_comments'));
-   }, [selectedService, orderFormData]);
+     const fieldLabel = selectedService?.field_labels?.link || 'Target Link';
+     return !!(
+       selectedService && 
+       orderFormData.link && 
+       isLinkValid(orderFormData.link, fieldLabel) &&
+       (orderFormData.quantity || selectedService.type === 'custom_comments')
+     );
+   }, [selectedService, orderFormData, isLinkValid]);
 
   const canSeeProviders = useMemo(() => {
     if (!user || !user.role) return false;

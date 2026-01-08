@@ -107,26 +107,60 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     triggerHaptic('light');
   };
 
+  const isLinkValid = (link: string, label: string = '') => {
+    if (!link) return true; // Don't show error if empty
+    
+    const lowerLabel = label.toLowerCase();
+    // If the label explicitly asks for a username, handle, or ID, just ensure it's not empty
+    if (lowerLabel.includes('username') || lowerLabel.includes('user') || lowerLabel.includes('id') || lowerLabel.includes('handle') || lowerLabel.includes('@')) {
+      return link.trim().length > 0;
+    }
+
+    try {
+      // Relaxed pattern: matches a URL OR a simple username/handle (alphanumeric with some symbols)
+      const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/i;
+      const usernamePattern = /^[a-zA-Z0-9._@\-]+$/;
+      
+      return urlPattern.test(link) || usernamePattern.test(link);
+    } catch {
+      return false;
+    }
+  };
+
   const renderDynamicFields = () => {
     if (!selectedService) return null;
 
     const type = selectedService.type || 'default';
     const fields: React.ReactNode[] = [];
+    const fieldLabel = selectedService.field_labels?.link || 'Target Link';
+    const linkError = orderFormData.link && !isLinkValid(orderFormData.link, fieldLabel);
 
     // Link field
     fields.push(
       <div key="link" className="space-y-1.5 group animate-in slide-in-from-top-1 duration-300">
         <div className="flex justify-between px-1">
           <div className="flex items-center gap-1.5">
-            <div className={`w-4 h-4 rounded flex items-center justify-center ${theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
-              <Search className="w-2 h-2" />
+            <div className={`w-4 h-4 rounded flex items-center justify-center ${
+              linkError 
+                ? 'bg-red-500/10 text-red-500' 
+                : (theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600')
+            }`}>
+              {linkError ? <AlertCircle className="w-2 h-2" /> : <Search className="w-2 h-2" />}
             </div>
             <label className={`text-[8px] font-black uppercase tracking-widest transition-colors ${
-              theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
-            }`}>{selectedService.field_labels?.link || 'Target Link'}</label>
+              linkError
+                ? 'text-red-500'
+                : (theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600')
+            }`}>{fieldLabel}</label>
           </div>
-          {selectedService.field_descriptions?.link && (
-            <span className="text-[7px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
+          {linkError ? (
+            <span className="text-[7px] font-black text-red-500 uppercase tracking-widest animate-pulse">
+              Invalid {fieldLabel.includes('Username') ? 'Username' : 'Link'} Format
+            </span>
+          ) : (
+            selectedService.field_descriptions?.link && (
+              <span className="text-[7px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
+            )
           )}
         </div>
         <div className="relative">
@@ -136,9 +170,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             value={orderFormData.link}
             onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, link: e.target.value }))}
             className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
-              theme === 'dark' 
-                ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
-                : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
+              linkError
+                ? (theme === 'dark' ? 'bg-red-500/5 border-red-500/50 text-white focus:border-red-500' : 'bg-red-50 border-red-200 text-red-900 focus:border-red-500')
+                : (theme === 'dark' 
+                    ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
+                    : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30')
             }`}
           />
         </div>
@@ -714,16 +750,16 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 }
               }}
             >
-              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border transition-all h-14 ${
+              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all min-h-[3.5rem] h-auto ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white/60' 
                   : 'bg-white border-gray-200 text-gray-600 shadow-sm'
               }`}>
-                <div className="flex items-center gap-2 flex-1 min-w-0">
+                <div className="flex items-center gap-2 flex-1 min-w-0 py-1">
                   <div className="p-1.5 rounded-lg bg-blue-500/10 flex-shrink-0">
                     <Zap className="w-3 h-3 text-blue-500" />
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-widest truncate">
+                  <span className="text-[10px] font-black uppercase tracking-widest leading-relaxed whitespace-normal text-left">
                     <SelectValue placeholder="SELECT SERVICE" />
                   </span>
                 </div>
@@ -740,10 +776,16 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     (!selectedCategory || (s.categories?.name || s.category) === selectedCategory || (selectedCategory === 'Favorites'))
                   )
                   .map(service => (
-                    <SelectItem key={service.id} value={service.id.toString()}>
-                      <div className="flex items-center justify-between w-full gap-4">
-                        <span className="truncate">{service.name}</span>
-                        <span className="text-[9px] font-black text-blue-500 flex-shrink-0">
+                    <SelectItem 
+                      key={service.id} 
+                      value={service.id.toString()}
+                      className="py-3 focus:bg-blue-500/10 cursor-pointer border-b last:border-0 border-white/5"
+                    >
+                      <div className="flex items-center justify-between w-full gap-4 pr-2">
+                        <span className="text-[10px] font-black uppercase tracking-tight leading-relaxed break-words whitespace-normal flex-1">
+                          {service.name}
+                        </span>
+                        <span className="text-[9px] font-black text-blue-500 flex-shrink-0 ml-2">
                           {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)}
                         </span>
                       </div>
