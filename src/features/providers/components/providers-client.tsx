@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { createProvider, updateProvider, deleteProvider } from '@/features/providers/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins, Search, Check, Info, Download } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
+import { cn } from '@/lib/shared/utils';
 import { Provider, ProvidersClientProps } from '@/lib/shared/types';
 import { NormalizedService } from '@/lib/providers/adapters';
 

@@ -22,6 +22,7 @@ import { Service, SimpleProvider, ServicesClientProps, Platform, Category } from
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
 import { createClient } from '@/lib/supabase/client';
+import { cn } from '@/lib/shared/utils';
 import ImagePicker from '@/features/media/components/ImagePicker';
 
 // --- Memoized Components ---
@@ -35,7 +36,8 @@ const ServiceRow = memo(({
   amountInAdminCurrency, 
   effectiveMarkup,
   handleOpenEdit,
-  handleDelete
+  handleDelete,
+  confirmDeleteId
 }: { 
   svc: Service, 
   adminCurrency: string,
@@ -45,7 +47,8 @@ const ServiceRow = memo(({
   amountInAdminCurrency: (usd: number) => number,
   effectiveMarkup: { val: number, source: string },
   handleOpenEdit: (s: Service) => void,
-  handleDelete: (id: number) => void
+  handleDelete: (id: number) => void,
+  confirmDeleteId: number | null
 }) => {
   return (
     <TableRow className="group hover:bg-white/[0.02] transition-all duration-500 border-white/5">
@@ -674,6 +677,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       effectiveMarkup={(svc as any).effectiveMarkup}
                       handleOpenEdit={handleOpenEdit}
                       handleDelete={handleDelete}
+                      confirmDeleteId={confirmDeleteId}
                     />
                   ))}
                 </TableBody>
