@@ -1,7 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { listServices, getBalance } from './adapters'
 
-export async function syncProviderServices(providerId: number) {
+export async function syncProviderServices(providerId: number, force: boolean = false) {
   const admin = createAdminClient()
   
   const { data: prov, error } = await admin
@@ -20,27 +20,35 @@ export async function syncProviderServices(providerId: number) {
   // 1. Fetch all existing provider_service_ids for this provider
   const { data: existingServices } = await admin
     .from('services')
-    .select('id, provider_service_id')
+    .select('id, provider_service_id, is_price_locked')
     .eq('provider_id', prov.id)
 
   if (!existingServices) return 0
 
-  const existingMap = new Map(existingServices.map(s => [s.provider_service_id, s.id]))
+  const existingMap = new Map(existingServices.map(s => [s.provider_service_id, s]))
   
   // 2. Filter fetched services to only include those that exist in our system
   const updates = services
     .filter(s => existingMap.has(s.provider_service_id))
-    .map(s => ({
-      id: existingMap.get(s.provider_service_id),
-      name: s.name,
-      category: s.category,
-      rate_per_1000_base: s.rate_per_1000_base,
-      min_qty: s.min_qty,
-      max_qty: s.max_qty,
-      description: s.description || null,
-      eta_hint: s.delivery_time || null,
-      updated_at: new Date().toISOString(),
-    }))
+    .map(s => {
+      const local = existingMap.get(s.provider_service_id)
+      const shouldUpdatePrice = force || !local.is_price_locked;
+      
+      return {
+        id: local.id,
+        name: s.name,
+        category: s.category,
+        // Update rate if forced OR not locked
+        ...(shouldUpdatePrice ? { rate_per_1000_base: s.rate_per_1000_base } : {}),
+        // If we are forcing a sync, we unlock the price as requested
+        ...(force ? { is_price_locked: false } : {}),
+        min_qty: s.min_qty,
+        max_qty: s.max_qty,
+        description: s.description || null,
+        eta_hint: s.delivery_time || null,
+        updated_at: new Date().toISOString(),
+      }
+    })
 
   if (updates.length === 0) return 0
 

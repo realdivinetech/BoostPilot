@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   
   let totalUpdated = 0
   const results = await Promise.allSettled(
-    providers.map(p => syncProviderServices(p.id))
+    providers.map(p => syncProviderServices(p.id, true))
   )
 
   results.forEach((result, index) => {

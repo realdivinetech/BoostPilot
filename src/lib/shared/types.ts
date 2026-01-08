@@ -33,6 +33,8 @@ export interface Service {
   description?: string;
   popularity?: number;
   has_refill?: boolean;
+  refill_days?: number;
+  is_price_locked?: boolean;
   has_cancel?: boolean;
   has_drip?: boolean;
   type?: string;
@@ -67,6 +69,7 @@ export interface Order {
   remaining?: number;
   notes?: string;
   refill_status?: string;
+  refill_expiry?: string;
   created_at: string;
   updated_at: string;
   completed_at?: string;

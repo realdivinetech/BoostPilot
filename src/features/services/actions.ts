@@ -9,7 +9,7 @@ const VALID_SERVICE_FIELDS = [
   'is_active', 'provider_id', 'provider_service_id', 'markup_pct', 
   'eta_hint', 'delivery_time', 'platform_id', 'category_id', 
   'icon', 'sort_order', 'description', 'popularity', 
-  'has_refill', 'has_cancel', 'has_drip', 'type', 
+  'has_refill', 'refill_days', 'is_price_locked', 'has_cancel', 'has_drip', 'type', 
   'extra_parameters', 'field_labels', 'field_descriptions', 'required_fields'
 ];
 

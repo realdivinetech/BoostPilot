@@ -346,6 +346,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       icon: '',
       sort_order: 0,
       has_refill: false,
+      refill_days: 0,
       has_cancel: false,
       has_drip: false
     });
@@ -918,7 +919,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Rate ($ / 1k)</label>
+                    <div className="flex justify-between items-center ml-1">
+                      <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Rate ($ / 1k)</label>
+                      <label className="flex items-center gap-2 cursor-pointer group">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/40 group-hover:text-blue-500 transition-colors">Lock Price</span>
+                        <div className="relative inline-flex items-center">
+                          <input
+                            type="checkbox"
+                            name="is_price_locked"
+                            checked={formData.is_price_locked || false}
+                            onChange={handleCheckboxChange}
+                            className="sr-only peer"
+                          />
+                          <div className="w-8 h-4 bg-white/5 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-muted-foreground/40 after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600 peer-checked:after:bg-white"></div>
+                        </div>
+                      </label>
+                    </div>
                     <div className="relative">
                       <span className="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-500 font-black text-[15px]">$</span>
                       <input
@@ -928,9 +944,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         value={formData.rate_per_1000_base ?? ''}
                         onChange={handleChange}
                         required
-                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-4 text-[15px] font-mono font-bold text-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/40 transition-all outline-none"
+                        className={`w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-4 text-[15px] font-mono font-bold focus:ring-2 transition-all outline-none ${formData.is_price_locked ? 'text-blue-400 border-blue-500/20 focus:ring-blue-500/20 focus:border-blue-500/40' : 'text-emerald-500 focus:ring-emerald-500/20 focus:border-emerald-500/40'}`}
                       />
                     </div>
+                    {formData.is_price_locked && (
+                      <p className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest ml-1">Manual price enabled • Sync ignored</p>
+                    )}
                   </div>
 
                   <div className="space-y-2.5">
@@ -998,6 +1017,17 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.max_qty ?? ''}
                       onChange={handleChange}
                       required
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Refill Days (0=No Exp)</label>
+                    <input
+                      type="number"
+                      name="refill_days"
+                      value={formData.refill_days ?? 0}
+                      onChange={handleChange}
                       className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                     />
                   </div>

@@ -224,20 +224,39 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
 
                   <div className="flex gap-2">
                     {order.services?.has_refill && (order.status || '').toLowerCase() === 'completed' && (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleOrderAction(order.id, 'refill');
-                        }}
-                        className={`px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
-                          order.refill_status === 'pending'
-                            ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
-                            : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
-                        }`}
-                        disabled={order.refill_status === 'pending'}
-                      >
-                        {order.refill_status === 'pending' ? 'Refilling...' : 'Refill'}
-                      </button>
+                      <div className="flex flex-col gap-1">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (order.refill_expiry && new Date(order.refill_expiry) < new Date()) {
+                              (window as any)?.bpToast?.show?.('Refill period has expired', 'error');
+                              return;
+                            }
+                            handleOrderAction(order.id, 'refill');
+                          }}
+                          className={`px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                            order.refill_status === 'pending'
+                              ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
+                              : (order.refill_expiry && new Date(order.refill_expiry) < new Date())
+                                ? 'bg-gray-500/20 text-gray-500 border border-gray-500/20 cursor-not-allowed'
+                                : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
+                          }`}
+                          disabled={order.refill_status === 'pending' || (order.refill_expiry && new Date(order.refill_expiry) < new Date())}
+                        >
+                          {order.refill_status === 'pending' ? 'Refilling...' : 'Refill'}
+                        </button>
+                        {order.refill_expiry && (
+                          <span className={`text-[8px] font-black uppercase tracking-tighter text-center ${
+                            new Date(order.refill_expiry) < new Date() 
+                              ? 'text-red-500/50' 
+                              : theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                          }`}>
+                            {new Date(order.refill_expiry) < new Date() 
+                              ? 'Expired' 
+                              : `Ends ${new Date(order.refill_expiry).toLocaleDateString()}`}
+                          </span>
+                        )}
+                      </div>
                     )}
                     {order.services?.has_cancel && ['pending', 'processing', 'in_progress'].includes((order.status || '').toLowerCase()) && (
                       <button
