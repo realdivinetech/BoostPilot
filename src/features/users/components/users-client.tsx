@@ -270,8 +270,8 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-[450px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
             <div className="flex justify-between items-center p-6 sm:p-8 border-b border-white/5 bg-muted/30">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">Edit User</h2>
@@ -298,8 +298,11 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                     type="number"
                     step="0.01"
                     name="balance"
-                    value={formData.balance || 0}
-                    onChange={(e) => setFormData(prev => ({ ...prev, balance: parseFloat(e.target.value) }))}
+                    value={formData.balance ?? ''}
+                    onChange={(e) => setFormData(prev => ({ 
+                      ...prev, 
+                      balance: e.target.value === '' ? '' : parseFloat(e.target.value) 
+                    }))}
                     className="flex-1 h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
                   />
                   <select

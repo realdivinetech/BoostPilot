@@ -105,22 +105,31 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
     // Link field is almost always required
     fields.push(
-      <div key="link" className="space-y-3">
+      <div key="link" className="space-y-3 group">
         <div className="flex justify-between px-1">
-          <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">{selectedService.field_labels?.link || 'Target Link'}</label>
+          <div className="flex items-center gap-2">
+            <Search className={`w-3 h-3 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'}`} />
+            <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+              theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+            }`}>{selectedService.field_labels?.link || 'Target Link'}</label>
+          </div>
           {selectedService.field_descriptions?.link && (
             <span className="text-[10px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
           )}
         </div>
-        <input 
-          type="text"
-          placeholder="https://..."
-          value={orderFormData.link}
-          onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, link: e.target.value }))}
-          className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
-            theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900 shadow-sm'
-          }`}
-        />
+        <div className="relative">
+          <input 
+            type="text"
+            placeholder="https://..."
+            value={orderFormData.link}
+            onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, link: e.target.value }))}
+            className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 ${
+              theme === 'dark' 
+                ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
+                : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+            }`}
+          />
+        </div>
       </div>
     );
 
@@ -130,32 +139,31 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         if (field.key === 'link' || field.key === 'quantity' || field.key === 'comments') return;
         
         fields.push(
-          <div key={field.key} className="space-y-3">
+          <div key={field.key} className="space-y-3 group">
             <div className="flex justify-between px-1">
-              <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">{field.label}</label>
+              <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+                theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+              }`}>{field.label}</label>
               {selectedService.field_descriptions?.[field.key] && (
                 <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions[field.key]}</span>
               )}
             </div>
-            <input 
-              type={field.type === 'number' ? 'number' : 'text'}
-              placeholder={field.placeholder || ''}
-              value={orderFormData.details?.[field.key] || ''}
-              onChange={(e) => setOrderFormData((prev: any) => ({ 
-                ...prev, 
-                details: { ...prev.details, [field.key]: field.type === 'number' ? parseInt(e.target.value) || 0 : e.target.value }
-              }))}
-              className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
-                theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900 shadow-sm'
-              }`}
-            />
-            {selectedService.field_descriptions?.[field.key] && (
-              <p className={`text-[9px] font-medium px-4 ${
-                theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-              }`}>
-                {selectedService.field_descriptions?.[field.key]}
-              </p>
-            )}
+            <div className="relative">
+              <input 
+                type={field.type === 'number' ? 'number' : 'text'}
+                placeholder={field.placeholder || ''}
+                value={orderFormData.details?.[field.key] ?? ''}
+                onChange={(e) => setOrderFormData((prev: any) => ({ 
+                  ...prev, 
+                  details: { ...prev.details, [field.key]: field.type === 'number' ? (e.target.value === '' ? '' : parseInt(e.target.value) || 0) : e.target.value }
+                }))}
+                className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 ${
+                  theme === 'dark' 
+                    ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
+                    : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+                }`}
+              />
+            </div>
           </div>
         );
       });
@@ -164,58 +172,72 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     // Quantity field (not for custom_comments)
     if (type !== 'custom_comments' && type !== 'comments' && type !== 'package') {
       fields.push(
-        <div key="quantity" className="space-y-3">
+        <div key="quantity" className="space-y-3 group">
           <div className="flex justify-between px-1">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">{selectedService.field_labels?.quantity || 'Quantity'}</label>
-            <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">
-              Min: {selectedService.min_qty} / Max: {selectedService.max_qty}
+            <div className="flex items-center gap-2">
+              <Zap className={`w-3 h-3 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'}`} />
+              <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+                theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+              }`}>{selectedService.field_labels?.quantity || 'Quantity'}</label>
+            </div>
+            <span className={`text-[10px] font-black uppercase tracking-widest ${
+              theme === 'dark' ? 'text-blue-400/60' : 'text-blue-500/60'
+            }`}>
+              Min: {selectedService.min_qty.toLocaleString()} / Max: {selectedService.max_qty.toLocaleString()}
             </span>
           </div>
-          <input 
-            type="number"
-            placeholder={`${selectedService.min_qty}+`}
-            value={orderFormData.quantity || ''}
-            onChange={(e) => {
-              const val = parseInt(e.target.value) || 0;
-              setOrderFormData((prev: any) => ({ ...prev, quantity: val }));
-            }}
-            className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
-              theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
-            }`}
-          />
-          {selectedService.field_descriptions?.quantity && (
-            <p className={`text-[9px] font-medium px-4 ${
-              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-            }`}>
-              {selectedService.field_descriptions?.quantity}
-            </p>
-          )}
-        </div>
-      );
-    }
+          <div className="relative">
+            <input 
+              type="number"
+              placeholder={`${selectedService.min_qty}+`}
+                value={orderFormData.quantity ?? ''}
+                onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, quantity: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
+                className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 ${
+                  theme === 'dark' 
+                    ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
+                    : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+                }`}
+              />
+            </div>
+            {selectedService.field_descriptions?.quantity && (
+              <p className={`text-[10px] font-bold px-4 mt-2 transition-all duration-300 ${
+                theme === 'dark' ? 'text-white/20 group-focus-within:text-blue-400/40' : 'text-gray-400 group-focus-within:text-blue-500/40'
+              }`}>
+                {selectedService.field_descriptions?.quantity}
+              </p>
+            )}
+          </div>
+        );
+      }
 
     // Custom Comments
     if (type === 'custom_comments' || type === 'comments') {
       fields.push(
-        <div key="comments" className="space-y-3">
+        <div key="comments" className="space-y-3 group">
           <div className="flex justify-between px-1">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Comments (One per line)</label>
+            <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+              theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+            }`}>Comments (One per line)</label>
             <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">
               {orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim().length > 0).length || 0} Comments
             </span>
           </div>
-          <textarea 
-            rows={5}
-            placeholder="Write your comments here..."
-            value={orderFormData.details?.comments || ''}
-            onChange={(e) => setOrderFormData((prev: any) => ({ 
-              ...prev, 
-              details: { ...prev.details, comments: e.target.value }
-            }))}
-            className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all resize-none ${
-              theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
-            }`}
-          />
+          <div className="relative">
+            <textarea 
+              rows={5}
+              placeholder="Write your comments here..."
+              value={orderFormData.details?.comments || ''}
+              onChange={(e) => setOrderFormData((prev: any) => ({ 
+                ...prev, 
+                details: { ...prev.details, comments: e.target.value }
+              }))}
+              className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 resize-none ${
+                theme === 'dark' 
+                  ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
+                  : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+              }`}
+            />
+          </div>
           {selectedService.field_descriptions?.comments && (
             <p className={`text-[9px] font-medium px-4 ${
               theme === 'dark' ? 'text-white/20' : 'text-gray-400'
@@ -231,39 +253,54 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     if (type === 'subscription') {
       fields.push(
         <div key="subscription-meta" className="grid grid-cols-2 gap-4">
-          <div className="space-y-3">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-1">Posts Count</label>
-            <input 
-              type="number"
-              placeholder="e.g. 10"
-              value={orderFormData.details?.posts || ''}
-              onChange={(e) => setOrderFormData((prev: any) => ({ 
-                ...prev, 
-                details: { ...prev.details, posts: parseInt(e.target.value) || 0 }
-              }))}
-              className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
-                theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
-              }`}
-            />
+          <div className="space-y-3 group">
+            <label className={`text-[10px] font-black uppercase tracking-widest px-1 transition-colors ${
+              theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+            }`}>Posts Count</label>
+            <div className="relative">
+              <input 
+                type="number"
+                placeholder="e.g. 10"
+                value={orderFormData.details?.posts ?? ''}
+                onChange={(e) => setOrderFormData((prev: any) => ({ 
+                  ...prev, 
+                  details: { ...prev.details, posts: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }
+                }))}
+                className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 ${
+                  theme === 'dark' 
+                    ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
+                    : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+                }`}
+              />
+            </div>
           </div>
-          <div className="space-y-3">
-            <label className="text-[10px] font-black text-gray-500 uppercase tracking-widest px-1">Delay (Mins)</label>
-            <select 
-              value={orderFormData.details?.delay || 0}
-              onChange={(e) => setOrderFormData((prev: any) => ({ 
-                ...prev, 
-                details: { ...prev.details, delay: parseInt(e.target.value) || 0 }
-              }))}
-              className={`w-full px-5 py-4 rounded-xl text-sm font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all ${
-                theme === 'dark' ? 'bg-white/5 border-white/10 text-white' : 'bg-gray-50 border-gray-200 text-gray-900'
-              }`}
-            >
-              <option value={0}>No Delay</option>
-              <option value={5}>5 Mins</option>
-              <option value={10}>10 Mins</option>
-              <option value={30}>30 Mins</option>
-              <option value={60}>1 Hour</option>
-            </select>
+          <div className="space-y-3 group">
+            <label className={`text-[10px] font-black uppercase tracking-widest px-1 transition-colors ${
+              theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+            }`}>Delay (Mins)</label>
+            <div className="relative">
+              <select 
+                value={orderFormData.details?.delay || 0}
+                onChange={(e) => setOrderFormData((prev: any) => ({ 
+                  ...prev, 
+                  details: { ...prev.details, delay: parseInt(e.target.value) || 0 }
+                }))}
+                className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 appearance-none ${
+                  theme === 'dark' 
+                    ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50' 
+                    : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+                }`}
+              >
+                <option value={0}>No Delay</option>
+                <option value={5}>5 Mins</option>
+                <option value={10}>10 Mins</option>
+                <option value={30}>30 Mins</option>
+                <option value={60}>1 Hour</option>
+              </select>
+              <div className="absolute right-6 top-1/2 -translate-y-1/2 pointer-events-none">
+                <ChevronDown className="w-4 h-4 opacity-40" />
+              </div>
+            </div>
           </div>
         </div>
       );
@@ -272,12 +309,29 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     // Drip-feed option (if supported)
     if (selectedService.has_drip) {
       fields.push(
-        <div key="drip-feed" className={`p-5 rounded-xl border space-y-4 ${
-          theme === 'dark' ? 'bg-blue-500/5 border-blue-500/10' : 'bg-blue-50 border-blue-100'
+        <div key="drip-feed" className={`p-6 rounded-[2.5rem] border-2 transition-all duration-500 ${
+          orderFormData.runs > 0 
+            ? (theme === 'dark' ? 'bg-blue-500/10 border-blue-500/30 ring-4 ring-blue-500/5' : 'bg-blue-50/50 border-blue-200 shadow-xl shadow-blue-500/5 ring-4 ring-blue-500/5') 
+            : (theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50/50 border-gray-100')
         }`}>
-          <div className="flex items-center gap-2 mb-2">
-            <div className="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></div>
-            <span className="text-[10px] font-black text-blue-500 uppercase tracking-[0.3em]">Drip-Feed Options</span>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 ${
+                orderFormData.runs > 0 
+                  ? 'bg-blue-500 text-white shadow-lg shadow-blue-500/40 rotate-12' 
+                  : (theme === 'dark' ? 'bg-white/5 text-white/20' : 'bg-white text-gray-300 shadow-sm')
+              }`}>
+                <RefreshCcw className={`w-6 h-6 ${orderFormData.runs > 0 ? 'animate-spin-slow' : ''}`} />
+              </div>
+              <div>
+                <span className={`text-[13px] font-black uppercase tracking-[0.2em] block mb-0.5 ${
+                  orderFormData.runs > 0 ? 'text-blue-500' : (theme === 'dark' ? 'text-white/40' : 'text-gray-500')
+                }`}>Drip-Feed</span>
+                <span className={`text-[9px] font-bold uppercase tracking-widest ${
+                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                }`}>Automated Delivery</span>
+              </div>
+            </div>
             <button 
               onClick={() => {
                 setOrderFormData((prev: any) => ({ 
@@ -287,51 +341,86 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 }));
                 triggerHaptic('selection');
               }}
-              className={`ml-auto w-10 h-5 rounded-full relative transition-all ${
-                orderFormData.runs > 0 ? 'bg-blue-600' : 'bg-gray-400/20'
+              className={`w-14 h-7 rounded-full relative transition-all duration-500 p-1 ${
+                orderFormData.runs > 0 
+                  ? 'bg-blue-500 shadow-lg shadow-blue-500/30' 
+                  : (theme === 'dark' ? 'bg-white/10' : 'bg-gray-200')
               }`}
             >
-              <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${
-                orderFormData.runs > 0 ? 'right-0.5' : 'left-0.5'
+              <div className={`w-5 h-5 rounded-full bg-white transition-all duration-500 shadow-md ${
+                orderFormData.runs > 0 ? 'translate-x-7' : 'translate-x-0'
               }`} />
             </button>
           </div>
           
           {orderFormData.runs > 0 && (
-            <div className="grid grid-cols-2 gap-4 animate-in slide-in-from-top-4 duration-500">
-              <div className="space-y-3">
-                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
-                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                }`}>
-                  <RefreshCcw className="w-3.5 h-3.5" /> Runs
-                </label>
-                <input 
-                  type="number"
-                  min="2"
-                  placeholder="2+"
-                  value={orderFormData.runs || ''}
-                  onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, runs: parseInt(e.target.value) || 0 }))}
-                  className={`w-full px-6 py-5 rounded-xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
-                    theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' : 'bg-white border-gray-200 text-gray-900 shadow-sm'
-                  }`}
-                />
+            <div className="mt-8 space-y-6 animate-in slide-in-from-top-4 fade-in duration-500">
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-3 group">
+                  <div className="flex items-center gap-2 px-1">
+                    <Zap className={`w-3.5 h-3.5 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'}`} />
+                    <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+                      theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+                    }`}>Runs Count</label>
+                  </div>
+                  <div className="relative">
+                    <input 
+                      type="number"
+                      min="2"
+                      placeholder="Min 2"
+                      value={orderFormData.runs ?? ''}
+                      onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, runs: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
+                      className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 ${
+                        theme === 'dark' 
+                          ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50' 
+                          : 'bg-white border-blue-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+                      }`}
+                    />
+                  </div>
+                </div>
+                <div className="space-y-3 group">
+                  <div className="flex items-center gap-2 px-1">
+                    <Clock className={`w-3.5 h-3.5 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'}`} />
+                    <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+                      theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
+                    }`}>Interval <span className="text-[8px] opacity-50">(Min)</span></label>
+                  </div>
+                  <div className="relative">
+                    <input 
+                      type="number"
+                      min="1"
+                      placeholder="Min 1"
+                      value={orderFormData.interval ?? ''}
+                      onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, interval: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
+                      className={`w-full px-6 py-4 rounded-2xl text-[15px] font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all border-2 ${
+                        theme === 'dark' 
+                          ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50' 
+                          : 'bg-white border-blue-100 text-gray-900 shadow-sm focus:border-blue-500/50'
+                      }`}
+                    />
+                  </div>
+                </div>
               </div>
-              <div className="space-y-3">
-                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
-                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+
+              <div className={`p-5 rounded-3xl flex items-start gap-4 transition-all duration-500 ${
+                theme === 'dark' 
+                  ? 'bg-blue-500/10 border-2 border-blue-500/20 text-blue-400' 
+                  : 'bg-blue-50 border-2 border-blue-100 text-blue-700'
+              }`}>
+                <div className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${
+                  theme === 'dark' ? 'bg-blue-500/20' : 'bg-white'
                 }`}>
-                  <Clock className="w-3.5 h-3.5" /> Interval (min)
-                </label>
-                <input 
-                  type="number"
-                  min="1"
-                  placeholder="1+"
-                  value={orderFormData.interval || ''}
-                  onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, interval: parseInt(e.target.value) || 0 }))}
-                  className={`w-full px-6 py-5 rounded-xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all ${
-                    theme === 'dark' ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' : 'bg-white border-gray-200 text-gray-900 shadow-sm'
-                  }`}
-                />
+                  <AlertCircle className="w-4 h-4" />
+                </div>
+                <div className="space-y-1">
+                  <p className="text-[11px] font-black uppercase tracking-widest flex items-center gap-2">
+                    Delivery Preview
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+                  </p>
+                  <p className="text-[10px] font-bold opacity-80 leading-relaxed">
+                    Total of <span className="text-blue-500 font-black underline decoration-2 underline-offset-4">{(orderFormData.runs * (orderFormData.quantity || 0)).toLocaleString()}</span> will be delivered over <span className="text-blue-500 font-black">{(orderFormData.runs * (orderFormData.interval || 0))} minutes</span>.
+                  </p>
+                </div>
               </div>
             </div>
           )}
@@ -341,20 +430,20 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
     // Promo Code Field
     fields.push(
-      <div key="promo-code" className="space-y-3">
-        <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
-          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+      <div key="promo-code" className="space-y-3 group">
+        <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 transition-colors ${
+          theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
         }`}>
-          <Zap className="w-3.5 h-3.5" /> Promo Code
+          <Zap className="w-3.5 h-3.5 inline-block mr-1" /> Promo Code
         </label>
         <div className="relative">
           <input
             type="text"
             placeholder="OPTIONAL"
-            className={`w-full px-6 py-5 rounded-xl text-sm font-black focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+            className={`w-full px-6 py-4 rounded-2xl text-sm font-black focus:outline-none focus:ring-4 focus:ring-blue-500/10 transition-all uppercase border-2 ${
               theme === 'dark' 
-                ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
-                : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
+                ? 'bg-white/5 border-white/5 text-white placeholder:text-white/5 focus:border-blue-500/50' 
+                : 'bg-white border-gray-100 text-gray-900 placeholder:text-gray-200 shadow-sm focus:border-blue-500/50'
             }`}
             value={orderFormData.promo_code || ''}
             onChange={(e) => {
@@ -366,7 +455,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             <button
               onClick={handleApplyPromo}
               disabled={isValidatingPromo}
-              className={`absolute right-3 top-1/2 -translate-y-1/2 px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-wider transition-all ${
+              className={`absolute right-2 top-1/2 -translate-y-1/2 px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
                 isValidatingPromo 
                   ? 'opacity-50 cursor-not-allowed' 
                   : 'hover:scale-105 active:scale-95'
@@ -374,13 +463,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 theme === 'dark' ? 'bg-blue-500 text-white' : 'bg-blue-600 text-white shadow-lg shadow-blue-500/20'
               }`}
             >
-              {isValidatingPromo ? '...' : 'Apply'}
+              {isValidatingPromo ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Apply'}
             </button>
           )}
           {appliedPromo && appliedPromo.code === orderFormData.promo_code && (
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2">
-              <span className="text-[10px] font-black text-green-500 uppercase">Applied</span>
-              <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse" />
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 animate-in fade-in zoom-in duration-300">
+              <span className="text-[10px] font-black text-green-500 uppercase tracking-widest">Applied</span>
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-[0_0_10px_rgba(34,197,94,0.5)]" />
             </div>
           )}
         </div>
@@ -417,444 +506,501 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
-      {/* Platform Selector */}
-      <div className="space-y-3">
-        <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-        }`}>Choose a social media platform</label>
+      {/* Platform Selector Grid */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between px-1">
+          <label className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          }`}>Choose a social media platform</label>
+          {selectedPlatformId && (
+            <button 
+              onClick={() => {
+                setSelectedPlatformId(null);
+                setSelectedCategory('Favorites');
+                setSelectedService(null);
+                triggerHaptic('light');
+              }}
+              className="text-[10px] font-black text-blue-500 uppercase tracking-widest hover:underline"
+            >
+              Clear
+            </button>
+          )}
+        </div>
         
-        <div className="relative">
+        <div className="grid grid-cols-2 gap-3">
+          {/* All Services / Favorites */}
           <button
-            onClick={(e) => toggleDropdown('platform', e)}
-            className={`w-full flex items-center justify-between px-5 py-4 rounded-xl border transition-all active:scale-[0.99] ${
-              theme === 'dark' 
-                ? 'bg-white/5 border-white/10 text-white' 
-                : 'bg-white border-gray-200 text-gray-900 shadow-sm'
+            onClick={() => {
+              setSelectedPlatformId(null);
+              setSelectedCategory('Favorites');
+              setSelectedService(null);
+              triggerHaptic('selection');
+            }}
+            className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all active:scale-[0.98] ${
+              !selectedPlatformId 
+                ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
+                : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10 hover:border-white/10' : 'bg-white border-gray-100 text-gray-500 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
             }`}
           >
-            <div className="flex items-center gap-3">
-              <span className="text-xl">
-                {selectedPlatformId 
-                  ? getPlatformIcon(dbPlatforms.find(p => p.id === selectedPlatformId)?.name || '') 
-                  : '🌐'}
-              </span>
-              <span className="text-sm font-black uppercase tracking-tight">
-                {selectedPlatformId 
-                  ? dbPlatforms.find(p => p.id === selectedPlatformId)?.name 
-                  : 'Select Platform'}
-              </span>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl transition-all ${
+              !selectedPlatformId ? 'bg-white/20' : (theme === 'dark' ? 'bg-white/5' : 'bg-gray-50')
+            }`}>
+              🌐
             </div>
-            <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${openDropdown === 'platform' ? 'rotate-180' : ''}`} />
+            <span className="text-[10px] font-black uppercase tracking-widest">All Services</span>
           </button>
 
-          {openDropdown === 'platform' && (
-            <div className={`absolute top-full left-0 right-0 mt-2 z-[100] rounded-xl border shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 ${
-              theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
-            }`}>
-              <div className="max-h-[300px] overflow-y-auto no-scrollbar py-2">
-                <button
-                  onClick={() => {
-                    setSelectedPlatformId(null);
-                    setSelectedCategory('Favorites');
-                    setSelectedService(null);
-                    setOpenDropdown(null);
-                    triggerHaptic('selection');
-                  }}
-                  className={`w-full flex items-center gap-3 px-5 py-3 transition-all ${
-                    !selectedPlatformId 
-                      ? 'bg-blue-600 text-white' 
-                      : theme === 'dark' ? 'hover:bg-white/5 text-white/60' : 'hover:bg-gray-50 text-gray-600'
-                  }`}
-                >
-                  <span className="text-xl">🌐</span>
-                  <span className="text-[10px] font-black uppercase tracking-widest">All Platforms</span>
-                </button>
-                {dbPlatforms.map(platform => (
-                  <button
-                    key={platform.id}
-                    onClick={() => {
-                      setSelectedPlatformId(platform.id);
-                      setSelectedCategory(null);
-                      setSelectedService(null);
-                      setOpenDropdown(null);
-                      triggerHaptic('selection');
-                    }}
-                    className={`w-full flex items-center gap-3 px-5 py-3 transition-all ${
-                      selectedPlatformId === platform.id 
-                        ? 'bg-blue-600 text-white' 
-                        : theme === 'dark' ? 'hover:bg-white/5 text-white/60' : 'hover:bg-gray-50 text-gray-600'
-                    }`}
-                  >
-                    <span className="text-xl">{getPlatformIcon(platform.name)}</span>
-                    <span className="text-[10px] font-black uppercase tracking-widest truncate">{platform.name}</span>
-                  </button>
-                ))}
+          {dbPlatforms.map(platform => (
+            <button
+              key={platform.id}
+              onClick={() => {
+                setSelectedPlatformId(platform.id);
+                setSelectedCategory(null);
+                setSelectedService(null);
+                triggerHaptic('selection');
+              }}
+              className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all active:scale-[0.98] relative overflow-hidden group ${
+                selectedPlatformId === platform.id 
+                  ? 'bg-blue-600 border-blue-500 text-white shadow-[0_10px_25px_-5px_rgba(37,99,235,0.4)] z-10' 
+                  : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10 hover:border-white/10' : 'bg-white border-gray-100 text-gray-500 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
+              }`}
+            >
+              <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl transition-all ${
+                selectedPlatformId === platform.id ? 'bg-white/20' : (theme === 'dark' ? 'bg-white/5 group-hover:bg-white/10' : 'bg-gray-50 group-hover:bg-gray-100')
+              }`}>
+                {platform.icon || getPlatformIcon(platform.name)}
               </div>
-            </div>
-          )}
+              <span className="text-[10px] font-black uppercase tracking-widest truncate">{platform.name}</span>
+              {selectedPlatformId === platform.id && (
+                <div className="absolute -right-2 -bottom-2 w-8 h-8 bg-white/10 rounded-full blur-xl" />
+              )}
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Category Selector */}
-      <div className="space-y-3">
-        <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-        }`}>Choose a category</label>
+      {/* Selectors Section */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Category Selector */}
+        <div className="space-y-4">
+          <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          }`}>Choose Category</label>
 
-        <div className="relative">
-          <button
-            onClick={(e) => toggleDropdown('category', e)}
-            className={`w-full flex items-center justify-between px-5 py-4 rounded-xl border transition-all active:scale-[0.99] ${
-              theme === 'dark' 
-                ? 'bg-white/5 border-white/10 text-white' 
-                : 'bg-white border-gray-200 text-gray-900 shadow-sm'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <span className="text-xl">📂</span>
-              <span className="text-sm font-black uppercase tracking-tight">
-                {selectedCategory || 'Select Category'}
-              </span>
-            </div>
-            <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${openDropdown === 'category' ? 'rotate-180' : ''}`} />
-          </button>
-
-          {openDropdown === 'category' && (
-            <div className={`absolute top-full left-0 right-0 mt-2 z-[100] rounded-xl border shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 ${
-              theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
-            }`}>
-              <div className="max-h-[300px] overflow-y-auto no-scrollbar py-2">
-                <button
-                  onClick={() => {
-                    setSelectedCategory('Favorites');
-                    setSelectedService(null);
-                    setOpenDropdown(null);
-                    triggerHaptic('selection');
-                  }}
-                  className={`w-full flex items-center gap-3 px-5 py-3 transition-all ${
-                    selectedCategory === 'Favorites' 
-                      ? 'bg-blue-600 text-white' 
-                      : theme === 'dark' ? 'hover:bg-white/5 text-white/60' : 'hover:bg-gray-50 text-gray-600'
-                  }`}
-                >
-                  <span className="text-xl">⭐</span>
-                  <span className="text-[10px] font-black uppercase tracking-widest">Favorites</span>
-                </button>
-
-                {Array.from(new Set(services
-                  .filter(s => !selectedPlatformId || s.platforms?.id === selectedPlatformId)
-                  .map(s => s.categories?.name || s.category || 'General')
-                )).sort().map(cat => (
-                  <button
-                    key={cat}
-                    onClick={() => {
-                      setSelectedCategory(cat);
-                      setSelectedService(null);
-                      setOpenDropdown(null);
-                      triggerHaptic('selection');
-                    }}
-                    className={`w-full flex items-center gap-3 px-5 py-3 transition-all ${
-                      selectedCategory === cat 
-                        ? 'bg-blue-600 text-white' 
-                        : theme === 'dark' ? 'hover:bg-white/5 text-white/60' : 'hover:bg-gray-50 text-gray-600'
-                    }`}
-                  >
-                    <span className="text-xl">📂</span>
-                    <span className="text-[10px] font-black uppercase tracking-widest truncate">{cat}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Service Selector */}
-      <div className="space-y-3">
-        <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-        }`}>Choose a service</label>
-
-        <div className="relative">
-          <button
-            onClick={(e) => toggleDropdown('service', e)}
-            className={`w-full flex items-center justify-between px-5 py-4 rounded-xl border transition-all active:scale-[0.99] ${
-              theme === 'dark' 
-                ? 'bg-white/5 border-white/10 text-white' 
-                : 'bg-white border-gray-200 text-gray-900 shadow-sm'
-            }`}
-          >
-            <div className="flex items-center gap-3 flex-1 min-w-0">
-              <span className="text-xl flex-shrink-0">
-                {selectedService ? getServiceIcon(selectedService) : '⚡'}
-              </span>
-              <span className="text-sm font-black uppercase tracking-tight truncate text-left">
-                {selectedService ? selectedService.name : 'Select Service'}
-              </span>
-            </div>
-            <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${openDropdown === 'service' ? 'rotate-180' : ''}`} />
-          </button>
-
-          {openDropdown === 'service' && (
-            <div className={`absolute top-full left-0 right-0 mt-2 z-[100] rounded-xl border shadow-2xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 ${
-              theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
-            }`}>
-              <div className={`p-3 border-b ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
-                <div className="relative">
-                  <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`} />
-                  <input 
-                    type="text"
-                    placeholder="SEARCH SERVICES..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onClick={(e) => e.stopPropagation()}
-                    className={`w-full pl-9 pr-3 py-2.5 rounded-xl text-[10px] font-black uppercase tracking-widest focus:outline-none transition-all ${
-                      theme === 'dark' ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10' : 'bg-gray-50 border-gray-200 text-gray-900'
-                    }`}
-                  />
+          <div className="relative">
+            <button
+              onClick={(e) => toggleDropdown('category', e)}
+              className={`w-full flex items-center justify-between px-6 py-4 rounded-2xl border-2 transition-all active:scale-[0.99] ${
+                theme === 'dark' 
+                  ? 'bg-white/5 border-white/5 text-white hover:bg-white/[0.07] hover:border-white/10' 
+                  : 'bg-white border-gray-100 text-gray-900 shadow-sm hover:border-gray-200'
+              } ${openDropdown === 'category' ? 'ring-4 ring-blue-500/10 border-blue-500/30' : ''}`}
+            >
+              <div className="flex items-center gap-3">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${
+                  theme === 'dark' ? 'bg-white/5' : 'bg-gray-50'
+                }`}>
+                  📂
                 </div>
+                <span className="text-[11px] font-black uppercase tracking-widest truncate max-w-[150px] sm:max-w-none">
+                  {selectedCategory || 'Select Category'}
+                </span>
               </div>
-              <div className="max-h-[350px] overflow-y-auto no-scrollbar py-2">
-                {sortedServices.length === 0 ? (
-                  <div className="py-8 text-center">
-                    <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
-                      No services found
-                    </p>
-                  </div>
-                ) : (
-                  sortedServices.map(service => (
+              <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${openDropdown === 'category' ? 'rotate-180 text-blue-500' : 'opacity-30'}`} />
+            </button>
+
+            {openDropdown === 'category' && (
+              <div className={`absolute top-[calc(100%+8px)] left-0 right-0 z-[100] rounded-2xl border-2 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${
+                theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
+              }`}>
+                <div className="max-h-[300px] overflow-y-auto custom-scrollbar p-2 space-y-1">
+                  <button
+                    onClick={() => {
+                      setSelectedCategory('Favorites');
+                      setSelectedService(null);
+                      setOpenDropdown(null);
+                      triggerHaptic('selection');
+                    }}
+                    className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-all group ${
+                      selectedCategory === 'Favorites' 
+                        ? 'bg-blue-600 text-white' 
+                        : theme === 'dark' ? 'hover:bg-white/5 text-white/60 hover:text-white' : 'hover:bg-gray-50 text-gray-600 hover:text-gray-900'
+                    }`}
+                  >
+                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                      selectedCategory === 'Favorites' ? 'bg-white/20' : (theme === 'dark' ? 'bg-white/5 group-hover:bg-white/10' : 'bg-gray-50 group-hover:bg-gray-100')
+                    }`}>
+                      ⭐
+                    </div>
+                    <div className="flex flex-col items-start">
+                      <span className="text-[10px] font-black uppercase tracking-widest">Favorites</span>
+                      <span className={`text-[8px] font-bold uppercase tracking-widest opacity-40 ${selectedCategory === 'Favorites' ? 'text-white' : ''}`}>Your saved services</span>
+                    </div>
+                  </button>
+
+                  {Array.from(new Set(services
+                    .filter(s => !selectedPlatformId || s.platforms?.id === selectedPlatformId)
+                    .map(s => s.categories?.name || s.category || 'General')
+                  )).sort().map(cat => (
                     <button
-                      key={service.id}
+                      key={cat}
                       onClick={() => {
-                        setSelectedService(service);
-                        setShowDescription(false);
-                        setOrderFormData({
-                          link: '',
-                          quantity: service.min_qty || 0,
-                          promo_code: '',
-                          runs: 0,
-                          interval: 0,
-                          is_drip: false,
-                          details: {}
-                        });
+                        setSelectedCategory(cat);
+                        setSelectedService(null);
                         setOpenDropdown(null);
-                        triggerHaptic('medium');
+                        triggerHaptic('selection');
                       }}
-                      className={`w-full text-left px-5 py-3 transition-all border-b last:border-0 ${
-                        theme === 'dark' ? 'border-white/5' : 'border-gray-50'
-                      } ${
-                        selectedService?.id === service.id 
+                      className={`w-full flex items-center gap-4 px-4 py-3.5 rounded-xl transition-all group ${
+                        selectedCategory === cat 
                           ? 'bg-blue-600 text-white' 
-                          : theme === 'dark' ? 'hover:bg-white/5 text-white/60' : 'hover:bg-gray-50 text-gray-600'
+                          : theme === 'dark' ? 'hover:bg-white/5 text-white/60 hover:text-white' : 'hover:bg-gray-50 text-gray-600 hover:text-gray-900'
                       }`}
                     >
-                      <div className="flex justify-between items-start gap-3 mb-1">
-                        <span className="text-[10px] font-black uppercase tracking-tight leading-tight line-clamp-2">{service.name}</span>
-                        <span className={`text-[10px] font-black whitespace-nowrap ${selectedService?.id === service.id ? 'text-white' : 'text-blue-500'}`}>
-                          {(() => {
-                            const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
-                            return formatPrice(price.amount, price.currency);
-                          })()}
-                        </span>
+                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                        selectedCategory === cat ? 'bg-white/20' : (theme === 'dark' ? 'bg-white/5 group-hover:bg-white/10' : 'bg-gray-50 group-hover:bg-gray-100')
+                      }`}>
+                        📂
                       </div>
-                      <div className="flex gap-2">
-                        <span className={`text-[8px] font-bold uppercase tracking-widest opacity-60`}>ID: {service.id}</span>
-                        <span className={`text-[8px] font-bold uppercase tracking-widest opacity-60`}>MIN: {service.min_qty}</span>
-                      </div>
+                      <span className="text-[10px] font-black uppercase tracking-widest truncate">{cat}</span>
                     </button>
-                  ))
-                )}
+                  ))}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
+        </div>
+
+        {/* Service Selector */}
+        <div className="space-y-4">
+          <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
+            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          }`}>Choose Service</label>
+
+          <div className="relative">
+            <button
+              onClick={(e) => toggleDropdown('service', e)}
+              className={`w-full flex items-center justify-between px-6 py-4 rounded-2xl border-2 transition-all active:scale-[0.99] ${
+                theme === 'dark' 
+                  ? 'bg-white/5 border-white/5 text-white hover:bg-white/[0.07] hover:border-white/10' 
+                  : 'bg-white border-gray-100 text-gray-900 shadow-sm hover:border-gray-200'
+              } ${openDropdown === 'service' ? 'ring-4 ring-blue-500/10 border-blue-500/30' : ''}`}
+            >
+              <div className="flex items-center gap-3 flex-1 min-w-0">
+                <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${
+                  theme === 'dark' ? 'bg-white/5' : 'bg-gray-50'
+                }`}>
+                  {selectedService ? getServiceIcon(selectedService) : '⚡'}
+                </div>
+                <div className="flex flex-col items-start overflow-hidden">
+                  <span className="text-[11px] font-black uppercase tracking-widest truncate w-full text-left">
+                    {selectedService ? selectedService.name : 'Select Service'}
+                  </span>
+                  {selectedService && (
+                    <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">
+                      {formatPrice(getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).amount)} per 1000
+                    </span>
+                  )}
+                </div>
+              </div>
+              <ChevronDown className={`w-4 h-4 transition-transform duration-300 ${openDropdown === 'service' ? 'rotate-180 text-blue-500' : 'opacity-30'}`} />
+            </button>
+
+            {openDropdown === 'service' && (
+              <div className={`absolute top-[calc(100%+8px)] left-0 right-0 z-[100] rounded-2xl border-2 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 ${
+                theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
+              }`}>
+                <div className={`p-4 border-b ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
+                  <div className="relative">
+                    <Search className={`absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`} />
+                    <input 
+                      type="text"
+                      placeholder="SEARCH SERVICES..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      className={`w-full pl-11 pr-6 py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest focus:outline-none transition-all border-2 ${
+                        theme === 'dark' ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/30' : 'bg-gray-50 border-gray-100 text-gray-900 focus:border-blue-500/30'
+                      }`}
+                    />
+                  </div>
+                </div>
+                <div className="max-h-[350px] overflow-y-auto custom-scrollbar p-2 space-y-1">
+                  {sortedServices.length === 0 ? (
+                    <div className="py-12 text-center">
+                      <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
+                        No services found
+                      </p>
+                    </div>
+                  ) : (
+                    sortedServices.map(service => (
+                      <button
+                        key={service.id}
+                        onClick={() => {
+                          setSelectedService(service);
+                          setShowDescription(false);
+                          setOrderFormData({
+                            link: '',
+                            quantity: service.min_qty || 0,
+                            promo_code: '',
+                            runs: 0,
+                            interval: 0,
+                            is_drip: false,
+                            details: {}
+                          });
+                          setOpenDropdown(null);
+                          triggerHaptic('medium');
+                        }}
+                        className={`w-full text-left px-4 py-4 rounded-xl transition-all group ${
+                          selectedService?.id === service.id 
+                            ? 'bg-blue-600 text-white shadow-lg' 
+                            : theme === 'dark' ? 'hover:bg-white/5 text-white/60 hover:text-white' : 'hover:bg-gray-50 text-gray-600 hover:text-gray-900'
+                        }`}
+                      >
+                        <div className="flex justify-between items-start gap-4 mb-2">
+                          <div className="flex items-start gap-3 flex-1 min-w-0">
+                            <div className={`w-10 h-10 flex-shrink-0 rounded-lg flex items-center justify-center text-lg transition-colors ${
+                              selectedService?.id === service.id ? 'bg-white/20' : (theme === 'dark' ? 'bg-white/5 group-hover:bg-white/10' : 'bg-gray-50 group-hover:bg-gray-100')
+                            }`}>
+                              {getServiceIcon(service)}
+                            </div>
+                            <span className="text-[11px] font-black uppercase tracking-tight leading-tight line-clamp-2 mt-0.5">{service.name}</span>
+                          </div>
+                          <div className="text-right flex-shrink-0">
+                            <span className={`text-[11px] font-black block ${selectedService?.id === service.id ? 'text-white' : 'text-blue-500'}`}>
+                              {(() => {
+                                const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
+                                return formatPrice(price.amount, price.currency);
+                              })()}
+                            </span>
+                            <span className={`text-[7px] font-bold uppercase tracking-widest opacity-40 ${selectedService?.id === service.id ? 'text-white' : ''}`}>Per 1000</span>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-md ${selectedService?.id === service.id ? 'bg-white/20' : 'bg-black/5 dark:bg-white/5'}`}>ID: {service.id}</span>
+                          <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-md ${selectedService?.id === service.id ? 'bg-white/20' : 'bg-black/5 dark:bg-white/5'}`}>MIN: {service.min_qty.toLocaleString()}</span>
+                          {service.eta_hint && (
+                            <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-1 rounded-md ${selectedService?.id === service.id ? 'bg-white/20 text-white' : 'bg-blue-500/10 text-blue-500'}`}>{service.eta_hint}</span>
+                          )}
+                        </div>
+                      </button>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
       {/* Order Form or Details */}
       {selectedService && (
-        <div className={`p-6 rounded-xl border space-y-6 animate-in zoom-in-95 duration-300 relative ${
+        <div className={`p-6 rounded-2xl border space-y-6 animate-in zoom-in-95 duration-300 relative ${
           theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-xl'
         }`}>
-          <div className="flex justify-between items-start">
-            <div className="flex items-center gap-4">
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center text-2xl ${
+          {/* Service Header */}
+          <div className="flex flex-col sm:flex-row gap-6">
+            <div className="flex items-start gap-4 flex-1">
+              <div className={`w-16 h-16 rounded-3xl flex-shrink-0 flex items-center justify-center text-3xl shadow-inner ${
                 theme === 'dark' ? 'bg-white/5 border border-white/5' : 'bg-gray-50 border border-gray-100'
               }`}>
                 {getServiceIcon(selectedService)}
               </div>
-              <div className="space-y-1 flex-1 min-w-0">
+              <div className="space-y-2 flex-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest truncate">{selectedService.platforms?.name}</span>
+                  <span className="px-2 py-0.5 rounded-full text-[8px] font-black bg-blue-500/10 text-blue-500 uppercase tracking-widest">
+                    {selectedService.platforms?.name || 'Service'}
+                  </span>
                   <button 
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation();
                       navigator.clipboard.writeText(selectedService.id.toString());
                       triggerHaptic('success');
                     }}
-                    className={`flex items-center gap-1 px-1.5 py-0.5 rounded-2xl border transition-all active:scale-90 flex-shrink-0 ${
-                      theme === 'dark' ? 'bg-white/5 border-white/5 text-white/20' : 'bg-gray-50 border-gray-200 text-gray-400'
+                    className={`flex items-center gap-1 px-2 py-0.5 rounded-full border transition-all active:scale-90 flex-shrink-0 ${
+                      theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:text-white' : 'bg-gray-50 border-gray-200 text-gray-400 hover:text-gray-600'
                     }`}
                   >
-                    <span className="text-[7px] font-black">#{selectedService.id}</span>
-                    <Copy className="w-2 h-2" />
+                    <span className="text-[8px] font-black uppercase tracking-tighter">ID: {selectedService.id}</span>
+                    <Copy className="w-2.5 h-2.5" />
                   </button>
                 </div>
-                <h4 className={`text-lg font-black uppercase tracking-tight leading-tight break-all sm:break-words line-clamp-3 ${
+                <h4 className={`text-lg font-black uppercase tracking-tight leading-tight line-clamp-3 ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>{selectedService.name}</h4>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
-                <span className="text-[7px] font-black text-gray-500 uppercase tracking-widest block mb-1">Rate / 1k</span>
-                <span className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+            {/* Quick Stats Grid */}
+            <div className="grid grid-cols-3 gap-3 w-full sm:w-auto sm:min-w-[280px]">
+              <div className={`p-4 rounded-2xl border flex flex-col items-center justify-center text-center flex-1 transition-all hover:scale-[1.02] ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+                <span className="text-[8px] font-black text-gray-500 uppercase tracking-[0.2em] block mb-1.5">Price</span>
+                <span className={`text-[12px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                   {(() => {
                     const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)));
                     return formatPrice(price.amount, price.currency);
                   })()}
                 </span>
+                <span className="text-[7px] font-bold text-gray-400 uppercase tracking-tighter mt-0.5">/ 1k</span>
               </div>
-              <div className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
-                <span className="text-[7px] font-black text-gray-500 uppercase tracking-widest block mb-1">Min / Max</span>
-                <span className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                  {selectedService.min_qty.toLocaleString()} - {selectedService.max_qty.toLocaleString()}
+              <div className={`p-4 rounded-2xl border flex flex-col items-center justify-center text-center flex-1 transition-all hover:scale-[1.02] ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+                <span className="text-[8px] font-black text-gray-500 uppercase tracking-[0.2em] block mb-1.5">Limits</span>
+                <span className={`text-[12px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                  {selectedService.min_qty.toLocaleString()}
                 </span>
+                <span className="text-[7px] font-bold text-gray-400 uppercase tracking-tighter mt-0.5">Minimum</span>
               </div>
-              <div className={`p-3 rounded-xl border flex flex-col items-center justify-center text-center ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
-                <span className="text-[7px] font-black text-gray-500 uppercase tracking-widest block mb-1">Avg. Time</span>
-                <span className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{selectedService.eta_hint || 'Instant'}</span>
+              <div className={`p-4 rounded-2xl border flex flex-col items-center justify-center text-center flex-1 transition-all hover:scale-[1.02] ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
+                <span className="text-[8px] font-black text-gray-500 uppercase tracking-[0.2em] block mb-1.5">Speed</span>
+                <span className={`text-[12px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{selectedService.eta_hint || 'Instant'}</span>
+                <span className="text-[7px] font-bold text-gray-400 uppercase tracking-tighter mt-0.5">Average</span>
               </div>
             </div>
+          </div>
 
-            <div className="space-y-2">
-              <button 
-                onClick={() => setShowDescription(!showDescription)}
-                className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all ${
-                  theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'
-                }`}
-              >
-                <span className="text-[9px] font-black text-blue-500 uppercase tracking-widest">Service Description</span>
-                <ChevronDown className={`w-4 h-4 text-blue-500 transition-transform duration-300 ${showDescription ? 'rotate-180' : ''}`} />
-              </button>
-              
-              {showDescription && (
-                <div className={`p-4 rounded-xl border animate-in slide-in-from-top-2 duration-300 ${
-                  theme === 'dark' ? 'bg-white/5 border-white/5 text-white/60' : 'bg-white border-gray-100 text-gray-600'
-                }`}>
-                  <p className="text-[10px] leading-relaxed font-medium whitespace-pre-wrap">
-                    {selectedService.description || "Premium quality growth service with high retention and fast delivery. This service is optimized for best performance and stability."}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {selectedService.has_refill && (
-                <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest px-2 py-1 border-green-500/20 text-green-500 bg-green-500/5">
-                  Refill Available
-                </Badge>
-              )}
-              {selectedService.has_cancel && (
-                <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest px-2 py-1 border-blue-500/20 text-blue-500 bg-blue-500/5">
-                  Cancel Available
-                </Badge>
-              )}
-              {selectedService.type && (
-                <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-2 py-1 ${
-                  theme === 'dark' ? 'border-white/10 text-white/40' : 'border-gray-200 text-gray-400'
-                }`}>
-                  Type: {selectedService.type}
-                </Badge>
-              )}
-            </div>
-
-            <div className="space-y-6 pt-4 border-t border-white/5">
-              {renderDynamicFields()}
-
-              <div className={`p-6 rounded-xl space-y-4 ${
-                theme === 'dark' ? 'bg-blue-600/10' : 'bg-blue-50'
+          {/* Description Section */}
+          <div className="space-y-3">
+            <button 
+              onClick={() => {
+                setShowDescription(!showDescription);
+                triggerHaptic('light');
+              }}
+              className={`w-full flex items-center justify-between p-4 rounded-2xl border transition-all ${
+                theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-3.5 h-3.5 text-blue-500" />
+                <span className="text-[9px] font-black text-blue-500 uppercase tracking-[0.2em]">Service Description</span>
+              </div>
+              <ChevronDown className={`w-4 h-4 text-blue-500 transition-transform duration-300 ${showDescription ? 'rotate-180' : ''}`} />
+            </button>
+            
+            {showDescription && (
+              <div className={`p-5 rounded-2xl border animate-in slide-in-from-top-2 duration-300 ${
+                theme === 'dark' ? 'bg-white/5 border-white/5 text-white/60' : 'bg-white border-gray-100 text-gray-600'
               }`}>
-                <div className="flex justify-between items-center">
-                  <div className="space-y-1">
-                    <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest block">Total Charge</span>
-                    <span className={`text-[8px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
-                      Balance: {(() => {
+                <p className="text-[10px] leading-relaxed font-medium whitespace-pre-wrap">
+                  {selectedService.description || "Premium quality growth service with high retention and fast delivery. This service is optimized for best performance and stability."}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Feature Badges */}
+          <div className="flex flex-wrap gap-2">
+            {selectedService.has_refill && (
+              <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-1 border-green-500/20 text-green-500 bg-green-500/5">
+                Refill Available
+              </Badge>
+            )}
+            {selectedService.has_cancel && (
+              <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest px-2.5 py-1 border-blue-500/20 text-blue-500 bg-blue-500/5">
+                Cancel Available
+              </Badge>
+            )}
+            <Badge variant="outline" className={`text-[8px] font-black uppercase tracking-widest px-2.5 py-1 ${
+              theme === 'dark' ? 'border-white/10 text-white/40' : 'border-gray-200 text-gray-400'
+            }`}>
+              Type: {selectedService.type || 'Default'}
+            </Badge>
+          </div>
+
+          <div className="space-y-6 pt-6 border-t border-white/5">
+            {renderDynamicFields()}
+
+            {/* Order Summary Card */}
+            <div className={`p-6 rounded-3xl space-y-4 relative overflow-hidden transition-all ${
+              theme === 'dark' ? 'bg-blue-600/10 border border-blue-500/20' : 'bg-blue-50 border border-blue-100'
+            }`}>
+              <div className="absolute top-0 right-0 p-4 opacity-10">
+                <Zap className="w-12 h-12 text-blue-500" />
+              </div>
+              
+              <div className="flex justify-between items-center relative z-10">
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black text-blue-500 uppercase tracking-[0.2em] block">Total Amount</span>
+                  <div className="flex items-center gap-2">
+                    <span className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
+                      Wallet: {(() => {
                         const price = getPrice(user?.balance || 0);
                         return formatPrice(price.amount, price.currency, true);
                       })()}
                     </span>
                   </div>
-                  <div className="text-right">
-                    <span className={`text-2xl font-black block ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                      {formatPrice(calculatedCost, user?.currency || 'USD')}
+                </div>
+                <div className="text-right">
+                  <span className={`text-3xl font-black block tracking-tighter ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                    {formatPrice(calculatedCost, user?.currency || 'USD')}
+                  </span>
+                  {calculatedCost > 0 && (
+                    <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">
+                      {formatPrice(calculatedCost / (
+                        (selectedService.type || '').toLowerCase().includes('comments') 
+                          ? (orderFormData.details?.comments?.split('\n').filter((c: any) => c.trim()).length || 1)
+                          : (orderFormData.quantity || 1)
+                      ), user?.currency || 'USD')} / unit
                     </span>
-                    {calculatedCost > 0 && (
-                      <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-wider">
-                        {formatPrice(calculatedCost / (
-                          (selectedService.type || '').toLowerCase().includes('comments') 
-                            ? (orderFormData.details?.comments?.split('\n').filter((c: any) => c.trim()).length || 1)
-                            : (orderFormData.quantity || 1)
-                        ), user?.currency || 'USD')} per unit
-                      </span>
-                    )}
-                  </div>
+                  )}
                 </div>
               </div>
+            </div>
 
-              <div className="space-y-3">
-                {validationError && (
-                  <div className={`flex items-center gap-2 px-4 py-3 rounded-xl animate-in fade-in slide-in-from-top-1 duration-200 ${
-                    theme === 'dark' ? 'bg-red-500/10 text-red-400' : 'bg-red-50 text-red-600'
-                  }`}>
-                    <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span className="text-[10px] font-bold uppercase tracking-widest leading-tight">{validationError}</span>
-                  </div>
-                )}
-
-                <button
-                  onClick={() => handlePlaceOrder()}
-                  disabled={!canPlaceOrder || isOrdering}
-                  className={`w-full py-5 rounded-2xl font-black text-sm uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-3 relative overflow-hidden active:scale-[0.98] ${
-                    !canPlaceOrder || isOrdering
-                      ? (theme === 'dark' ? 'bg-white/5 text-white/20 cursor-not-allowed' : 'bg-gray-100 text-gray-400 cursor-not-allowed')
-                      : 'bg-blue-600 text-white shadow-[0_8px_30px_rgb(37,99,235,0.3)] hover:bg-blue-700 active:shadow-inner'
-                  }`}
-                >
-                  {isOrdering ? (
-                    <>
-                      <Loader2 className="w-5 h-5 animate-spin" />
-                      <span>Processing...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="w-5 h-5" />
-                      <span>Place Order</span>
-                    </>
-                  )}
-                </button>
-
-                <button
-                  onClick={() => {
-                    setSelectedService(null);
-                    setShowDescription(false);
-                    triggerHaptic('light');
-                  }}
-                  className={`w-full py-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 active:scale-[0.98] border ${
-                    theme === 'dark' 
-                      ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10' 
-                      : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100'
-                  }`}
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>Cancel & Go Back</span>
-                </button>
-
-                <div className="flex items-center justify-center gap-2 py-2">
-                  <ShieldCheck className={`w-3 h-3 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`} />
-                  <span className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
-                    Secure & Encrypted Transaction
-                  </span>
+            <div className="space-y-4">
+              {validationError && (
+                <div className={`flex items-center gap-3 px-5 py-4 rounded-2xl animate-in fade-in slide-in-from-top-2 duration-300 border ${
+                  theme === 'dark' ? 'bg-red-500/10 border-red-500/20 text-red-400' : 'bg-red-50 border-red-100 text-red-600'
+                }`}>
+                  <AlertCircle className="w-5 h-5 shrink-0" />
+                  <span className="text-[10px] font-black uppercase tracking-widest leading-tight">{validationError}</span>
                 </div>
+              )}
+
+              <button
+                onClick={() => handlePlaceOrder()}
+                disabled={!canPlaceOrder || isOrdering}
+                className={`w-full py-6 rounded-2xl font-black text-sm uppercase tracking-[0.3em] transition-all flex items-center justify-center gap-3 relative overflow-hidden active:scale-[0.98] ${
+                  !canPlaceOrder || isOrdering
+                    ? (theme === 'dark' ? 'bg-white/5 text-white/20 cursor-not-allowed border border-white/5' : 'bg-gray-100 text-gray-400 cursor-not-allowed border border-gray-200')
+                    : 'bg-blue-600 text-white shadow-[0_15px_30px_-5px_rgba(37,99,235,0.4)] hover:bg-blue-700 hover:shadow-blue-500/40 active:shadow-inner'
+                }`}
+              >
+                {isOrdering ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span className="relative z-10">Processing...</span>
+                  </>
+                ) : (
+                  <>
+                    <Zap className={`w-5 h-5 ${canPlaceOrder ? 'animate-pulse' : ''}`} />
+                    <span className="relative z-10">Confirm & Place Order</span>
+                  </>
+                )}
+                {canPlaceOrder && !isOrdering && (
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full hover:animate-[shimmer_2s_infinite]" />
+                )}
+              </button>
+
+              <button
+                onClick={() => {
+                  setSelectedService(null);
+                  setShowDescription(false);
+                  triggerHaptic('light');
+                }}
+                className={`w-full py-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 active:scale-[0.98] border group ${
+                  theme === 'dark' 
+                    ? 'bg-white/5 border-white/5 text-white/40 hover:text-white/60 hover:border-white/20' 
+                    : 'bg-gray-50 border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 hover:border-gray-300 shadow-sm'
+                }`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5 transition-transform group-hover:-translate-x-1" />
+                <span>Change Service</span>
+              </button>
+
+              <div className="flex items-center justify-center gap-2 py-2">
+                <ShieldCheck className={`w-3 h-3 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`} />
+                <span className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
+                  Secure & Encrypted Transaction
+                </span>
               </div>
             </div>
           </div>

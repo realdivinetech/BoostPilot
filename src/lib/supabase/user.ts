@@ -60,13 +60,19 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
     updates.referral_code = dbUser.telegram_id.toString();
   }
 
-  await supabase
+  const { data: updatedUser, error: updateError } = await supabase
     .from('users')
     .update(updates)
-    .eq('id', dbUser.id);
+    .eq('id', dbUser.id)
+    .select()
+    .single();
 
-  return {
-    ...dbUser,
-    ...updates
-  };
+  if (updateError || !updatedUser) {
+    return {
+      ...dbUser,
+      ...updates
+    };
+  }
+
+  return updatedUser;
 }

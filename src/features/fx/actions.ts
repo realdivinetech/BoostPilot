@@ -13,8 +13,9 @@ export async function refreshFXRates(isCron = false) {
         return { success: false, error: 'Unauthorized' };
       }
     }
-
-    const supabase = isCron ? createAdminClient() : createClient();
+    
+    // Always use admin client for FX refresh to avoid RLS recursion issues
+    const supabase = createAdminClient();
     
     // List of currencies requested by user
     const targetCurrencies = [

@@ -137,21 +137,22 @@ export default function MiniAppContent() {
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
       const headers = { 'x-telegram-init-data': initData };
+      const timestamp = Date.now();
 
       const [userRes, servicesRes, ordersRes, ticketsRes, fxRes, announcementsRes, promosRes, gatewaysRes, transactionsRes, referralsRes, favoritesRes, platformsRes, categoriesRes] = await Promise.all([
-        fetch('/api/miniapp/user', { headers }),
-        fetch('/api/miniapp/services', { headers }),
-        fetch('/api/miniapp/orders', { headers }),
-        fetch('/api/miniapp/tickets', { headers }),
-        fetch('/api/miniapp/fx', { headers }),
-        fetch('/api/miniapp/announcements', { headers }),
-        fetch('/api/miniapp/promos', { headers }),
-        fetch('/api/miniapp/payments/gateways', { headers }),
-        fetch('/api/miniapp/payments/transactions', { headers }),
-        fetch('/api/miniapp/user/referrals', { headers }),
-        fetch('/api/miniapp/user/favorites', { headers }),
-        fetch('/api/miniapp/platforms', { headers }),
-        fetch('/api/miniapp/categories', { headers })
+        fetch(`/api/miniapp/user?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/services?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/orders?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/tickets?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/fx?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/announcements?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/promos?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/payments/gateways?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/payments/transactions?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/user/referrals?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/user/favorites?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/platforms?t=${timestamp}`, { headers }),
+        fetch(`/api/miniapp/categories?t=${timestamp}`, { headers })
       ]);
 
       if (userRes.ok) setUser(await userRes.json());

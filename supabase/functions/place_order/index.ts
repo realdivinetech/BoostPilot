@@ -384,7 +384,7 @@ serve(async (req) => {
         code: (error as any).code || 'INTERNAL_ERROR',
         digest: errorId
       }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
     )
   }
 })

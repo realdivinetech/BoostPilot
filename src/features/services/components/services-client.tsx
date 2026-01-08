@@ -13,7 +13,7 @@ import {
 import { createService, updateService, deleteService } from '@/features/services/actions';
 import { createPlatform, updatePlatform, deletePlatform } from '@/features/platforms/actions';
 import { createCategory, updateCategory, deleteCategory } from '@/features/categories/actions';
-import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box, Search, ChevronDown } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
@@ -47,56 +47,92 @@ const ServiceRow = memo(({
   handleDelete: (id: number) => void
 }) => {
   return (
-    <TableRow className="group hover:bg-muted/5 transition-colors">
-      <TableCell className="font-mono text-[14px] text-muted-foreground whitespace-nowrap py-3">
-        <div className="flex flex-col">
-          <span className="font-black text-blue-500">#{svc.sort_order || 0}</span>
-          <span className="text-[12px] opacity-60">ID: {svc.id}</span>
+    <TableRow className="group hover:bg-white/[0.02] transition-all duration-500 border-white/5">
+      <TableCell className="font-mono text-[14px] text-muted-foreground whitespace-nowrap py-4 px-4">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1">
+            <span className="text-[10px] font-black uppercase tracking-widest opacity-40">Pos:</span>
+            <span className="font-black text-blue-500">#{svc.sort_order || 0}</span>
+          </div>
+          <span className="text-[11px] font-bold opacity-30">ID: {svc.id}</span>
         </div>
       </TableCell>
-      <TableCell className="min-w-[160px] py-3">
-        <div className="flex items-center gap-2">
-          {svc.icon && <span className="text-xl">{svc.icon}</span>}
-          <span className="font-bold text-[16px] leading-tight">{svc.name}</span>
+      <TableCell className="min-w-[200px] py-4 px-4">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-3">
+            {svc.icon && (
+              <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-xl shadow-inner border border-white/5 group-hover:scale-110 transition-transform duration-500 overflow-hidden relative">
+                {svc.icon.startsWith('http') ? (
+                  <Image 
+                    src={svc.icon} 
+                    alt="" 
+                    fill 
+                    className="object-cover"
+                  />
+                ) : (
+                  svc.icon
+                )}
+              </div>
+            )}
+            <span className="font-black text-[16px] leading-tight text-white group-hover:text-blue-400 transition-all duration-500">{svc.name}</span>
+          </div>
+          <div className="md:hidden flex flex-wrap gap-2 mt-2">
+            <Badge variant="outline" className="uppercase text-[9px] font-black tracking-widest px-2 py-0.5 h-5 rounded-lg border-blue-500/20 text-blue-400 bg-blue-500/5">
+              {platform?.name || 'No Plat'}
+            </Badge>
+            <span className="text-[10px] font-black text-muted-foreground/40 uppercase tracking-[0.15em] py-0.5">
+              {category?.name || svc.category || 'No Cat'}
+            </span>
+          </div>
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap py-3">
-        <div className="flex flex-col gap-1.5">
-          <Badge variant="outline" className="uppercase text-[12px] font-black tracking-tighter w-fit px-2 py-0.5 h-6 border-blue-500/20 text-blue-600">
+      <TableCell className="whitespace-nowrap py-4 px-4 hidden md:table-cell">
+        <div className="flex flex-col gap-2">
+          <Badge variant="outline" className="uppercase text-[11px] font-black tracking-widest w-fit px-3 py-1 h-6 rounded-lg border-blue-500/20 text-blue-500 bg-blue-500/5">
             {platform?.name || 'No Platform'}
           </Badge>
-          <span className="text-[14px] font-medium text-muted-foreground/80">
+          <span className="text-[13px] font-bold text-muted-foreground/60 uppercase tracking-widest ml-1">
             {category?.name || svc.category || 'No Category'}
           </span>
         </div>
       </TableCell>
-      <TableCell className="py-3">
-        <Badge variant="secondary" className="uppercase text-[12px] font-black tracking-tighter whitespace-nowrap px-2 py-0.5 h-6">
+      <TableCell className="py-4 px-4 hidden lg:table-cell">
+        <Badge variant="secondary" className="uppercase text-[11px] font-black tracking-widest whitespace-nowrap px-3 py-1 h-6 rounded-lg bg-white/5 border border-white/5 text-muted-foreground">
           {provider?.name || 'Unknown'}
         </Badge>
       </TableCell>
-      <TableCell className="font-black whitespace-nowrap text-[16px] py-3">
-        <div className="flex flex-col">
-          <span className="text-blue-600/90">
+      <TableCell className="font-black whitespace-nowrap text-[16px] py-4 px-4">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-blue-500 font-black">
             {adminCurrency === 'NGN' ? '₦' : adminCurrency === 'USD' ? '$' : `${adminCurrency} `}
             {amountInAdminCurrency(svc.rate_per_1000_base).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
           {adminCurrency !== 'USD' && (
-            <span className="text-[12px] text-muted-foreground/50 font-black uppercase tracking-widest">
+            <span className="text-[10px] text-muted-foreground/40 font-black uppercase tracking-widest">
               ${svc.rate_per_1000_base.toFixed(2)} USD
             </span>
           )}
         </div>
       </TableCell>
-      <TableCell className="font-bold whitespace-nowrap text-[15px] text-center py-3">{svc.popularity || 0}</TableCell>
-      <TableCell className="py-3">
+      <TableCell className="font-bold whitespace-nowrap text-[14px] text-center py-4 px-4 hidden xl:table-cell">
+        <div className="flex flex-col items-center gap-0.5">
+          <span className="text-white font-black text-[16px]">{svc.popularity || 0}</span>
+          <span className="text-[9px] text-muted-foreground/40 uppercase font-black tracking-widest">Orders</span>
+        </div>
+      </TableCell>
+      <TableCell className="py-4 px-4 hidden md:table-cell">
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2">
-            {svc.health_status === 'Good' && <div className="w-2 h-2 rounded-full bg-green-500" />}
+          <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-xl border border-white/5 w-fit">
+            {svc.health_status === 'Good' && (
+              <div className="relative flex h-2 w-2">
+                <div className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></div>
+                <div className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></div>
+              </div>
+            )}
             {svc.health_status === 'Fair' && <div className="w-2 h-2 rounded-full bg-amber-500" />}
             {svc.health_status === 'Poor' && <div className="w-2 h-2 rounded-full bg-red-500" />}
             {(!svc.health_status || svc.health_status === 'Unknown') && <div className="w-2 h-2 rounded-full bg-muted-foreground/30" />}
-            <span className={`text-[13px] font-black uppercase tracking-widest ${
+            <span className={`text-[11px] font-black uppercase tracking-widest ${
               svc.health_status === 'Good' ? 'text-green-500' :
               svc.health_status === 'Fair' ? 'text-amber-500' :
               svc.health_status === 'Poor' ? 'text-red-500' :
@@ -105,42 +141,32 @@ const ServiceRow = memo(({
               {svc.health_status || 'Unknown'}
             </span>
           </div>
-          {svc.health_metrics && svc.health_metrics.sample_size > 0 && (
-            <div className="flex flex-col gap-0.5">
-              <span className="text-[11px] text-muted-foreground/60 font-black uppercase tracking-widest">
-                {Math.round(svc.health_metrics.success_rate)}% SUCC
-              </span>
-              <span className="text-[11px] text-muted-foreground/60 font-black uppercase tracking-widest">
-                {Math.round(svc.health_metrics.avg_completion_time)}m AVG
-              </span>
-            </div>
-          )}
         </div>
       </TableCell>
-      <TableCell className="whitespace-nowrap py-3">
-        <div className="flex flex-col">
-          <span className="font-black text-[14px] text-green-600">+{effectiveMarkup.val}%</span>
+      <TableCell className="whitespace-nowrap py-4 px-4 hidden sm:table-cell">
+        <div className="flex flex-col gap-0.5">
+          <span className="font-black text-[15px] text-emerald-500">+{effectiveMarkup.val}%</span>
           {effectiveMarkup.source !== 'service' && (
-            <span className="text-[11px] text-muted-foreground/60 uppercase font-black tracking-widest">
+            <span className="text-[9px] text-muted-foreground/40 uppercase font-black tracking-widest">
               via {effectiveMarkup.source}
             </span>
           )}
         </div>
       </TableCell>
-      <TableCell className="py-3">
+      <TableCell className="py-4 px-4 hidden lg:table-cell">
         {svc.is_active ? (
-          <Badge variant="default" className="uppercase text-[11px] font-black px-2 py-0.5 h-5 bg-green-500 hover:bg-green-600">Active</Badge>
+          <Badge variant="default" className="uppercase text-[10px] font-black px-3 py-1 h-6 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 hover:bg-emerald-500/20 transition-all rounded-lg">Active</Badge>
         ) : (
-          <Badge variant="secondary" className="uppercase text-[11px] font-black px-2 py-0.5 h-5">Inactive</Badge>
+          <Badge variant="secondary" className="uppercase text-[10px] font-black px-3 py-1 h-6 opacity-40 rounded-lg">Inactive</Badge>
         )}
       </TableCell>
-      <TableCell className="text-right py-3">
-        <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-blue-500/10 hover:text-blue-500">
-            <Pencil className="h-4 w-4" />
+      <TableCell className="text-right py-4 px-4">
+        <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-x-2 group-hover:translate-x-0">
+          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-blue-500/10 hover:text-blue-500 transition-all active:scale-90">
+            <Pencil className="h-5 w-5" />
           </Button>
-          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-red-500/10 hover:text-red-500">
-            <Trash2 className="h-4 w-4" />
+          <Button onClick={() => handleDelete(svc.id)} variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-red-500/10 hover:text-red-500 transition-all active:scale-90">
+            <Trash2 className="h-5 w-5" />
           </Button>
         </div>
       </TableCell>
@@ -446,10 +472,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     }
     
     // Handle specific fields that might need parsing
-    if (name === 'provider_id' && value !== '') val = parseInt(value) || null;
-    if (name === 'platform_id' && value !== '') val = parseInt(value) || null;
-    if (name === 'category_id' && value !== '') val = parseInt(value) || null;
-    if (name === 'provider_id') setSelectedProvider(val);
+    if (name === 'provider_id') {
+      val = value === '' ? null : parseInt(value) || null;
+      setSelectedProvider(val);
+    }
+    if (name === 'platform_id') val = value === '' ? null : parseInt(value) || null;
+    if (name === 'category_id') val = value === '' ? null : parseInt(value) || null;
 
     setFormData(prev => ({ ...prev, [name]: val }));
   };
@@ -509,40 +537,63 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     }
   };
 
+  const filteredServices = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    return sortedServices.filter(s => 
+      s.name.toLowerCase().includes(query) ||
+      s.id.toString().includes(query) ||
+      (s.category_id && categoryMap[s.category_id]?.name.toLowerCase().includes(query)) ||
+      (s.platform_id && platformMap[s.platform_id]?.name.toLowerCase().includes(query))
+    );
+  }, [sortedServices, categoryMap, platformMap]);
+
   return (
     <AdminPageShell 
       title="Services & Structure" 
       subtitle="Manage services, platforms, and categories."
+      actions={
+        <div className="relative w-full md:w-80">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+          <input
+            placeholder="Search services..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full h-12 bg-white/5 border border-white/10 rounded-xl pl-12 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
+          />
+        </div>
+      }
     >
-      <Tabs defaultValue="services" className="space-y-4">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <TabsList className="bg-muted/50 p-1 h-10 rounded-lg">
-            <TabsTrigger value="services" className="rounded-md px-4 h-8 text-[13px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Box className="h-4 w-4 mr-2" /> Services
+      <Tabs defaultValue="services" className="space-y-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <TabsList className="bg-white/5 p-1.5 h-12 rounded-2xl border border-white/10">
+            <TabsTrigger value="services" className="rounded-xl px-6 h-9 text-[11px] font-black uppercase tracking-[0.2em] data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all duration-300">
+              <Box className="h-3.5 w-3.5 mr-2" /> Services
             </TabsTrigger>
-            <TabsTrigger value="platforms" className="rounded-md px-4 h-8 text-[13px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Layers className="h-4 w-4 mr-2" /> Platforms
+            <TabsTrigger value="platforms" className="rounded-xl px-6 h-9 text-[11px] font-black uppercase tracking-[0.2em] data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all duration-300">
+              <Layers className="h-3.5 w-3.5 mr-2" /> Platforms
             </TabsTrigger>
-            <TabsTrigger value="categories" className="rounded-md px-4 h-8 text-[13px] font-black uppercase tracking-widest data-[state=active]:bg-background data-[state=active]:shadow-sm">
-              <Settings className="h-4 w-4 mr-2" /> Categories
+            <TabsTrigger value="categories" className="rounded-xl px-6 h-9 text-[11px] font-black uppercase tracking-[0.2em] data-[state=active]:bg-blue-600 data-[state=active]:text-white transition-all duration-300">
+              <Settings className="h-3.5 w-3.5 mr-2" /> Categories
             </TabsTrigger>
           </TabsList>
 
-          <TabsContent value="services" className="mt-0">
-            <Button onClick={handleOpenAdd} className="gap-2 h-10 px-5 rounded-lg font-black uppercase tracking-widest text-[13px]">
-              <Plus className="h-4 w-4" /> Add Service
-            </Button>
-          </TabsContent>
-          <TabsContent value="platforms" className="mt-0">
-            <Button onClick={handleOpenPlatformAdd} className="gap-2 h-10 px-5 rounded-lg font-black uppercase tracking-widest text-[13px]">
-              <Plus className="h-4 w-4" /> Add Platform
-            </Button>
-          </TabsContent>
-          <TabsContent value="categories" className="mt-0">
-            <Button onClick={handleOpenCategoryAdd} className="gap-2 h-10 px-5 rounded-lg font-black uppercase tracking-widest text-[13px]">
-              <Plus className="h-4 w-4" /> Add Category
-            </Button>
-          </TabsContent>
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            <TabsContent value="services" className="mt-0 w-full sm:w-auto">
+              <Button onClick={handleOpenAdd} className="w-full sm:w-auto gap-3 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95">
+                <Plus className="h-4 w-4" /> Add Service
+              </Button>
+            </TabsContent>
+            <TabsContent value="platforms" className="mt-0 w-full sm:w-auto">
+              <Button onClick={handleOpenPlatformAdd} className="w-full sm:w-auto gap-3 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95">
+                <Plus className="h-4 w-4" /> Add Platform
+              </Button>
+            </TabsContent>
+            <TabsContent value="categories" className="mt-0 w-full sm:w-auto">
+              <Button onClick={handleOpenCategoryAdd} className="w-full sm:w-auto gap-3 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95">
+                <Plus className="h-4 w-4" /> Add Category
+              </Button>
+            </TabsContent>
+          </div>
         </div>
 
         <TabsContent value="services">
@@ -564,12 +615,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
+                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4 hidden md:table-cell"
                       onClick={() => toggleSort('speed')}
                     >
                       Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4">Provider</TableHead>
+                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden lg:table-cell">Provider</TableHead>
                     <TableHead 
                       className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
                       onClick={() => toggleSort('rate')}
@@ -577,19 +628,19 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4"
+                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-blue-500 h-11 px-4 hidden xl:table-cell"
                       onClick={() => toggleSort('popularity')}
                     >
                       Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
                     </TableHead>
-                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4">Health</TableHead>
-                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4">Markup</TableHead>
-                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4">Status</TableHead>
+                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden md:table-cell">Health</TableHead>
+                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden sm:table-cell">Markup</TableHead>
+                    <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden lg:table-cell">Status</TableHead>
                     <TableHead className="font-black uppercase text-[13px] tracking-widest text-right h-11 px-4">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {sortedServices.map((svc) => (
+                  {filteredServices.map((svc) => (
                     <ServiceRow
                       key={svc.id}
                       svc={svc}
@@ -625,8 +676,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   <TableRow key={p.id} className="group hover:bg-muted/5 transition-colors">
                     <TableCell className="font-mono text-[14px] text-blue-500 font-black px-4 py-2.5">#{p.sort_order || 0}</TableCell>
                     <TableCell className="px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">{p.icon || '✨'}</span>
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-lg border border-white/5 overflow-hidden relative">
+                          {p.icon && p.icon.startsWith('http') ? (
+                            <Image src={p.icon} alt="" fill className="object-cover" />
+                          ) : (
+                            <span>{p.icon || '✨'}</span>
+                          )}
+                        </div>
                         <span className="font-bold text-[15px]">{p.name}</span>
                       </div>
                     </TableCell>
@@ -665,8 +722,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   <TableRow key={c.id} className="group hover:bg-muted/5 transition-colors">
                     <TableCell className="font-mono text-[13px] text-blue-500 font-black px-4 py-2.5">#{c.sort_order || 0}</TableCell>
                     <TableCell className="px-4 py-2.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-lg">{c.icon || '✨'}</span>
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-lg border border-white/5 overflow-hidden relative">
+                          {c.icon && c.icon.startsWith('http') ? (
+                            <Image src={c.icon} alt="" fill className="object-cover" />
+                          ) : (
+                            <span>{c.icon || '✨'}</span>
+                          )}
+                        </div>
                         <span className="font-bold text-[14px]">{c.name}</span>
                       </div>
                     </TableCell>
@@ -695,28 +758,34 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       </Tabs>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
-            <div className="flex justify-between items-center p-4 sm:p-5 border-b border-white/5 bg-muted/30">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
               <div>
-                <h2 className="text-[18px] font-black uppercase tracking-tight">{currentService ? 'Edit Service' : 'Add Service'}</h2>
-                <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
-                  {currentService ? `ID: ${currentService.id}` : 'Configure your new service'}
-                </p>
+                <h2 className="text-2xl font-black uppercase tracking-tight text-white">{currentService ? 'Edit Service' : 'Add Service'}</h2>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <div className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
+                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-[0.2em]">
+                    {currentService ? `Service ID: ${currentService.id}` : 'Configure your new service'}
+                  </p>
+                </div>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
-                className="p-1.5 hover:bg-white/10 rounded-full transition-all active:scale-90"
+                className="group relative p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90 border border-white/5"
               >
-                <X size={20} />
+                <X size={20} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-8 sm:p-10 custom-scrollbar">
               {mode === 'automatic' && providerServices.length > 0 && (
-                <div className="mb-4 space-y-2">
-                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-blue-500 ml-1">Provider Services</label>
-                  <div className="grid grid-cols-1 gap-1 max-h-[160px] overflow-y-auto p-1 rounded-lg border border-white/5 bg-muted/20">
+                <div className="mb-8 space-y-3">
+                  <div className="flex items-center gap-2 px-1">
+                    <Layers className="w-4 h-4 text-blue-500" />
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-blue-500">Provider Services Available</label>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 max-h-[220px] overflow-y-auto p-2 rounded-2xl border border-white/5 bg-white/[0.02]">
                     {providerServices.map((s) => (
                       <button
                         key={`${s.provider_service_id}-${s.name}`}
@@ -734,20 +803,20 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                             provider_service_id: s.provider_service_id,
                           }))
                         }
-                        className="w-full text-left p-2 rounded-md hover:bg-white/5 border border-white/10 transition-all group active:scale-[0.99]"
+                        className="w-full text-left p-4 rounded-xl hover:bg-white/5 border border-white/5 transition-all group active:scale-[0.98] hover:border-blue-500/20"
                       >
-                        <div className="flex justify-between items-start gap-2">
-                          <span className="font-bold text-[13px] leading-tight group-hover:text-blue-400 transition-colors">{s.name}</span>
-                          <span className="text-[10px] font-black font-mono text-muted-foreground bg-white/5 px-1 py-0.5 rounded shrink-0">ID: {s.provider_service_id}</span>
+                        <div className="flex justify-between items-start gap-4">
+                          <span className="font-bold text-[14px] leading-tight group-hover:text-blue-400 transition-colors">{s.name}</span>
+                          <span className="text-[10px] font-black font-mono text-blue-500 bg-blue-500/10 px-2 py-1 rounded-lg shrink-0">ID: {s.provider_service_id}</span>
                         </div>
-                        <div className="flex flex-wrap gap-x-2 gap-y-0.5 mt-1 items-center">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{s.category}</span>
-                          <div className="w-0.5 h-0.5 rounded-full bg-white/10"></div>
-                          <span className="text-[10px] font-black text-green-500 uppercase tracking-widest">${s.rate_per_1000_base}/1k</span>
+                        <div className="flex flex-wrap gap-x-3 gap-y-1.5 mt-2.5 items-center">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">{s.category}</span>
+                          <div className="w-1 h-1 rounded-full bg-white/10"></div>
+                          <span className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">${s.rate_per_1000_base}/1k</span>
                           {s.delivery_time && (
                             <>
-                              <div className="w-0.5 h-0.5 rounded-full bg-white/10"></div>
-                              <span className="text-[10px] font-black text-blue-500 uppercase tracking-widest">{s.delivery_time}</span>
+                              <div className="w-1 h-1 rounded-full bg-white/10"></div>
+                              <span className="text-[10px] font-black text-blue-400 uppercase tracking-widest">{s.delivery_time}</span>
                             </>
                           )}
                         </div>
@@ -757,22 +826,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-8">
                 {/* Configuration Mode */}
-                <div className="p-2 rounded-lg bg-muted/20 border border-white/5">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-                    <div className="flex bg-background/50 p-0.5 rounded-md border border-white/5 w-full sm:w-auto">
+                <div className="p-3 rounded-2xl bg-white/[0.02] border border-white/5">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <div className="flex bg-black/40 p-1 rounded-xl border border-white/5 flex-1 sm:flex-none">
                       <button
                         type="button"
                         onClick={() => setMode('manual')}
-                        className={`flex-1 sm:flex-none px-3 py-1.5 rounded-sm text-[11px] font-black uppercase tracking-widest transition-all ${mode === 'manual' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-white'}`}
+                        className={`flex-1 sm:flex-none px-6 py-2 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all ${mode === 'manual' ? 'bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]' : 'text-muted-foreground hover:text-white'}`}
                       >
                         Manual
                       </button>
                       <button
                         type="button"
                         onClick={() => setMode('automatic')}
-                        className={`flex-1 sm:flex-none px-3 py-1.5 rounded-sm text-[11px] font-black uppercase tracking-widest transition-all ${mode === 'automatic' ? 'bg-blue-600 text-white shadow-sm' : 'text-muted-foreground hover:text-white'}`}
+                        className={`flex-1 sm:flex-none px-6 py-2 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all ${mode === 'automatic' ? 'bg-blue-600 text-white shadow-[0_0_15px_rgba(37,99,235,0.4)]' : 'text-muted-foreground hover:text-white'}`}
                       >
                         Automatic
                       </button>
@@ -783,87 +852,97 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         onClick={fetchProviderServices}
                         variant="outline"
                         disabled={loading}
-                        className="w-full sm:w-auto h-8 rounded-md text-[11px] font-black uppercase tracking-widest border-white/10"
+                        className="h-11 px-6 rounded-xl text-[11px] font-black uppercase tracking-widest border-white/10 bg-white/5 hover:bg-white/10 transition-all active:scale-95"
                       >
-                        <Download size={12} className="mr-1" /> Load from Provider
+                        <Download size={14} className="mr-2 text-blue-500" /> Load from Provider
                       </Button>
                     )}
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-4">
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Service Name</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-6">
+                  <div className="col-span-1 sm:col-span-2 space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Service Name</label>
                     <input
                       name="name"
                       value={formData.name || ''}
                       onChange={handleChange}
                       required
                       placeholder="e.g. Instagram Followers [Real & Fast]"
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20"
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Platform</label>
-                    <select
-                      name="platform_id"
-                      value={formData.platform_id || ''}
-                      onChange={handleChange}
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
-                    >
-                      <option value="">Select Platform</option>
-                      {localPlatforms.map(p => (
-                        <option key={p.id} value={p.id}>{p.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Category</label>
-                    <select
-                      name="category_id"
-                      value={formData.category_id || ''}
-                      onChange={handleChange}
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
-                    >
-                      <option value="">Select Category</option>
-                      {localCategories
-                        .filter(c => !formData.platform_id || c.platform_id === formData.platform_id)
-                        .map(c => (
-                          <option key={c.id} value={c.id}>{c.name}</option>
-                        ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Rate ($ / 1k)</label>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform</label>
                     <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[14px]">$</span>
+                      <select
+                        name="platform_id"
+                        value={formData.platform_id || ''}
+                        onChange={handleChange}
+                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                      >
+                        <option value="">Select Platform</option>
+                        {localPlatforms.map(p => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <Layers size={16} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Category</label>
+                    <div className="relative">
+                      <select
+                        name="category_id"
+                        value={formData.category_id || ''}
+                        onChange={handleChange}
+                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                      >
+                        <option value="">Select Category</option>
+                        {localCategories
+                          .filter(c => !formData.platform_id || c.platform_id === formData.platform_id)
+                          .map(c => (
+                            <option key={c.id} value={c.id}>{c.name}</option>
+                          ))}
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <Box size={16} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Rate ($ / 1k)</label>
+                    <div className="relative">
+                      <span className="absolute left-4 top-1/2 -translate-y-1/2 text-emerald-500 font-black text-[15px]">$</span>
                       <input
                         type="number"
                         step="0.0001"
                         name="rate_per_1000_base"
-                        value={formData.rate_per_1000_base || 0}
+                        value={formData.rate_per_1000_base ?? ''}
                         onChange={handleChange}
                         required
-                        className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg pl-8 pr-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-10 pr-4 text-[15px] font-mono font-bold text-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500/40 transition-all outline-none"
                       />
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Markup %</label>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Markup %</label>
                     <div className="relative">
-                      <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[14px]">%</span>
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[15px]">%</span>
                       <input
-                      type="number"
-                      step="0.01"
-                      name="markup_pct"
-                      value={formData.markup_pct ?? 0}
-                      onChange={handleChange}
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
-                    />
+                        type="number"
+                        step="0.01"
+                        name="markup_pct"
+                        value={formData.markup_pct ?? ''}
+                        onChange={handleChange}
+                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono font-bold text-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                      />
                     </div>
                   </div>
 
@@ -873,144 +952,151 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     onChange={(url) => setFormData(prev => ({ ...prev, icon: url }))}
                   />
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Order</label>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
                     <input
                       type="number"
                       name="sort_order"
-                      value={formData.sort_order || 0}
+                      value={formData.sort_order ?? ''}
                       onChange={handleChange}
                       placeholder="e.g. 10"
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Popularity (Weight)</label>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Popularity Weight</label>
                     <input
                       type="number"
                       name="popularity"
-                      value={formData.popularity || 0}
+                      value={formData.popularity ?? ''}
                       onChange={handleChange}
                       placeholder="e.g. 100"
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Min Qty</label>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Min Qty</label>
                     <input
                       type="number"
                       name="min_qty"
-                      value={formData.min_qty || 0}
+                      value={formData.min_qty ?? ''}
                       onChange={handleChange}
                       required
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Max Qty</label>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Max Qty</label>
                     <input
                       type="number"
                       name="max_qty"
-                      value={formData.max_qty || 0}
+                      value={formData.max_qty ?? ''}
                       onChange={handleChange}
                       required
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider</label>
-                    <select
-                      name="provider_id"
-                      value={formData.provider_id || ''}
-                      onChange={handleChange}
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
-                    >
-                      <option value="">Select Provider</option>
-                      {providers.map(p => (
-                        <option key={p.id} value={p.id}>{p.name}</option>
-                      ))}
-                    </select>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Provider</label>
+                    <div className="relative">
+                      <select
+                        name="provider_id"
+                        value={formData.provider_id || ''}
+                        onChange={handleChange}
+                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                      >
+                        <option value="">Select Provider</option>
+                        {providers.map(p => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <Box size={16} />
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Svc ID</label>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Provider Service ID</label>
                     <div className="flex gap-2">
                       <input
                         name="provider_service_id"
                         value={formData.provider_service_id || ''}
                         onChange={handleChange}
                         required
-                        className="flex-1 h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                        className="flex-1 h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                       />
                       <button
                         type="button"
                         onClick={prefillFromProviderId}
-                        className="h-10 px-4 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5 text-[13px] font-black uppercase tracking-widest transition-all active:scale-95"
+                        className="h-12 px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 hover:border-blue-500/30 hover:text-blue-400"
                       >
                         Prefill
                       </button>
                     </div>
                   </div>
 
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Delivery Time</label>
+                  <div className="col-span-1 sm:col-span-2 space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Delivery Time</label>
                     <input
                       name="delivery_time"
                       value={formData.delivery_time || ''}
                       onChange={handleChange}
                       placeholder="e.g. 0-24 hours"
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20"
                     />
                   </div>
 
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">ETA Hint</label>
+                  <div className="col-span-1 sm:col-span-2 space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">ETA Hint</label>
                     <input
                       name="eta_hint"
                       value={formData.eta_hint || ''}
                       onChange={handleChange}
                       placeholder="e.g. Instant - 1 hour"
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20"
                     />
                   </div>
 
-                  <div className="col-span-1 sm:col-span-2 space-y-2">
-                    <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Description</label>
+                  <div className="col-span-1 sm:col-span-2 space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Description</label>
                     <textarea
                       name="description"
                       value={formData.description || ''}
                       onChange={handleTextAreaChange}
-                      rows={2}
+                      rows={3}
                       placeholder="Details shown to users in the bot..."
-                      className="w-full bg-muted/50 border border-white/5 rounded-lg p-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                      className="w-full bg-white/[0.03] border border-white/10 rounded-2xl p-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20 resize-none min-h-[120px]"
                     />
                   </div>
 
-                  <div className="col-span-1 sm:col-span-2 pt-1">
+                  <div className="col-span-1 sm:col-span-2 pt-2">
                     <button
                       type="button"
                       onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="flex items-center gap-2 text-[13px] font-black uppercase tracking-widest text-muted-foreground hover:text-white transition-colors group"
+                      className="flex items-center gap-3 text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/40 hover:text-blue-400 transition-all group"
                     >
-                      <Settings className={`w-4 h-4 transition-transform duration-300 ${showAdvanced ? 'rotate-90' : ''}`} />
+                      <div className={`p-2 rounded-lg bg-white/5 group-hover:bg-blue-500/10 transition-all ${showAdvanced ? 'rotate-90 text-blue-400' : ''}`}>
+                        <Settings className="w-4 h-4" />
+                      </div>
                       Advanced Configuration
-                      <div className="flex-1 h-px bg-white/5 ml-2" />
+                      <div className="flex-1 h-px bg-white/5 ml-2 group-hover:bg-blue-500/20 transition-all" />
                     </button>
                   </div>
 
                   {showAdvanced && (
-                    <>
-                      <div className="space-y-2">
-                        <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Form Type</label>
+                    <div className="col-span-1 sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-6 animate-in slide-in-from-top-4 duration-500">
+                      <div className="space-y-2.5">
+                        <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Form Type</label>
                         <select
                           name="type"
                           value={formData.type || 'Default'}
                           onChange={handleChange}
-                          className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
+                          className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
                         >
                           {[
                             'Default',
@@ -1028,22 +1114,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         </select>
                       </div>
 
-                      <div className="col-span-1 sm:col-span-2 space-y-2">
-                        <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Required Fields (comma-separated)</label>
+                      <div className="space-y-2.5">
+                        <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Required Fields (comma-separated)</label>
                         <input
                           type="text"
                           name="required_fields"
                           value={formData.required_fields?.join(', ') || ''}
                           onChange={(e) => setFormData({ ...formData, required_fields: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
                           placeholder="e.g. link, quantity, comments"
-                          className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30"
+                          className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20"
                         />
                       </div>
 
-                      <div className="col-span-1 sm:col-span-2 space-y-2">
-                        <div className="flex items-center justify-between ml-1">
-                          <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">Extra Parameters (JSON)</label>
-                          <span className="text-[11px] text-muted-foreground/50 font-mono">{"{ \"key\": \"value\" }"}</span>
+                      <div className="col-span-1 sm:col-span-2 space-y-2.5">
+                        <div className="flex items-center justify-between px-1">
+                          <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Extra Parameters (JSON)</label>
+                          <span className="text-[10px] text-blue-500/50 font-mono">{"{ \"key\": \"value\" }"}</span>
                         </div>
                         <textarea
                           name="extra_parameters"
@@ -1054,15 +1140,15 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                               setFormData({ ...formData, extra_parameters: val });
                             } catch (e) {}
                           }}
-                          rows={2}
-                          className="w-full bg-muted/50 border border-white/5 rounded-lg p-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                          rows={3}
+                          className="w-full bg-white/[0.03] border border-white/10 rounded-2xl p-4 text-[13px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20 resize-none"
                         />
                       </div>
 
-                      <div className="col-span-1 sm:col-span-2 space-y-2">
-                        <div className="flex items-center justify-between ml-1">
-                          <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">Field Labels (JSON)</label>
-                          <span className="text-[11px] text-muted-foreground/50 font-mono">{"{ \"field\": \"Label\" }"}</span>
+                      <div className="col-span-1 sm:col-span-2 space-y-2.5">
+                        <div className="flex items-center justify-between px-1">
+                          <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Field Labels (JSON)</label>
+                          <span className="text-[10px] text-blue-500/50 font-mono">{"{ \"field\": \"Label\" }"}</span>
                         </div>
                         <textarea
                           name="field_labels"
@@ -1073,15 +1159,15 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                               setFormData({ ...formData, field_labels: val });
                             } catch (e) {}
                           }}
-                          rows={2}
-                          className="w-full bg-muted/50 border border-white/5 rounded-lg p-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                          rows={3}
+                          className="w-full bg-white/[0.03] border border-white/10 rounded-2xl p-4 text-[13px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20 resize-none"
                         />
                       </div>
 
-                      <div className="col-span-1 sm:col-span-2 space-y-2">
-                        <div className="flex items-center justify-between ml-1">
-                          <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">Field Descriptions (JSON)</label>
-                          <span className="text-[11px] text-muted-foreground/50 font-mono">{"{ \"field\": \"Description...\" }"}</span>
+                      <div className="col-span-1 sm:col-span-2 space-y-2.5">
+                        <div className="flex items-center justify-between px-1">
+                          <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Field Descriptions (JSON)</label>
+                          <span className="text-[10px] text-blue-500/50 font-mono">{"{ \"field\": \"Description...\" }"}</span>
                         </div>
                         <textarea
                           name="field_descriptions"
@@ -1092,83 +1178,84 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                               setFormData({ ...formData, field_descriptions: val });
                             } catch (e) {}
                           }}
-                          rows={2}
-                          className="w-full bg-muted/50 border border-white/5 rounded-lg p-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none placeholder:text-muted-foreground/30 resize-none"
+                          rows={3}
+                          className="w-full bg-white/[0.03] border border-white/10 rounded-2xl p-4 text-[13px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20 resize-none"
                         />
                       </div>
-                    </>
+                    </div>
                   )}
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/5">
-                  <div className="flex flex-wrap items-center gap-4">
-                    <div className="relative inline-flex items-center cursor-pointer">
-                      <input
-                        type="checkbox"
-                        id="is_active"
-                        name="is_active"
-                        checked={formData.is_active || false}
-                        onChange={handleCheckboxChange}
-                        className="sr-only peer"
-                      />
-                      <div className="w-10 h-5 bg-muted rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-                      <label htmlFor="is_active" className="ml-2 text-[13px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">
-                        Active
-                      </label>
-                    </div>
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-8 border-t border-white/5">
+                  <div className="flex flex-wrap items-center gap-6">
+                    <label className="group flex items-center gap-3 cursor-pointer">
+                      <div className="relative">
+                        <input
+                          type="checkbox"
+                          id="is_active"
+                          name="is_active"
+                          checked={formData.is_active || false}
+                          onChange={handleCheckboxChange}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-white/5 rounded-full border border-white/10 peer-checked:bg-blue-600 peer-checked:border-blue-500 transition-all duration-300"></div>
+                        <div className="absolute top-1 left-1 w-4 h-4 bg-muted-foreground rounded-full transition-all duration-300 peer-checked:translate-x-5 peer-checked:bg-white"></div>
+                      </div>
+                      <span className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-white transition-colors">Active</span>
+                    </label>
 
-                    <div className="flex items-center gap-2">
+                    <label className="group flex items-center gap-3 cursor-pointer">
                       <input
                         type="checkbox"
                         id="has_refill"
                         name="has_refill"
                         checked={formData.has_refill || false}
                         onChange={handleCheckboxChange}
-                        className="w-4 h-4 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                        className="w-5 h-5 rounded-lg border-white/10 bg-white/5 text-blue-600 focus:ring-blue-500/20 transition-all cursor-pointer"
                       />
-                      <label htmlFor="has_refill" className="text-[13px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">Refill</label>
-                    </div>
+                      <span className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-white transition-colors">Refill</span>
+                    </label>
 
-                    <div className="flex items-center gap-2">
+                    <label className="group flex items-center gap-3 cursor-pointer">
                       <input
                         type="checkbox"
                         id="has_cancel"
                         name="has_cancel"
                         checked={formData.has_cancel || false}
                         onChange={handleCheckboxChange}
-                        className="w-4 h-4 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                        className="w-5 h-5 rounded-lg border-white/10 bg-white/5 text-blue-600 focus:ring-blue-500/20 transition-all cursor-pointer"
                       />
-                      <label htmlFor="has_cancel" className="text-[13px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">Cancel</label>
-                    </div>
+                      <span className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-white transition-colors">Cancel</span>
+                    </label>
 
-                    <div className="flex items-center gap-2">
+                    <label className="group flex items-center gap-3 cursor-pointer">
                       <input
                         type="checkbox"
                         id="has_drip"
                         name="has_drip"
                         checked={formData.has_drip || false}
                         onChange={handleCheckboxChange}
-                        className="w-4 h-4 rounded border-white/10 bg-muted/50 text-blue-600 focus:ring-blue-500"
+                        className="w-5 h-5 rounded-lg border-white/10 bg-white/5 text-blue-600 focus:ring-blue-500/20 transition-all cursor-pointer"
                       />
-                      <label htmlFor="has_drip" className="text-[13px] font-black uppercase tracking-widest cursor-pointer select-none text-muted-foreground">Drip</label>
-                    </div>
+                      <span className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-white transition-colors">Drip</span>
+                    </label>
                   </div>
 
-                  <div className="flex gap-2 w-full sm:w-auto">
+                  <div className="flex gap-3 w-full sm:w-auto">
                     <Button
                       type="button"
                       variant="ghost"
                       onClick={() => setIsModalOpen(false)}
-                      className="flex-1 sm:flex-none h-10 px-6 rounded-lg font-black uppercase tracking-widest text-[14px]"
+                      className="flex-1 sm:flex-none h-12 px-8 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] hover:bg-white/5 transition-all"
                     >
                       Cancel
                     </Button>
                     <Button
                       type="submit"
                       disabled={loading}
-                      className="flex-1 sm:flex-none h-10 px-8 rounded-lg font-black uppercase tracking-widest text-[14px] shadow-lg shadow-blue-600/10"
+                      className="flex-1 sm:flex-none h-12 px-10 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95 disabled:opacity-50"
                     >
-                      {loading ? 'Saving...' : currentService ? 'Update' : 'Create'}
+                      {loading ? 'Saving...' : currentService ? 'Update Service' : 'Create Service'}
                     </Button>
                   </div>
                 </div>
@@ -1180,82 +1267,88 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
       {/* Platform Modal */}
       {isPlatformModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[340px] sm:rounded-lg shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
-            <div className="flex justify-between items-center p-4 border-b border-white/5 bg-muted/30">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[420px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
               <div>
-                <h2 className="text-[18px] font-black uppercase tracking-tight">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
-                <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Configure service platforms</p>
+                <h2 className="text-xl font-black uppercase tracking-tight text-white">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <div className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Configure service platforms</p>
+                </div>
               </div>
               <button 
                 onClick={() => setIsPlatformModalOpen(false)} 
-                className="p-1.5 hover:bg-white/10 rounded-full transition-all active:scale-90"
+                className="group relative p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90 border border-white/5"
               >
-                <X size={20} />
+                <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
             </div>
-            <form onSubmit={handlePlatformSubmit} className="p-5 space-y-4">
-              <div className="space-y-2">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Platform Name</label>
+            <form onSubmit={handlePlatformSubmit} className="p-8 sm:p-10 space-y-8">
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform Name</label>
                 <input
                   name="name"
                   value={platformFormData.name || ''}
                   onChange={(e) => setPlatformFormData(prev => ({ ...prev, name: e.target.value }))}
                   required
                   placeholder="e.g. Instagram"
-                  className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-6">
                 <ImagePicker 
                   label="Icon"
                   value={platformFormData.icon || ''}
                   onChange={(url) => setPlatformFormData(prev => ({ ...prev, icon: url }))}
                 />
-                <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Order</label>
+                <div className="space-y-2.5">
+                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
                   <input
                     name="sort_order"
                     type="number"
-                    value={platformFormData.sort_order || 0}
-                    onChange={(e) => setPlatformFormData(prev => ({ ...prev, sort_order: parseInt(e.target.value) || 0 }))}
-                    className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    value={platformFormData.sort_order ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? '' : parseInt(e.target.value);
+                      setPlatformFormData(prev => ({ ...prev, sort_order: val as any }));
+                    }}
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Markup %</label>
                 <div className="relative">
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[14px]">%</span>
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[15px]">%</span>
                   <input
                     name="markup_pct"
                     type="number"
                     step="0.01"
-                    value={platformFormData.markup_pct ?? 0}
+                    value={platformFormData.markup_pct ?? ''}
                     onChange={(e) => {
                       const val = e.target.value === '' ? '' : parseFloat(e.target.value);
                       setPlatformFormData(prev => ({ ...prev, markup_pct: val as any }));
                     }}
                     required
-                    className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono font-bold text-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                   />
                 </div>
               </div>
-              <div className="pt-2 flex gap-3">
+              <div className="pt-4 flex gap-3">
                 <Button 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsPlatformModalOpen(false)} 
-                  className="flex-1 h-10 rounded-lg font-black uppercase tracking-widest text-[14px]"
+                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] hover:bg-white/5"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-1 h-10 px-6 rounded-lg font-black uppercase tracking-widest text-[14px] shadow-lg shadow-blue-600/10"
+                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95"
                 >
-                  {loading ? 'Saving...' : 'Save'}
+                  {loading ? 'Saving...' : 'Save Platform'}
                 </Button>
               </div>
             </form>
@@ -1265,96 +1358,112 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
       {/* Category Modal */}
       {isCategoryModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[360px] sm:rounded-lg shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
-            <div className="flex justify-between items-center p-3 sm:p-4 border-b border-white/5 bg-muted/30">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[440px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
               <div>
-                <h2 className="text-[18px] font-black uppercase tracking-tight">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
-                <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Group your services</p>
+                <h2 className="text-xl font-black uppercase tracking-tight text-white">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <div className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Group your services</p>
+                </div>
               </div>
               <button 
                 onClick={() => setIsCategoryModalOpen(false)} 
-                className="p-1 hover:bg-white/10 rounded-full transition-all active:scale-90"
+                className="group relative p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90 border border-white/5"
               >
-                <X size={20} />
+                <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
             </div>
-            <form onSubmit={handleCategorySubmit} className="p-4 sm:p-5 space-y-3">
-              <div className="space-y-2">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Platform</label>
-                <select
-                  name="platform_id"
-                  value={categoryFormData.platform_id || ''}
-                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, platform_id: parseInt(e.target.value) }))}
-                  required
-                  className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
-                >
-                  <option value="">Select Platform</option>
-                  {localPlatforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
+            <form onSubmit={handleCategorySubmit} className="p-8 sm:p-10 space-y-8">
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform</label>
+                <div className="relative">
+                  <select
+                    name="platform_id"
+                    value={categoryFormData.platform_id || ''}
+                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, platform_id: parseInt(e.target.value) }))}
+                    required
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                  >
+                    <option value="">Select Platform</option>
+                    {localPlatforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                    <Layers size={16} />
+                  </div>
+                </div>
               </div>
-              <div className="space-y-2">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Category Name</label>
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Category Name</label>
                 <input
                   name="name"
                   value={categoryFormData.name || ''}
                   onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
                   required
                   placeholder="e.g. Real Likes"
-                  className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                  className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-6">
                 <ImagePicker 
                   label="Category Icon"
                   value={categoryFormData.icon || ''}
                   onChange={(url) => setCategoryFormData(prev => ({ ...prev, icon: url }))}
                 />
-                <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Sort Order</label>
+                <div className="space-y-2.5">
+                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
                   <input
                     name="sort_order"
                     type="number"
-                    value={categoryFormData.sort_order || 0}
-                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, sort_order: parseInt(e.target.value) || 0 }))}
-                    className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                    value={categoryFormData.sort_order ?? ''}
+                    onChange={(e) => {
+                      const val = e.target.value === '' ? '' : parseInt(e.target.value);
+                      setCategoryFormData(prev => ({ ...prev, sort_order: val as any }));
+                    }}
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup %</label>
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2.5">
+                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Markup %</label>
                   <div className="relative">
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground text-[14px]">%</span>
+                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[15px]">%</span>
                     <input
                       name="markup_pct"
                       type="number"
                       step="0.01"
-                      value={categoryFormData.markup_pct ?? 0}
+                      value={categoryFormData.markup_pct ?? ''}
                       onChange={(e) => {
                         const val = e.target.value === '' ? '' : parseFloat(e.target.value);
                         setCategoryFormData(prev => ({ ...prev, markup_pct: val as any }));
                       }}
                       required
-                      className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-mono focus:ring-1 focus:ring-blue-500 transition-all outline-none"
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono font-bold text-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                     />
                   </div>
                 </div>
-                <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Sort</label>
-                  <select
-                    name="default_sort"
-                    value={categoryFormData.default_sort || 'default'}
-                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, default_sort: e.target.value }))}
-                    required
-                    className="w-full h-10 bg-muted/50 border border-white/5 rounded-lg px-3 text-[14px] font-medium focus:ring-1 focus:ring-blue-500 transition-all outline-none appearance-none"
-                  >
-                    <option value="default">Default</option>
-                    <option value="id">ID</option>
-                    <option value="price_asc">Price Asc</option>
-                    <option value="price_desc">Price Desc</option>
-                    <option value="popularity">Popularity</option>
-                  </select>
+                <div className="space-y-2.5">
+                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Sort</label>
+                  <div className="relative">
+                    <select
+                      name="default_sort"
+                      value={categoryFormData.default_sort || 'default'}
+                      onChange={(e) => setCategoryFormData(prev => ({ ...prev, default_sort: e.target.value }))}
+                      required
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                    >
+                      <option value="default">Default</option>
+                      <option value="id">ID</option>
+                      <option value="price_asc">Price Asc</option>
+                      <option value="price_desc">Price Desc</option>
+                      <option value="popularity">Popularity</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                      <ChevronDown size={16} />
+                    </div>
+                  </div>
                 </div>
               </div>
               <div className="pt-4 flex gap-3">
@@ -1362,16 +1471,16 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsCategoryModalOpen(false)} 
-                  className="flex-1 h-10 rounded-lg font-black uppercase tracking-widest text-[14px]"
+                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] hover:bg-white/5 transition-all"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-1 h-10 px-4 rounded-lg font-black uppercase tracking-widest text-[14px] shadow-lg shadow-blue-600/10"
+                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95"
                 >
-                  {loading ? 'Saving...' : 'Save'}
+                  {loading ? 'Saving...' : 'Save Category'}
                 </Button>
               </div>
             </form>

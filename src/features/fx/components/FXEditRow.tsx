@@ -20,13 +20,13 @@ interface FXEditRowProps {
 export default function FXEditRow({ rate: r }: FXEditRowProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [rate, setRate] = useState(r.rate);
-  const [spread, setSpread] = useState(r.spread_pct);
+  const [rate, setRate] = useState<number | string>(r.rate);
+  const [spread, setSpread] = useState<number | string>(r.spread_pct);
 
   const handleSave = async () => {
     try {
       setLoading(true);
-      const result = await updateFXRate(r.target_currency, rate, spread);
+      const result = await updateFXRate(r.target_currency, Number(rate) || 0, Number(spread) || 0);
       if (result.success) {
         (window as any)?.bpToast?.show?.('FX rate updated', 'success');
         setIsEditing(false);
@@ -48,8 +48,8 @@ export default function FXEditRow({ rate: r }: FXEditRowProps) {
         <td className="px-8 py-6 align-middle">
           <Input 
             type="number" 
-            value={rate} 
-            onChange={(e) => setRate(parseFloat(e.target.value))}
+            value={rate ?? ''} 
+            onChange={(e) => setRate(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
             className="h-12 w-32 font-black text-[15px] bg-muted/30 border-none rounded-xl focus:ring-2 focus:ring-blue-500/50 transition-all"
             step="0.0001"
           />
@@ -58,8 +58,8 @@ export default function FXEditRow({ rate: r }: FXEditRowProps) {
           <div className="flex items-center gap-3">
             <Input 
               type="number" 
-              value={spread} 
-              onChange={(e) => setSpread(parseFloat(e.target.value))}
+              value={spread ?? ''} 
+              onChange={(e) => setSpread(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
               className="h-12 w-24 font-black text-[15px] bg-muted/30 border-none rounded-xl focus:ring-2 focus:ring-blue-500/50 transition-all"
               step="0.1"
             />

@@ -111,7 +111,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         </div>
 
         {/* Current Balance Card */}
-        <div className="p-6 rounded-xl border relative overflow-hidden bg-card border-border shadow-xl shadow-blue-900/5">
+        <div className="p-6 rounded-2xl border relative overflow-hidden bg-card border-border shadow-xl shadow-blue-900/5">
           <div className="relative z-10">
             <p className="text-[9px] font-black uppercase tracking-[0.3em] mb-2 text-muted-foreground/60">Current Balance</p>
             <div className="text-3xl font-black text-foreground">
@@ -151,10 +151,10 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[9px] font-black text-primary">USD</span>
             <input 
               type="number"
-              value={paymentAmount || ''}
-              onChange={(e) => setPaymentAmount(parseFloat(e.target.value) || 0)}
+              value={paymentAmount ?? ''}
+              onChange={(e) => setPaymentAmount(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
               placeholder="Custom amount..."
-              className="w-full pl-14 pr-6 py-4 rounded-xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground/30"
+              className="w-full pl-14 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground/30"
             />
           </div>
         </div>
@@ -319,13 +319,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <h2 className="text-2xl font-black text-foreground truncate leading-tight mb-2">
             {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
           </h2>
-          <div className="flex">
-            <div className="px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center gap-2 shadow-sm transition-all hover:bg-primary/20">
-              <div className="relative flex h-2 w-2">
+          <div className="flex justify-center sm:justify-start">
+            <div className="px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 flex items-center gap-2 shadow-sm transition-all hover:bg-primary/20">
+              <div className="relative flex h-2 w-2 flex-shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
               </div>
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary leading-none text-center">Verified Pilot</span>
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary leading-none">Verified Pilot</span>
             </div>
           </div>
         </div>

@@ -11,7 +11,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
-import { Edit, X, Search, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { Edit, X, Search, CheckCircle, Clock, AlertCircle, ChevronDown } from 'lucide-react';
 import { updateOrderStatus } from '@/features/orders/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
@@ -52,12 +52,17 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
   const [newStatus, setNewStatus] = useState('');
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
 
   const filteredOrders = initialOrders.filter(o => {
     const username = Array.isArray(o.users) ? o.users[0]?.username : o.users?.username;
-    return (username?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+    const matchesSearch = (username?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
            o.id.includes(searchQuery) ||
            o.link.toLowerCase().includes(searchQuery.toLowerCase());
+    
+    const matchesStatus = statusFilter === 'all' || o.status.toLowerCase() === statusFilter.toLowerCase();
+    
+    return matchesSearch && matchesStatus;
   });
 
   const handleOpenEdit = (order: Order) => {
@@ -124,14 +129,36 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
     <AdminPageShell 
       title="Orders" 
       actions={
-        <div className="relative w-full md:w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4.5 w-4.5 text-muted-foreground" />
-          <input
-            placeholder="Search orders..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-11 bg-muted/40 border-none rounded-xl pl-10 pr-4 text-[13px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
-          />
+        <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
+          <div className="relative w-full md:w-48">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="w-full h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer text-muted-foreground hover:text-foreground"
+            >
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending</option>
+              <option value="processing">Processing</option>
+              <option value="inprogress">In Progress</option>
+              <option value="completed">Completed</option>
+              <option value="partial">Partial</option>
+              <option value="canceled">Canceled</option>
+              <option value="error">Error</option>
+            </select>
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+              <ChevronDown size={16} />
+            </div>
+          </div>
+
+          <div className="relative w-full md:w-80">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <input
+              placeholder="Search orders..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full h-12 bg-white/5 border border-white/10 rounded-xl pl-12 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
+            />
+          </div>
         </div>
       }
     >
@@ -141,10 +168,10 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
             <TableHeader className="bg-muted/30">
               <TableRow>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">ID / Date</TableHead>
-                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Service / Link</TableHead>
-                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">User / Provider</TableHead>
-                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Qty / Start</TableHead>
-                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Charge / Remains</TableHead>
+                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Service / Details</TableHead>
+                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden lg:table-cell">User / Provider</TableHead>
+                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden md:table-cell">Qty / Start</TableHead>
+                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden sm:table-cell">Charge / Remains</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Status</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest text-right h-12 px-6">Actions</TableHead>
               </TableRow>
@@ -155,24 +182,36 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                   <TableCell className="whitespace-nowrap px-6 py-5">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-mono text-[13px] font-bold text-muted-foreground" title={order.id}>
-                        {order.id.slice(0, 8)}...
+                        #{order.id.slice(0, 8)}
                       </span>
-                      <span className="text-[11px] text-muted-foreground/60 uppercase font-black tracking-widest bg-muted/50 px-2 py-0.5 rounded w-fit">
+                      <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest bg-muted/50 px-2 py-0.5 rounded w-fit">
                         {new Date(order.created_at).toLocaleDateString()}
                       </span>
                     </div>
                   </TableCell>
                   <TableCell className="px-6 py-5">
                     <div className="flex flex-col max-w-[250px] gap-1.5">
-                      <span className="text-[15px] font-black line-clamp-1 text-primary" title={order.service?.name || `Service #${order.service_id}`}>
+                      <span className="text-[15px] font-black line-clamp-1 text-primary group-hover:text-blue-500 transition-colors" title={order.service?.name || `Service #${order.service_id}`}>
                         {order.service?.name || `Service #${order.service_id}`}
                       </span>
                       <span className="text-[12px] text-blue-500 font-bold truncate hover:underline cursor-pointer" title={order.link}>
                         {order.link}
                       </span>
+                      
+                      {/* Mobile Details */}
+                      <div className="flex flex-wrap items-center gap-2 mt-1 lg:hidden">
+                        <span className="text-[11px] font-black text-blue-600/90 bg-blue-500/5 px-1.5 py-0.5 rounded border border-blue-500/10">@{getUsername(order)}</span>
+                        <div className="md:hidden flex items-center gap-1 text-[11px] font-bold text-muted-foreground/60">
+                          <span>{order.quantity.toLocaleString()}</span>
+                          <span className="opacity-40 uppercase text-[9px] font-black">Qty</span>
+                        </div>
+                        <div className="sm:hidden flex items-center gap-1 text-[11px] font-bold text-green-600 dark:text-green-400">
+                          <span>{getAmountInAdminCurrency(order.charge || 0)}</span>
+                        </div>
+                      </div>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-5">
+                  <TableCell className="whitespace-nowrap px-6 py-5 hidden lg:table-cell">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-black text-[14px] text-blue-600/90">@{getUsername(order)}</span>
                       <span className="text-[11px] text-muted-foreground/60 font-mono uppercase tracking-widest flex items-center gap-1.5">
@@ -180,7 +219,7 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-5">
+                  <TableCell className="whitespace-nowrap px-6 py-5 hidden md:table-cell">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-black text-[14px]">{order.quantity.toLocaleString()}</span>
                       <span className="text-[11px] text-muted-foreground/60 uppercase font-black tracking-widest">
@@ -188,7 +227,7 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-5">
+                  <TableCell className="whitespace-nowrap px-6 py-5 hidden sm:table-cell">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-black text-[14px] text-green-600 dark:text-green-400">
                         {getAmountInAdminCurrency(order.charge || 0)}
@@ -204,22 +243,24 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                     </div>
                   </TableCell>
                   <TableCell className="px-6 py-5">
-                    <Badge variant={
-                      order.status === 'completed' ? 'default' : 
-                      order.status === 'processing' ? 'secondary' : 
-                      order.status === 'in_progress' ? 'secondary' : 
-                      order.status === 'pending' ? 'outline' : 
-                      order.status === 'partial' ? 'secondary' : 
-                      order.status === 'refilling' ? 'secondary' : 
-                      order.status === 'cancelled' ? 'destructive' : 
-                      order.status === 'failed' ? 'destructive' : 'outline'
-                    } className="uppercase text-[11px] font-black px-2.5 py-1 h-7 tracking-tighter shadow-sm">
-                      {order.status}
-                    </Badge>
+                    <div className="flex flex-col gap-1.5">
+                      <Badge variant={
+                        order.status === 'completed' ? 'default' : 
+                        ['processing', 'in_progress', 'refilling', 'partial'].includes(order.status) ? 'secondary' : 
+                        order.status === 'pending' ? 'outline' : 
+                        ['cancelled', 'failed'].includes(order.status) ? 'destructive' : 'outline'
+                      } className={`uppercase text-[10px] font-black px-2 py-0.5 h-5.5 tracking-tighter shadow-sm border-none ${
+                        order.status === 'completed' ? 'bg-emerald-500 hover:bg-emerald-600' :
+                        order.status === 'pending' ? 'border border-muted-foreground/20' :
+                        ['processing', 'in_progress', 'refilling', 'partial'].includes(order.status) ? 'bg-blue-500/10 text-blue-500 hover:bg-blue-500/20' : ''
+                      }`}>
+                        {order.status}
+                      </Badge>
+                    </div>
                   </TableCell>
                   <TableCell className="text-right px-6 py-5">
-                    <div className="flex justify-end gap-1.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-9 w-9 rounded-lg hover:bg-blue-500/10 hover:text-blue-500">
+                    <div className="flex justify-end gap-1.5">
+                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-9 w-9 rounded-lg hover:bg-blue-500/10 hover:text-blue-500 transition-colors">
                         <Edit className="h-4.5 w-4.5" />
                       </Button>
                     </div>
@@ -232,28 +273,31 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-[360px] sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
-            <div className="flex justify-between items-center p-5 sm:p-6 border-b border-white/5 bg-muted/30">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[400px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
               <div>
-                <h2 className="text-lg font-black uppercase tracking-tight">Update Status</h2>
-                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Order identification & control</p>
+                <h2 className="text-xl font-black uppercase tracking-tight text-white">Update Status</h2>
+                <div className="flex items-center gap-2 mt-1.5">
+                  <div className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
+                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Order identification & control</p>
+                </div>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
-                className="p-2 hover:bg-white/10 rounded-full transition-all active:scale-90"
+                className="group relative p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90 border border-white/5"
               >
-                <X size={20} />
+                <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 sm:p-7 space-y-6">
-              <div className="space-y-2">
-                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
+            <form onSubmit={handleSubmit} className="p-8 sm:p-10 space-y-8">
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
                 <div className="relative">
                   <select
                     value={newStatus}
                     onChange={(e) => setNewStatus(e.target.value)}
-                    className="w-full h-11 bg-muted/50 border-none rounded-xl px-4 text-[13px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none"
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
                   >
                     <option value="pending">Pending</option>
                     <option value="processing">Processing</option>
@@ -264,21 +308,24 @@ export default function OrdersClient({ initialOrders, fxRates }: OrdersClientPro
                     <option value="refilling">Refilling</option>
                     <option value="failed">Failed</option>
                   </select>
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                    <ChevronDown size={16} />
+                  </div>
                 </div>
               </div>
-              <div className="pt-2 flex gap-2">
+              <div className="pt-4 flex gap-3">
                 <Button 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsModalOpen(false)} 
-                  className="flex-1 h-11 rounded-xl font-black uppercase tracking-widest text-[11px]"
+                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] hover:bg-white/5 transition-all"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-1 h-11 px-6 rounded-xl font-black uppercase tracking-widest text-[11px] shadow-lg shadow-blue-600/20"
+                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95"
                 >
                   {loading ? 'Updating...' : 'Save Changes'}
                 </Button>
