@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/table";
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
+import { ClientPortal } from '@/components/ui/client-portal';
 import { createProvider, updateProvider, deleteProvider } from '@/features/providers/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins, Search, Check, Info, Download } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
@@ -371,7 +372,8 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
+        <ClientPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-md sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-4 duration-300">
             <div className="relative p-6 sm:p-8 pb-0">
               <div className="flex justify-between items-start mb-6">
@@ -510,10 +512,12 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
             </form>
           </div>
         </div>
+      </ClientPortal>
       )}
 
       {isBrowserOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
+        <ClientPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-background w-full h-full sm:h-[85vh] sm:max-w-5xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-8 duration-300">
             {/* Header */}
             <div className="p-4 sm:p-8 pb-4 sm:pb-6 border-b border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-6 bg-muted/20">
@@ -710,6 +714,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
             </div>
           </div>
         </div>
+      </ClientPortal>
       )}
     </AdminPageShell>
   );
