@@ -84,18 +84,33 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     console.error('[Order API] Edge Function Invocation Error:', error);
-    // If it's a FunctionsHttpError, it might have more details
-    const status = (error as any).status || 500;
+    
+    let status = 500;
     let errorMessage = error.message;
     let errorCode = 'EDGE_FUNCTION_ERROR';
 
-    try {
-      // Try to parse error message if it's JSON
-      const parsed = JSON.parse(error.message);
-      errorMessage = parsed.error || errorMessage;
-      errorCode = parsed.code || errorCode;
-    } catch (e) {
-      // Not JSON, use as is
+    // Check if it's a FunctionsHttpError from Supabase
+    if (error.name === 'FunctionsHttpError' || (error as any).context) {
+      const httpError = error as any;
+      status = httpError.context?.status || 500;
+      
+      try {
+        // FunctionsHttpError in recent versions of supabase-js 
+        // has the response body in the error object or context
+        if (httpError.context && typeof httpError.context.json === 'function') {
+          const body = await httpError.context.json();
+          errorMessage = body.error || errorMessage;
+          errorCode = body.code || errorCode;
+        } else if (error.message) {
+          // Sometimes the message itself is the JSON string
+          const parsed = JSON.parse(error.message);
+          errorMessage = parsed.error || errorMessage;
+          errorCode = parsed.code || errorCode;
+        }
+      } catch (e) {
+        // Not JSON or failed to parse, use existing errorMessage
+        console.warn('[Order API] Failed to parse Edge Function error body:', e);
+      }
     }
 
     return NextResponse.json({ 
