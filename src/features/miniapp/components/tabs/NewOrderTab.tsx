@@ -1,7 +1,7 @@
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { ServiceIcon } from '../ServiceIcon';
-import { 
+import {
   Search, 
   Copy, 
   X, 
@@ -16,6 +16,13 @@ import {
   ArrowLeft,
   Info
 } from 'lucide-react';
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from '@/components/ui/select';
 import Image from 'next/image';
 import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice } from '../../utils';
 
@@ -654,41 +661,39 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           }`}>CHOOSE CATEGORY</label>
 
           <div className="relative">
-            <div className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border transition-all ${
-              theme === 'dark' 
-                ? 'bg-white/5 border-white/5 text-white/60' 
-                : 'bg-white border-gray-200 text-gray-600 shadow-sm'
-            }`}>
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 rounded-lg bg-blue-500/10">
-                  <Plus className="w-3 h-3 text-blue-500" />
+            <Select
+              value={selectedCategory || "all"}
+              onValueChange={(val) => {
+                setSelectedCategory(val === "all" ? null : val);
+                setSelectedService(null);
+                triggerHaptic('selection');
+              }}
+            >
+              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border transition-all ${
+                theme === 'dark' 
+                  ? 'bg-white/5 border-white/5 text-white/60' 
+                  : 'bg-white border-gray-200 text-gray-600 shadow-sm'
+              }`}>
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 rounded-lg bg-blue-500/10">
+                    <Plus className="w-3 h-3 text-blue-500" />
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[200px]">
+                    <SelectValue placeholder="ALL CATEGORIES" />
+                  </span>
                 </div>
-                <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[200px]">
-                  {selectedCategory || 'ALL CATEGORIES'}
-                </span>
-              </div>
-              <ChevronDown className="w-3.5 h-3.5 opacity-30" />
-              
-              <select 
-                className="absolute inset-0 opacity-0 cursor-pointer w-full"
-                value={selectedCategory || ''}
-                onChange={(e) => {
-                  const val = e.target.value || null;
-                  setSelectedCategory(val);
-                  setSelectedService(null);
-                  triggerHaptic('selection');
-                }}
-              >
-                <option value="">ALL CATEGORIES</option>
-                <option value="Favorites">⭐ FAVORITES</option>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">ALL CATEGORIES</SelectItem>
+                <SelectItem value="Favorites">⭐ FAVORITES</SelectItem>
                 {Array.from(new Set(services
                   .filter(s => !selectedPlatformId || s.platforms?.id === selectedPlatformId)
                   .map(s => s.categories?.name || s.category || 'General')
                 )).sort().map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
+                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
                 ))}
-              </select>
-            </div>
+              </SelectContent>
+            </Select>
           </div>
         </div>
 

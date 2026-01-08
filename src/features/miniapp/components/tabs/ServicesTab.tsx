@@ -2,6 +2,14 @@ import React, { useState } from 'react';
 import { Search, Heart, Plus, ChevronDown } from 'lucide-react';
 import { ServiceIcon } from '../ServiceIcon';
 import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice } from '../../utils';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select';
+import { cn } from '@/lib/shared/utils';
 
 interface ServicesTabProps {
   theme: 'dark' | 'light';
@@ -144,36 +152,36 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
 
       {/* Category Dropdown - Sleek */}
       <div className="relative">
-        <div className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border ${
-          theme === 'dark' ? 'bg-white/5 border-white/5 text-white/60' : 'bg-white border-gray-200 text-gray-600'
-        }`}>
-          <div className="flex items-center gap-2">
-            <div className="p-1.5 rounded-lg bg-blue-500/10">
-              <Plus className="w-3.5 h-3.5 text-blue-500" />
+        <Select
+          value={selectedCategory || "all"}
+          onValueChange={(val) => {
+            setSelectedCategory(val === "all" ? null : val);
+            triggerHaptic('selection');
+          }}
+        >
+          <SelectTrigger className={cn(
+            "h-14",
+            theme === 'dark' ? 'bg-white/5 border-white/5 text-white' : 'bg-white border-gray-200 text-blue-600'
+          )}>
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
+                <Plus className="w-4 h-4 text-blue-500" />
+              </div>
+              <span className="font-black uppercase tracking-widest">
+                <SelectValue placeholder="ALL CATEGORIES" />
+              </span>
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest">
-              {selectedCategory || 'ALL CATEGORIES'}
-            </span>
-          </div>
-          <ChevronDown className="w-3.5 h-3.5 opacity-30" />
-          
-          <select 
-            className="absolute inset-0 opacity-0 cursor-pointer w-full"
-            value={selectedCategory || ''}
-            onChange={(e) => {
-              setSelectedCategory(e.target.value || null);
-              triggerHaptic('selection');
-            }}
-          >
-            <option value="">ALL CATEGORIES</option>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">ALL CATEGORIES</SelectItem>
             {[...(dbCategories || [])]
               .filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId)
               .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
               .map(cat => (
-                <option key={cat.id} value={cat.name}>{cat.name}</option>
+                <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
               ))}
-          </select>
-        </div>
+          </SelectContent>
+        </Select>
       </div>
 
       {/* Services List - List Layout matching Screenshot */}
