@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { X, Upload, Trash2, Check, Search, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getMediaLibrary, uploadMedia, deleteMedia } from '@/features/media/actions';
+import { ClientPortal } from '@/components/ui/client-portal';
 import { cn, toast } from '@/lib/shared/utils';
 import Image from 'next/image';
 
@@ -103,7 +104,8 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
+    <ClientPortal>
+      <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
       <div className="bg-background w-full max-w-4xl h-[80vh] rounded-xl shadow-2xl flex flex-col overflow-hidden border border-white/10 animate-in zoom-in-95 duration-200">
         {/* Header */}
         <div className="flex justify-between items-center p-5 border-b border-white/5 bg-muted/30">
@@ -231,5 +233,6 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
         </div>
       </div>
     </div>
+    </ClientPortal>
   );
 }

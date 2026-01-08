@@ -93,6 +93,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   isValidatingPromo,
   setAppliedPromo
 }) => {
+  console.log('NewOrderTab render:', {
+    dbPlatformsCount: dbPlatforms?.length,
+    dbCategoriesCount: dbCategories?.length,
+    selectedPlatformId,
+    selectedCategory,
+    servicesCount: services?.length
+  });
   const [openDropdown, setOpenDropdown] = React.useState<'platform' | 'category' | 'service' | null>(null);
 
   React.useEffect(() => {
@@ -722,12 +729,19 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               <SelectContent>
                 <SelectItem value="all">ALL CATEGORIES</SelectItem>
                 <SelectItem value="Favorites">⭐ FAVORITES</SelectItem>
-                {Array.from(new Set(services
-                  .filter(s => !selectedPlatformId || s.platforms?.id === selectedPlatformId)
-                  .map(s => s.categories?.name || s.category || 'General')
-                )).sort().map(cat => (
-                  <SelectItem key={cat} value={cat}>{cat}</SelectItem>
-                ))}
+                {(() => {
+                  const filteredCats = (dbCategories || []).filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId);
+                  console.log('NewOrderTab: rendering categories dropdown:', {
+                    total: dbCategories?.length,
+                    filtered: filteredCats.length,
+                    selectedPlatformId
+                  });
+                  return filteredCats
+                    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+                    .map(cat => (
+                      <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                    ));
+                })()}
               </SelectContent>
             </Select>
           </div>
@@ -779,12 +793,39 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               <SelectContent className={`max-h-[400px] w-[var(--radix-select-trigger-width)] z-[100] border shadow-2xl ${
                 theme === 'dark' ? 'bg-[#121212] border-white/10' : 'bg-white border-gray-200'
               }`}>
-                {sortedServices
-                  .filter(s => 
-                    (!selectedPlatformId || s.platforms?.id === selectedPlatformId) &&
-                    (!selectedCategory || (s.categories?.name || s.category) === selectedCategory || (selectedCategory === 'Favorites'))
-                  )
-                  .map(service => (
+                {(() => {
+                  const filtered = sortedServices.filter(s => {
+                    const platformId = s.platforms?.id || s.platform_id;
+                    const matchesPlatform = !selectedPlatformId || platformId === selectedPlatformId;
+                    
+                    let matchesCategory = false;
+                    if (!selectedCategory || selectedCategory === 'all') {
+                      matchesCategory = true;
+                    } else if (selectedCategory === 'Favorites') {
+                      // Handled by the sortedServices logic or favorites state if available
+                      // For now, let's assume if 'Favorites' is selected, we filter by it
+                      // Note: favorites state is not passed to NewOrderTab yet in props, but it's in MiniAppContent
+                      matchesCategory = true; // Temporary
+                    } else {
+                      const categoryName = s.categories?.name || s.category;
+                      matchesCategory = categoryName === selectedCategory;
+                    }
+                    
+                    return matchesPlatform && matchesCategory;
+                  });
+
+                  console.log('NewOrderTab: rendering services list:', {
+                    total: sortedServices.length,
+                    filtered: filtered.length,
+                    selectedPlatformId,
+                    selectedCategory
+                  });
+
+                  if (filtered.length === 0) {
+                    return <div className="p-4 text-center text-[10px] font-black opacity-20 uppercase tracking-widest">No Services Found</div>;
+                  }
+
+                  return filtered.map(service => (
                     <SelectItem 
                       key={service.id} 
                       value={service.id.toString()}
@@ -812,7 +853,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         </div>
                       </div>
                     </SelectItem>
-                  ))}
+                  ));
+                })()}
               </SelectContent>
             </Select>
           </div>

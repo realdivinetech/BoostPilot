@@ -10,6 +10,7 @@ import { Percent, Plus, Pencil, Trash2, X } from 'lucide-react';
 import { createPromotion, updatePromotion, deletePromotion } from '../actions';
 import { useRouter } from 'next/navigation';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { ClientPortal } from '@/components/ui/client-portal';
 
 interface Promo {
   code: string;
@@ -183,7 +184,8 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
       </AdminPageShell>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+        <ClientPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-background rounded-2xl shadow-2xl w-full max-w-[420px] overflow-hidden border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
             <div className="flex justify-between items-center p-5 sm:p-6 border-b border-white/5 bg-muted/30">
               <div>
@@ -286,6 +288,7 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
             </form>
           </div>
         </div>
+      </ClientPortal>
       )}
     </>
   );

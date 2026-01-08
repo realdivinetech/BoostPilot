@@ -350,6 +350,7 @@ export default function MiniAppContent() {
 
   const fetchInitialData = useCallback(async () => {
     try {
+      console.log('MiniApp: fetchInitialData started');
       setLoading(true);
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
@@ -360,8 +361,12 @@ export default function MiniAppContent() {
       console.log('MiniApp: init response status:', res.status);
       if (res.ok) {
         const data = await res.json();
-        console.log('MiniApp: init data platforms:', data.platforms?.length);
-        console.log('MiniApp: init data categories:', data.categories?.length);
+        console.log('MiniApp: init data received:', {
+          platforms: data.platforms?.length,
+          categories: data.categories?.length,
+          promos: data.promos?.length,
+          announcements: data.announcements?.length
+        });
         setUser(data.user);
         setAnnouncements(data.announcements);
         setPromos(data.promos);
@@ -445,9 +450,16 @@ export default function MiniAppContent() {
   }, [getWebApp]);
 
   const fetchData = useCallback(async (silent = false) => {
+    console.log('MiniApp: fetchData called, activeTab:', activeTab);
     // This is now a wrapper to fetch initial and current tab data
     await fetchInitialData();
-    if (activeTab !== 'home') {
+    // Always fetch services on init so they are available for HomeTab and immediate display
+    // and also fetch favorites as they are needed for filtering
+    console.log('MiniApp: fetching services and favorites on init');
+    await fetchTabSpecificData('services', silent);
+    
+    if (activeTab !== 'home' && activeTab !== 'services') {
+      console.log('MiniApp: fetching tab specific data for:', activeTab);
       await fetchTabSpecificData(activeTab, silent);
     }
   }, [fetchInitialData, fetchTabSpecificData, activeTab]);
@@ -1063,11 +1075,23 @@ export default function MiniAppContent() {
   }, [orders, orderFilter]);
 
   const filteredServices = useMemo(() => {
+    console.log('MiniApp filtering services:', {
+      servicesCount: services.length,
+      selectedPlatformId,
+      selectedCategory,
+      searchQuery,
+      showFavoritesOnly
+    });
+    
     if (services.length > 0) {
-      console.log('MiniApp: filtering services. Count:', services.length);
       const firstSvc = services[0];
-      console.log('MiniApp: first service platforms:', JSON.stringify(firstSvc.platforms));
-      console.log('MiniApp: first service categories:', JSON.stringify(firstSvc.categories));
+      console.log('MiniApp: first service data:', {
+        id: firstSvc.id,
+        platform_id: firstSvc.platform_id,
+        category_id: firstSvc.category_id,
+        platforms_joined: !!firstSvc.platforms,
+        categories_joined: !!firstSvc.categories
+      });
     }
 
     return services.filter(s => {

@@ -62,7 +62,14 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   ServicesSkeleton,
   handleTabChange
 }) => {
-  console.log('ServicesTab: dbPlatforms:', dbPlatforms?.length, 'dbCategories:', dbCategories?.length, 'sortedServices:', sortedServices?.length);
+  console.log('ServicesTab render:', {
+    dbPlatformsCount: dbPlatforms?.length,
+    dbCategoriesCount: dbCategories?.length,
+    sortedServicesCount: sortedServices?.length,
+    selectedPlatformId,
+    selectedCategory
+  });
+
   if (loading) return <ServicesSkeleton theme={theme} />;
 
   return (
@@ -175,12 +182,19 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">ALL CATEGORIES</SelectItem>
-            {[...(dbCategories || [])]
-              .filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId)
-              .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-              .map(cat => (
-                <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
-              ))}
+            {(() => {
+              const filteredCats = [...(dbCategories || [])].filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId);
+              console.log('ServicesTab: rendering categories dropdown:', {
+                total: dbCategories?.length,
+                filtered: filteredCats.length,
+                selectedPlatformId
+              });
+              return filteredCats
+                .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+                .map(cat => (
+                  <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                ));
+            })()}
           </SelectContent>
         </Select>
       </div>

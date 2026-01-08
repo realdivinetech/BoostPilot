@@ -15,6 +15,7 @@ import { Edit, X, Search, CheckCircle, Clock, AlertCircle, ChevronDown } from 'l
 import { updateOrderStatus } from '@/features/orders/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
+import { ClientPortal } from '@/components/ui/client-portal';
 
 interface Order {
   id: string;
@@ -293,7 +294,8 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+        <ClientPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
           <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[400px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
             <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
               <div>
@@ -353,6 +355,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
             </form>
           </div>
         </div>
+      </ClientPortal>
       )}
     </AdminPageShell>
   );
