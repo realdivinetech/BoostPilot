@@ -77,6 +77,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
     { href: '/admin/deposits', icon: Wallet, label: 'Deposits', permission: 'deposits' },
     { href: '/admin/promotions', icon: Percent, label: 'Promotions', permission: 'promotions' },
     { href: '/admin/fx', icon: LineChart, label: 'FX', permission: 'fx' },
+    { href: '/admin/referrals', icon: Users, label: 'Referrals', permission: 'fx' },
     { href: '/admin/gateways', icon: Zap, label: 'Gateways', permission: 'gateways' },
     { href: '/admin/media', icon: ImageIcon, label: 'Media Library', permission: 'services' },
     { href: '/admin/roles', icon: Shield, label: 'Roles', permission: 'owner', isOwnerOnly: true },

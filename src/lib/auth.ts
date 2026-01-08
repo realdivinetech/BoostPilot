@@ -73,6 +73,10 @@ export function canViewUsers(role: AdminRole | null) {
   return role !== null && role !== 'viewer'
 }
 
+export function canEditUsers(role: AdminRole | null) {
+  return role === 'owner' || role === 'admin'
+}
+
 export function canViewTickets(role: AdminRole | null) {
   return role !== null && role !== 'viewer'
 }

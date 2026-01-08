@@ -1,0 +1,807 @@
+-- Enable necessary extensions
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
+-- Create private schema for internal logs
+CREATE SCHEMA IF NOT EXISTS private;
+
+-- ---------------------------------------------------------
+-- 1. Enums
+-- ---------------------------------------------------------
+DO $$ BEGIN
+    CREATE TYPE public.user_loyalty_tier AS ENUM ('bronze', 'silver', 'gold');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.transaction_type AS ENUM ('add_fund', 'order_charge', 'refund', 'adjustment', 'reward');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.transaction_status AS ENUM ('pending', 'success', 'failed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'complete', 'partial', 'refunded', 'failed', 'cancelled', 'refilling', 'in_progress');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.ticket_status AS ENUM ('open', 'pending', 'closed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.ticket_sender AS ENUM ('user', 'admin');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.notification_status AS ENUM ('queued', 'sent', 'failed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.promo_discount_type AS ENUM ('percent', 'fixed');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+    CREATE TYPE public.admin_role AS ENUM ('admin', 'owner', 'moderator');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- ---------------------------------------------------------
+-- 2. Functions
+-- ---------------------------------------------------------
+
+-- Auto-update updated_at column
+CREATE OR REPLACE FUNCTION public.update_updated_at_column()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+-- Security Definer: Check if user is admin (non-recursive)
+CREATE OR REPLACE FUNCTION public.check_is_admin()
+RETURNS boolean AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT 1 FROM public.admin_roles
+        WHERE email = auth.jwt() ->> 'email'
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- Security Definer: Check if user is owner (non-recursive)
+CREATE OR REPLACE FUNCTION public.check_is_owner()
+RETURNS boolean AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT 1 FROM public.admin_roles
+        WHERE email = auth.jwt() ->> 'email'
+        AND role = 'owner'
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
+
+-- Increment User Balance
+CREATE OR REPLACE FUNCTION public.increment_balance(p_user_id UUID, p_amount NUMERIC)
+RETURNS VOID AS $$
+BEGIN
+    UPDATE public.users
+    SET balance = balance + p_amount
+    WHERE id = p_user_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Decrement User Balance
+CREATE OR REPLACE FUNCTION public.decrement_balance(p_user_id UUID, p_amount NUMERIC)
+RETURNS VOID AS $$
+BEGIN
+    UPDATE public.users
+    SET balance = balance - p_amount
+    WHERE id = p_user_id;
+    
+    IF (SELECT balance FROM public.users WHERE id = p_user_id) < 0 THEN
+        RAISE EXCEPTION 'Insufficient balance';
+    END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Sync Order Status with Atomic Refund
+CREATE OR REPLACE FUNCTION public.sync_order_status(
+    p_order_id UUID,
+    p_new_status public.order_status,
+    p_remains INT,
+    p_start_count INT,
+    p_refund_amount NUMERIC,
+    p_refund_reason TEXT
+)
+RETURNS VOID AS $$
+DECLARE
+    v_old_status public.order_status;
+    v_user_id UUID;
+    v_service_id INT;
+BEGIN
+    SELECT status, user_id, service_id INTO v_old_status, v_user_id, v_service_id
+    FROM public.orders
+    WHERE id = p_order_id
+    FOR UPDATE;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Order % not found', p_order_id;
+    END IF;
+
+    UPDATE public.orders
+    SET 
+        status = p_new_status,
+        remaining = p_remains,
+        start_count = p_start_count,
+        delivered = CASE WHEN p_remains IS NOT NULL THEN quantity - p_remains ELSE delivered END,
+        completed_at = CASE WHEN p_new_status IN ('complete', 'partial', 'cancelled', 'refunded', 'failed') THEN NOW() ELSE completed_at END,
+        updated_at = NOW()
+    WHERE id = p_order_id;
+
+    IF p_refund_amount > 0 THEN
+        UPDATE public.users
+        SET balance = balance + p_refund_amount
+        WHERE id = v_user_id;
+
+        INSERT INTO public.transactions (
+            user_id, type, amount, currency, status, reference, metadata
+        ) VALUES (
+            v_user_id, 'refund', p_refund_amount, 'USD', 'success', 'REF-' || p_order_id,
+            jsonb_build_object('order_id', p_order_id, 'reason', p_refund_reason, 'automatic', true)
+        );
+    END IF;
+
+    IF p_new_status IN ('complete', 'partial', 'cancelled', 'refunded', 'failed') THEN
+        PERFORM public.recalculate_service_health(v_service_id);
+    END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Recalculate Service Health
+CREATE OR REPLACE FUNCTION public.recalculate_service_health(p_service_id INT)
+RETURNS VOID AS $$
+DECLARE
+    v_avg_completion_time FLOAT;
+    v_success_rate FLOAT;
+    v_sample_size INT;
+    v_health_status TEXT;
+BEGIN
+    WITH recent_orders AS (
+        SELECT 
+            status, created_at, completed_at,
+            EXTRACT(EPOCH FROM (completed_at - created_at)) / 60 as completion_minutes
+        FROM public.orders
+        WHERE service_id = p_service_id
+        AND status IN ('complete', 'partial', 'cancelled', 'refunded', 'failed')
+        ORDER BY created_at DESC
+        LIMIT 5
+    )
+    SELECT 
+        AVG(completion_minutes) FILTER (WHERE status = 'complete'),
+        (COUNT(*) FILTER (WHERE status = 'complete')::FLOAT / NULLIF(COUNT(*), 0)::FLOAT) * 100,
+        COUNT(*)
+    INTO v_avg_completion_time, v_success_rate, v_sample_size
+    FROM recent_orders;
+
+    IF v_sample_size < 5 THEN v_health_status := 'Unknown';
+    ELSIF v_success_rate = 100 THEN v_health_status := 'Good';
+    ELSIF v_success_rate >= 60 THEN v_health_status := 'Fair';
+    ELSE v_health_status := 'Poor';
+    END IF;
+
+    UPDATE public.services
+    SET 
+        health_status = v_health_status,
+        health_metrics = jsonb_build_object(
+            'avg_completion_time', COALESCE(v_avg_completion_time, 0),
+            'success_rate', COALESCE(v_success_rate, 0),
+            'sample_size', v_sample_size,
+            'last_updated', NOW()
+        )
+    WHERE id = p_service_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Referral Leaderboard
+CREATE OR REPLACE FUNCTION public.get_referral_leaderboard(limit_count INT DEFAULT 5)
+RETURNS TABLE (
+    user_id UUID,
+    username TEXT,
+    first_name TEXT,
+    photo_url TEXT,
+    referral_count BIGINT
+) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        u.id as user_id, u.username,
+        COALESCE(u.first_name, 'Pilot') as first_name,
+        COALESCE(u.photo_url, '') as photo_url,
+        COUNT(r.id)::BIGINT as referral_count
+    FROM public.users u
+    LEFT JOIN public.users r ON r.referred_by = u.id
+    GROUP BY u.id
+    HAVING COUNT(r.id) > 0
+    ORDER BY referral_count DESC
+    LIMIT limit_count;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Loyalty and Stats Update Trigger
+CREATE OR REPLACE FUNCTION public.update_user_loyalty_and_stats()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_cost_usd NUMERIC;
+    v_total_spent_usd NUMERIC;
+    v_new_tier public.user_loyalty_tier;
+    v_refund_usd NUMERIC := 0;
+    v_referred_by UUID;
+BEGIN
+    -- Only proceed if status changed to a "done" state
+    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('complete', 'partial')) THEN
+        -- Calculate USD cost of this order
+        v_cost_usd := NEW.cost; -- Default if USD
+        IF NEW.currency <> 'USD' THEN
+            SELECT (NEW.cost / rate) INTO v_cost_usd 
+            FROM public.fx_rates 
+            WHERE target_currency = NEW.currency 
+            LIMIT 1;
+        END IF;
+
+        -- If partial, we should only count the delivered part
+        IF NEW.status = 'partial' AND NEW.remaining > 0 AND NEW.quantity > 0 THEN
+            v_cost_usd := v_cost_usd * (1 - (NEW.remaining::NUMERIC / NEW.quantity::NUMERIC));
+        END IF;
+
+        -- Get refund amount and normalize to USD
+        SELECT SUM(
+            CASE 
+                WHEN currency = 'USD' THEN amount
+                ELSE (amount / (SELECT rate FROM public.fx_rates f WHERE f.target_currency = t.currency LIMIT 1))
+            END
+        ) INTO v_refund_usd
+        FROM public.transactions t
+        WHERE metadata->>'order_id' = NEW.id::text AND type = 'refund';
+
+        -- Update users table
+        UPDATE public.users
+        SET 
+            spent_balance = COALESCE(spent_balance, 0) + (v_cost_usd - COALESCE(v_refund_usd, 0)),
+            total_spent_usd = COALESCE(total_spent_usd, 0) + v_cost_usd
+        WHERE id = NEW.user_id
+        RETURNING total_spent_usd, referred_by INTO v_total_spent_usd, v_referred_by;
+
+        -- Determine New Tier
+        IF v_total_spent_usd >= 500 THEN
+            v_new_tier := 'gold';
+        ELSIF v_total_spent_usd >= 100 THEN
+            v_new_tier := 'silver';
+        ELSE
+            v_new_tier := 'bronze';
+        END IF;
+
+        -- Update tier if changed
+        UPDATE public.users SET loyalty_tier = v_new_tier WHERE id = NEW.user_id AND loyalty_tier <> v_new_tier;
+
+        -- Referral Bonus Logic: Award bonus
+        IF v_referred_by IS NOT NULL THEN
+            DECLARE
+                v_bonus_type TEXT;
+                v_bonus_value NUMERIC;
+                v_referral_config JSONB;
+            BEGIN
+                -- 1. Try to get user-specific referral config
+                SELECT bonus_type, bonus_value INTO v_bonus_type, v_bonus_value
+                FROM public.referrals 
+                WHERE owner_user_id = v_referred_by AND active = true 
+                LIMIT 1;
+
+                -- 2. Fallback to global config if not found
+                IF v_bonus_type IS NULL THEN
+                    SELECT value INTO v_referral_config FROM public.settings WHERE key = 'referral_config';
+                    IF v_referral_config IS NOT NULL THEN
+                        v_bonus_type := v_referral_config->>'bonus_type';
+                        v_bonus_value := (v_referral_config->>'bonus_value')::NUMERIC;
+                    END IF;
+                END IF;
+
+                IF v_bonus_value > 0 THEN
+                    DECLARE
+                        v_bonus_amount_usd NUMERIC;
+                        v_min_order NUMERIC := 0;
+                    BEGIN
+                        -- Check minimum order requirement
+                        IF v_referral_config IS NOT NULL AND v_referral_config ? 'min_order_for_bonus' THEN
+                            v_min_order := (v_referral_config->>'min_order_for_bonus')::NUMERIC;
+                        END IF;
+
+                        IF v_cost_usd >= v_min_order THEN
+                            IF v_bonus_type = 'percentage' THEN
+                                v_bonus_amount_usd := (v_bonus_value / 100) * v_cost_usd;
+                            ELSE
+                                -- For fixed bonus, we only award it once (on first order)
+                                IF (v_total_spent_usd - v_cost_usd) <= 0 THEN
+                                    v_bonus_amount_usd := v_bonus_value;
+                                ELSE
+                                    v_bonus_amount_usd := 0;
+                                END IF;
+                            END IF;
+
+                            IF v_bonus_amount_usd > 0 THEN
+                                -- Award Bonus
+                                PERFORM public.increment_balance(v_referred_by, v_bonus_amount_usd);
+
+                                -- Log Transaction
+                                INSERT INTO public.transactions (user_id, type, amount, currency, status, reference, metadata)
+                                VALUES (
+                                    v_referred_by, 
+                                    'reward', 
+                                    v_bonus_amount_usd, 
+                                    'USD', 
+                                    'success', 
+                                    'REF-' || NEW.user_id || '-' || NEW.id,
+                                    jsonb_build_object('reason', 'Referral Commission', 'referee_id', NEW.user_id, 'order_id', NEW.id)
+                                );
+                            END IF;
+                        END IF;
+                    END;
+                END IF;
+            END;
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+-- ---------------------------------------------------------
+-- 3. Views
+-- ---------------------------------------------------------
+
+-- Comprehensive user referral statistics
+CREATE OR REPLACE VIEW public.user_referral_stats AS
+SELECT 
+    u.id AS user_id,
+    COUNT(r.id) AS referral_count,
+    COALESCE(SUM(r.total_spent_usd), 0) AS total_referral_invested_usd
+FROM 
+    public.users u
+LEFT JOIN 
+    public.users r ON r.referred_by = u.id
+GROUP BY 
+    u.id;
+
+-- ---------------------------------------------------------
+-- 4. Tables
+-- ---------------------------------------------------------
+
+-- Platforms
+CREATE TABLE public.platforms (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    icon TEXT,
+    sort_order INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Categories
+CREATE TABLE public.categories (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    platform_id INT REFERENCES public.platforms(id) ON DELETE CASCADE,
+    icon TEXT,
+    sort_order INT DEFAULT 0,
+    default_sort TEXT DEFAULT 'id',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Providers
+CREATE TABLE public.providers (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    api_url TEXT NOT NULL,
+    api_key TEXT,
+    status TEXT DEFAULT 'active',
+    latency_ms INT DEFAULT 0,
+    error_rate NUMERIC(5, 2) DEFAULT 0.00,
+    metadata JSONB DEFAULT '{}'::jsonb,
+    balance NUMERIC(15, 2) DEFAULT 0.00,
+    balance_currency TEXT DEFAULT 'USD',
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Services
+CREATE TABLE public.services (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    category_id INT REFERENCES public.categories(id) ON DELETE CASCADE,
+    rate_per_1000_base NUMERIC(15, 4) NOT NULL,
+    min_qty INT NOT NULL DEFAULT 10,
+    max_qty INT NOT NULL DEFAULT 10000,
+    provider_id INT REFERENCES public.providers(id) ON DELETE SET NULL,
+    provider_service_id TEXT NOT NULL,
+    markup_pct NUMERIC(5, 2) DEFAULT 0.00,
+    tier_discounts JSONB DEFAULT '{}'::jsonb,
+    currency_overrides JSONB DEFAULT '{}'::jsonb,
+    eta_hint TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    description TEXT,
+    type TEXT DEFAULT 'Default',
+    extra_parameters JSONB DEFAULT '{}'::jsonb,
+    field_labels JSONB DEFAULT '{}'::jsonb,
+    field_descriptions JSONB DEFAULT '{}'::jsonb,
+    required_fields TEXT[] DEFAULT '{}'::text[],
+    health_status TEXT DEFAULT 'Unknown',
+    health_metrics JSONB DEFAULT '{"avg_completion_time": 0, "success_rate": 0, "sample_size": 0}'::JSONB,
+    has_refill BOOLEAN DEFAULT FALSE,
+    has_cancel BOOLEAN DEFAULT FALSE,
+    has_drip BOOLEAN DEFAULT FALSE,
+    popularity INTEGER DEFAULT 0,
+    icon TEXT,
+    sort_order INT DEFAULT 0,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Users
+CREATE TABLE public.users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    telegram_id BIGINT UNIQUE NOT NULL,
+    username TEXT,
+    email TEXT,
+    email_verified BOOLEAN DEFAULT FALSE,
+    currency TEXT DEFAULT 'USD',
+    balance NUMERIC(15, 2) DEFAULT 0.00 CHECK (balance >= 0),
+    loyalty_tier public.user_loyalty_tier DEFAULT 'bronze',
+    referral_code TEXT UNIQUE,
+    referred_by UUID REFERENCES public.users(id),
+    is_blocked BOOLEAN DEFAULT FALSE,
+    risk_score INT DEFAULT 0,
+    kyc_status TEXT DEFAULT 'none',
+    first_name TEXT,
+    last_name TEXT,
+    last_seen TIMESTAMPTZ,
+    spent_balance NUMERIC(15, 2) DEFAULT 0.00,
+    photo_url TEXT,
+    total_spent_usd NUMERIC(15, 2) DEFAULT 0.00,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Transactions
+CREATE TABLE public.transactions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES public.users(id) NOT NULL,
+    type public.transaction_type NOT NULL,
+    amount NUMERIC(15, 2) NOT NULL,
+    currency TEXT NOT NULL,
+    reference TEXT,
+    status public.transaction_status DEFAULT 'pending',
+    metadata JSONB DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Orders
+CREATE TABLE public.orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES public.users(id) NOT NULL,
+    service_id INT REFERENCES public.services(id) NOT NULL,
+    link TEXT NOT NULL,
+    quantity INT NOT NULL,
+    status public.order_status DEFAULT 'pending',
+    provider_order_id TEXT,
+    cost NUMERIC(15, 2) NOT NULL,
+    currency TEXT NOT NULL,
+    drip JSONB,
+    schedule_at TIMESTAMPTZ,
+    delivered INT DEFAULT 0,
+    remaining INT DEFAULT 0,
+    notes TEXT,
+    promo_code TEXT,
+    discount_amount NUMERIC(15, 2) DEFAULT 0.00,
+    details JSONB DEFAULT '{}'::jsonb,
+    start_count INT DEFAULT 0,
+    charge NUMERIC(15, 2) DEFAULT 0.00,
+    completed_at TIMESTAMPTZ,
+    refill_status TEXT,
+    refill_history JSONB DEFAULT '[]'::jsonb,
+    is_manual_override BOOLEAN DEFAULT FALSE,
+    last_sync_at TIMESTAMPTZ,
+    refill_id TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Order Audit Logs
+CREATE TABLE public.order_audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE,
+    admin_id UUID REFERENCES auth.users(id),
+    old_status public.order_status,
+    new_status public.order_status,
+    reason TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Promos
+CREATE TABLE public.promos (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    code TEXT UNIQUE NOT NULL,
+    type public.promo_discount_type NOT NULL,
+    value NUMERIC(15, 2) NOT NULL,
+    min_order_amount NUMERIC(15, 2) DEFAULT 0.00,
+    max_uses INT,
+    current_uses INT DEFAULT 0,
+    is_active BOOLEAN DEFAULT TRUE,
+    expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Promo Usages
+CREATE TABLE public.promo_usages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+    promo_id UUID REFERENCES public.promos(id) ON DELETE CASCADE,
+    order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Favorites
+CREATE TABLE public.favorites (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+    service_id INT REFERENCES public.services(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    UNIQUE(user_id, service_id)
+);
+
+-- Admin Roles
+CREATE TABLE public.admin_roles (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    email TEXT UNIQUE NOT NULL,
+    role public.admin_role NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Announcements
+CREATE TABLE public.announcements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    type TEXT DEFAULT 'info',
+    is_active BOOLEAN DEFAULT TRUE,
+    expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- FX Rates
+CREATE TABLE public.fx_rates (
+    id SERIAL PRIMARY KEY,
+    source_currency TEXT DEFAULT 'USD',
+    target_currency TEXT UNIQUE NOT NULL,
+    rate NUMERIC(15, 6) NOT NULL,
+    is_manual BOOLEAN DEFAULT FALSE,
+    last_updated TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Referrals
+CREATE TABLE public.referrals (
+    code TEXT PRIMARY KEY,
+    owner_user_id UUID REFERENCES public.users(id) NOT NULL,
+    bonus_type TEXT, -- e.g., 'percentage', 'fixed'
+    bonus_value NUMERIC(15, 2),
+    active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Settings
+CREATE TABLE public.settings (
+    key TEXT PRIMARY KEY,
+    value JSONB NOT NULL,
+    description TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Provider Balances
+CREATE TABLE public.provider_balances (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    provider_id INT REFERENCES public.providers(id) ON DELETE CASCADE,
+    balance NUMERIC(15, 2) NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'USD',
+    fetched_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Media Library
+CREATE TABLE public.media_library (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    file_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    file_url TEXT NOT NULL,
+    file_type TEXT,
+    file_size INTEGER,
+    width INTEGER,
+    height INTEGER,
+    alt_text TEXT,
+    uploaded_by UUID REFERENCES auth.users(id),
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Idempotency Keys
+CREATE TABLE public.idempotency_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    key TEXT UNIQUE NOT NULL,
+    response_body JSONB,
+    response_status INT,
+    expires_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Tickets
+CREATE TABLE public.tickets (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+    subject TEXT NOT NULL,
+    status public.ticket_status DEFAULT 'open',
+    priority TEXT DEFAULT 'normal',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Ticket Messages
+CREATE TABLE public.ticket_messages (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    ticket_id UUID REFERENCES public.tickets(id) ON DELETE CASCADE,
+    sender public.ticket_sender NOT NULL,
+    message TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Audit Logs (General)
+CREATE TABLE public.audit_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    actor_type TEXT,
+    actor_id TEXT,
+    action TEXT NOT NULL,
+    entity_type TEXT,
+    entity_id TEXT,
+    before_state JSONB,
+    after_state JSONB,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Notifications
+CREATE TABLE public.notifications (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
+    type TEXT NOT NULL,
+    payload JSONB DEFAULT '{}'::jsonb,
+    status public.notification_status DEFAULT 'queued',
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- Provider Logs (Private)
+CREATE TABLE private.provider_logs (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE,
+    provider_id INT REFERENCES public.providers(id) ON DELETE CASCADE,
+    request JSONB,
+    response JSONB,
+    status_code INT,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ---------------------------------------------------------
+-- 5. Indexes
+-- ---------------------------------------------------------
+CREATE INDEX idx_transactions_user_created ON public.transactions(user_id, created_at);
+CREATE INDEX idx_orders_status ON public.orders(status);
+CREATE INDEX idx_orders_user_created ON public.orders(user_id, created_at);
+CREATE INDEX idx_orders_provider_order_id ON public.orders(provider_order_id);
+CREATE INDEX idx_orders_refill_status ON public.orders(refill_status) WHERE refill_status IS NOT NULL;
+CREATE INDEX idx_transactions_reference ON public.transactions(reference);
+CREATE INDEX idx_audit_logs_entity ON public.audit_logs(entity_type, entity_id);
+CREATE INDEX idx_platforms_sort_order ON public.platforms(sort_order);
+CREATE INDEX idx_categories_sort_order ON public.categories(sort_order);
+CREATE INDEX idx_services_sort_order ON public.services(sort_order);
+CREATE INDEX idx_provider_balances_provider_id ON public.provider_balances(provider_id);
+CREATE INDEX idx_provider_balances_fetched_at ON public.provider_balances(fetched_at);
+
+-- ---------------------------------------------------------
+-- 6. Triggers
+-- ---------------------------------------------------------
+CREATE TRIGGER update_orders_updated_at
+    BEFORE UPDATE ON public.orders
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER trigger_update_user_loyalty_and_stats
+    AFTER UPDATE OF status ON public.orders
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_user_loyalty_and_stats();
+
+-- ---------------------------------------------------------
+-- 7. RLS Policies
+-- ---------------------------------------------------------
+
+-- Enable RLS on all tables
+ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.platforms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.providers ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.services ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.transactions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.order_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.promos ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.promo_usages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.favorites ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.admin_roles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.fx_rates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.referrals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.provider_balances ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.media_library ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.idempotency_keys ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.tickets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ticket_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
+
+-- Admin Roles Policies (Non-recursive)
+CREATE POLICY "admin_roles_select" ON public.admin_roles FOR SELECT TO authenticated USING (true);
+CREATE POLICY "admin_roles_insert" ON public.admin_roles FOR INSERT TO authenticated WITH CHECK (public.check_is_owner());
+CREATE POLICY "admin_roles_update" ON public.admin_roles FOR UPDATE TO authenticated USING (public.check_is_owner()) WITH CHECK (public.check_is_owner());
+CREATE POLICY "admin_roles_delete" ON public.admin_roles FOR DELETE TO authenticated USING (public.check_is_owner());
+
+-- Users Policies
+CREATE POLICY "Users can view own data" ON public.users FOR SELECT USING (auth.uid() = id);
+CREATE POLICY "Admins can manage users" ON public.users FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Platforms & Categories Policies
+CREATE POLICY "Public can view platforms" ON public.platforms FOR SELECT USING (true);
+CREATE POLICY "Admins can manage platforms" ON public.platforms FOR ALL TO authenticated USING (public.check_is_admin());
+CREATE POLICY "Public can view categories" ON public.categories FOR SELECT USING (true);
+CREATE POLICY "Admins can manage categories" ON public.categories FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Services Policies
+CREATE POLICY "Public can view active services" ON public.services FOR SELECT USING (is_active = true);
+CREATE POLICY "Admins can manage services" ON public.services FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Orders Policies
+CREATE POLICY "Users can view own orders" ON public.orders FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can create orders" ON public.orders FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Admins can manage orders" ON public.orders FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Settings & FX Rates Policies
+CREATE POLICY "settings_select" ON public.settings FOR SELECT USING (true);
+CREATE POLICY "settings_manage" ON public.settings FOR ALL TO authenticated USING (public.check_is_admin());
+CREATE POLICY "fx_rates_select" ON public.fx_rates FOR SELECT USING (true);
+CREATE POLICY "fx_rates_manage" ON public.fx_rates FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Referrals Policies
+CREATE POLICY "Users can view own referrals" ON public.referrals FOR SELECT USING (auth.uid() = owner_user_id);
+CREATE POLICY "Admins can manage referrals" ON public.referrals FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Media Library Policies
+CREATE POLICY "Public can view media" ON public.media_library FOR SELECT USING (true);
+CREATE POLICY "Admins can manage media" ON public.media_library FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Other Admin-only Tables
+CREATE POLICY "Admins manage providers" ON public.providers FOR ALL TO authenticated USING (public.check_is_admin());
+CREATE POLICY "Admins manage promos" ON public.promos FOR ALL TO authenticated USING (public.check_is_admin());
+CREATE POLICY "Admins view audit logs" ON public.audit_logs FOR SELECT TO authenticated USING (public.check_is_admin());
+CREATE POLICY "Admins view provider balances" ON public.provider_balances FOR SELECT TO authenticated USING (public.check_is_admin());
+
+-- ---------------------------------------------------------
+-- 8. Seed Data
+-- ---------------------------------------------------------
+INSERT INTO public.admin_roles (email, role) VALUES ('divinefavourdamilare2019@gmail.com', 'owner') ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO public.settings (key, value, description) VALUES 
+('global_config', '{"maintenance_mode": false, "min_deposit_ngn": 1000}'::jsonb, 'Global system configuration'),
+('gateways', '{"heleket": {"enabled": true, "name": "Heleket"}}'::jsonb, 'Payment gateway configurations'),
+('referral_config', '{"commission_pct": 10.0, "bonus_type": "percentage", "bonus_value": 10.0, "min_order_for_bonus": 0.0}'::jsonb, 'Global referral program configuration')
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO public.fx_rates (target_currency, rate, is_manual) VALUES 
+('NGN', 1500.00, false),
+('EUR', 0.92, false)
+ON CONFLICT (target_currency) DO NOTHING;

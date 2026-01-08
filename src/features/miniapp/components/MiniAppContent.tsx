@@ -96,6 +96,7 @@ export default function MiniAppContent() {
   const [referralStats, setReferralStats] = useState<any>(null);
   const [referralLink, setReferralLink] = useState<string>('');
   const [referralLeaderboard, setReferralLeaderboard] = useState<any[]>([]);
+  const [referralConfig, setReferralConfig] = useState<any>(null);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [selectedLanguage, setSelectedLanguage] = useState('English');
   const [gateways, setGateways] = useState<any[]>([]);
@@ -173,6 +174,7 @@ export default function MiniAppContent() {
         setReferralStats(referralData.stats);
         setReferralLink(referralData.link);
         setReferralLeaderboard(referralData.leaderboard);
+        setReferralConfig(referralData.config);
       }
     } catch (error) {
       console.error('Failed to fetch data:', error);
@@ -1027,9 +1029,10 @@ export default function MiniAppContent() {
             loading={loading}
             user={user}
             referralStats={referralStats}
-            referralLink={referralLink}
-            referralLeaderboard={referralLeaderboard}
-            notificationsEnabled={notificationsEnabled}
+              referralLink={referralLink}
+              referralLeaderboard={referralLeaderboard}
+              referralConfig={referralConfig}
+              notificationsEnabled={notificationsEnabled}
             setNotificationsEnabled={setNotificationsEnabled}
             selectedLanguage={selectedLanguage}
             setSelectedLanguage={setSelectedLanguage}

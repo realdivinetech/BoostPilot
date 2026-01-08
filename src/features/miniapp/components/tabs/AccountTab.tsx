@@ -29,6 +29,7 @@ interface AccountTabProps {
   referralStats: any;
   referralLink: string;
   referralLeaderboard: any[];
+  referralConfig: any;
   notificationsEnabled: boolean;
   setNotificationsEnabled: (enabled: boolean) => void;
   selectedLanguage: string;
@@ -62,6 +63,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   referralStats,
   referralLink,
   referralLeaderboard,
+  referralConfig,
   notificationsEnabled,
   setNotificationsEnabled,
   selectedLanguage,
@@ -464,7 +466,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Your Invite Link</p>
-                <span className="text-[8px] font-bold text-blue-500 uppercase tracking-tighter animate-pulse">Earn 10% Commission</span>
+                <span className="text-[8px] font-bold text-blue-500 uppercase tracking-tighter animate-pulse">Earn {referralConfig?.commission_pct || 10}% Commission</span>
               </div>
               <div className={`flex items-center gap-2 p-4 rounded-2xl border transition-all ${
                 theme === 'dark' ? 'bg-black/40 border-white/5 hover:border-white/10' : 'bg-white border-gray-100 shadow-inner'

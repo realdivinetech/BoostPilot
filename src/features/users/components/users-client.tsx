@@ -15,6 +15,7 @@ import { Edit, Ban, CheckCircle, X, Search } from 'lucide-react';
 import { updateUser, toggleBlockUser } from '@/features/users/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
+import { type AdminRole, canEditUsers } from '@/lib/auth';
 
 interface User {
   id: string;
@@ -29,6 +30,8 @@ interface User {
   is_blocked: boolean;
   last_seen: string;
   created_at: string;
+  referral_count?: number;
+  total_referral_invested_usd?: number;
 }
 
 interface FXRate {
@@ -39,10 +42,12 @@ interface FXRate {
 interface UsersClientProps {
   initialUsers: User[];
   fxRates: FXRate[];
+  adminRole: AdminRole | null;
 }
 
-export default function UsersClient({ initialUsers, fxRates }: UsersClientProps) {
+export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersClientProps) {
   const { currency: adminCurrency } = useCurrency();
+  const canEdit = canEditUsers(adminRole);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<Partial<User>>({});
@@ -183,6 +188,8 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                 <TableHead className="font-black uppercase text-[13px] tracking-widest hidden sm:table-cell py-6 px-6">Telegram ID</TableHead>
                 <TableHead className="font-black uppercase text-[13px] tracking-widest py-6 px-6">Balance</TableHead>
                 <TableHead className="font-black uppercase text-[13px] tracking-widest hidden md:table-cell py-6 px-6">Tier</TableHead>
+                <TableHead className="font-black uppercase text-[13px] tracking-widest hidden lg:table-cell py-6 px-6">Referrals</TableHead>
+                <TableHead className="font-black uppercase text-[13px] tracking-widest hidden lg:table-cell py-6 px-6">Ref Invested</TableHead>
                 <TableHead className="font-black uppercase text-[13px] tracking-widest py-6 px-6">Status</TableHead>
                 <TableHead className="font-black uppercase text-[13px] tracking-widest text-right py-6 px-6">Actions</TableHead>
               </TableRow>
@@ -240,6 +247,15 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                       {user.loyalty_tier}
                     </Badge>
                   </TableCell>
+                  <TableCell className="hidden lg:table-cell py-5 px-6">
+                    <span className="font-bold text-[15px]">{user.referral_count || 0}</span>
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell py-5 px-6">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-blue-500 font-black text-[11px] uppercase">USD</span>
+                      <span className="font-bold text-[15px]">{(user.total_referral_invested_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                    </div>
+                  </TableCell>
                   <TableCell className="py-5 px-6">
                     {user.is_blocked ? (
                       <Badge variant="destructive" className="uppercase text-[12px] font-black px-3 py-1 h-7 rounded-lg">Blocked</Badge>
@@ -249,17 +265,21 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                   </TableCell>
                   <TableCell className="text-right py-5 px-6">
                     <div className="flex justify-end gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                      <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-11 w-11 rounded-xl hover:bg-white/10">
-                        <Edit className="h-5 w-5" />
-                      </Button>
-                      <Button 
-                        onClick={() => handleToggleBlock(user)} 
-                        variant="ghost" 
-                        size="icon" 
-                        className={`h-11 w-11 rounded-xl hover:bg-white/10 ${user.is_blocked ? 'text-green-500' : 'text-red-500'}`}
-                      >
-                        {user.is_blocked ? <CheckCircle className="h-5 w-5" /> : <Ban className="h-5 w-5" />}
-                      </Button>
+                      {canEdit && (
+                        <>
+                          <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-11 w-11 rounded-xl hover:bg-white/10">
+                            <Edit className="h-5 w-5" />
+                          </Button>
+                          <Button 
+                            onClick={() => handleToggleBlock(user)} 
+                            variant="ghost" 
+                            size="icon" 
+                            className={`h-11 w-11 rounded-xl hover:bg-white/10 ${user.is_blocked ? 'text-green-500' : 'text-red-500'}`}
+                          >
+                            {user.is_blocked ? <CheckCircle className="h-5 w-5" /> : <Ban className="h-5 w-5" />}
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </TableCell>
                 </TableRow>

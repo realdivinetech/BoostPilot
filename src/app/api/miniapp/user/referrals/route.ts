@@ -48,13 +48,28 @@ export async function GET(req: NextRequest) {
 
     let leaderboard = leaderboardData || [];
 
+    // 4. Get global referral config
+    const { data: setting } = await supabase
+      .from('settings')
+      .select('value')
+      .eq('key', 'referral_config')
+      .single();
+
+    const defaultConfig = {
+      commission_pct: 10.0,
+      bonus_type: 'percentage',
+      bonus_value: 10.0,
+      min_order_for_bonus: 0.0
+    };
+
     return NextResponse.json({
       stats: {
         totalReferrals: refCount || 0,
         totalEarnings: totalEarnings
       },
       link: referralLink,
-      leaderboard: leaderboard
+      leaderboard: leaderboard,
+      config: setting?.value || defaultConfig
     });
   } catch (error) {
     console.error('Referral data fetch error:', error);

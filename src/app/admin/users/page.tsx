@@ -30,12 +30,13 @@ export default async function UsersPage() {
     );
   }
 
-  console.log('[UsersPage] Fetching users and FX rates');
-  let users = [], fxRates = [];
+  console.log('[UsersPage] Fetching users, FX rates and referral stats');
+  let users = [], fxRates = [], referralStats = [];
   try {
-    const [usersRes, fxRes] = await Promise.all([
+    const [usersRes, fxRes, statsRes] = await Promise.all([
       supabase.from('users').select('*').order('created_at', { ascending: false }),
-      supabase.from('fx_rates').select('*')
+      supabase.from('fx_rates').select('*'),
+      supabase.from('user_referral_stats').select('*')
     ]);
 
     if (usersRes.error) {
@@ -53,6 +54,24 @@ export default async function UsersPage() {
       users = usersRes.data;
     }
 
+    if (statsRes.data) {
+      referralStats = statsRes.data;
+    } else if (role === 'owner') {
+      const { data: adminStats } = await createAdminClient().from('user_referral_stats').select('*');
+      if (adminStats) referralStats = adminStats;
+    }
+
+    // Merge referral stats into users
+    const usersWithStats = (users || []).map(u => {
+      const stats = referralStats.find(s => s.user_id === u.id);
+      return {
+        ...u,
+        referral_count: stats?.referral_count || 0,
+        total_referral_invested_usd: stats?.total_referral_invested_usd || 0
+      };
+    });
+    users = usersWithStats;
+
     if (fxRes.error) {
       console.error('[UsersPage] FX rates fetch error:', fxRes.error);
       if (role === 'owner') {
@@ -69,5 +88,5 @@ export default async function UsersPage() {
     throw e;
   }
 
-  return <UsersClient initialUsers={users || []} fxRates={fxRates || []} />;
+  return <UsersClient initialUsers={users || []} fxRates={fxRates || []} adminRole={role} />;
 }
