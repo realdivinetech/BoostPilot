@@ -34,6 +34,7 @@ serve(async (req: Request) => {
         remaining,
         start_count,
         currency, 
+        is_manual_override,
         services (
           name,
           provider_id,
@@ -47,6 +48,7 @@ serve(async (req: Request) => {
       `)
       .or('status.in.(pending,processing,refilling,inprogress,in_progress),refill_status.in.(pending,processing)')
       .not('provider_order_id', 'is', null)
+      .eq('is_manual_override', false)
       .order('updated_at', { ascending: true }) // Sync oldest first
       .limit(500)
 
@@ -135,7 +137,7 @@ serve(async (req: Request) => {
               const rawStatus = (providerStatus.status || '').toLowerCase().replace(/\s+/g, '');
               let newStatus = order.status
 
-              if (['completed', 'complete', 'finished'].includes(rawStatus)) newStatus = 'completed'
+              if (['completed', 'complete', 'finished', 'done', 'success'].includes(rawStatus)) newStatus = 'completed'
               else if (['processing', 'inprogress', 'in_progress', 'pending'].includes(rawStatus)) {
                 // If provider says pending, we keep our pending or move to processing if it was pending
                 newStatus = rawStatus === 'pending' ? 'pending' : 'processing'

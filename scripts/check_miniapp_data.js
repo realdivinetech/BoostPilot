@@ -40,6 +40,11 @@ async function checkData() {
     // Sample of first 5 services
     console.log('Sample services:', services.slice(0, 5).map(s => ({ id: s.id, name: s.name, is_active: s.is_active, category_id: s.category_id, platform_id: s.platform_id })));
   }
+
+  const { data: orders, error: oError } = await supabase.from('orders').select('id, status, created_at').order('created_at', { ascending: false }).limit(10);
+  console.log('--- Recent Orders ---');
+  if (oError) console.error(oError);
+  else console.log(orders);
 }
 
 checkData();

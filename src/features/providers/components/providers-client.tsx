@@ -70,24 +70,11 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
     try {
       const servicesToImport = browserServices.filter(s => selectedServiceIds.has(s.provider_service_id));
       
-      let inserted = 0;
-      let updated = 0;
-      let current = 0;
+      const res = await apiPost(`/api/providers/${currentProvider.id}/services/bulk-import`, servicesToImport);
       
-      for (const s of servicesToImport) {
-        try {
-          const res = await apiPost(`/api/providers/${currentProvider.id}/services/sync-single`, s);
-          if (res.status === 'inserted') inserted++;
-          else if (res.status === 'updated') updated++;
-        } catch (err) {
-          console.error(`Failed to import service ${s.provider_service_id}:`, err);
-        }
-        current++;
-        setImportProgress({ current, total: servicesToImport.length });
-      }
-      
-      (window as any)?.bpToast?.show?.(`Imported: +${inserted} • ~${updated}`, 'success');
+      (window as any)?.bpToast?.show?.(`Imported: +${res.inserted} • ~${res.updated}${res.failed ? ` • !${res.failed}` : ''}`, 'success');
       setIsBrowserOpen(false);
+      router.refresh();
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to import services', 'error');
     } finally {

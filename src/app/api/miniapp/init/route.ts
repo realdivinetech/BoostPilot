@@ -63,6 +63,8 @@ export async function GET(req: NextRequest) {
       .maybeSingle() : Promise.resolve({ data: null })
   ]);
 
+  console.log('API Init: Fetching platforms:', platformsRes.data?.map(p => ({ id: p.id, name: p.name, active: p.is_active })));
+
   return NextResponse.json({
     user: {
       ...dbUser,

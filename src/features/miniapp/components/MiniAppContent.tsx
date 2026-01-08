@@ -348,10 +348,10 @@ export default function MiniAppContent() {
     };
   }, [user?.id, triggerHaptic]);
 
-  const fetchInitialData = useCallback(async () => {
+  const fetchInitialData = useCallback(async (silent = false) => {
     try {
       console.log('MiniApp: fetchInitialData started');
-      setLoading(true);
+      if (!silent) setLoading(true);
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
       const headers = { 'x-telegram-init-data': initData };
@@ -377,8 +377,10 @@ export default function MiniAppContent() {
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
     } finally {
-      setLoading(false);
-      setIsInitialLoading(false);
+      if (!silent) {
+        setLoading(false);
+        setIsInitialLoading(false);
+      }
     }
   }, [getWebApp]);
 
@@ -451,16 +453,37 @@ export default function MiniAppContent() {
 
   const fetchData = useCallback(async (silent = false) => {
     console.log('MiniApp: fetchData called, activeTab:', activeTab);
-    // This is now a wrapper to fetch initial and current tab data
-    await fetchInitialData();
-    // Always fetch services on init so they are available for HomeTab and immediate display
-    // and also fetch favorites as they are needed for filtering
-    console.log('MiniApp: fetching services and favorites on init');
-    await fetchTabSpecificData('services', silent);
     
-    if (activeTab !== 'home' && activeTab !== 'services') {
-      console.log('MiniApp: fetching tab specific data for:', activeTab);
-      await fetchTabSpecificData(activeTab, silent);
+    try {
+      if (!silent) setLoading(true);
+      
+      // Parallelize the core data fetching to improve load speed
+      // 1. Initial Data (Platforms, Categories, User, Promos, Announcements)
+      // 2. Services & Favorites (Required for filtering and home tab recommended services)
+      // 3. Orders (Required for home tab stats and recent orders)
+      console.log('MiniApp: Starting parallel data fetch...');
+      
+      const fetchPromises = [
+        fetchInitialData(true),
+        fetchTabSpecificData('services', true), // fetch services silently as part of global init
+        fetchTabSpecificData('orders', true)   // fetch orders silently for home tab stats
+      ];
+
+      // If the current tab is something else (e.g. support or account), fetch that too
+      if (activeTab !== 'home' && activeTab !== 'services' && activeTab !== 'orders') {
+        fetchPromises.push(fetchTabSpecificData(activeTab, true));
+      }
+
+      await Promise.all(fetchPromises);
+      console.log('MiniApp: Parallel data fetch completed');
+
+    } catch (error) {
+      console.error('Error during fetchData:', error);
+    } finally {
+      if (!silent) {
+        setLoading(false);
+        setIsInitialLoading(false);
+      }
     }
   }, [fetchInitialData, fetchTabSpecificData, activeTab]);
 

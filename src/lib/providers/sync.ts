@@ -1,6 +1,60 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { listServices, getBalance } from './adapters'
 
+export async function findOrCreatePlatformAndCategory(serviceName: string, categoryName: string) {
+  const admin = createAdminClient();
+  
+  // 1. Try to find platform from name
+  const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
+  let platformName = platforms.find(p => 
+    serviceName.toLowerCase().includes(p.toLowerCase()) || 
+    categoryName.toLowerCase().includes(p.toLowerCase())
+  ) || 'Other';
+
+  if (platformName === 'X') platformName = 'Twitter';
+
+  // Get or create platform
+  let { data: platform } = await admin
+    .from('platforms')
+    .select('id')
+    .eq('name', platformName)
+    .maybeSingle();
+
+  if (!platform) {
+    const { data: newPlatform } = await admin
+      .from('platforms')
+      .insert({ name: platformName, is_active: true })
+      .select('id')
+      .single();
+    platform = newPlatform;
+  }
+
+  // Get or create category
+  let { data: category } = await admin
+    .from('categories')
+    .select('id')
+    .eq('name', categoryName)
+    .eq('platform_id', platform?.id)
+    .maybeSingle();
+
+  if (!category && platform) {
+    const { data: newCategory } = await admin
+      .from('categories')
+      .insert({ 
+        name: categoryName, 
+        platform_id: platform.id,
+        is_active: true,
+        sort_order: 0,
+        markup_pct: 0
+      })
+      .select('id')
+      .single();
+    category = newCategory;
+  }
+
+  return { platformId: platform?.id, categoryId: category?.id };
+}
+
 export async function syncProviderServices(providerId: number, force: boolean = false) {
   const admin = createAdminClient()
   

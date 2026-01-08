@@ -3,12 +3,12 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireAdminAuth } from '@/lib/api/auth'
 import { NormalizedService } from '@/lib/providers/adapters'
+import { findOrCreatePlatformAndCategory } from '@/lib/providers/sync'
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
 
-  const supabase = createClient()
   const admin = createAdminClient()
   const pid = Number(params.id)
   const service: NormalizedService = await req.json()
@@ -16,6 +16,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!service || !service.provider_service_id) {
     return NextResponse.json({ error: 'Invalid service data' }, { status: 400 })
   }
+
+  const { platformId, categoryId } = await findOrCreatePlatformAndCategory(service.name, service.category);
 
   // Check if service already exists
   const { data: existing } = await admin
@@ -36,10 +38,12 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     provider_id: pid,
     provider_service_id: service.provider_service_id,
     is_active: true,
+    platform_id: platformId,
+    category_id: categoryId
   }
 
   if (existing?.id) {
-    const { error: upErr } = await supabase
+    const { error: upErr } = await admin
       .from('services')
       .update(row)
       .eq('id', existing.id)
@@ -49,7 +53,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     }
     return NextResponse.json({ status: 'updated', id: existing.id })
   } else {
-    const { data: inserted, error: inErr } = await supabase
+    const { data: inserted, error: inErr } = await admin
       .from('services')
       .insert(row)
       .select('id')

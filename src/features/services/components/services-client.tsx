@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Badge } from "@/components/ui/badge";
 import {
@@ -218,6 +219,7 @@ const ServiceRow = memo(({
 ServiceRow.displayName = 'ServiceRow';
 
 export default function ServicesClient({ initialServices, providers, platforms, categories }: ServicesClientProps) {
+  const router = useRouter();
   const { currency: adminCurrency } = useCurrency();
   const [services, setServices] = useState<Service[]>(initialServices);
   const [fxRates, setFxRates] = useState<any[]>([]);
@@ -445,6 +447,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     setConfirmDeleteId(null);
     try {
       await deleteService(id);
+      router.refresh();
     } catch (e) {
       alert('Failed to delete service');
       console.error(e);
@@ -461,6 +464,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
         await createService(formData);
       }
       setIsModalOpen(false);
+      router.refresh();
     } catch (e: any) {
       const msg = e.message || 'Failed to save service';
       (window as any)?.bpToast?.show?.(msg, 'error');
@@ -480,6 +484,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
         await createPlatform(platformFormData);
       }
       setIsPlatformModalOpen(false);
+      router.refresh();
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to save platform', 'error');
     } finally {
@@ -497,6 +502,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
         await createCategory(categoryFormData);
       }
       setIsCategoryModalOpen(false);
+      router.refresh();
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to save category', 'error');
     } finally {
