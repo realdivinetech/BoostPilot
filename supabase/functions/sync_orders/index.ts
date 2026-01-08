@@ -243,7 +243,14 @@ serve(async (req: Request) => {
           refillPayload.append('refill', String(refillId))
 
           const refillRes = await fetch(provider.api_url, { method: 'POST', body: refillPayload })
-          const refillData = await refillRes.json()
+          const refillText = await refillRes.text()
+          let refillData
+          try {
+            refillData = JSON.parse(refillText)
+          } catch (e) {
+            console.error(`Failed to parse refill status from ${provider.api_url}:`, refillText)
+            continue
+          }
 
           if (refillData && !refillData.error) {
             const rawRefillStatus = (refillData.status || '').toLowerCase();
