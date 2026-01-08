@@ -30,6 +30,7 @@ interface NewOrderTabProps {
   theme: 'dark' | 'light';
   loading: boolean;
   dbPlatforms: any[];
+  dbCategories: any[];
   selectedPlatformId: number | null;
   setSelectedPlatformId: (id: number | null) => void;
   selectedCategory: string | null;
@@ -64,6 +65,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   theme,
   loading,
   dbPlatforms,
+  dbCategories,
   selectedPlatformId,
   setSelectedPlatformId,
   selectedCategory,

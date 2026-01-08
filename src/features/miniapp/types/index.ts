@@ -64,6 +64,7 @@ export interface Service {
   icon?: string;
   sort_order?: number;
   platform_id?: number;
+  category_id?: number;
 }
 
 export interface Order {

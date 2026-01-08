@@ -1339,6 +1339,7 @@ export default function MiniAppContent() {
             theme={theme}
             loading={loadingStates.services && services.length === 0}
             dbPlatforms={dbPlatforms}
+            dbCategories={dbCategories}
             selectedPlatformId={selectedPlatformId}
             setSelectedPlatformId={setSelectedPlatformId}
             selectedCategory={selectedCategory}
