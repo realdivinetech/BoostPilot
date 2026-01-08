@@ -48,6 +48,17 @@ export async function POST(req: NextRequest) {
   }
 
   // Invoke place_order Edge Function
+  console.log('Invoking place_order with body:', {
+    user_id: dbUser.id,
+    service_id: serviceId,
+    link,
+    quantity,
+    promo_code,
+    runs,
+    interval,
+    details
+  });
+
   const { data, error } = await supabase.functions.invoke('place_order', {
     body: {
       user_id: dbUser.id,
@@ -65,8 +76,14 @@ export async function POST(req: NextRequest) {
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error('Edge Function Error:', error);
+    return NextResponse.json({ 
+      error: error.message,
+      context: 'Edge Function Invoke Failed'
+    }, { status: 500 });
   }
+
+  console.log('Edge Function Success Data:', data);
 
   return NextResponse.json(data);
 }

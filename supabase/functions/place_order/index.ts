@@ -17,14 +17,19 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
+    const headers = Object.fromEntries(req.headers.entries());
+    console.log("Incoming Request Headers:", JSON.stringify(headers));
+
     const authHeader = req.headers.get('authorization') || ''
-    const botKeyHeader = req.headers.get('x-bot-key') || ''
+    const botKeyHeader = req.headers.get('x-bot-key') || req.headers.get('X-Bot-Key') || ''
     const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7) : ''
     const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
     const usingBotKey = botKeyHeader && botInternalKey && botKeyHeader === botInternalKey
 
-    const { user_id, service_id, link, quantity, promo_code, runs, interval, details } = await req.json()
-    const idempotencyKey = req.headers.get('x-idempotency-key')
+    const body = await req.json();
+    console.log("Incoming Request Body:", JSON.stringify(body));
+    const { user_id, service_id, link, quantity, promo_code, runs, interval, details } = body;
+    const idempotencyKey = req.headers.get('x-idempotency-key') || req.headers.get('X-Idempotency-Key')
 
     if (!user_id || !service_id || (!link && !details?.username) || !quantity) {
       return new Response(JSON.stringify({ 
@@ -191,18 +196,18 @@ serve(async (req) => {
             .from('promos')
             .select('*')
             .eq('code', promo_code)
-            .eq('active', true)
+            .eq('is_active', true) // Changed from 'active' to 'is_active' based on schema
             .single()
         
         if (promo && !promoError) {
             const now = new Date().toISOString()
             const startsAt = promo.starts_at ? new Date(promo.starts_at).toISOString() : null
-            const endsAt = promo.ends_at ? new Date(promo.ends_at).toISOString() : null
+            const endsAt = promo.expires_at ? new Date(promo.expires_at).toISOString() : null // Changed from 'ends_at' to 'expires_at'
 
             if ((!startsAt || now >= startsAt) && (!endsAt || now <= endsAt)) {
                 // Check usage limits
                 const [{ count: usesUsages }, { count: usesOrders }] = await Promise.all([
-                    supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code),
+                    supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_id', promo.id), // Use promo.id
                     supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code)
                 ])
                 
@@ -211,18 +216,17 @@ serve(async (req) => {
                 if (!promo.max_uses || totalUses < promo.max_uses) {
                     // Check per-user limit
                     const [{ count: userUsesUsages }, { count: userUsesOrders }] = await Promise.all([
-                        supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_code', promo_code),
+                        supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_id', promo.id),
                         supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_code', promo_code)
                     ])
                     
                     const totalUserUses = (userUsesUsages || 0) + (userUsesOrders || 0)
                     
                     if (!promo.per_user_limit || totalUserUses < promo.per_user_limit) {
-                        if (promo.discount_type === 'percent') {
+                        if (promo.type === 'percent') { // Changed from 'discount_type' to 'type'
                             discountAmountUSD = costUSD * (promo.value / 100)
                             finalCostUSD = costUSD - discountAmountUSD
-                        } else if (promo.discount_type === 'fixed') {
-                            // promo.value is in USD (base)
+                        } else if (promo.type === 'fixed') {
                             discountAmountUSD = Math.min(costUSD, promo.value)
                             finalCostUSD = costUSD - discountAmountUSD
                         }
@@ -232,7 +236,10 @@ serve(async (req) => {
         }
     }
 
-    const finalCostUSDRounded = Math.ceil(finalCostUSD * 1000) / 1000
+    // Round to 2 decimal places for DB compatibility (NUMERIC(15,2))
+    const finalCostUSDRounded = Math.round(finalCostUSD * 100) / 100
+    const baseCostUSDRounded = Math.round(((rate / 1000) * totalQuantity) * 100) / 100
+    const discountAmountUSDRounded = Math.round(discountAmountUSD * 100) / 100
     
     // 5. Create Order Atomically (Deducts balance, inserts transaction, inserts order)
     const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
@@ -240,11 +247,11 @@ serve(async (req) => {
         p_service_id: service_id,
         p_quantity: totalQuantity,
         p_charge: finalCostUSDRounded,
-        p_cost: (rate / 1000) * totalQuantity,
+        p_cost: baseCostUSDRounded,
         p_link: link,
         p_details: details,
-        p_promo_code: discountAmountUSD > 0 ? promo_code : null,
-        p_discount_amount: discountAmountUSD,
+        p_promo_code: discountAmountUSDRounded > 0 ? promo_code : null,
+        p_discount_amount: discountAmountUSDRounded,
         p_drip: runs ? { runs, interval, quantity_per_run: quantity } : null
     });
 
@@ -268,6 +275,10 @@ serve(async (req) => {
             const apiUrl = provider.api_url;
             const apiKey = provider.api_key;
             
+            if (!apiUrl || !apiKey) {
+                throw new Error('Provider API URL or Key missing');
+            }
+
             const payload = new URLSearchParams();
             payload.append('key', apiKey);
             payload.append('action', 'add');
@@ -290,7 +301,15 @@ serve(async (req) => {
                 body: payload,
             });
 
-            providerResponse = await res.json();
+            const responseText = await res.text();
+            console.log(`Provider Response (${res.status}):`, responseText);
+
+            try {
+                providerResponse = JSON.parse(responseText);
+            } catch (parseErr) {
+                console.error("Failed to parse provider response as JSON:", responseText);
+                throw new Error(`Provider returned invalid JSON (Status ${res.status})`);
+            }
             
             const loggedParams = Object.fromEntries(payload)
             if ('key' in loggedParams) {
@@ -329,7 +348,7 @@ serve(async (req) => {
                 p_new_status: 'failed',
                 p_remains: totalQuantity,
                 p_start_count: 0,
-                p_refund_amount: finalCostUSDRounded,
+                p_refund_amount: Math.round(finalCostUSD * 100) / 100,
                 p_refund_reason: `Provider Error: ${e instanceof Error ? e.message : String(e)}`
             });
             
@@ -377,12 +396,16 @@ serve(async (req) => {
   } catch (error) {
     const errorId = crypto.randomUUID().slice(0, 8)
     console.error(`[Error-${errorId}] General Edge Function Error:`, error)
+    if (error instanceof Error) {
+        console.error(`[Error-${errorId}] Stack:`, error.stack);
+    }
     return new Response(
       JSON.stringify({ 
         success: false, 
         error: error instanceof Error ? error.message : String(error),
         code: (error as any).code || 'INTERNAL_ERROR',
-        digest: errorId
+        digest: errorId,
+        stack: error instanceof Error ? error.stack : undefined
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
     )
