@@ -20,9 +20,10 @@ RETURNS VOID AS $$
 DECLARE
     v_old_status public.order_status;
     v_user_id UUID;
+    v_currency TEXT;
 BEGIN
     -- Get current state and lock the row
-    SELECT status, user_id INTO v_old_status, v_user_id
+    SELECT status, user_id, currency INTO v_old_status, v_user_id, v_currency
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -62,7 +63,7 @@ BEGIN
             v_user_id,
             'refund',
             p_refund_amount,
-            'USD',
+            v_currency,
             'success',
             'REF-' || p_order_id,
             jsonb_build_object(
@@ -115,6 +116,7 @@ CREATE OR REPLACE FUNCTION public.create_order_atomic(
     p_quantity INT,
     p_charge NUMERIC,
     p_cost NUMERIC,
+    p_currency TEXT,
     p_link TEXT,
     p_details JSONB,
     p_promo_code TEXT,
@@ -158,7 +160,7 @@ BEGIN
         'pending',
         p_cost,
         p_charge,
-        'USD',
+        p_currency,
         p_promo_code,
         p_discount_amount,
         p_drip,
@@ -178,7 +180,7 @@ BEGIN
         p_user_id,
         'order_charge',
         -p_charge,
-        'USD',
+        p_currency,
         'success',
         'ORD-' || v_order_id,
         jsonb_build_object(

@@ -96,19 +96,25 @@ export async function POST(req: NextRequest) {
     const paymentUrl = result.result?.payment_url || result.result?.url || result.url || result.payment_url;
 
     // Save Transaction
-    await supabase.from('transactions').insert({
+    const { error: txError } = await supabase.from('transactions').insert({
       user_id: dbUser.id,
       type: 'add_fund',
-      amount: amountUSD,
+      amount: parseFloat(amtStr),
       currency: 'USD',
       reference: orderId,
       status: 'pending',
       metadata: {
         invoice_id: invoiceId,
         gateway: 'heleket',
-        user_currency: dbUser.currency || 'USD'
+        user_currency: dbUser.currency || 'USD',
+        payment_url: paymentUrl
       }
     });
+
+    if (txError) {
+      console.error('Failed to record pending transaction:', txError);
+      return NextResponse.json({ error: 'Failed to initialize deposit in database' }, { status: 500 });
+    }
 
     return NextResponse.json({ 
       success: true, 

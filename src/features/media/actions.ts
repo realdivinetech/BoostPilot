@@ -9,7 +9,7 @@ const BUCKET_NAME = 'media';
 export async function uploadMedia(formData: FormData) {
   try {
     const { role, user } = await getAdminContext();
-    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+    if (role !== 'owner' && role !== 'admin') throw new Error('Unauthorized');
 
     const file = formData.get('file') as File;
     if (!file) throw new Error('No file provided');
@@ -97,7 +97,6 @@ export async function uploadMedia(formData: FormData) {
       throw new Error(`Database record failed: ${dbError.message}`);
     }
 
-    revalidatePath('/admin/services');
     revalidatePath('/admin/media');
     return mediaData;
   } catch (error: any) {
@@ -109,7 +108,7 @@ export async function uploadMedia(formData: FormData) {
 export async function getMediaLibrary() {
   try {
     const { role } = await getAdminContext();
-    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+    if (role !== 'owner' && role !== 'admin') throw new Error('Unauthorized');
 
     const admin = createAdminClient();
     const { data, error } = await admin
@@ -132,7 +131,7 @@ export async function getMediaLibrary() {
 export async function deleteMedia(id: string, filePath: string) {
   try {
     const { role } = await getAdminContext();
-    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+    if (role !== 'owner' && role !== 'admin') throw new Error('Unauthorized');
 
     const admin = createAdminClient();
 

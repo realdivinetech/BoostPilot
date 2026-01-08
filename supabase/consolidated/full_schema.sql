@@ -111,16 +111,16 @@ CREATE OR REPLACE FUNCTION public.sync_order_status(
     p_remains INT,
     p_start_count INT,
     p_refund_amount NUMERIC,
-    p_refund_reason TEXT,
-    p_cost NUMERIC DEFAULT NULL
+    p_refund_reason TEXT
 )
 RETURNS VOID AS $$
 DECLARE
     v_old_status public.order_status;
     v_user_id UUID;
-    v_service_id INT;
+    v_currency TEXT;
 BEGIN
-    SELECT status, user_id, service_id INTO v_old_status, v_user_id, v_service_id
+    -- Get current state and lock the row
+    SELECT status, user_id, currency INTO v_old_status, v_user_id, v_currency
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -129,33 +129,153 @@ BEGIN
         RAISE EXCEPTION 'Order % not found', p_order_id;
     END IF;
 
+    -- Only update if status changed or it's a terminal update
     UPDATE public.orders
     SET 
         status = p_new_status,
         remaining = p_remains,
         start_count = p_start_count,
-        cost = COALESCE(p_cost, cost),
         delivered = CASE WHEN p_remains IS NOT NULL THEN quantity - p_remains ELSE delivered END,
         completed_at = CASE WHEN p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN NOW() ELSE completed_at END,
-        updated_at = NOW()
+        updated_at = NOW(),
+        last_sync_at = NOW()
     WHERE id = p_order_id;
 
+    -- Handle refund if needed
     IF p_refund_amount > 0 THEN
+        -- Increment balance
         UPDATE public.users
         SET balance = balance + p_refund_amount
         WHERE id = v_user_id;
 
+        -- Record transaction
         INSERT INTO public.transactions (
-            user_id, type, amount, currency, status, reference, metadata
+            user_id,
+            type,
+            amount,
+            currency,
+            status,
+            reference,
+            metadata
         ) VALUES (
-            v_user_id, 'refund', p_refund_amount, 'USD', 'success', 'REF-' || p_order_id,
-            jsonb_build_object('order_id', p_order_id, 'reason', p_refund_reason, 'automatic', true)
+            v_user_id,
+            'refund',
+            p_refund_amount,
+            v_currency,
+            'success',
+            'REF-' || p_order_id,
+            jsonb_build_object(
+                'order_id', p_order_id,
+                'reason', p_refund_reason,
+                'automatic', true
+            )
         );
     END IF;
 
+    -- Recalculate health if terminal
     IF p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN
-        PERFORM public.recalculate_service_health(v_service_id);
+        PERFORM public.recalculate_service_health((SELECT service_id FROM public.orders WHERE id = p_order_id));
     END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Sync Refill Status
+CREATE OR REPLACE FUNCTION public.sync_refill_status(
+    p_order_id UUID,
+    p_new_refill_status TEXT
+)
+RETURNS VOID AS $$
+BEGIN
+    UPDATE public.orders
+    SET 
+        refill_status = p_new_refill_status,
+        updated_at = NOW()
+    WHERE id = p_order_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Atomic Order Creation
+CREATE OR REPLACE FUNCTION public.create_order_atomic(
+    p_user_id UUID,
+    p_service_id INT,
+    p_quantity INT,
+    p_charge NUMERIC,
+    p_cost NUMERIC,
+    p_link TEXT,
+    p_details JSONB,
+    p_promo_code TEXT,
+    p_discount_amount NUMERIC,
+    p_drip JSONB
+)
+RETURNS UUID AS $$
+DECLARE
+    v_order_id UUID;
+    v_user_balance NUMERIC;
+    v_currency TEXT;
+BEGIN
+    -- 1. Check and Lock User Balance
+    SELECT balance, currency INTO v_user_balance, v_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
+    
+    IF v_user_balance < p_charge THEN
+        RAISE EXCEPTION 'INSUFFICIENT_BALANCE';
+    END IF;
+
+    -- 2. Deduct Balance
+    UPDATE public.users SET balance = balance - p_charge WHERE id = p_user_id;
+
+    -- 3. Create Order Record (pending provider)
+    INSERT INTO public.orders (
+        user_id,
+        service_id,
+        link,
+        quantity,
+        status,
+        cost,
+        charge,
+        currency,
+        promo_code,
+        discount_amount,
+        drip,
+        details
+    ) VALUES (
+        p_user_id,
+        p_service_id,
+        p_link,
+        p_quantity,
+        'pending',
+        p_cost,
+        p_charge,
+        v_currency,
+        p_promo_code,
+        p_discount_amount,
+        p_drip,
+        p_details
+    ) RETURNING id INTO v_order_id;
+
+    -- 4. Record Transaction
+    INSERT INTO public.transactions (
+        user_id,
+        type,
+        amount,
+        currency,
+        status,
+        reference,
+        metadata
+    ) VALUES (
+        p_user_id,
+        'order_charge',
+        -p_charge,
+        v_currency,
+        'success',
+        'ORD-' || v_order_id,
+        jsonb_build_object(
+            'order_id', v_order_id,
+            'service_id', p_service_id,
+            'quantity', p_quantity
+        )
+    );
+
+    RETURN v_order_id;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -508,6 +628,7 @@ CREATE TABLE public.orders (
     is_manual_override BOOLEAN DEFAULT FALSE,
     last_sync_at TIMESTAMPTZ,
     refill_id TEXT,
+    provider_id INT REFERENCES public.providers(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -602,6 +723,19 @@ CREATE TABLE public.settings (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- Idempotency Keys
+CREATE TABLE public.idempotency_keys (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    key TEXT UNIQUE NOT NULL,
+    user_id UUID REFERENCES public.users(id),
+    response_body JSONB,
+    status_code INT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    expires_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '24 hours')
+);
+
+CREATE INDEX IF NOT EXISTS idx_idempotency_key ON public.idempotency_keys(key);
+
 -- Provider Balances
 CREATE TABLE public.provider_balances (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -623,16 +757,6 @@ CREATE TABLE public.media_library (
     height INTEGER,
     alt_text TEXT,
     uploaded_by UUID REFERENCES auth.users(id),
-    created_at TIMESTAMPTZ DEFAULT NOW()
-);
-
--- Idempotency Keys
-CREATE TABLE public.idempotency_keys (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    key TEXT UNIQUE NOT NULL,
-    response_body JSONB,
-    response_status INT,
-    expires_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

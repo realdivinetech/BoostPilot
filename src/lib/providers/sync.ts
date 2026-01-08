@@ -55,6 +55,119 @@ export async function findOrCreatePlatformAndCategory(serviceName: string, categ
   return { platformId: platform?.id, categoryId: category?.id };
 }
 
+export async function importProviderServices(providerId: number, serviceIds: string[]) {
+  const admin = createAdminClient();
+  
+  const { data: prov, error } = await admin
+    .from('providers')
+    .select('id,name,api_url,api_key')
+    .eq('id', providerId)
+    .maybeSingle();
+    
+  if (error || !prov) throw new Error('Provider not found');
+
+  const allServices = await listServices(prov as any);
+  if (!allServices || allServices.length === 0) return 0;
+
+  const selectedServices = allServices.filter(s => serviceIds.includes(s.provider_service_id));
+  
+  // Get existing services for this provider to determine if we should update or insert
+  const { data: existingServices } = await admin
+    .from('services')
+    .select('id, provider_service_id')
+    .eq('provider_id', providerId);
+
+  const existingMap = new Map(existingServices?.map(s => [s.provider_service_id, s.id]) || []);
+  
+  // Cache for platforms and categories to avoid redundant DB calls
+  const platformCache = new Map<string, number>();
+  const categoryCache = new Map<string, number>();
+
+  let importedCount = 0;
+  for (const s of selectedServices) {
+    try {
+      // 1. Find or create platform and category with local caching
+      const cacheKey = `${s.name}|${s.category}`;
+      let platformId: number | undefined;
+      let categoryId: number | undefined;
+
+      // Simple heuristic for platform name from service/category
+      const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
+      let platformName = platforms.find(p => 
+        s.name.toLowerCase().includes(p.toLowerCase()) || 
+        s.category.toLowerCase().includes(p.toLowerCase())
+      ) || 'Other';
+      if (platformName === 'X') platformName = 'Twitter';
+
+      // Check cache first
+      if (platformCache.has(platformName)) {
+        platformId = platformCache.get(platformName);
+      } else {
+        const { data: p } = await admin.from('platforms').select('id').eq('name', platformName).maybeSingle();
+        if (p) {
+          platformId = p.id;
+        } else {
+          const { data: newP } = await admin.from('platforms').insert({ name: platformName, is_active: true }).select('id').single();
+          platformId = newP?.id;
+        }
+        if (platformId) platformCache.set(platformName, platformId);
+      }
+
+      const catKey = `${platformId}|${s.category}`;
+      if (categoryCache.has(catKey)) {
+        categoryId = categoryCache.get(catKey);
+      } else if (platformId) {
+        const { data: c } = await admin.from('categories').select('id').eq('name', s.category).eq('platform_id', platformId).maybeSingle();
+        if (c) {
+          categoryId = c.id;
+        } else {
+          const { data: newC } = await admin.from('categories').insert({ 
+            name: s.category, 
+            platform_id: platformId,
+            is_active: true,
+            sort_order: 0,
+            markup_pct: 0
+          }).select('id').single();
+          categoryId = newC?.id;
+        }
+        if (categoryId) categoryCache.set(catKey, categoryId);
+      }
+
+      const serviceData: any = {
+        name: s.name,
+        category_id: categoryId,
+        platform_id: platformId,
+        provider_id: prov.id,
+        provider_service_id: s.provider_service_id,
+        rate_per_1000_base: s.rate_per_1000_base,
+        min_qty: s.min_qty,
+        max_qty: s.max_qty,
+        type: s.type || 'Default',
+        description: s.description || null,
+        is_active: true,
+        updated_at: new Date().toISOString()
+      };
+
+      const existingId = existingMap.get(s.provider_service_id);
+      
+      let res;
+      if (existingId) {
+        res = await admin.from('services').update(serviceData).eq('id', existingId);
+      } else {
+        serviceData.markup_pct = 0;
+        serviceData.is_price_locked = false;
+        res = await admin.from('services').insert(serviceData);
+      }
+
+      if (!res.error) importedCount++;
+    } catch (e) {
+      console.error(`Error importing service ${s.name}:`, e);
+    }
+  }
+
+  return importedCount;
+}
+
 export async function syncProviderServices(providerId: number, force: boolean = false) {
   const admin = createAdminClient()
   

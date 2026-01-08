@@ -121,18 +121,19 @@ export default function MediaClient({ initialMedia }: MediaClientProps) {
               className="pl-11 pr-4 h-12 w-80 bg-muted/50 border border-white/10 rounded-xl text-[15px] focus:ring-2 focus:ring-blue-500/50 outline-none transition-all font-medium"
             />
           </div>
-          <label>
+          <label htmlFor="media-upload-main" className="cursor-pointer">
+            <Button disabled={uploading} className="h-12 px-8 gap-3 rounded-xl font-black uppercase tracking-widest text-[13px] shadow-lg shadow-blue-600/20 pointer-events-none">
+              {uploading ? <Loader2 size={20} className="animate-spin" /> : <Plus size={20} />}
+              Upload Image
+            </Button>
             <input
+              id="media-upload-main"
               type="file"
               className="hidden"
               accept="image/*"
               onChange={handleFileUpload}
               disabled={uploading}
             />
-            <Button disabled={uploading} className="h-12 px-8 gap-3 rounded-xl font-black uppercase tracking-widest text-[13px] shadow-lg shadow-blue-600/20">
-              {uploading ? <Loader2 size={20} className="animate-spin" /> : <Plus size={20} />}
-              Upload Image
-            </Button>
           </label>
         </div>
       }
@@ -228,18 +229,19 @@ export default function MediaClient({ initialMedia }: MediaClientProps) {
               </p>
             </div>
             {!searchQuery && (
-              <label>
+              <label htmlFor="media-upload-empty" className="cursor-pointer">
+                <Button variant="outline" disabled={uploading} className="h-12 px-10 gap-3 rounded-xl font-black uppercase tracking-widest text-[13px] pointer-events-none">
+                  <Plus size={20} />
+                  Upload your first image
+                </Button>
                 <input
+                  id="media-upload-empty"
                   type="file"
                   className="hidden"
                   accept="image/*"
                   onChange={handleFileUpload}
                   disabled={uploading}
                 />
-                <Button variant="outline" disabled={uploading} className="h-12 px-10 gap-3 rounded-xl font-black uppercase tracking-widest text-[13px]">
-                  <Plus size={20} />
-                  Upload your first image
-                </Button>
               </label>
             )}
           </div>

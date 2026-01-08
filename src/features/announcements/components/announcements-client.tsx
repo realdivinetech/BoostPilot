@@ -154,40 +154,40 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-[450px] sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
-            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-white/5 bg-muted/30">
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background w-full max-w-[450px] h-auto max-h-[92vh] rounded-t-[2.5rem] sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border-t sm:border border-white/10 animate-in slide-in-from-bottom-10 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-300">
+            <div className="flex justify-between items-center p-7 sm:p-8 border-b border-white/5 bg-muted/30 shrink-0">
               <div>
-                <h2 className="text-2xl font-black uppercase tracking-tight">{currentAnn ? 'Edit Announcement' : 'New Announcement'}</h2>
-                <p className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Notification details</p>
+                <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight">{currentAnn ? 'Edit Announcement' : 'New Announcement'}</h2>
+                <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Notification details</p>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
-                className="p-3 hover:bg-white/10 rounded-full transition-all active:scale-90"
+                className="p-2.5 hover:bg-white/10 rounded-full transition-all active:scale-90"
               >
-                <X size={24} />
+                <X size={20} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-8 sm:p-10 space-y-6 overflow-y-auto">
-              <div className="space-y-3">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Title</label>
+            <form onSubmit={handleSubmit} className="p-7 sm:p-9 space-y-6 overflow-y-auto custom-scrollbar">
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Title</label>
                 <input
                   name="title"
                   value={formData.title || ''}
                   onChange={handleChange}
                   required
                   placeholder="e.g. Server Maintenance"
-                  className="w-full h-12 bg-muted/50 border-none rounded-xl px-5 text-[15px] font-bold focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
+                  className="w-full h-12 bg-muted/50 border border-white/5 rounded-xl px-4 text-[14px] font-bold focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
                 />
               </div>
-              <div className="space-y-3">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Type</label>
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Type</label>
                 <div className="relative">
                   <select
                     name="type"
                     value={formData.type || 'info'}
                     onChange={handleChange}
-                    className="w-full h-12 bg-muted/50 border-none rounded-xl px-5 text-[15px] font-bold focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none"
+                    className="w-full h-12 bg-muted/50 border border-white/5 rounded-xl px-4 text-[14px] font-bold focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer"
                   >
                     <option value="info">Info</option>
                     <option value="warning">Warning</option>
@@ -196,27 +196,27 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                   </select>
                 </div>
               </div>
-              <div className="space-y-3">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Content</label>
+              <div className="space-y-2.5">
+                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Content</label>
                 <textarea
                   name="content"
                   value={formData.content || ''}
                   onChange={handleChange}
                   required
-                  rows={5}
+                  rows={4}
                   placeholder="Detailed message for users..."
-                  className="w-full bg-muted/50 border-none rounded-xl p-5 text-[15px] font-bold focus:ring-2 focus:ring-blue-500/50 transition-all outline-none resize-none leading-relaxed"
+                  className="w-full bg-muted/50 border border-white/5 rounded-xl p-4 text-[14px] font-bold focus:ring-2 focus:ring-blue-500/50 transition-all outline-none resize-none leading-relaxed min-h-[120px]"
                 />
               </div>
               <div className="flex items-center justify-between bg-muted/30 p-5 rounded-xl border border-white/5">
-                <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground" htmlFor="is_active">Active Status</label>
+                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground" htmlFor="is_active">Active Status</label>
                 <input
                   type="checkbox"
                   id="is_active"
                   name="is_active"
                   checked={formData.is_active || false}
                   onChange={(e) => setFormData(prev => ({ ...prev, is_active: e.target.checked }))}
-                  className="w-6 h-6 rounded-lg border-none bg-muted focus:ring-blue-500/50 text-blue-500"
+                  className="w-5 h-5 rounded-lg border-none bg-muted focus:ring-blue-500/50 text-blue-500 cursor-pointer"
                 />
               </div>
               <div className="pt-6 flex gap-3">
@@ -224,18 +224,18 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsModalOpen(false)} 
-                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[13px]"
+                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[11px]"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-1 h-12 px-8 rounded-xl font-black uppercase tracking-widest text-[13px] shadow-xl shadow-blue-600/30 gap-3 bg-blue-600 hover:bg-blue-700 transition-all"
+                  className="flex-[2] h-12 rounded-xl font-black uppercase tracking-widest text-[11px] shadow-xl shadow-blue-500/20 gap-3 bg-blue-600 hover:bg-blue-700 transition-all"
                 >
                   {loading ? 'Processing...' : (
                     <>
-                      <Check className="h-5 w-5" /> {currentAnn ? 'Update' : 'Create'}
+                      <Check className="h-4 w-4" /> {currentAnn ? 'Save Changes' : 'Create Announcement'}
                     </>
                   )}
                 </Button>

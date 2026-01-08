@@ -36,6 +36,7 @@ export default async function DepositsPage() {
             <TableHeader className="bg-muted/50">
               <TableRow>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Ref / Gateway</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Payment ID</TableHead>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">User</TableHead>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Amount</TableHead>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Status</TableHead>
@@ -50,14 +51,28 @@ export default async function DepositsPage() {
                       <span className="font-mono text-[14px] font-black text-muted-foreground">{t.reference || t.id.slice(0, 8)}</span>
                       <div className="flex items-center gap-3">
                         <span className="text-[12px] font-black uppercase tracking-widest bg-blue-500/10 px-2 py-1 rounded-lg text-blue-600">{(t.metadata as any)?.gateway || 'Manual'}</span>
-                        {(t.metadata as any)?.invoice_id && (
-                          <span className="text-[11px] font-bold text-muted-foreground/40 font-mono">ID: {(t.metadata as any).invoice_id.slice(0, 8)}...</span>
-                        )}
                       </div>
                       {(t.metadata as any)?.user_currency && (t.metadata as any)?.user_currency !== 'USD' && (
                         <span className="text-[12px] font-black text-blue-500/60 uppercase tracking-tight">
-                          Orig: {(t.metadata as any).user_currency} {(t.metadata as any).converted_amount?.toFixed(2)}
+                          Orig: {(t.metadata as any).user_currency} {((t.metadata as any).amount_user_currency || (t.metadata as any).converted_amount)?.toFixed(2)}
                         </span>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-8 py-6">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-mono text-[13px] font-bold text-muted-foreground/60 break-all max-w-[200px]">
+                        {(t.metadata as any)?.invoice_id || 'N/A'}
+                      </span>
+                      {(t.metadata as any)?.payment_url && (
+                        <a 
+                          href={(t.metadata as any).payment_url} 
+                          target="_blank" 
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-blue-500 hover:underline font-bold uppercase tracking-tighter"
+                        >
+                          View Payment Page
+                        </a>
                       )}
                     </div>
                   </TableCell>
@@ -81,7 +96,7 @@ export default async function DepositsPage() {
               ))}
               {(!txs || txs.length === 0) && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-32 text-muted-foreground text-[16px] font-black uppercase tracking-widest">
+                  <TableCell colSpan={6} className="text-center py-32 text-muted-foreground text-[16px] font-black uppercase tracking-widest">
                     No deposits found
                   </TableCell>
                 </TableRow>

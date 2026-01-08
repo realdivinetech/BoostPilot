@@ -410,12 +410,13 @@ serve(async (req) => {
         } catch (e) {
             console.error("Provider Error", e);
             // Mark order as failed and refund
+            // IMPORTANT: Use the actual charge the user paid (finalChargeRounded) for refund
             await supabaseClient.rpc('sync_order_status', {
                 p_order_id: orderId,
                 p_new_status: 'failed',
                 p_remains: totalQuantity,
                 p_start_count: 0,
-                p_refund_amount: Math.round(finalCostUSD * 100) / 100,
+                p_refund_amount: finalChargeRounded,
                 p_refund_reason: `Provider Error: ${e instanceof Error ? e.message : String(e)}`
             });
             

@@ -131,14 +131,25 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
           </div>
           
           <div className="flex items-center gap-3 w-full sm:w-auto">
-            <label className="flex-1 sm:flex-none">
-              <Button variant="outline" className="w-full h-11 gap-2.5 px-6 border-dashed border-white/20 hover:border-blue-500/50 hover:bg-blue-500/5 transition-all text-[11px] font-black uppercase tracking-widest" asChild>
+            <label htmlFor="media-upload-modal" className="flex-1 sm:flex-none cursor-pointer">
+              <Button 
+                variant="outline" 
+                className="w-full h-11 gap-2.5 px-6 border-dashed border-white/20 hover:border-blue-500/50 hover:bg-blue-500/5 transition-all text-[11px] font-black uppercase tracking-widest pointer-events-none" 
+                asChild
+              >
                 <span>
                   {uploading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
                   {uploading ? 'Uploading...' : 'Upload Image'}
-                  <input type="file" className="hidden" accept="image/*" onChange={handleUpload} disabled={uploading} />
                 </span>
               </Button>
+              <input 
+                id="media-upload-modal"
+                type="file" 
+                className="hidden" 
+                accept="image/*" 
+                onChange={handleUpload} 
+                disabled={uploading} 
+              />
             </label>
           </div>
         </div>

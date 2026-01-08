@@ -15,6 +15,7 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
 import { ClientPortal } from '@/components/ui/client-portal';
 import { createProvider, updateProvider, deleteProvider } from '@/features/providers/actions';
+import { importServices } from '@/features/services/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins, Search, Check, Info, Download } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
 import { cn } from '@/lib/shared/utils';
@@ -68,15 +69,18 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
     setImportProgress({ current: 0, total: selectedServiceIds.size });
     
     try {
-      const servicesToImport = browserServices.filter(s => selectedServiceIds.has(s.provider_service_id));
+      const serviceIds = Array.from(selectedServiceIds);
       
-      const res = await apiPost(`/api/providers/${currentProvider.id}/services/bulk-import`, servicesToImport);
+      const res = await importServices(currentProvider.id, serviceIds);
       
-      (window as any)?.bpToast?.show?.(`Imported: +${res.inserted} • ~${res.updated}${res.failed ? ` • !${res.failed}` : ''}`, 'success');
+      if (res.success) {
+        (window as any)?.bpToast?.show?.('Import started in background. You can close this window.', 'success');
+      }
+      
       setIsBrowserOpen(false);
       router.refresh();
     } catch (e: any) {
-      (window as any)?.bpToast?.show?.(e.message || 'Failed to import services', 'error');
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to start import', 'error');
     } finally {
       setIsImporting(false);
       setImportProgress({ current: 0, total: 0 });

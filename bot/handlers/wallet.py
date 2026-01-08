@@ -220,9 +220,12 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
         }).execute()
     except Exception as e:
         logger.error(f"Failed to record pending transaction: {e}")
-        # We continue because the invoice is already created, 
-        # but this might cause webhook issues. 
-        # In a production app, we'd want this to be more robust.
+        text = "❌ Failed to initialize deposit in our database. Please try again or contact support."
+        if query:
+            await query.edit_message_text(text, parse_mode='Markdown')
+        else:
+            await update.message.reply_text(text, parse_mode='Markdown')
+        return ConversationHandler.END
 
     url = invoice.get("url")
     text = (

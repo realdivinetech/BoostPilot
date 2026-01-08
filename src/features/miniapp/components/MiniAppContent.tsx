@@ -364,6 +364,8 @@ export default function MiniAppContent() {
         console.log('MiniApp: init data received:', {
           platforms: data.platforms?.length,
           categories: data.categories?.length,
+          services: data.services?.length,
+          orders: data.orders?.length,
           promos: data.promos?.length,
           announcements: data.announcements?.length
         });
@@ -373,6 +375,9 @@ export default function MiniAppContent() {
         setDbPlatforms(data.platforms);
         setDbCategories(data.categories);
         setFxRates(data.fxRates);
+        setServices(data.services || []);
+        setOrders(data.orders || []);
+        setFavorites(data.favorites || []);
       }
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
@@ -457,25 +462,17 @@ export default function MiniAppContent() {
     try {
       if (!silent) setLoading(true);
       
-      // Parallelize the core data fetching to improve load speed
-      // 1. Initial Data (Platforms, Categories, User, Promos, Announcements)
-      // 2. Services & Favorites (Required for filtering and home tab recommended services)
-      // 3. Orders (Required for home tab stats and recent orders)
-      console.log('MiniApp: Starting parallel data fetch...');
-      
-      const fetchPromises = [
-        fetchInitialData(true),
-        fetchTabSpecificData('services', true), // fetch services silently as part of global init
-        fetchTabSpecificData('orders', true)   // fetch orders silently for home tab stats
-      ];
+      // Core data (Platforms, Categories, User, Promos, Announcements, Services, Orders, Favorites)
+      // are all fetched in a single optimized request now.
+      console.log('MiniApp: Fetching core data...');
+      await fetchInitialData(true);
 
-      // If the current tab is something else (e.g. support or account), fetch that too
-      if (activeTab !== 'home' && activeTab !== 'services' && activeTab !== 'orders') {
-        fetchPromises.push(fetchTabSpecificData(activeTab, true));
+      // If the current tab requires additional data (e.g. support or account), fetch that too
+      if (activeTab === 'support' || activeTab === 'account') {
+        await fetchTabSpecificData(activeTab, true);
       }
 
-      await Promise.all(fetchPromises);
-      console.log('MiniApp: Parallel data fetch completed');
+      console.log('MiniApp: Data fetch completed');
 
     } catch (error) {
       console.error('Error during fetchData:', error);
@@ -496,7 +493,7 @@ export default function MiniAppContent() {
     triggerHaptic('light');
     
     // Fetch tab-specific data lazily
-    if (['services', 'account', 'orders', 'support'].includes(tab)) {
+    if (['account', 'support'].includes(tab)) {
       // Small delay to ensure smooth transition before fetching
       setTimeout(() => fetchTabSpecificData(tab, true), 100);
     }
