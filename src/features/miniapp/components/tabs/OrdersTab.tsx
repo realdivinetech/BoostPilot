@@ -223,7 +223,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   </div>
 
                   <div className="flex gap-2">
-                    {order.has_refill && (order.status || '').toLowerCase() === 'completed' && (
+                    {order.services?.has_refill && (order.status || '').toLowerCase() === 'completed' && (
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -239,7 +239,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         {order.refill_status === 'pending' ? 'Refilling...' : 'Refill'}
                       </button>
                     )}
-                    {order.has_cancel && ['pending', 'processing', 'in_progress'].includes((order.status || '').toLowerCase()) && (
+                    {order.services?.has_cancel && ['pending', 'processing', 'in_progress'].includes((order.status || '').toLowerCase()) && (
                       <button
                         onClick={(e) => {
                           e.stopPropagation();

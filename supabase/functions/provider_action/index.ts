@@ -114,7 +114,12 @@ serve(async (req: Request) => {
     }
 
     // 3. Update Database based on action
-    const isSuccess = data.status === 'Success' || data.success === true || data.refill || data.cancel;
+    const isSuccess = data.status === 'Success' || 
+                      data.success === true || 
+                      data.refill || 
+                      data.cancel || 
+                      (action === 'cancel' && (data.status === '1' || data.result === 'success')) ||
+                      (action === 'refill' && (data.status === '1' || data.result === 'success' || data.refill_id));
     
     if (isSuccess) {
       if (action === 'cancel') {
