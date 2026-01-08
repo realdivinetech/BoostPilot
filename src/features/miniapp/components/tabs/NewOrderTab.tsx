@@ -858,8 +858,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               </div>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
