@@ -420,11 +420,19 @@ export default function MiniAppContent() {
         setActiveTab('orders');
         fetchData(); // Refresh user balance and orders
       } else {
-        setValidationError(data.error || 'Failed to place order');
+        const errorMessage = data.error || data.message || 'Failed to place order';
+        setValidationError(errorMessage);
         triggerHaptic('error');
+        
+        // Also show an alert for more visibility if it's a critical error
+        const WebApp = await getWebApp();
+        if (WebApp && WebApp.showAlert) {
+          WebApp.showAlert(errorMessage);
+        }
       }
     } catch (error) {
-      setValidationError('Error placing order');
+      console.error('Order placement error:', error);
+      setValidationError('Error placing order. Please check your connection.');
     } finally {
       setIsOrdering(false);
     }

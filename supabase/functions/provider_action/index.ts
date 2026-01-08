@@ -12,6 +12,20 @@ serve(async (req: Request) => {
   }
 
   try {
+    // 0. Auth Check
+    const authHeader = req.headers.get('x-bot-key');
+    const internalKey = Deno.env.get('BOT_INTERNAL_KEY');
+    
+    if (!authHeader || authHeader !== internalKey) {
+      console.error('[Provider Action] Auth failed:', { hasHeader: !!authHeader, hasKey: !!internalKey });
+      return new Response(JSON.stringify({ 
+        error: 'Unauthorized: BOT_INTERNAL_KEY mismatch or missing in Supabase secrets' 
+      }), { 
+        status: 401, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      })
+    }
+
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''

@@ -31,13 +31,13 @@ serve(async (req) => {
     const botKeyHeader = req.headers.get('x-bot-key') || req.headers.get('X-Bot-Key') || ''
     const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7) : ''
     const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
-    const usingBotKey = botKeyHeader && botInternalKey && botKeyHeader === botInternalKey
+    const usingBotKey = botKeyHeader !== '' && botInternalKey !== '' && botKeyHeader === botInternalKey
 
     console.log('[Edge Function] Auth check:', { 
       usingBotKey, 
       hasToken: !!token, 
       hasBotKeyHeader: !!botKeyHeader,
-      botInternalKeySet: !!botInternalKey
+      botInternalKeySet: botInternalKey !== ''
     });
 
     const body = await req.json();
@@ -73,9 +73,13 @@ serve(async (req) => {
 
     if (!usingBotKey && !token) {
       console.error('[Edge Function] Unauthorized - No valid token or bot key');
+      let errorReason = 'Unauthorized';
+      if (botKeyHeader && !botInternalKey) errorReason = 'Server configuration error (BOT_INTERNAL_KEY missing in Supabase)';
+      else if (botKeyHeader && botKeyHeader !== botInternalKey) errorReason = 'Invalid bot key';
+
       return new Response(JSON.stringify({ 
         success: false, 
-        error: 'Unauthorized', 
+        error: errorReason, 
         code: 'UNAUTHORIZED' 
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
     }
@@ -218,18 +222,18 @@ serve(async (req) => {
             .from('promos')
             .select('*')
             .eq('code', promo_code)
-            .eq('is_active', true) // Changed from 'active' to 'is_active' based on schema
+            .eq('active', true) 
             .single()
         
         if (promo && !promoError) {
             const now = new Date().toISOString()
             const startsAt = promo.starts_at ? new Date(promo.starts_at).toISOString() : null
-            const endsAt = promo.expires_at ? new Date(promo.expires_at).toISOString() : null // Changed from 'ends_at' to 'expires_at'
+            const endsAt = promo.ends_at ? new Date(promo.ends_at).toISOString() : null 
 
             if ((!startsAt || now >= startsAt) && (!endsAt || now <= endsAt)) {
                 // Check usage limits
                 const [{ count: usesUsages }, { count: usesOrders }] = await Promise.all([
-                    supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_id', promo.id), // Use promo.id
+                    supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_id', promo.id), 
                     supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code)
                 ])
                 
@@ -245,10 +249,10 @@ serve(async (req) => {
                     const totalUserUses = (userUsesUsages || 0) + (userUsesOrders || 0)
                     
                     if (!promo.per_user_limit || totalUserUses < promo.per_user_limit) {
-                        if (promo.type === 'percent') { // Changed from 'discount_type' to 'type'
+                        if (promo.discount_type === 'percent') { 
                             discountAmountUSD = costUSD * (promo.value / 100)
                             finalCostUSD = costUSD - discountAmountUSD
-                        } else if (promo.type === 'fixed') {
+                        } else if (promo.discount_type === 'fixed') {
                             discountAmountUSD = Math.min(costUSD, promo.value)
                             finalCostUSD = costUSD - discountAmountUSD
                         }
@@ -278,11 +282,13 @@ serve(async (req) => {
     });
 
     if (createError) {
-        const isInsufficient = createError.message.includes('INSUFFICIENT_BALANCE');
+        console.error('[Edge Function] RPC Error:', createError);
+        const isInsufficient = createError.message?.includes('INSUFFICIENT_BALANCE');
         return new Response(JSON.stringify({ 
             success: false, 
-            error: isInsufficient ? 'Insufficient balance' : 'Failed to create order', 
-            code: isInsufficient ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED'
+            error: isInsufficient ? 'Insufficient balance' : (createError.message || 'Failed to create order'), 
+            code: isInsufficient ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED',
+            details: createError
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: isInsufficient ? 400 : 500 })
     }
 
@@ -391,11 +397,23 @@ serve(async (req) => {
 
     // 7. Log Promo Usage if applied
     if (discountAmountUSD > 0 && promo_code) {
-        await supabaseClient.from('promo_usages').insert({
-            promo_code: promo_code,
-            user_id: user_id,
-            order_id: orderId
-        });
+        // We need the promo_id from the promo we fetched earlier
+        // But the promo variable is scoped inside the 4b block. 
+        // Let's refetch or store it. 
+        // For now, let's fix the schema mismatch: it should be promo_id
+        const { data: promoData } = await supabaseClient
+            .from('promos')
+            .select('id')
+            .eq('code', promo_code)
+            .single();
+            
+        if (promoData) {
+            await supabaseClient.from('promo_usages').insert({
+                promo_id: promoData.id,
+                user_id: user_id,
+                order_id: orderId
+            });
+        }
     }
 
     const finalResponse = { success: true, order_id: orderId, provider_order_id: providerOrderId };

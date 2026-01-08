@@ -68,24 +68,49 @@ export async function POST(req: NextRequest) {
     details: details || {}
   };
 
+  const botInternalKey = process.env.BOT_INTERNAL_KEY || '';
+  if (!botInternalKey) {
+    console.warn('[Order API] Warning: BOT_INTERNAL_KEY is not set in environment variables');
+  }
+
   console.log('[Order API] Invoking place_order with:', payload);
 
   const { data, error } = await supabase.functions.invoke('place_order', {
     body: payload,
     headers: {
-      'x-bot-key': process.env.BOT_INTERNAL_KEY || ''
+      'x-bot-key': botInternalKey
     }
   });
 
   if (error) {
-    console.error('[Order API] Edge Function Error:', error);
+    console.error('[Order API] Edge Function Invocation Error:', error);
+    // If it's a FunctionsHttpError, it might have more details
+    const status = (error as any).status || 500;
+    let errorMessage = error.message;
+    let errorCode = 'EDGE_FUNCTION_ERROR';
+
+    try {
+      // Try to parse error message if it's JSON
+      const parsed = JSON.parse(error.message);
+      errorMessage = parsed.error || errorMessage;
+      errorCode = parsed.code || errorCode;
+    } catch (e) {
+      // Not JSON, use as is
+    }
+
     return NextResponse.json({ 
-      error: error.message,
-      details: error instanceof Error ? error.stack : undefined
-    }, { status: 500 });
+      success: false,
+      error: errorMessage,
+      code: errorCode,
+      status: status
+    }, { status: status });
+  }
+
+  if (data && data.success === false) {
+    console.error('[Order API] Edge Function Logic Error:', data);
+    return NextResponse.json(data, { status: 400 });
   }
 
   console.log('[Order API] Edge Function Success:', data);
-
   return NextResponse.json(data);
 }

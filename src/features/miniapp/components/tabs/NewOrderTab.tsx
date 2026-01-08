@@ -704,54 +704,53 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           }`}>CHOOSE SERVICE</label>
 
           <div className="relative">
-            <div className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border transition-all ${
-              theme === 'dark' 
-                ? 'bg-white/5 border-white/5 text-white/60' 
-                : 'bg-white border-gray-200 text-gray-600 shadow-sm'
-            }`}>
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <div className="p-1.5 rounded-lg bg-blue-500/10 flex-shrink-0">
-                  <Zap className="w-3 h-3 text-blue-500" />
+            <Select
+              value={selectedService?.id?.toString() || ""}
+              onValueChange={(val) => {
+                const service = services.find(s => s.id.toString() === val);
+                if (service) {
+                  setSelectedService(service);
+                  triggerHaptic('selection');
+                }
+              }}
+            >
+              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border transition-all h-14 ${
+                theme === 'dark' 
+                  ? 'bg-white/5 border-white/5 text-white/60' 
+                  : 'bg-white border-gray-200 text-gray-600 shadow-sm'
+              }`}>
+                <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <div className="p-1.5 rounded-lg bg-blue-500/10 flex-shrink-0">
+                    <Zap className="w-3 h-3 text-blue-500" />
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-widest truncate">
+                    <SelectValue placeholder="SELECT SERVICE" />
+                  </span>
                 </div>
-                <span className="text-[10px] font-black uppercase tracking-widest truncate">
-                  {selectedService?.name || 'SELECT SERVICE'}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
                 {selectedService && (
-                  <span className="text-[9px] font-black text-blue-500 whitespace-nowrap">
+                  <span className="text-[9px] font-black text-blue-500 whitespace-nowrap mr-2">
                     {formatPrice(getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).amount, getPrice(0).currency)}
                   </span>
                 )}
-                <ChevronDown className="w-3.5 h-3.5 opacity-30" />
-              </div>
-              
-              <select 
-                className="absolute inset-0 opacity-0 cursor-pointer w-full"
-                value={selectedService?.id || ''}
-                onChange={(e) => {
-                  const serviceId = parseInt(e.target.value);
-                  const service = services.find(s => s.id === serviceId);
-                  if (service) {
-                    setSelectedService(service);
-                    triggerHaptic('selection');
-                  }
-                }}
-              >
-                <option value="">SELECT SERVICE</option>
+              </SelectTrigger>
+              <SelectContent className="max-h-[300px]">
                 {sortedServices
-                  .filter(s => {
-                    const sCat = s.categories?.name || s.category || 'General';
-                    if (selectedCategory === 'Favorites') return true;
-                    return !selectedCategory || sCat === selectedCategory;
-                  })
+                  .filter(s => 
+                    (!selectedPlatformId || s.platforms?.id === selectedPlatformId) &&
+                    (!selectedCategory || (s.categories?.name || s.category) === selectedCategory || (selectedCategory === 'Favorites'))
+                  )
                   .map(service => (
-                    <option key={service.id} value={service.id}>
-                      {service.name} - {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)}
-                    </option>
+                    <SelectItem key={service.id} value={service.id.toString()}>
+                      <div className="flex items-center justify-between w-full gap-4">
+                        <span className="truncate">{service.name}</span>
+                        <span className="text-[9px] font-black text-blue-500 flex-shrink-0">
+                          {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)}
+                        </span>
+                      </div>
+                    </SelectItem>
                   ))}
-              </select>
-            </div>
+              </SelectContent>
+            </Select>
           </div>
         </div>
       </div>
