@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Heart, Plus, ChevronDown } from 'lucide-react';
 import { ServiceIcon } from '../ServiceIcon';
-import { getPlatformIcon, getEffectiveMarkup, formatPrice } from '../../utils';
+import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice } from '../../utils';
 
 interface ServicesTabProps {
   theme: 'dark' | 'light';

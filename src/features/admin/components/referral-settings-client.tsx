@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateReferralConfig } from '../actions';
-import { toast } from "sonner";
+import { cn, toast } from "@/lib/shared/utils";
 import { Save, Users, Percent, Wallet, ArrowRight } from "lucide-react";
 
 interface ReferralConfig {
@@ -59,7 +59,7 @@ export default function ReferralSettingsClient({ initialConfig }: { initialConfi
                 />
                 <span className="absolute right-5 top-1/2 -translate-y-1/2 text-muted-foreground font-black">%</span>
               </div>
-              <p className="text-[11px] font-bold text-muted-foreground/60 uppercase tracking-widest ml-1">This value is shown in the Mini-App UI (e.g. "Earn 10% Commission")</p>
+              <p className="text-[11px] font-bold text-muted-foreground/60 uppercase tracking-widest ml-1">This value is shown in the Mini-App UI (e.g. &quot;Earn 10% Commission&quot;)</p>
             </div>
           </div>
         </Card>

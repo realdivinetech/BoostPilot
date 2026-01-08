@@ -15,7 +15,7 @@ import { Edit, Ban, CheckCircle, X, Search } from 'lucide-react';
 import { updateUser, toggleBlockUser } from '@/features/users/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
-import { type AdminRole, canEditUsers } from '@/lib/auth';
+import { type AdminRole, canEditUsers } from '@/lib/auth-shared';
 
 interface User {
   id: string;

@@ -67,7 +67,7 @@ describe('UsersClient', () => {
   };
 
   it('renders users table correctly', () => {
-    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} adminRole="owner" />);
 
     expect(screen.getByText('Test User 1')).toBeInTheDocument();
     expect(screen.getByText('@testuser1')).toBeInTheDocument();
@@ -77,7 +77,7 @@ describe('UsersClient', () => {
   });
 
   it('filters users by search query', () => {
-    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} adminRole="owner" />);
 
     const searchInput = screen.getByPlaceholderText('Search users...');
     fireEvent.change(searchInput, { target: { value: 'blocked' } });
@@ -89,7 +89,7 @@ describe('UsersClient', () => {
   it('opens edit modal and updates user', async () => {
     const { updateUser } = await import('@/features/users/actions');
     
-    const { container } = renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    const { container } = renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} adminRole="owner" />);
 
     // Find all buttons. The edit buttons are usually the first ones in the action group.
     const buttons = screen.getAllByRole('button');
@@ -114,7 +114,7 @@ describe('UsersClient', () => {
   it('toggles user block status', async () => {
     const { toggleBlockUser } = await import('@/features/users/actions');
     
-    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} />);
+    renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} adminRole="owner" />);
 
     const buttons = screen.getAllByRole('button');
     const tableButtons = buttons.filter(b => b.closest('td'));
