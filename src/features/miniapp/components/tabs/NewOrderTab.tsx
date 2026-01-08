@@ -506,6 +506,91 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
+      {/* Quick Search Section */}
+      <div className={`sticky top-16 z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-4 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-xl transition-all duration-300`}>
+        <div className="relative group">
+          <Search className={`absolute left-5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 transition-all duration-300 ${
+            theme === 'dark' ? 'text-white/20 group-focus-within:text-blue-500 group-focus-within:scale-110' : 'text-gray-400 group-focus-within:text-blue-600 group-focus-within:scale-110'
+          }`} />
+          <input 
+            type="text"
+            placeholder="QUICK FIND SERVICE..."
+            className={`w-full text-[11px] font-black uppercase tracking-[0.2em] rounded-[2rem] py-4.5 pl-14 pr-12 focus:outline-none transition-all border-2 ${
+              theme === 'dark' 
+                ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:ring-8 focus:ring-blue-500/5' 
+                : 'bg-white border-gray-100 text-gray-900 shadow-lg shadow-blue-500/[0.02] placeholder:text-gray-400 focus:border-blue-500/50 focus:ring-8 focus:ring-blue-500/5'
+            }`}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          {searchQuery && (
+            <button 
+              onClick={() => {
+                setSearchQuery('');
+                triggerHaptic('light');
+              }}
+              className={`absolute right-5 top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-all ${
+                theme === 'dark' ? 'hover:bg-white/10 text-white/40' : 'hover:bg-gray-100 text-gray-400'
+              }`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+
+          {/* Search Results Dropdown */}
+          {searchQuery.length >= 2 && (
+            <div className={`absolute top-full left-0 right-0 mt-3 rounded-[2.5rem] border-2 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-300 z-50 ${
+              theme === 'dark' ? 'bg-[#111] border-white/10 shadow-blue-500/10' : 'bg-white border-gray-100 shadow-blue-600/5'
+            }`}>
+              <div className="max-h-[300px] overflow-y-auto no-scrollbar py-2">
+                {sortedServices
+                  .filter(s => 
+                    s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                    s.id.toString().includes(searchQuery)
+                  )
+                  .slice(0, 10)
+                  .map(service => (
+                    <button
+                      key={service.id}
+                      onClick={() => {
+                        setSelectedService(service);
+                        setSearchQuery('');
+                        triggerHaptic('selection');
+                      }}
+                      className={`w-full flex items-center gap-4 px-6 py-4 transition-all ${
+                        theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-gray-50'
+                      }`}
+                    >
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl ${
+                        theme === 'dark' ? 'bg-white/5' : 'bg-gray-50'
+                      }`}>
+                        {getServiceIcon(service)}
+                      </div>
+                      <div className="flex-1 text-left min-w-0">
+                        <p className={`text-[11px] font-black uppercase tracking-wider truncate ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>{service.name}</p>
+                        <p className={`text-[9px] font-bold uppercase tracking-widest ${
+                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                        }`}>ID: {service.id} • {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)} / 1K</p>
+                      </div>
+                    </button>
+                  ))}
+                {sortedServices.filter(s => 
+                  s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                  s.id.toString().includes(searchQuery)
+                ).length === 0 && (
+                  <div className="px-8 py-10 text-center">
+                    <p className={`text-[10px] font-black uppercase tracking-widest ${
+                      theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                    }`}>No services found</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
       {/* Platform Selector Grid */}
       <div className="space-y-4">
         <div className="flex items-center justify-between px-1">
@@ -697,7 +782,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   </span>
                   {selectedService && (
                     <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">
-                      {formatPrice(getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).amount)} per 1000
+                      {(() => {
+                        const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)));
+                        return formatPrice(price.amount, price.currency);
+                      })()} per 1000
                     </span>
                   )}
                 </div>

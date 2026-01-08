@@ -128,19 +128,31 @@ async def webhook(request: Request):
             }
             print("User accessing mini-app:", user_info)
             
-            # Upsert user details to Supabase for mini-app identification
+            # Update user details to Supabase for mini-app identification without overwriting currency
             try:
                 now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-                # Ensure we use telegram_id as per our database schema
-                supabase.table("users").upsert({
+                # Check if user exists first to avoid overwriting settings
+                res = supabase.table("users").select("id").eq("telegram_id", user.id).execute()
+                
+                user_data = {
                     "telegram_id": user.id,
                     "username": user.username,
                     "first_name": user.first_name,
                     "last_name": user.last_name,
                     "last_seen": now
-                }, on_conflict="telegram_id").execute()
+                }
+                
+                if res.data:
+                    # Update existing user
+                    supabase.table("users").update(user_data).eq("telegram_id", user.id).execute()
+                else:
+                    # Insert new user with default currency
+                    user_data["currency"] = "USD"
+                    # Generate a simple referral code if needed
+                    user_data["referral_code"] = str(user.id)
+                    supabase.table("users").insert(user_data).execute()
             except Exception as db_err:
-                logger.error(f"Failed to upsert user info to database: {db_err}")
+                logger.error(f"Failed to update user info to database: {db_err}")
 
         # Process the update so the bot responds
         await ptb_application.process_update(update)

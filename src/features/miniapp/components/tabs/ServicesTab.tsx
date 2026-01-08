@@ -467,9 +467,6 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               </div>
             </div>
           ))
-              </div>
-            </div>
-          ))
         )}
       </div>
     </div>

@@ -57,9 +57,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if referrer_id:
                 data["referred_by"] = referrer_id
             
-            # For new users, we also set created_at explicitly if needed, 
-            # but DB default handles it. Upsert will handle both cases.
-            supabase.table("users").upsert(data, on_conflict="telegram_id").execute()
+            # Use insert for new users to ensure defaults are respected
+            supabase.table("users").insert(data).execute()
             logger.info(f"New user created: {telegram_id} ({username})")
             
             welcome_text = (
@@ -74,8 +73,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"👇 **Select an option below to get started:**"
             )
         else:
-            # For returning users, just update their details and last_seen
-            supabase.table("users").upsert(data, on_conflict="telegram_id").execute()
+            # For returning users, use update to preserve currency and other settings
+            supabase.table("users").update(data).eq("telegram_id", telegram_id).execute()
             logger.info(f"User returned: {telegram_id} ({username})")
             welcome_text = (
                 f"👋 **Welcome back, {first_name}!** 🚀\n"

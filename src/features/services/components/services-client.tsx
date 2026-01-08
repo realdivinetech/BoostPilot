@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo, useCallback, memo } from 'react';
+import Image from 'next/image';
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -192,6 +193,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const [localPlatforms, setLocalPlatforms] = useState<Platform[]>(platforms);
   const [localCategories, setLocalCategories] = useState<Category[]>(categories);
+  const [searchQuery, setSearchQuery] = useState('');
   
   // --- Memoized Lookups ---
 
@@ -545,7 +547,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       (s.category_id && categoryMap[s.category_id]?.name.toLowerCase().includes(query)) ||
       (s.platform_id && platformMap[s.platform_id]?.name.toLowerCase().includes(query))
     );
-  }, [sortedServices, categoryMap, platformMap]);
+  }, [sortedServices, categoryMap, platformMap, searchQuery]);
 
   return (
     <AdminPageShell 

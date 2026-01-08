@@ -152,7 +152,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <input 
               type="number"
               value={paymentAmount ?? ''}
-              onChange={(e) => setPaymentAmount(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
+              onChange={(e) => setPaymentAmount(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
               placeholder="Custom amount..."
               className="w-full pl-14 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground/30"
             />

@@ -301,7 +301,7 @@ export default function UsersClient({ initialUsers, fxRates }: UsersClientProps)
                     value={formData.balance ?? ''}
                     onChange={(e) => setFormData(prev => ({ 
                       ...prev, 
-                      balance: e.target.value === '' ? '' : parseFloat(e.target.value) 
+                      balance: e.target.value === '' ? 0 : parseFloat(e.target.value) 
                     }))}
                     className="flex-1 h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
                   />

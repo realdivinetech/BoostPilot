@@ -229,7 +229,7 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                     type="number"
                     step="0.01"
                     value={formData.value ?? ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, value: e.target.value === '' ? '' : parseFloat(e.target.value) || 0 }))}
+                    onChange={(e) => setFormData(prev => ({ ...prev, value: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 }))}
                     required
                     className="h-11 bg-muted/40 border border-white/10 rounded-xl px-4 text-[13px] font-mono"
                   />
@@ -239,7 +239,7 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                   <Input
                     type="number"
                     value={formData.max_uses ?? ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, max_uses: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
+                    onChange={(e) => setFormData(prev => ({ ...prev, max_uses: e.target.value === '' ? 0 : parseInt(e.target.value) || 0 }))}
                     placeholder="Unlimited"
                     className="h-11 bg-muted/40 border border-white/10 rounded-xl px-4 text-[13px] font-mono"
                   />
