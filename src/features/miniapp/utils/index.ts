@@ -49,14 +49,19 @@ export const formatPrice = (amount: number, currency: string, isBalance: boolean
     return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
   
-  // For service prices, show up to 8 decimal places but remove trailing zeros
-  const formattedAmount = amount.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 8,
-  }).replace(/\.?0+$/, '');
+  // For service prices and charges
+  if (amount === 0) return `${currency} 0.00`;
   
-  // Ensure at least 2 decimal places if it's not a very small number
-  const finalAmount = amount < 0.01 ? formattedAmount : amount.toFixed(2);
+  if (amount < 0.01) {
+    // For very small numbers, show up to 6 decimal places
+    const formatted = amount.toLocaleString(undefined, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6,
+    });
+    // Remove trailing zeros but keep at least 2 decimal places
+    return `${currency} ${formatted.replace(/(\.[0-9]{2})[0]+$/, '$1')}`;
+  }
   
-  return `${currency} ${finalAmount}`;
+  // For normal numbers, just 2 decimal places
+  return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };

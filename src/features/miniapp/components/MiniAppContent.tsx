@@ -20,7 +20,10 @@ import {
   Moon,
   Zap,
   Layers,
-  Wallet
+  Wallet,
+  Check,
+  X,
+  ExternalLink
 } from 'lucide-react';
 import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
@@ -69,6 +72,8 @@ export default function MiniAppContent() {
     details: {} as Record<string, any>
   });
   const [isOrdering, setIsOrdering] = useState(false);
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [lastOrder, setLastOrder] = useState<any>(null);
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
   const [showTicketModal, setShowTicketModal] = useState(false);
@@ -397,6 +402,12 @@ export default function MiniAppContent() {
 
     try {
       const WebApp = await getWebApp();
+      
+      // Calculate optimistic cost to deduct immediately
+      const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
+      const totalQty = orderFormData.runs > 0 ? orderFormData.quantity * orderFormData.runs : orderFormData.quantity;
+      const estimatedCostUSD = (rate / 1000) * totalQty;
+      
       const res = await fetch('/api/miniapp/orders', {
         method: 'POST',
         headers: { 
@@ -417,14 +428,44 @@ export default function MiniAppContent() {
       const data = await res.json();
       if (res.ok) {
         triggerHaptic('success');
-        setActiveTab('orders');
-        fetchData(); // Refresh user balance and orders
+        
+        // Optimistic Balance Update
+        if (user) {
+          const price = getPrice(estimatedCostUSD);
+          setUser({
+            ...user,
+            balance: Math.max(0, user.balance - price.amount)
+          });
+        }
+
+        // Set last order for success modal
+        setLastOrder({
+          id: data.order_id,
+          service: selectedService.name,
+          quantity: totalQty,
+          cost: estimatedCostUSD
+        });
+        
+        setShowSuccessModal(true);
+        
+        // Reset form
+        setOrderFormData({ 
+          link: '', 
+          quantity: 0, 
+          promo_code: '', 
+          runs: 0, 
+          interval: 0,
+          details: {}
+        });
+        setAppliedPromo(null);
+
+        // Fetch fresh data in the background (silent)
+        fetchData(true); 
       } else {
         const errorMessage = data.error || data.message || 'Failed to place order';
         setValidationError(errorMessage);
         triggerHaptic('error');
         
-        // Also show an alert for more visibility if it's a critical error
         const WebApp = await getWebApp();
         if (WebApp && WebApp.showAlert) {
           WebApp.showAlert(errorMessage);
@@ -1207,6 +1248,108 @@ export default function MiniAppContent() {
           ))}
         </div>
       </nav>
+
+      {/* Success Modal */}
+      {showSuccessModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div 
+            className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300"
+            onClick={() => setShowSuccessModal(false)}
+          />
+          <div className={`relative w-full max-w-sm overflow-hidden rounded-3xl border shadow-2xl animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 ${
+            theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
+          }`}>
+            <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
+            
+            <button 
+              onClick={() => setShowSuccessModal(false)}
+              className={`absolute top-4 right-4 p-2 rounded-full transition-colors ${
+                theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
+              }`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="p-8 flex flex-col items-center text-center">
+              <div className="w-16 h-16 rounded-2xl bg-green-500/10 flex items-center justify-center mb-6 animate-bounce">
+                <Check className="w-8 h-8 text-green-500" />
+              </div>
+
+              <h3 className={`text-xl font-black uppercase tracking-tight mb-2 ${
+                theme === 'dark' ? 'text-white' : 'text-gray-900'
+              }`}>
+                Order Placed!
+              </h3>
+              <p className={`text-[10px] font-black uppercase tracking-widest mb-8 ${
+                theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+              }`}>
+                Your request is being processed
+              </p>
+
+              <div className={`w-full space-y-3 p-5 rounded-2xl mb-8 ${
+                theme === 'dark' ? 'bg-white/5' : 'bg-gray-50'
+              }`}>
+                <div className="flex justify-between items-center">
+                  <span className={`text-[10px] font-black uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Order ID</span>
+                  <span className={`text-[10px] font-black uppercase ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>#{lastOrder?.id?.slice(0, 8)}</span>
+                </div>
+                <div className="flex justify-between items-center gap-4">
+                  <span className={`text-[10px] font-black uppercase tracking-widest shrink-0 ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Service</span>
+                  <span className={`text-[10px] font-black uppercase truncate text-right ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>{lastOrder?.service}</span>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className={`text-[10px] font-black uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Amount</span>
+                  <span className={`text-[10px] font-black uppercase ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>{lastOrder?.quantity.toLocaleString()} units</span>
+                </div>
+                <div className="flex justify-between items-center border-t border-dashed pt-3 mt-3 border-white/10">
+                  <span className={`text-[10px] font-black uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  }`}>Total Cost</span>
+                  <span className="text-sm font-black text-blue-500">
+                    {(() => {
+                      const price = getPrice(lastOrder?.cost || 0);
+                      return formatPrice(price.amount, price.currency);
+                    })()}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-3 w-full">
+                <button
+                  onClick={() => {
+                    setShowSuccessModal(false);
+                    handleTabChange('orders');
+                  }}
+                  className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20"
+                >
+                  <ClipboardList className="w-4 h-4" />
+                  View History
+                </button>
+                <button
+                  onClick={() => setShowSuccessModal(false)}
+                  className={`w-full h-12 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 ${
+                    theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-900'
+                  }`}
+                >
+                  Place Another
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

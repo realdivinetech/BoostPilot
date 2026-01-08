@@ -262,10 +262,10 @@ serve(async (req) => {
         }
     }
 
-    // Round to 2 decimal places for DB compatibility (NUMERIC(15,2))
-    const finalCostUSDRounded = Math.round(finalCostUSD * 100) / 100
-    const baseCostUSDRounded = Math.round(((rate / 1000) * totalQuantity) * 100) / 100
-    const discountAmountUSDRounded = Math.round(discountAmountUSD * 100) / 100
+    // Round to 6 decimal places for DB compatibility (NUMERIC(15,6))
+    const finalCostUSDRounded = Math.round(finalCostUSD * 1000000) / 1000000
+    const baseCostUSDRounded = Math.round(((rate / 1000) * totalQuantity) * 1000000) / 1000000
+    const discountAmountUSDRounded = Math.round(discountAmountUSD * 1000000) / 1000000
     
     // 5. Create Order Atomically (Deducts balance, inserts transaction, inserts order)
     const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {

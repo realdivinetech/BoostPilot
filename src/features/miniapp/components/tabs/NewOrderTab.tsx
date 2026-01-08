@@ -750,26 +750,35 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 }
               }}
             >
-              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all min-h-[3.5rem] h-auto ${
+              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all min-h-[4rem] h-auto [&>span]:line-clamp-none ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white/60' 
                   : 'bg-white border-gray-200 text-gray-600 shadow-sm'
               }`}>
-                <div className="flex items-center gap-2 flex-1 min-w-0 py-1">
-                  <div className="p-1.5 rounded-lg bg-blue-500/10 flex-shrink-0">
-                    <Zap className="w-3 h-3 text-blue-500" />
+                <div className="flex items-center gap-3 flex-1 min-w-0 py-1">
+                  <div className="flex-shrink-0">
+                    <ServiceIcon 
+                      icon={selectedService ? (selectedService.icon || getServiceIcon(selectedService)) : '✨'} 
+                      name={selectedService?.name}
+                      size="sm"
+                      theme={theme}
+                    />
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-widest leading-relaxed whitespace-normal text-left">
-                    <SelectValue placeholder="SELECT SERVICE" />
-                  </span>
+                  <div className="flex-1 min-w-0 text-left">
+                    <div className="text-[10px] font-black uppercase tracking-tight leading-snug break-words">
+                      {selectedService ? selectedService.name : "SELECT SERVICE"}
+                    </div>
+                    {selectedService && (
+                      <span className="text-[9px] font-black text-blue-500 block mt-0.5">
+                        {formatPrice(getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).amount, getPrice(0).currency)}
+                      </span>
+                    )}
+                  </div>
                 </div>
-                {selectedService && (
-                  <span className="text-[9px] font-black text-blue-500 whitespace-nowrap mr-2">
-                    {formatPrice(getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).amount, getPrice(0).currency)}
-                  </span>
-                )}
               </SelectTrigger>
-              <SelectContent className="max-h-[300px]">
+              <SelectContent className={`max-h-[400px] w-[var(--radix-select-trigger-width)] z-[100] border shadow-2xl ${
+                theme === 'dark' ? 'bg-[#121212] border-white/10' : 'bg-white border-gray-200'
+              }`}>
                 {sortedServices
                   .filter(s => 
                     (!selectedPlatformId || s.platforms?.id === selectedPlatformId) &&
@@ -779,15 +788,28 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     <SelectItem 
                       key={service.id} 
                       value={service.id.toString()}
-                      className="py-3 focus:bg-blue-500/10 cursor-pointer border-b last:border-0 border-white/5"
+                      textValue={service.name}
+                      className={`py-3 px-4 cursor-pointer border-b last:border-0 ${
+                        theme === 'dark' ? 'border-white/5 focus:bg-white/5' : 'border-gray-50 focus:bg-gray-50'
+                      }`}
                     >
-                      <div className="flex items-center justify-between w-full gap-4 pr-2">
-                        <span className="text-[10px] font-black uppercase tracking-tight leading-relaxed break-words whitespace-normal flex-1">
-                          {service.name}
-                        </span>
-                        <span className="text-[9px] font-black text-blue-500 flex-shrink-0 ml-2">
-                          {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)}
-                        </span>
+                      <div className="flex items-center gap-3 w-full pr-2">
+                        <div className="flex-shrink-0">
+                          <ServiceIcon 
+                            icon={service.icon || getServiceIcon(service)} 
+                            name={service.name}
+                            size="sm"
+                            theme={theme}
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
+                          <span className="text-[10px] font-black uppercase tracking-tight leading-snug break-words whitespace-normal">
+                            {service.name}
+                          </span>
+                          <span className="text-[9px] font-black text-blue-500">
+                            {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)}
+                          </span>
+                        </div>
                       </div>
                     </SelectItem>
                   ))}
