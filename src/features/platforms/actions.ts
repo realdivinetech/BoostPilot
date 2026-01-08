@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
@@ -15,33 +15,60 @@ function sanitizePlatformData(data: any) {
 }
 
 export async function createPlatform(data: any) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
-  const sanitizedData = sanitizePlatformData(data);
-  const { error } = await supabase.from('platforms').insert(sanitizedData);
-  if (error) throw new Error(error.message);
-  revalidatePath('/admin/services');
+    const admin = createAdminClient();
+    const sanitizedData = sanitizePlatformData(data);
+    const { error } = await admin.from('platforms').insert(sanitizedData);
+    if (error) {
+      console.error('[AdminAction] Error creating platform:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/services');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] createPlatform failed:', error);
+    throw error;
+  }
 }
 
 export async function updatePlatform(id: number, data: any) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
-  const sanitizedData = sanitizePlatformData(data);
-  const { error } = await supabase.from('platforms').update(sanitizedData).eq('id', id);
-  if (error) throw new Error(error.message);
-  revalidatePath('/admin/services');
+    const admin = createAdminClient();
+    const sanitizedData = sanitizePlatformData(data);
+    const { error } = await admin.from('platforms').update(sanitizedData).eq('id', id);
+    if (error) {
+      console.error('[AdminAction] Error updating platform:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/services');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] updatePlatform failed:', error);
+    throw error;
+  }
 }
 
 export async function deletePlatform(id: number) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
-  const { error } = await supabase.from('platforms').delete().eq('id', id);
-  if (error) throw new Error(error.message);
-  revalidatePath('/admin/services');
+    const admin = createAdminClient();
+    const { error } = await admin.from('platforms').delete().eq('id', id);
+    if (error) {
+      console.error('[AdminAction] Error deleting platform:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/services');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] deletePlatform failed:', error);
+    throw error;
+  }
 }

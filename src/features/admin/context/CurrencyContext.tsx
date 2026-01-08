@@ -14,7 +14,7 @@ type CurrencyContextType = {
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
-  const [currency, setCurrencyState] = useState('NGN');
+  const [currency, setCurrencyState] = useState('USD');
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [isReady, setIsReady] = useState(false);
 

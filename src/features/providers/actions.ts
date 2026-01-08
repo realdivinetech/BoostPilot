@@ -15,41 +15,60 @@ function sanitizeProviderData(data: any) {
 }
 
 export async function createProvider(data: any) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
 
-  const admin = createAdminClient();
-  const sanitizedData = sanitizeProviderData(data);
-  const { error } = await admin.from('providers').insert(sanitizedData);
-  if (error) {
-    console.error('[AdminAction] Error creating provider:', error);
-    throw new Error(error.message);
+    const admin = createAdminClient();
+    const sanitizedData = sanitizeProviderData(data);
+    const { error } = await admin.from('providers').insert(sanitizedData);
+    if (error) {
+      console.error('[AdminAction] Error creating provider:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/providers');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] createProvider failed:', error);
+    throw error;
   }
-  revalidatePath('/admin/providers');
 }
 
 export async function updateProvider(id: number, data: any) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
 
-  const admin = createAdminClient();
-  const sanitizedData = sanitizeProviderData(data);
-  const { error } = await admin.from('providers').update(sanitizedData).eq('id', id);
-  if (error) {
-    console.error('[AdminAction] Error updating provider:', error);
-    throw new Error(error.message);
+    const admin = createAdminClient();
+    const sanitizedData = sanitizeProviderData(data);
+    const { error } = await admin.from('providers').update(sanitizedData).eq('id', id);
+    if (error) {
+      console.error('[AdminAction] Error updating provider:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/providers');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] updateProvider failed:', error);
+    throw error;
   }
-  revalidatePath('/admin/providers');
 }
 
 export async function deleteProvider(id: number) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'providers')) throw new Error('Unauthorized');
 
-  const admin = createAdminClient();
-  const { error } = await admin.from('providers').delete().eq('id', id);
-  if (error) {
-    throw new Error(error.message);
+    const admin = createAdminClient();
+    const { error } = await admin.from('providers').delete().eq('id', id);
+    if (error) {
+      console.error('[AdminAction] Error deleting provider:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/providers');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] deleteProvider failed:', error);
+    throw error;
   }
-  revalidatePath('/admin/providers');
 }

@@ -239,94 +239,98 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
           <table className="w-full border-collapse">
             <thead>
               <tr className="bg-muted/30 border-b border-white/5 h-14">
-                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">ID</th>
-                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Provider Info</th>
-                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden md:table-cell">API URL</th>
-                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Status</th>
-                <th className="px-6 text-left text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden sm:table-cell text-right">Performance</th>
-                <th className="px-6 text-right text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Actions</th>
+                <th className="px-6 text-left text-[15px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">ID</th>
+                <th className="px-6 text-left text-[15px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Provider Info</th>
+                <th className="px-6 text-left text-[15px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden md:table-cell">API URL</th>
+                <th className="px-6 text-left text-[15px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Status</th>
+                <th className="px-6 text-left text-[15px] font-black uppercase tracking-[0.2em] text-muted-foreground/50 hidden sm:table-cell text-right">Balance</th>
+                <th className="px-6 text-right text-[15px] font-black uppercase tracking-[0.2em] text-muted-foreground/50">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/5">
               {initialProviders.map((prov) => (
                 <tr key={prov.id} className="group hover:bg-white/[0.02] transition-colors">
-                  <td className="px-6 py-5 whitespace-nowrap">
-                    <span className="text-[14px] font-mono font-bold text-muted-foreground/50">#{prov.id}</span>
+                  <td className="px-6 py-6 whitespace-nowrap">
+                    <span className="text-[15px] font-mono font-bold text-muted-foreground/50">#{prov.id}</span>
                   </td>
-                  <td className="px-6 py-5 whitespace-nowrap">
+                  <td className="px-6 py-6 whitespace-nowrap">
                     <div className="flex flex-col">
-                      <span className="text-[16px] font-bold text-white group-hover:text-blue-400 transition-colors">{prov.name}</span>
-                      <span className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
+                      <span className="text-[17px] font-bold text-white group-hover:text-blue-400 transition-colors">{prov.name}</span>
+                      <span className="text-[14px] font-bold text-muted-foreground uppercase tracking-widest mt-1">
                         {prov.markup_pct}% Base Markup
                       </span>
                     </div>
                   </td>
-                  <td className="px-6 py-5 whitespace-nowrap hidden md:table-cell">
-                    <div className="flex items-center gap-2 text-[14px] font-medium text-muted-foreground/60 max-w-[200px] truncate">
-                      <Globe className="h-4 w-4 shrink-0" />
+                  <td className="px-6 py-6 whitespace-nowrap hidden md:table-cell">
+                    <div className="flex items-center gap-2 text-[15px] font-medium text-muted-foreground/60 max-w-[200px] truncate">
+                      <Globe className="h-4.5 w-4.5 shrink-0" />
                       {prov.api_url}
                     </div>
                   </td>
-                  <td className="px-6 py-5 whitespace-nowrap">
-                    <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[13px] font-black uppercase tracking-widest border ${
+                  <td className="px-6 py-6 whitespace-nowrap">
+                    <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[14px] font-black uppercase tracking-widest border ${
                       prov.status === 'active' 
                         ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400' 
                         : prov.status === 'degraded'
                         ? 'bg-amber-500/10 border-amber-500/20 text-amber-400'
                         : 'bg-red-500/10 border-red-500/20 text-red-400'
                     }`}>
-                      <div className={`h-2 w-2 rounded-full ${
+                      <div className={`h-2.5 w-2.5 rounded-full ${
                         prov.status === 'active' ? 'bg-emerald-400' : prov.status === 'degraded' ? 'bg-amber-400' : 'bg-red-400'
                       }`} />
                       {prov.status}
                     </div>
                   </td>
-                  <td className="px-6 py-5 whitespace-nowrap hidden sm:table-cell text-right">
-                    <div className="flex flex-col items-end">
-                      <span className="text-[14px] font-mono font-bold text-white">{prov.latency_ms}ms</span>
-                      <span className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Latency</span>
+                  <td className="px-6 py-6 whitespace-nowrap hidden sm:table-cell text-right">
+                    <div className="flex items-center justify-end gap-3">
+                      <div className="flex flex-col items-end">
+                        <span className="text-[16px] font-mono font-black text-white">
+                          {prov.balance !== undefined ? prov.balance.toFixed(2) : '0.00'} {prov.balance_currency || 'USD'}
+                        </span>
+                        <span className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Provider Balance</span>
+                      </div>
+                      <button 
+                        onClick={() => handleFetchBalance(prov.id)} 
+                        disabled={actionLoading[`balance-${prov.id}`]}
+                        className="p-2 hover:bg-amber-500/10 rounded-lg text-muted-foreground/40 hover:text-amber-400 transition-all disabled:opacity-50"
+                        title="Refresh Balance"
+                      >
+                        <RefreshCw className={`h-4 w-4 ${actionLoading[`balance-${prov.id}`] ? 'animate-spin' : ''}`} />
+                      </button>
                     </div>
                   </td>
-                  <td className="px-6 py-5 whitespace-nowrap text-right">
-                    <div className="flex justify-end items-center gap-1">
+                  <td className="px-6 py-6 whitespace-nowrap text-right">
+                    <div className="flex justify-end items-center gap-1.5">
                       <button 
                         onClick={() => handleOpenBrowser(prov)} 
                         disabled={actionLoading[`browser-${prov.id}`]}
-                        className="p-2.5 hover:bg-blue-500/10 rounded-xl text-muted-foreground/60 hover:text-blue-400 transition-all disabled:opacity-50"
+                        className="p-3 hover:bg-blue-500/10 rounded-xl text-muted-foreground/60 hover:text-blue-400 transition-all disabled:opacity-50"
                         title="Browse Services"
                       >
-                        <Search className={`h-4.5 w-4.5 ${actionLoading[`browser-${prov.id}`] ? 'animate-pulse' : ''}`} />
+                        <Search className={`h-5 w-5 ${actionLoading[`browser-${prov.id}`] ? 'animate-pulse' : ''}`} />
                       </button>
                       <button 
                         onClick={() => handleSync(prov.id)} 
                         disabled={actionLoading[`sync-${prov.id}`]}
-                        className="p-2.5 hover:bg-emerald-500/10 rounded-xl text-muted-foreground/60 hover:text-emerald-400 transition-all disabled:opacity-50"
+                        className="p-3 hover:bg-emerald-500/10 rounded-xl text-muted-foreground/60 hover:text-emerald-400 transition-all disabled:opacity-50"
                         title="Sync Services"
                       >
-                        <RefreshCw className={`h-4.5 w-4.5 ${actionLoading[`sync-${prov.id}`] ? 'animate-spin' : ''}`} />
-                      </button>
-                      <button 
-                        onClick={() => handleFetchBalance(prov.id)} 
-                        disabled={actionLoading[`balance-${prov.id}`]}
-                        className="p-2.5 hover:bg-amber-500/10 rounded-xl text-muted-foreground/60 hover:text-amber-400 transition-all disabled:opacity-50"
-                        title="Check Balance"
-                      >
-                        <Coins className={`h-4.5 w-4.5 ${actionLoading[`balance-${prov.id}`] ? 'animate-spin' : ''}`} />
+                        <RefreshCw className={`h-5 w-5 ${actionLoading[`sync-${prov.id}`] ? 'animate-spin' : ''}`} />
                       </button>
                       <button 
                         onClick={() => handleOpenEdit(prov)} 
-                        className="p-2.5 hover:bg-white/10 rounded-xl text-muted-foreground/60 hover:text-white transition-all"
+                        className="p-3 hover:bg-white/10 rounded-xl text-muted-foreground/60 hover:text-white transition-all"
                         title="Edit Provider"
                       >
-                        <Pencil className="h-4.5 w-4.5" />
+                        <Pencil className="h-5 w-5" />
                       </button>
                       <button 
                         onClick={() => handleDelete(prov.id)} 
                         disabled={actionLoading[`delete-${prov.id}`]}
-                        className="p-2.5 hover:bg-red-500/10 rounded-xl text-muted-foreground/60 hover:text-red-500 transition-all disabled:opacity-50"
+                        className="p-3 hover:bg-red-500/10 rounded-xl text-muted-foreground/60 hover:text-red-500 transition-all disabled:opacity-50"
                         title="Delete Provider"
                       >
-                        <Trash2 className={`h-4.5 w-4.5 ${actionLoading[`delete-${prov.id}`] ? 'animate-spin' : ''}`} />
+                        <Trash2 className={`h-5 w-5 ${actionLoading[`delete-${prov.id}`] ? 'animate-spin' : ''}`} />
                       </button>
                     </div>
                   </td>
@@ -346,26 +350,26 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                   <h2 className="text-2xl font-black uppercase tracking-tight text-white">
                     {currentProvider ? 'Edit Provider' : 'New Provider'}
                   </h2>
-                  <p className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest">
+                  <p className="text-[14px] font-bold text-muted-foreground uppercase tracking-widest">
                     {currentProvider ? 'Update external API connection' : 'Connect a new SMM provider'}
                   </p>
                 </div>
                 <button 
                   onClick={() => setIsModalOpen(false)} 
-                  className="p-2.5 hover:bg-white/5 rounded-full transition-all group"
+                  className="p-3 hover:bg-white/5 rounded-full transition-all group"
                 >
-                  <X size={22} className="text-muted-foreground group-hover:text-white transition-colors" />
+                  <X size={24} className="text-muted-foreground group-hover:text-white transition-colors" />
                 </button>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="p-8 pt-0 space-y-6">
-              <div className="space-y-5">
+              <div className="space-y-6">
                 <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Name</label>
+                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Name</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Globe className="h-5 w-5 text-muted-foreground" />
+                      <Globe className="h-5.5 w-5.5 text-muted-foreground" />
                     </div>
                     <input
                       name="name"
@@ -373,16 +377,16 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       required
                       placeholder="e.g. SMM Main"
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-xl pl-12 pr-4 text-[15px] font-bold text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all outline-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-4 text-[16px] font-bold text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 focus:border-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup</label>
+                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Coins className="h-5 w-5 text-muted-foreground" />
+                      <Coins className="h-5.5 w-5.5 text-muted-foreground" />
                     </div>
                     <input
                       name="markup_pct"
@@ -392,17 +396,17 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       required
                       placeholder="0.00"
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-xl pl-12 pr-12 text-[15px] font-mono text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-12 text-[16px] font-mono text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
                     />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[13px]">%</div>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[14px]">%</div>
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Endpoint</label>
+                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Endpoint</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Activity className="h-5 w-5 text-muted-foreground" />
+                      <Activity className="h-5.5 w-5.5 text-muted-foreground" />
                     </div>
                     <input
                       name="api_url"
@@ -410,16 +414,16 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       required
                       placeholder="https://provider.com/api/v2"
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-xl pl-12 pr-4 text-[15px] font-medium text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-4 text-[16px] font-medium text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
+                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500">
-                      <Key className="h-5 w-5 text-muted-foreground" />
+                      <Key className="h-5.5 w-5.5 text-muted-foreground" />
                     </div>
                     <input
                       name="api_key"
@@ -427,29 +431,29 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       onChange={handleChange}
                       type="password"
                       placeholder="••••••••••••••••"
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-xl pl-12 pr-4 text-[15px] font-mono text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-4 text-[16px] font-mono text-white placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-blue-500/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
+                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
-                      <Activity className="h-5 w-5 text-muted-foreground" />
+                      <Activity className="h-5.5 w-5.5 text-muted-foreground" />
                     </div>
                     <select
                       name="status"
                       value={formData.status || 'active'}
                       onChange={handleChange}
-                      className="w-full h-12 bg-muted/50 border border-white/5 rounded-xl pl-12 pr-12 text-[15px] font-bold text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none appearance-none"
+                      className="w-full h-14 bg-muted/50 border border-white/5 rounded-xl pl-13 pr-12 text-[16px] font-bold text-white focus:ring-1 focus:ring-blue-500/50 transition-all outline-none appearance-none"
                     >
                       <option value="active">Active</option>
                       <option value="degraded">Degraded</option>
                       <option value="down">Down</option>
                     </select>
                     <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                      <RefreshCw className="h-5 w-5 text-muted-foreground/30" />
+                      <RefreshCw className="h-5.5 w-5.5 text-muted-foreground/30" />
                     </div>
                   </div>
                 </div>
@@ -459,14 +463,14 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                 <button 
                   type="button" 
                   onClick={() => setIsModalOpen(false)}
-                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[13px] text-muted-foreground hover:bg-white/5 hover:text-white transition-all"
+                  className="flex-1 h-13 rounded-xl font-black uppercase tracking-widest text-[14px] text-muted-foreground hover:bg-white/5 hover:text-white transition-all"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
                   disabled={loading}
-                  className="flex-[2] h-12 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black uppercase tracking-widest text-[13px] text-white shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
+                  className="flex-[2] h-13 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black uppercase tracking-widest text-[14px] text-white shadow-lg shadow-blue-500/20 transition-all active:scale-[0.98]"
                 >
                   {loading ? 'Processing...' : currentProvider ? 'Update Provider' : 'Create Provider'}
                 </button>

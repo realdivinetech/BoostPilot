@@ -14,6 +14,9 @@ import {
   RefreshCcw,
   Minus,
   ChevronLeft,
+  ChevronDown,
+  Sun,
+  Moon,
   Layers
 } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
@@ -294,74 +297,94 @@ export const AccountTab: React.FC<AccountTabProps> = ({
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
       {/* Profile Header */}
       <div className="flex items-center gap-5 p-2">
-        <div className="relative group">
-          <div className="absolute -inset-1 bg-gradient-to-r from-primary to-blue-600 rounded-full blur opacity-25 group-hover:opacity-50 transition duration-1000"></div>
+        <div className="relative">
           {user?.photo_url ? (
-            <Image 
-              src={user.photo_url} 
-              alt="Profile" 
-              width={72} 
-              height={72} 
-              className="relative rounded-full border-2 border-background object-cover" 
-            />
+            <div className="relative w-20 h-20">
+              <Image 
+                src={user.photo_url} 
+                alt="Profile" 
+                fill
+                className="rounded-full border-4 border-background object-cover shadow-xl" 
+              />
+              <div className="absolute bottom-1 right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-background shadow-sm"></div>
+            </div>
           ) : (
-            <div className="relative w-16 h-16 rounded-full bg-muted border-2 border-background flex items-center justify-center">
-              <UserIcon className="w-8 h-8 text-primary" />
+            <div className="relative w-20 h-20 rounded-full bg-muted border-4 border-background flex items-center justify-center shadow-xl">
+              <UserIcon className="w-10 h-10 text-primary" />
+              <div className="absolute bottom-1 right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-background shadow-sm"></div>
             </div>
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-xl font-black text-foreground truncate leading-none mb-1">
+          <h2 className="text-2xl font-black text-foreground truncate leading-tight mb-2">
             {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
           </h2>
-          <div className="flex items-center gap-2">
-            <div className="px-2 py-0.5 rounded-full bg-primary/10 border border-primary/20">
-              <span className="text-[8px] font-black uppercase tracking-widest text-primary">Verified Pilot</span>
+          <div className="flex">
+            <div className="px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center gap-2 shadow-sm transition-all hover:bg-primary/20">
+              <div className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary leading-none text-center">Verified Pilot</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-2 gap-4">
-        <div className="p-5 rounded-xl border bg-card border-border shadow-sm hover:shadow-md transition-all group">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-8 h-8 rounded-2xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Wallet className="w-4 h-4 text-blue-500" />
+      {/* Stats Cards - Refactored for better NGN support */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="p-6 rounded-2xl border bg-card border-border shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
+          {/* Background decoration */}
+          <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 blur-2xl rounded-full -translate-y-1/2 translate-x-1/2" />
+          
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+                <Wallet className="w-5 h-5 text-blue-500" />
+              </div>
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Available Balance</span>
             </div>
-            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Balance</span>
+            <button 
+              onClick={handleAddFunds}
+              className="px-4 py-2 rounded-xl bg-blue-600 text-[10px] font-black uppercase tracking-widest text-white hover:bg-blue-700 transition-all active:scale-95 shadow-lg shadow-blue-600/20"
+            >
+              Top Up
+            </button>
           </div>
-          <div className="flex items-end justify-between gap-2">
-            <div className="text-xl font-black text-foreground">
+          <div className="space-y-1">
+            <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
                 const price = getPrice(user?.balance || 0);
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
-            <button 
-              onClick={handleAddFunds}
-              className="px-2.5 py-1 rounded-2xl bg-primary text-[8px] font-black uppercase tracking-widest text-primary-foreground hover:bg-primary/90 transition-colors"
-            >
-              Top Up
-            </button>
+            <div className="flex items-center gap-1.5">
+              <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
+              <span className="text-[9px] font-bold text-green-500 uppercase tracking-widest">Ready to use</span>
+            </div>
           </div>
         </div>
 
-        <div className="p-5 rounded-xl border bg-card border-border shadow-sm hover:shadow-md transition-all group">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-8 h-8 rounded-2xl bg-purple-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-              <Layers className="w-4 h-4 text-purple-400" />
+        <div className="p-6 rounded-2xl border bg-card border-border shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
+          {/* Background decoration */}
+          <div className="absolute top-0 right-0 w-24 h-24 bg-purple-500/5 blur-2xl rounded-full -translate-y-1/2 translate-x-1/2" />
+
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-10 h-10 rounded-2xl bg-purple-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Layers className="w-5 h-5 text-purple-400" />
             </div>
-            <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Invested</span>
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Total Invested</span>
           </div>
-          <div className="flex items-end justify-between gap-2">
-            <div className="text-xl font-black text-foreground">
+          <div className="space-y-1">
+            <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
                 const price = getPrice(user?.spent_balance || 0);
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
-            <div className="text-[8px] font-bold text-muted-foreground/40 uppercase tracking-tighter">Value</div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[9px] font-bold text-muted-foreground/40 uppercase tracking-widest">Lifetime Value</span>
+            </div>
           </div>
         </div>
       </div>
@@ -420,29 +443,31 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           theme === 'dark' ? 'text-white/40' : 'text-gray-400'
         }`}>Referral Program</h3>
         
-        <div className={`p-6 rounded-xl border bg-gradient-to-br from-blue-600/10 to-indigo-600/10 ${
-          theme === 'dark' ? 'border-blue-500/20' : 'border-blue-100 shadow-sm'
+        <div className={`p-6 rounded-2xl border bg-gradient-to-br transition-all duration-500 ${
+          theme === 'dark' 
+            ? 'from-blue-600/20 via-indigo-600/10 to-transparent border-blue-500/20' 
+            : 'from-blue-50 to-indigo-50 border-blue-100 shadow-sm'
         }`}>
           <div className="space-y-6">
-            <div className="flex justify-between items-center">
-              <div className="space-y-1">
-                <p className={`text-2xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                  {referralStats?.totalReferrals || 0}
-                </p>
-                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Referrals</p>
-              </div>
-              <div className="text-right space-y-1">
-                <p className={`text-2xl font-black ${theme === 'dark' ? 'text-green-400' : 'text-green-600'}`}>
-                  {formatPrice(referralStats?.totalEarnings || 0, 'USD', true)}
-                </p>
-                <p className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Earned</p>
+            <div className="flex justify-center items-center py-2">
+              <div className="space-y-1 text-center group">
+                <div className="relative inline-block">
+                  <p className={`text-4xl font-black transition-transform group-hover:scale-110 duration-500 ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                    {referralStats?.totalReferrals || 0}
+                  </p>
+                  <div className="absolute -top-1 -right-4 w-2 h-2 rounded-full bg-blue-500 animate-ping" />
+                </div>
+                <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Referrals</p>
               </div>
             </div>
 
             <div className="space-y-3">
-              <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Your Invite Link</p>
-              <div className={`flex items-center gap-2 p-4 rounded-2xl border ${
-                theme === 'dark' ? 'bg-black/20 border-white/5' : 'bg-gray-50 border-gray-100'
+              <div className="flex items-center justify-between">
+                <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Your Invite Link</p>
+                <span className="text-[8px] font-bold text-blue-500 uppercase tracking-tighter animate-pulse">Earn 10% Commission</span>
+              </div>
+              <div className={`flex items-center gap-2 p-4 rounded-2xl border transition-all ${
+                theme === 'dark' ? 'bg-black/40 border-white/5 hover:border-white/10' : 'bg-white border-gray-100 shadow-inner'
               }`}>
                 <span className={`text-[10px] font-bold truncate flex-1 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                   {referralLink || 'Generating link...'}
@@ -454,26 +479,43 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       triggerHaptic('success');
                     }
                   }}
-                  className={`p-2 rounded-xl transition-all ${
-                    theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white' : 'bg-white shadow-sm hover:bg-gray-50 text-gray-900'
+                  className={`p-2.5 rounded-xl transition-all active:scale-90 ${
+                    theme === 'dark' 
+                      ? 'bg-blue-500/10 hover:bg-blue-500/20 text-blue-400' 
+                      : 'bg-blue-50 hover:bg-blue-100 text-blue-600'
                   }`}
                 >
-                  <Copy className="w-3.5 h-3.5" />
+                  <Copy className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
             {referralLeaderboard && referralLeaderboard.length > 0 && (
-              <div className="space-y-3">
-                <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Top Referrers</p>
-                <div className="space-y-2">
-                  {referralLeaderboard.map((ref, idx) => (
-                    <div key={ref.user_id} className="flex items-center justify-between">
+              <div className="space-y-4 pt-2">
+                <div className="flex items-center gap-2">
+                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
+                  <p className={`text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Top Referrers</p>
+                  <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
+                </div>
+                <div className="space-y-3">
+                  {referralLeaderboard.slice(0, 3).map((ref, idx) => (
+                    <div key={ref.user_id} className={`flex items-center justify-between p-3 rounded-xl transition-all ${
+                      theme === 'dark' ? 'bg-white/[0.02] hover:bg-white/[0.05]' : 'bg-white/50 hover:bg-white shadow-sm'
+                    }`}>
                       <div className="flex items-center gap-3">
-                        <span className={`text-[10px] font-black ${idx === 0 ? 'text-yellow-500' : theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>#{idx + 1}</span>
+                        <div className={`w-6 h-6 rounded-lg flex items-center justify-center text-[10px] font-black ${
+                          idx === 0 ? 'bg-yellow-500/20 text-yellow-500' :
+                          idx === 1 ? 'bg-slate-400/20 text-slate-400' :
+                          'bg-amber-700/20 text-amber-700'
+                        }`}>
+                          {idx + 1}
+                        </div>
                         <span className={`text-xs font-bold ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{ref.first_name}</span>
                       </div>
-                      <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>{ref.referral_count} Refs</span>
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>{ref.referral_count}</span>
+                        <span className="text-[8px] font-bold text-muted-foreground/40 uppercase">Refs</span>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -489,13 +531,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           theme === 'dark' ? 'text-white/40' : 'text-gray-400'
         }`}>Settings</h3>
         
-        <div className={`p-6 rounded-xl border ${
-          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
+        <div className={`p-6 rounded-2xl border transition-all duration-500 ${
+          theme === 'dark' ? 'bg-white/[0.03] border-white/10' : 'bg-white border-gray-100 shadow-sm'
         }`}>
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between group">
               <div className="space-y-1">
-                <p className={`text-[10px] font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Notifications</p>
+                <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>Notifications</p>
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Order updates & News</p>
               </div>
               <button 
@@ -503,48 +545,69 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   setNotificationsEnabled(!notificationsEnabled);
                   triggerHaptic('selection');
                 }}
-                className={`w-12 h-6 rounded-full transition-all relative ${
+                className={`w-11 h-6 rounded-full transition-all relative ${
                   notificationsEnabled ? 'bg-blue-600' : theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
                 }`}
               >
-                <div className={`absolute top-1 w-4 h-4 rounded-full bg-white transition-all ${
-                  notificationsEnabled ? 'left-7' : 'left-1'
+                <div className={`absolute top-1 w-4 h-4 rounded-full bg-white shadow-sm transition-all duration-300 ${
+                  notificationsEnabled ? 'left-6' : 'left-1'
                 }`}></div>
               </button>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between group">
               <div className="space-y-1">
-                <p className={`text-[10px] font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Language</p>
+                <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>Language</p>
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Interface language</p>
               </div>
-              <select 
-                value={selectedLanguage}
-                onChange={(e) => {
-                  setSelectedLanguage(e.target.value);
-                  triggerHaptic('selection');
-                }}
-                className={`bg-transparent text-[11px] font-black uppercase tracking-widest border-none focus:ring-0 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}
-              >
-                <option value="English">English</option>
-                <option value="Russian">Russian</option>
-                <option value="Turkish">Turkish</option>
-                <option value="Arabic">Arabic</option>
-              </select>
+              <div className="relative">
+                <select 
+                  value={selectedLanguage}
+                  onChange={(e) => {
+                    setSelectedLanguage(e.target.value);
+                    triggerHaptic('selection');
+                  }}
+                  className={`appearance-none bg-transparent pl-4 pr-8 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all cursor-pointer ${
+                    theme === 'dark' 
+                      ? 'text-blue-400 border-white/5 hover:bg-white/5' 
+                      : 'text-blue-600 border-gray-100 hover:bg-gray-50'
+                  }`}
+                >
+                  <option value="English">English</option>
+                  <option value="Russian">Russian</option>
+                  <option value="Turkish">Turkish</option>
+                  <option value="Arabic">Arabic</option>
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                  <ChevronDown className="w-3 h-3" />
+                </div>
+              </div>
             </div>
 
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between group">
               <div className="space-y-1">
-                <p className={`text-[10px] font-black uppercase tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>App Theme</p>
+                <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>App Theme</p>
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Light or Dark mode</p>
               </div>
               <button 
                 onClick={toggleTheme}
-                className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all ${
-                  theme === 'dark' ? 'bg-white/5 border-white/10 text-white hover:bg-white/10' : 'bg-gray-100 border-gray-200 text-gray-900 hover:bg-gray-200'
+                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all active:scale-95 ${
+                  theme === 'dark' 
+                    ? 'bg-blue-500/10 border-blue-500/20 text-white hover:bg-blue-500/20' 
+                    : 'bg-blue-50 border-blue-100 text-gray-900 hover:bg-blue-100'
                 }`}
               >
-                {theme === 'dark' ? '🌙 Dark' : '☀️ Light'}
+                {theme === 'dark' ? (
+                  <>
+                    <Moon className="w-3.5 h-3.5 text-blue-400" />
+                    <span>Dark</span>
+                  </>
+                ) : (
+                  <>
+                    <Sun className="w-3.5 h-3.5 text-orange-400" />
+                    <span>Light</span>
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -559,49 +622,53 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         <div className="grid grid-cols-1 gap-3">
           <button 
             onClick={handleAddFunds}
-            className={`flex items-center justify-between w-full p-5 rounded-xl transition-all active:scale-[0.98] group border ${
-            theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
+            className={`flex items-center justify-between w-full p-5 rounded-2xl transition-all active:scale-[0.98] group border ${
+            theme === 'dark' ? 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
           }`}>
             <div className="flex items-center gap-4">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
-                theme === 'dark' ? 'bg-blue-500/10 text-blue-500 group-hover:bg-blue-600 group-hover:text-white' : 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white'
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 ${
+                theme === 'dark' ? 'bg-blue-500/10 text-blue-500 group-hover:bg-blue-600 group-hover:text-white group-hover:rotate-12' : 'bg-blue-50 text-blue-600 group-hover:bg-blue-600 group-hover:text-white group-hover:rotate-12'
               }`}>
-                <Plus className="w-5 h-5" />
+                <Plus className="w-6 h-6" />
               </div>
               <div className="text-left">
-                <span className={`text-sm font-black uppercase tracking-tight block ${
-                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                <span className={`text-sm font-black uppercase tracking-tight block transition-colors ${
+                  theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'
                 }`}>Add Funds</span>
                 <span className={`text-[10px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                }`}>Instant top-up via bot</span>
+                }`}>Instant top up</span>
               </div>
             </div>
-            <ExternalLink className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10 group-hover:text-white/40' : 'text-gray-200 group-hover:text-gray-400'}`} />
+            <div className={`p-2 rounded-lg transition-all ${theme === 'dark' ? 'bg-white/5 text-white/20 group-hover:text-white' : 'bg-gray-50 text-gray-300 group-hover:text-gray-600'}`}>
+              <ExternalLink className="w-4 h-4" />
+            </div>
           </button>
 
           <button 
             onClick={() => handleTabChange('support')}
-            className={`flex items-center justify-between w-full p-5 rounded-xl transition-all active:scale-[0.98] group border ${
-              theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
+            className={`flex items-center justify-between w-full p-5 rounded-2xl transition-all active:scale-[0.98] group border ${
+              theme === 'dark' ? 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
             }`}
           >
             <div className="flex items-center gap-4">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${
-                theme === 'dark' ? 'bg-purple-500/10 text-purple-500 group-hover:bg-purple-600 group-hover:text-white' : 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white'
+              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all duration-500 ${
+                theme === 'dark' ? 'bg-purple-500/10 text-purple-500 group-hover:bg-purple-600 group-hover:text-white group-hover:-rotate-12' : 'bg-purple-50 text-purple-600 group-hover:bg-purple-600 group-hover:text-white group-hover:-rotate-12'
               }`}>
-                <LifeBuoy className="w-5 h-5" />
+                <LifeBuoy className="w-6 h-6" />
               </div>
               <div className="text-left">
-                <span className={`text-sm font-black uppercase tracking-tight block ${
-                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                <span className={`text-sm font-black uppercase tracking-tight block transition-colors ${
+                  theme === 'dark' ? 'text-white group-hover:text-purple-400' : 'text-gray-900 group-hover:text-purple-600'
                 }`}>Support Center</span>
                 <span className={`text-[10px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>Get help from our team</span>
               </div>
             </div>
-            <ExternalLink className={`w-5 h-5 transition-colors ${theme === 'dark' ? 'text-white/10 group-hover:text-white/40' : 'text-gray-200 group-hover:text-gray-400'}`} />
+            <div className={`p-2 rounded-lg transition-all ${theme === 'dark' ? 'bg-white/5 text-white/20 group-hover:text-white' : 'bg-gray-50 text-gray-300 group-hover:text-gray-600'}`}>
+              <ExternalLink className="w-4 h-4" />
+            </div>
           </button>
         </div>
       </div>

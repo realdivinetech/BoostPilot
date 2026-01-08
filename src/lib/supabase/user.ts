@@ -34,6 +34,7 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
         last_seen: new Date().toISOString(),
         referral_code: telegramUser.id.toString(), // Use TG ID as referral code
         referred_by: referredBy,
+        currency: 'USD',
       })
       .select()
       .single();

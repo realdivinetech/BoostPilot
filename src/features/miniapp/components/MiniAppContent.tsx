@@ -131,9 +131,9 @@ export default function MiniAppContent() {
     } catch (e) {}
   }, [getWebApp]);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
       const headers = { 'x-telegram-init-data': initData };
@@ -186,11 +186,14 @@ export default function MiniAppContent() {
       setNavHistory(prev => [...prev, activeTab]);
     }
     setActiveTab(tab);
-    setShowAddFundsForm(false); // Reset Add Funds form when switching tabs
+    setShowAddFundsForm(false);
     triggerHaptic('light');
     
+    // Only fetch data if it hasn't been fetched recently or is specifically needed
     if (['account', 'orders', 'support'].includes(tab)) {
-      fetchData();
+      // Small delay to ensure smooth transition before fetching
+      // Use silent fetch if we already have initial data to avoid flickering
+      setTimeout(() => fetchData(true), 100);
     }
   }, [activeTab, triggerHaptic, fetchData]);
 
@@ -454,10 +457,21 @@ export default function MiniAppContent() {
         body: JSON.stringify({ currency })
       });
 
-      if (res.ok) {
+      const data = await res.json();
+      if (res.ok && data.success) {
         triggerHaptic('success');
-        setUser(prev => prev ? { ...prev, currency } : null);
-        fetchData(); // Refresh all data to ensure latest rates and balance
+        // Update user state immediately with the full updated user object from server
+        if (data.user) {
+          setUser(data.user);
+        } else {
+          setUser(prev => prev ? { ...prev, currency } : null);
+        }
+        
+        // Refresh other data but avoid unnecessary full reload if possible
+        // We wait a bit before fetchData to ensure DB consistency for other related queries
+        setTimeout(() => {
+          fetchData();
+        }, 500);
       } else {
         triggerHaptic('error');
       }
@@ -1068,13 +1082,13 @@ export default function MiniAppContent() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground pb-24 transition-colors duration-300">
-      <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-300">
-        <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
+    <div className={`min-h-screen bg-background text-foreground pb-24 transition-colors duration-500 ease-in-out ${theme === 'dark' ? 'dark' : ''}`}>
+      <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-500 ease-in-out">
+        <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div 
               onClick={() => handleTabChange('account')}
-              className="relative group cursor-pointer active:scale-95 transition-all"
+              className="relative group cursor-pointer active:scale-95 transition-all shrink-0"
             >
               {user?.photo_url ? (
                 <Image 
@@ -1091,21 +1105,21 @@ export default function MiniAppContent() {
               )}
               <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-background"></div>
             </div>
-            <div className="flex flex-col -space-y-0.5">
+            <div className="flex flex-col -space-y-0.5 min-w-0">
               <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Welcome</span>
-              <span className="text-xs font-black truncate max-w-[100px]">
+              <span className="text-xs font-black truncate max-w-[80px] sm:max-w-[120px]">
                 {user?.first_name || user?.username || 'Pilot'}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 min-w-0 justify-end flex-1">
             <div 
               onClick={handleAddFunds}
-              className="flex items-center gap-2 px-3 h-9 rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm"
+              className="flex items-center gap-2 px-3 py-2 min-h-[38px] max-w-[140px] sm:max-w-[180px] rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm group/balance overflow-hidden"
             >
-              <Wallet className="w-3.5 h-3.5 text-primary" />
-              <span className="text-[11px] font-black text-foreground">
+              <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
+              <span className="text-[10px] font-black text-foreground truncate leading-none">
                 {(() => {
                   const price = getPrice(user?.balance || 0);
                   return formatPrice(price.amount, price.currency, true);
@@ -1115,9 +1129,13 @@ export default function MiniAppContent() {
             
             <button 
               onClick={toggleTheme}
-              className="w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm"
+              className="w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm shrink-0"
             >
-              {theme === 'dark' ? <Sun className="w-4 h-4 text-yellow-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+              {theme === 'dark' ? (
+                <Sun className="w-4 h-4 text-yellow-400 animate-in spin-in-90 duration-500" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-600 animate-in spin-in-90 duration-500" />
+              )}
             </button>
           </div>
         </div>
@@ -1131,9 +1149,9 @@ export default function MiniAppContent() {
         <div className="max-w-md mx-auto px-4 h-20 flex items-center justify-between">
           {[
             { id: 'home', icon: Home, label: 'Home' },
-            { id: 'services', icon: Search, label: 'Search' },
+            { id: 'services', icon: Search, label: 'Services' },
             { id: 'new-order', icon: PlusCircle, label: 'Order' },
-            { id: 'orders', icon: ClipboardList, label: 'Activity' },
+            { id: 'orders', icon: ClipboardList, label: 'History' },
             { id: 'account', icon: UserIcon, label: 'Profile' },
           ].map((tab) => (
             <button

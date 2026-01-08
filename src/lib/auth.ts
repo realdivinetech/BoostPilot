@@ -4,16 +4,37 @@ import { createAdminClient } from '@/lib/supabase/admin'
 export type AdminRole = 'owner' | 'admin' | 'moderator' | 'support' | 'finance' | 'analyst' | 'viewer'
 
 export async function getAdminContext() {
-  const supabase = createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  let role: AdminRole | null = null
-  let email = user?.email || null
-  if (email) {
-    const adminClient = createAdminClient()
-    const { data } = await adminClient.from('admin_roles').select('role').eq('email', email.toLowerCase()).maybeSingle()
-    role = (data?.role as AdminRole) || null
+  try {
+    const supabase = createClient()
+    const { data: { user }, error: userError } = await supabase.auth.getUser()
+    
+    if (userError || !user) {
+      return { user: null, email: null, role: null }
+    }
+
+    let role: AdminRole | null = null
+    let email = user.email || null
+    
+    if (email) {
+      const adminClient = createAdminClient()
+      const { data, error: roleError } = await adminClient
+        .from('admin_roles')
+        .select('role')
+        .eq('email', email.toLowerCase())
+        .maybeSingle()
+      
+      if (roleError) {
+        console.error('[Auth] Error fetching admin role:', roleError)
+      } else {
+        role = (data?.role as AdminRole) || null
+      }
+    }
+    
+    return { user, email, role }
+  } catch (error) {
+    console.error('[Auth] Unexpected error in getAdminContext:', error)
+    return { user: null, email: null, role: null }
   }
-  return { user, email, role }
 }
 
 export function canViewProviders(role: AdminRole | null) {

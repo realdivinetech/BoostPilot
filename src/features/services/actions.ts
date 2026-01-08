@@ -1,6 +1,6 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
@@ -24,41 +24,60 @@ function sanitizeServiceData(data: any) {
 }
 
 export async function createService(data: any) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
-  const sanitizedData = sanitizeServiceData(data);
-  const { error } = await supabase.from('services').insert(sanitizedData);
-  if (error) {
-    console.error('[AdminAction] Error creating service:', error);
-    throw new Error(error.message);
+    const admin = createAdminClient();
+    const sanitizedData = sanitizeServiceData(data);
+    const { error } = await admin.from('services').insert(sanitizedData);
+    if (error) {
+      console.error('[AdminAction] Error creating service:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/services');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] createService failed:', error);
+    throw error;
   }
-  revalidatePath('/admin/services');
 }
 
 export async function updateService(id: number, data: any) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
-  const sanitizedData = sanitizeServiceData(data);
-  const { error } = await supabase.from('services').update(sanitizedData).eq('id', id);
-  if (error) {
-    console.error('[AdminAction] Error updating service:', error);
-    throw new Error(error.message);
+    const admin = createAdminClient();
+    const sanitizedData = sanitizeServiceData(data);
+    const { error } = await admin.from('services').update(sanitizedData).eq('id', id);
+    if (error) {
+      console.error('[AdminAction] Error updating service:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/services');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] updateService failed:', error);
+    throw error;
   }
-  revalidatePath('/admin/services');
 }
 
 export async function deleteService(id: number) {
-  const { role } = await getAdminContext();
-  if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
-  const { error } = await supabase.from('services').delete().eq('id', id);
-  if (error) {
-    throw new Error(error.message);
+    const admin = createAdminClient();
+    const { error } = await admin.from('services').delete().eq('id', id);
+    if (error) {
+      console.error('[AdminAction] Error deleting service:', error);
+      throw new Error(error.message);
+    }
+    revalidatePath('/admin/services');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] deleteService failed:', error);
+    throw error;
   }
-  revalidatePath('/admin/services');
 }

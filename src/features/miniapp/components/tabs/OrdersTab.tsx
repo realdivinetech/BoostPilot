@@ -49,9 +49,9 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center justify-between px-1">
-        <div className={`flex p-1 rounded-2xl border ${
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col min-h-full">
+      <div className="flex flex-col gap-4 px-1">
+        <div className={`flex p-1 rounded-2xl border w-full ${
           theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'
         }`}>
           <button 
@@ -59,7 +59,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('orders');
               triggerHaptic('light');
             }}
-            className={`px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+            className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
               historyView === 'orders' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -72,7 +72,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('transactions');
               triggerHaptic('light');
             }}
-            className={`px-4 py-2 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+            className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
               historyView === 'transactions' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -83,7 +83,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
         </div>
         
         {historyView === 'orders' && (
-          <div className="flex gap-2 overflow-x-auto no-scrollbar max-w-[50%]">
+          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
             {['all', 'pending', 'processing', 'in_progress', 'completed', 'partial', 'canceled', 'refills'].map((f) => (
               <button
                 key={f}
@@ -91,12 +91,12 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   setOrderFilter(f as any);
                   triggerHaptic('light');
                 }}
-                className={`text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-2xl border transition-all whitespace-nowrap ${
+                className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
                   orderFilter === f 
-                    ? 'bg-blue-600 border-blue-400 text-white' 
+                    ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/10' 
                     : theme === 'dark' 
                       ? 'bg-white/5 border-white/10 text-white/40'
-                      : 'bg-white border-gray-200 text-gray-500'
+                      : 'bg-white border-gray-200 text-gray-500 shadow-sm'
                 }`}
               >
                 {f.replace('_', ' ')}
@@ -106,7 +106,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-4 flex-1">
         {historyView === 'orders' ? (
           filteredOrders.length === 0 ? (
             <div className={`py-24 text-center space-y-4 rounded-xl border border-dashed ${
@@ -354,6 +354,42 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             ))
           )
         )}
+      </div>
+
+      {/* Support Button */}
+      <div className="pt-4 pb-2">
+        <button
+          onClick={() => {
+            handleTabChange('support');
+            triggerHaptic('medium');
+          }}
+          className={`w-full p-5 rounded-2xl flex items-center justify-between group transition-all active:scale-[0.98] border ${
+            theme === 'dark' 
+              ? 'bg-blue-600/10 border-blue-500/20 hover:bg-blue-600/20' 
+              : 'bg-blue-50 border-blue-100 hover:bg-blue-100 shadow-sm'
+          }`}
+        >
+          <div className="flex items-center gap-4">
+            <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-110 ${
+              theme === 'dark' ? 'bg-blue-600/20 text-blue-400' : 'bg-white text-blue-600 shadow-sm'
+            }`}>
+              <HelpCircle className="w-6 h-6" />
+            </div>
+            <div className="text-left">
+              <span className={`text-sm font-black uppercase tracking-tight block ${
+                theme === 'dark' ? 'text-white' : 'text-gray-900'
+              }`}>Need Assistance?</span>
+              <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+              }`}>Open a support ticket 24/7</span>
+            </div>
+          </div>
+          <div className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
+            theme === 'dark' ? 'bg-white/5 text-white/20 group-hover:text-blue-400' : 'bg-white/50 text-gray-300 group-hover:text-blue-600'
+          }`}>
+            <Plus className="w-4 h-4" />
+          </div>
+        </button>
       </div>
     </div>
   );

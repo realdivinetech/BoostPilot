@@ -53,6 +53,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         is_new_user = not existing_user.data
 
         if is_new_user:
+            data["currency"] = "USD"
             if referrer_id:
                 data["referred_by"] = referrer_id
             

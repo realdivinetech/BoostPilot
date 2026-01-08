@@ -34,13 +34,37 @@ export async function POST(req: NextRequest) {
     }
 
     const { error } = await supabase
-      .from('users')
-      .update({ currency })
-      .eq('id', user.id);
+        .from('users')
+        .update({ currency })
+        .eq('id', user.id);
 
-    if (error) throw error;
+      if (error) throw error;
 
-    return NextResponse.json({ success: true, currency });
+      // Fetch updated user with role for consistency
+      const { data: updatedUser } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      let role = null;
+      if (updatedUser?.email) {
+        const { data: adminData } = await supabase
+          .from('admin_roles')
+          .select('role')
+          .eq('email', updatedUser.email)
+          .maybeSingle();
+        
+        if (adminData) {
+          role = adminData.role;
+        }
+      }
+
+      return NextResponse.json({ 
+        success: true, 
+        currency,
+        user: updatedUser ? { ...updatedUser, role } : null
+      });
   } catch (error: any) {
     console.error('Failed to update currency:', error);
     return NextResponse.json({ error: error.message || 'Internal Server Error' }, { status: 500 });

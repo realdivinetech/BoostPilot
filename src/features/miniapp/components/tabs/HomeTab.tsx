@@ -44,38 +44,54 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   if (loading) return <HomeSkeleton theme={theme} />;
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Hero Section */}
-      <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 to-indigo-700 rounded-xl p-6 shadow-2xl shadow-blue-600/20 border border-white/10">
-        <div className="relative z-10 space-y-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-md px-2.5 py-0.5 rounded-full border border-white/10">
-              <span className="flex h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse"></span>
-              <span className="text-[8px] font-black text-white uppercase tracking-[0.2em]">System Online</span>
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-6 duration-700 ease-out">
+      {/* Hero Section - Optimized for Performance & Stability */}
+      <div className="relative overflow-hidden bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900 rounded-[2rem] p-8 shadow-2xl shadow-blue-900/20 border border-white/10 group transition-all duration-500 will-change-transform">
+        <div className="relative z-10 space-y-6">
+          <div className="space-y-3">
+            <div className="inline-flex items-center gap-2.5 bg-white/10 backdrop-blur-2xl px-3.5 py-1.5 rounded-full border border-white/20 shadow-inner w-fit">
+              <span className="relative flex h-2 w-2">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)]"></span>
+              </span>
+              <span className="text-[9px] font-black text-white uppercase tracking-[0.2em] leading-none">System Active</span>
             </div>
-            <h2 className="text-xl sm:text-2xl font-black text-white leading-tight">
-              Ignite Your Growth, <br/>{user?.first_name || 'Pilot'}!
-            </h2>
+            <div className="space-y-1">
+              <h2 className="text-3xl sm:text-4xl font-black text-white leading-[1.05] tracking-tight drop-shadow-sm">
+                Ignite Your <br/>
+                <span className="text-white bg-clip-text bg-gradient-to-r from-blue-200 to-white">Digital Growth</span>
+              </h2>
+              <p className="text-[10px] font-bold text-blue-100/60 uppercase tracking-[0.2em]">Welcome back, {user?.first_name || 'Pilot'}</p>
+            </div>
           </div>
-        <div className="flex gap-2.5">
-          <button 
-            onClick={() => handleTabChange('services')}
-            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white text-blue-600 hover:bg-blue-50' : 'bg-blue-600 text-white hover:bg-blue-700'} rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 shadow-xl`}
-          >
-            Start Boosting
-          </button>
-          <button 
-            onClick={handleAddFunds}
-            className={`px-5 py-3 ${theme === 'dark' ? 'bg-white/10 text-white border-white/20 hover:bg-white/20' : 'bg-gray-100 text-gray-900 border-gray-200 hover:bg-gray-200'} border rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95`}
-          >
-            Add Funds
-          </button>
+          <div className="flex gap-3 pt-2">
+            <button 
+              onClick={() => {
+                triggerHaptic('medium');
+                handleTabChange('services');
+              }}
+              className="flex-1 px-6 py-4 bg-white text-blue-700 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 hover:shadow-2xl hover:shadow-white/20 hover:-translate-y-0.5 will-change-transform"
+            >
+              Explore Services
+            </button>
+            <button 
+              onClick={() => {
+                triggerHaptic('medium');
+                handleAddFunds();
+              }}
+              className="flex-1 px-6 py-4 bg-white/10 text-white border border-white/20 backdrop-blur-md rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 hover:bg-white/20 hover:-translate-y-0.5 will-change-transform"
+            >
+              Add Funds
+            </button>
+          </div>
         </div>
-        </div>
-        {/* Decorative Elements */}
-        <div className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-64 h-64 bg-white/10 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 left-0 translate-y-1/2 -translate-x-1/2 w-48 h-48 bg-white/5 rounded-full blur-3xl"></div>
-        <Zap className="absolute -right-4 -bottom-4 w-32 h-32 text-white/5 -rotate-12" />
+        
+        {/* Enhanced Background Elements */}
+        <div className="absolute -top-24 -right-24 w-64 h-64 bg-blue-400/20 rounded-full blur-[100px] group-hover:bg-blue-400/30 transition-all duration-1000 will-change-contents"></div>
+        <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-indigo-500/20 rounded-full blur-[100px] group-hover:bg-indigo-500/30 transition-all duration-1000 will-change-contents"></div>
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full h-full bg-[radial-gradient(circle_at_50%_50%,rgba(255,255,255,0.05),transparent_70%)] pointer-events-none"></div>
+        
+        <Zap className="absolute -right-4 -bottom-4 w-40 h-40 text-white/5 -rotate-12 transition-all duration-1000 group-hover:scale-110 group-hover:rotate-0 group-hover:text-white/[0.08] will-change-transform" />
       </div>
 
       {/* Quick Search */}
