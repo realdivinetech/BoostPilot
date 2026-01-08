@@ -111,7 +111,7 @@ CREATE INDEX IF NOT EXISTS idx_idempotency_key ON public.idempotency_keys(key);
 -- 6. Atomic order creation RPC
 CREATE OR REPLACE FUNCTION public.create_order_atomic(
     p_user_id UUID,
-    p_service_id UUID,
+    p_service_id INT,
     p_quantity INT,
     p_charge NUMERIC,
     p_cost NUMERIC,

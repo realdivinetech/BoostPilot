@@ -4,6 +4,7 @@ import {
   Search, 
   Copy, 
   X, 
+  Plus,
   ChevronDown, 
   ShieldCheck, 
   Loader2, 
@@ -507,18 +508,21 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
       {/* Quick Search Section */}
-      <div className={`sticky top-16 z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-4 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-xl transition-all duration-300`}>
+      <div className={`sticky top-16 z-30 -mx-4 px-4 sm:mx-0 sm:px-0 py-5 ${theme === 'dark' ? 'bg-[#050505]/80' : 'bg-[#F8FAFC]/80'} backdrop-blur-xl transition-all duration-300`}>
         <div className="relative group">
-          <Search className={`absolute left-5 top-1/2 -translate-y-1/2 w-4.5 h-4.5 transition-all duration-300 ${
+          <div className={`absolute inset-0 rounded-[2.5rem] transition-all duration-500 group-focus-within:ring-8 ${
+            theme === 'dark' ? 'group-focus-within:ring-blue-500/5' : 'group-focus-within:ring-blue-500/5'
+          }`} />
+          <Search className={`absolute left-6 top-1/2 -translate-y-1/2 w-5 h-5 transition-all duration-500 ${
             theme === 'dark' ? 'text-white/20 group-focus-within:text-blue-500 group-focus-within:scale-110' : 'text-gray-400 group-focus-within:text-blue-600 group-focus-within:scale-110'
           }`} />
           <input 
             type="text"
             placeholder="QUICK FIND SERVICE..."
-            className={`w-full text-[11px] font-black uppercase tracking-[0.2em] rounded-[2rem] py-4.5 pl-14 pr-12 focus:outline-none transition-all border-2 ${
+            className={`w-full text-[11px] font-black uppercase tracking-[0.25em] rounded-[2.5rem] py-5 pl-16 pr-14 focus:outline-none transition-all border-2 relative z-10 ${
               theme === 'dark' 
-                ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:ring-8 focus:ring-blue-500/5' 
-                : 'bg-white border-gray-100 text-gray-900 shadow-lg shadow-blue-500/[0.02] placeholder:text-gray-400 focus:border-blue-500/50 focus:ring-8 focus:ring-blue-500/5'
+                ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
+                : 'bg-white border-gray-100 text-gray-900 shadow-xl shadow-blue-500/[0.05] placeholder:text-gray-400 focus:border-blue-500/50'
             }`}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -529,20 +533,20 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 setSearchQuery('');
                 triggerHaptic('light');
               }}
-              className={`absolute right-5 top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-all ${
+              className={`absolute right-6 top-1/2 -translate-y-1/2 p-2 rounded-full transition-all z-20 ${
                 theme === 'dark' ? 'hover:bg-white/10 text-white/40' : 'hover:bg-gray-100 text-gray-400'
               }`}
             >
-              <X className="w-4 h-4" />
+              <X className="w-4.5 h-4.5" />
             </button>
           )}
 
           {/* Search Results Dropdown */}
           {searchQuery.length >= 2 && (
-            <div className={`absolute top-full left-0 right-0 mt-3 rounded-[2.5rem] border-2 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-300 z-50 ${
-              theme === 'dark' ? 'bg-[#111] border-white/10 shadow-blue-500/10' : 'bg-white border-gray-100 shadow-blue-600/5'
+            <div className={`absolute top-full left-0 right-0 mt-4 rounded-[2.5rem] border-2 shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-300 z-50 ${
+              theme === 'dark' ? 'bg-[#111] border-white/10 shadow-blue-500/20' : 'bg-white border-gray-100 shadow-blue-600/10'
             }`}>
-              <div className="max-h-[300px] overflow-y-auto no-scrollbar py-2">
+              <div className="max-h-[350px] overflow-y-auto no-scrollbar py-3">
                 {sortedServices
                   .filter(s => 
                     s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -557,22 +561,30 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         setSearchQuery('');
                         triggerHaptic('selection');
                       }}
-                      className={`w-full flex items-center gap-4 px-6 py-4 transition-all ${
+                      className={`w-full flex items-center gap-5 px-6 py-5 transition-all relative group/item ${
                         theme === 'dark' ? 'hover:bg-white/5' : 'hover:bg-gray-50'
                       }`}
                     >
-                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl ${
-                        theme === 'dark' ? 'bg-white/5' : 'bg-gray-50'
+                      <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-2xl transition-all duration-500 group-hover/item:scale-110 group-hover/item:rotate-6 ${
+                        theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
                       }`}>
                         {getServiceIcon(service)}
                       </div>
                       <div className="flex-1 text-left min-w-0">
-                        <p className={`text-[11px] font-black uppercase tracking-wider truncate ${
+                        <p className={`text-[12px] font-black uppercase tracking-wider truncate mb-1 ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
                         }`}>{service.name}</p>
-                        <p className={`text-[9px] font-bold uppercase tracking-widest ${
-                          theme === 'dark' ? 'text-white/20' : 'text-gray-400'
-                        }`}>ID: {service.id} • {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)} / 1K</p>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[9px] font-black uppercase tracking-[0.1em] px-1.5 py-0.5 rounded-md ${theme === 'dark' ? 'bg-white/5 text-white/20' : 'bg-gray-100 text-gray-400'}`}>ID: {service.id}</span>
+                          <span className={`text-[9px] font-black uppercase tracking-[0.1em] ${theme === 'dark' ? 'text-blue-400/60' : 'text-blue-600/60'}`}>
+                            {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)} / 1K
+                          </span>
+                        </div>
+                      </div>
+                      <div className={`opacity-0 group-hover/item:opacity-100 transition-all duration-300 transform translate-x-2 group-hover/item:translate-x-0 ${
+                        theme === 'dark' ? 'text-blue-500' : 'text-blue-600'
+                      }`}>
+                        <Plus className="w-5 h-5" />
                       </div>
                     </button>
                   ))}
@@ -580,8 +592,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
                   s.id.toString().includes(searchQuery)
                 ).length === 0 && (
-                  <div className="px-8 py-10 text-center">
-                    <p className={`text-[10px] font-black uppercase tracking-widest ${
+                  <div className="px-8 py-12 text-center space-y-3">
+                    <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${theme === 'dark' ? 'bg-white/5 text-white/10' : 'bg-gray-50 text-gray-200'}`}>
+                      <Search className="w-8 h-8" />
+                    </div>
+                    <p className={`text-[11px] font-black uppercase tracking-[0.2em] ${
                       theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                     }`}>No services found</p>
                   </div>
@@ -591,12 +606,15 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           )}
         </div>
       </div>
-      {/* Platform Selector Grid */}
+      {/* Platform Selector Grid - Modern Horizontal Scroll */}
       <div className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <label className={`text-[10px] font-black uppercase tracking-[0.3em] ${
-            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-          }`}>Choose a social media platform</label>
+          <div className="flex items-center gap-3">
+            <div className={`w-1 h-4 rounded-full ${theme === 'dark' ? 'bg-blue-500' : 'bg-blue-600'}`} />
+            <label className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+            }`}>Platforms</label>
+          </div>
           {selectedPlatformId && (
             <button 
               onClick={() => {
@@ -607,12 +625,12 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               }}
               className="text-[10px] font-black text-blue-500 uppercase tracking-widest hover:underline"
             >
-              Clear
+              Clear Filter
             </button>
           )}
         </div>
         
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex gap-3 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
           {/* All Services / Favorites */}
           <button
             onClick={() => {
@@ -621,7 +639,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               setSelectedService(null);
               triggerHaptic('selection');
             }}
-            className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all active:scale-[0.98] ${
+            className={`flex-shrink-0 flex items-center gap-3 px-6 py-4 rounded-[1.5rem] border-2 transition-all active:scale-[0.98] ${
               !selectedPlatformId 
                 ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10 hover:border-white/10' : 'bg-white border-gray-100 text-gray-500 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
@@ -632,7 +650,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             }`}>
               🌐
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest">All Services</span>
+            <span className="text-[10px] font-black uppercase tracking-widest">All</span>
           </button>
 
           {dbPlatforms.map(platform => (
@@ -644,7 +662,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 setSelectedService(null);
                 triggerHaptic('selection');
               }}
-              className={`flex items-center gap-3 p-4 rounded-2xl border-2 transition-all active:scale-[0.98] relative overflow-hidden group ${
+              className={`flex-shrink-0 flex items-center gap-3 px-6 py-4 rounded-[1.5rem] border-2 transition-all active:scale-[0.98] relative overflow-hidden group ${
                 selectedPlatformId === platform.id 
                   ? 'bg-blue-600 border-blue-500 text-white shadow-[0_10px_25px_-5px_rgba(37,99,235,0.4)] z-10' 
                   : theme === 'dark' ? 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10 hover:border-white/10' : 'bg-white border-gray-100 text-gray-500 hover:bg-gray-50 hover:border-gray-200 shadow-sm'
