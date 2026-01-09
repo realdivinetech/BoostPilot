@@ -12,10 +12,15 @@ serve(async (req: Request) => {
   }
 
   try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+    const supabaseUrl = Deno.env.get('SUPABASE_URL')
+    const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
+
+    if (!supabaseUrl || !supabaseKey) {
+      console.error('[Sync Orders] Missing Supabase environment variables')
+      return new Response(JSON.stringify({ error: 'Missing environment variables' }), { status: 500, headers: corsHeaders })
+    }
+
+    const supabaseClient = createClient(supabaseUrl, supabaseKey)
 
     // 1. Fetch processing or refilling orders with provider info
     const { data: orders, error } = await supabaseClient
@@ -54,12 +59,123 @@ serve(async (req: Request) => {
       .limit(500)
 
     if (error) throw error
-    if (!orders || orders.length === 0) {
-        return new Response(JSON.stringify({ message: 'No orders to sync' }), { headers: corsHeaders })
+    
+    // 1b. Pre-fetch User Data and FX Rates for notifications
+    const userIds = orders && orders.length > 0 ? [...new Set(orders.map(o => o.user_id))] : [];
+    
+    // 2. Process all 'queued' notifications (including those from triggers)
+    // We do this BEFORE returning if no orders, so notifications still go out
+    const botToken = Deno.env.get('BOT_TOKEN')
+    const { data: queuedNotifications } = await supabaseClient
+      .from('notifications')
+      .select('*, users(telegram_id, currency)')
+      .eq('status', 'queued')
+      .limit(100);
+
+    if (queuedNotifications && queuedNotifications.length > 0) {
+      console.log(`[Sync Orders] Processing ${queuedNotifications.length} queued notifications`);
+      
+      for (const notif of queuedNotifications) {
+        try {
+          const userData = notif.users;
+          if (userData?.telegram_id && botToken) {
+            const payload = notif.payload;
+            const type = notif.type;
+            let message = '';
+
+            if (type === 'order_status') {
+              const status = payload.status;
+              const serviceName = payload.service_name || 'Service';
+              const orderId = payload.order_id;
+              const quantity = payload.quantity;
+              const charge = payload.charge || 0;
+              const currency = payload.currency || 'USD';
+
+              const statusEmoji = {
+                'pending': '⏳',
+                'processing': '⚙️',
+                'in_progress': '🔄',
+                'completed': '✅',
+                'partial': '⚠️',
+                'cancelled': '🚫',
+                'refilling': '♻️',
+                'refunded': '↩️',
+                'failed': '❌'
+              }[status] || 'ℹ️';
+
+              if (status === 'completed') {
+                message = `🎉 *Order Completed!*\n\n` +
+                  `Your order for *${serviceName}* is now finished.\n\n` +
+                  `🆔 ID: \`${String(orderId).split('-')[0]}\`\n` +
+                  `🔢 Quantity: ${quantity}\n` +
+                  `✅ Status: COMPLETED\n\n` +
+                  `Thank you for choosing BoostPilot! 🚀`;
+              } else if (status === 'pending') {
+                message = `🛒 *Order Placed!*\n\n` +
+                  `Your order for *${serviceName}* has been received and is now processing.\n\n` +
+                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
+                  `🔢 Quantity: ${quantity}\n` +
+                  `💰 Charge: ${currency} ${Number(charge).toFixed(2)}\n\n` +
+                  `We'll notify you when the status updates! 🚀`;
+              } else {
+                message = `🔔 *Order Update*\n\n` +
+                  `Your order for *${serviceName}* has been updated to *${String(status).toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
+                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
+                  `🔢 Quantity: ${quantity}\n` +
+                  `💰 Cost: ${currency} ${Number(charge).toFixed(2)}\n\n` +
+                  `Check details in the Mini App!`;
+              }
+            } else if (type === 'deposit_success') {
+              const amount = payload.amount || 0;
+              const currency = payload.currency || 'USD';
+              const reference = payload.reference || 'N/A';
+              message = `💰 *Deposit Successful!*\n\n` +
+                `Your deposit has been processed and your balance updated.\n\n` +
+                `💵 Amount: *${currency} ${Number(amount).toFixed(2)}*\n` +
+                `🆔 Reference: \`${reference}\`\n\n` +
+                `Thank you for topping up! 🚀`;
+            } else if (type === 'large_deposit') {
+              const amount = payload.amount || 0;
+              const reference = payload.reference || 'N/A';
+              message = `⚠️ *Large Deposit Detected*\n\n` +
+                `A deposit of *$${Number(amount).toFixed(2)}* has been received.\n` +
+                `Reference: \`${reference}\`\n` +
+                `Time: ${new Date().toLocaleString()}`;
+            }
+
+            if (message) {
+              const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_id: userData.telegram_id,
+                  text: message,
+                  parse_mode: 'Markdown'
+                })
+              });
+
+              if (tgRes.ok) {
+                await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+              } else {
+                const errText = await tgRes.text();
+                console.error(`[Sync Orders] Failed to send queued notification ${notif.id}:`, errText);
+              }
+            } else {
+              await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+            }
+          } else {
+            await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+          }
+        } catch (err) {
+          console.error(`[Sync Orders] Error processing notification ${notif.id}:`, err);
+        }
+      }
     }
 
-    // 1b. Pre-fetch User Data and FX Rates for notifications
-    const userIds = [...new Set(orders.map(o => o.user_id))];
+    if (!orders || orders.length === 0) {
+        return new Response(JSON.stringify({ message: 'No orders to sync', notifications_processed: queuedNotifications?.length || 0 }), { headers: corsHeaders })
+    }
+
     const { data: usersData } = await supabaseClient
       .from('users')
       .select('id, telegram_id, currency')
@@ -69,7 +185,7 @@ serve(async (req: Request) => {
     const { data: fxRates } = await supabaseClient.from('fx_rates').select('target_currency, rate, spread_pct');
     const fxMap = new Map(fxRates?.map(fx => [fx.target_currency, fx]) || []);
 
-    // 2. Group orders by provider
+    // 3. Group orders by provider
     const providerOrders = new Map<string, { provider: any, orders: any[] }>()
     
     for (const order of orders) {
@@ -87,9 +203,8 @@ serve(async (req: Request) => {
     }
 
     const updates = []
-    const botToken = Deno.env.get('BOT_TOKEN')
 
-    // 3. Process each provider's orders
+    // 4. Process each provider's orders
     for (const [providerId, { provider, orders: groupOrders }] of providerOrders) {
       try {
         // A. Handle Bulk Status Polling
@@ -150,8 +265,24 @@ serve(async (req: Request) => {
               }
               
               if (providerStatus.error) {
-                await supabaseClient.from('orders').update({ last_sync_at: new Date().toISOString() }).eq('id', order.id);
-                console.error(`[Sync Orders] Provider error for order ${order.provider_order_id}: ${providerStatus.error}`);
+                const lowerError = String(providerStatus.error).toLowerCase();
+                const isPermanentError = lowerError.includes('not found') || lowerError.includes('missing') || lowerError.includes('invalid order');
+                
+                if (isPermanentError) {
+                  console.error(`[Sync Orders] Permanent provider error for order ${order.id}: ${providerStatus.error}. Marking as failed.`);
+                  await supabaseClient.rpc('sync_order_status', {
+                    p_order_id: order.id,
+                    p_new_status: 'failed',
+                    p_remains: order.quantity || 0,
+                    p_start_count: order.start_count || 0,
+                    p_refund_amount: order.charge || 0,
+                    p_refund_reason: `Provider error: ${providerStatus.error}`,
+                    p_cost: 0
+                  });
+                } else {
+                  await supabaseClient.from('orders').update({ last_sync_at: new Date().toISOString() }).eq('id', order.id);
+                  console.error(`[Sync Orders] Provider error for order ${order.provider_order_id}: ${providerStatus.error}`);
+                }
                 continue
               }
 
@@ -159,14 +290,16 @@ serve(async (req: Request) => {
               let newStatus = order.status
 
               if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish'].includes(rawStatus)) newStatus = 'completed'
-              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued'].includes(rawStatus)) {
+              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued', 'shipped', 'shipping'].includes(rawStatus)) {
                 if (['pending', 'awaiting', 'orderplaced', 'queued'].includes(rawStatus)) newStatus = 'pending'
                 else newStatus = 'processing' 
               }
               else if (['partial', 'partiallycompleted', 'partially'].includes(rawStatus)) newStatus = 'partial'
-              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail', 'canceledbyuser'].includes(rawStatus)) {
+              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail', 'canceledbyuser', 'notfound', 'missing'].includes(rawStatus)) {
                 newStatus = ['cancelled', 'canceled', 'rejected', 'canceledbyuser'].includes(rawStatus) ? 'cancelled' : 
                             rawStatus === 'refunded' ? 'refunded' : 'failed'
+              } else {
+                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatus}`);
               }
               
               const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
@@ -285,116 +418,6 @@ serve(async (req: Request) => {
 
       } catch (err) {
         console.error(`Failed to sync orders for provider ${providerId}:`, err)
-      }
-    }
-
-    // 4. Process all 'queued' notifications (including those from triggers)
-    const { data: queuedNotifications } = await supabaseClient
-      .from('notifications')
-      .select('*, users(telegram_id, currency)')
-      .eq('status', 'queued')
-      .limit(100);
-
-    if (queuedNotifications && queuedNotifications.length > 0) {
-      console.log(`[Sync Orders] Processing ${queuedNotifications.length} queued notifications`);
-      
-      for (const notif of queuedNotifications) {
-        try {
-          const userData = notif.users;
-          if (userData?.telegram_id && botToken) {
-            const payload = notif.payload;
-            const type = notif.type;
-            let message = '';
-
-            if (type === 'order_status') {
-              const status = payload.status;
-              const serviceName = payload.service_name || 'Service';
-              const orderId = payload.order_id;
-              const quantity = payload.quantity;
-              const charge = payload.charge || 0;
-              const currency = payload.currency || 'USD';
-
-              const statusEmoji = {
-                'pending': '⏳',
-                'processing': '⚙️',
-                'in_progress': '🔄',
-                'completed': '✅',
-                'partial': '⚠️',
-                'cancelled': '🚫',
-                'refilling': '♻️',
-                'refunded': '↩️',
-                'failed': '❌'
-              }[status] || 'ℹ️';
-
-              if (status === 'completed') {
-                message = `🎉 *Order Completed!*\n\n` +
-                  `Your order for *${serviceName}* is now finished.\n\n` +
-                  `🆔 ID: \`${String(orderId).split('-')[0]}\`\n` +
-                  `🔢 Quantity: ${quantity}\n` +
-                  `✅ Status: COMPLETED\n\n` +
-                  `Thank you for choosing BoostPilot! 🚀`;
-              } else if (status === 'pending') {
-                message = `🛒 *Order Placed!*\n\n` +
-                  `Your order for *${serviceName}* has been received and is now processing.\n\n` +
-                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
-                  `🔢 Quantity: ${quantity}\n` +
-                  `💰 Charge: ${currency} ${Number(charge).toFixed(2)}\n\n` +
-                  `We'll notify you when the status updates! 🚀`;
-              } else {
-                message = `🔔 *Order Update*\n\n` +
-                  `Your order for *${serviceName}* has been updated to *${String(status).toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
-                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
-                  `🔢 Quantity: ${quantity}\n` +
-                  `💰 Cost: ${currency} ${Number(charge).toFixed(2)}\n\n` +
-                  `Check details in the Mini App!`;
-              }
-            } else if (type === 'deposit_success') {
-              const amount = payload.amount || 0;
-              const currency = payload.currency || 'USD';
-              const reference = payload.reference || 'N/A';
-              message = `💰 *Deposit Successful!*\n\n` +
-                `Your deposit has been processed and your balance updated.\n\n` +
-                `💵 Amount: *${currency} ${Number(amount).toFixed(2)}*\n` +
-                `🆔 Reference: \`${reference}\`\n\n` +
-                `Thank you for topping up! 🚀`;
-            } else if (type === 'large_deposit') {
-              const amount = payload.amount || 0;
-              const reference = payload.reference || 'N/A';
-              // This might be for admins, but for now we send to the user if they have telegram
-              message = `⚠️ *Large Deposit Detected*\n\n` +
-                `A deposit of *$${Number(amount).toFixed(2)}* has been received.\n` +
-                `Reference: \`${reference}\`\n` +
-                `Time: ${new Date().toLocaleString()}`;
-            }
-
-            if (message) {
-              const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  chat_id: userData.telegram_id,
-                  text: message,
-                  parse_mode: 'Markdown'
-                })
-              });
-
-              if (tgRes.ok) {
-                await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
-              } else {
-                const errText = await tgRes.text();
-                console.error(`[Sync Orders] Failed to send queued notification ${notif.id}:`, errText);
-              }
-            } else {
-              // No message defined for this type, just mark as sent
-              await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
-            }
-          } else {
-            // No telegram_id, just mark as sent (audit only)
-            await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
-          }
-        } catch (err) {
-          console.error(`[Sync Orders] Error processing notification ${notif.id}:`, err);
-        }
       }
     }
 
