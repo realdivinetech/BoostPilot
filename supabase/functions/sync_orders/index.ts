@@ -197,74 +197,29 @@ serve(async (req: Request) => {
                   console.error(`RPC Error syncing order ${order.id}:`, rpcError);
                   continue;
                 }
-                
-                // Telegram Notification only if status actually changed
-                if (statusChanged) {
-                  const userData = userMap.get(order.user_id);
-                  
-                  // Always record in notifications table for audit/Mini App
-                  const serviceName = order.services?.name || 'Service';
-                  const statusEmoji = {
-                    'pending': '⏳',
-                    'processing': '⚙️',
-                    'in_progress': '🔄',
-                    'completed': '✅',
-                    'partial': '⚠️',
-                    'cancelled': '🚫',
-                    'refilling': '♻️',
-                    'refunded': '↩️',
-                    'failed': '❌'
-                  }[newStatus] || 'ℹ️';
 
+                // Fallback: Manually insert notification record if trigger is missing
+                // This ensures we have a record even if the DB trigger hasn't been applied
+                try {
                   await supabaseClient.from('notifications').insert({
                     user_id: order.user_id,
                     type: 'order_status',
                     payload: {
                       order_id: order.id,
                       status: newStatus,
-                      service_name: serviceName
+                      service_name: order.services?.name || 'Service',
+                      quantity: order.quantity,
+                      charge: order.charge,
+                      currency: order.currency
                     },
-                    status: 'sent'
+                    status: 'queued'
                   });
-
-                  if (userData?.telegram_id && botToken) {
-                    const displayCharge = order.charge || 0;
-                    const displayCurrency = order.currency || 'USD';
-
-                    const message = newStatus === 'completed'
-                      ? `🎉 *Order Completed!*\n\n` +
-                        `Your order for *${serviceName}* is now finished.\n\n` +
-                        `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-                        `🔢 Quantity: ${order.quantity}\n` +
-                        `✅ Status: COMPLETED\n\n` +
-                        `Thank you for choosing BoostPilot! 🚀`
-                      : `🔔 *Order Update*\n\n` +
-                        `Your order for *${serviceName}* has been updated to *${newStatus.toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
-                        `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
-                        `🔢 Quantity: ${order.quantity}\n` +
-                        `💰 Cost: ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
-                        `Check details in the Mini App!`;
-
-                    const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({
-                        chat_id: userData.telegram_id,
-                        text: message,
-                        parse_mode: 'Markdown'
-                      })
-                    });
-                    
-                    if (!tgRes.ok) {
-                      const errText = await tgRes.text();
-                      console.error(`[Sync Orders] Telegram Notify Failed for user ${userData.telegram_id}:`, errText);
-                    } else {
-                      console.log(`[Sync Orders] Telegram Notify Sent to user ${userData.telegram_id} for order ${order.id}`);
-                    }
-                  } else {
-                    console.warn(`[Sync Orders] Skipping Telegram notify for order ${order.id}: Missing ${!userData?.telegram_id ? 'telegram_id' : 'botToken'}`);
-                  }
+                } catch (notifErr) {
+                  console.error(`Failed to manually insert notification for order ${order.id}:`, notifErr);
                 }
+                
+                // Telegram Notification is now handled by the 'queued' processor at the end of this function
+                // which picks up notifications created by the database trigger on order status change.
               }
             }
           }
@@ -309,8 +264,117 @@ serve(async (req: Request) => {
         }
 
       } catch (err) {
-
         console.error(`Failed to sync orders for provider ${providerId}:`, err)
+      }
+    }
+
+    // 4. Process all 'queued' notifications (including those from triggers)
+    const { data: queuedNotifications } = await supabaseClient
+      .from('notifications')
+      .select('*, users(telegram_id, currency)')
+      .eq('status', 'queued')
+      .limit(100);
+
+    if (queuedNotifications && queuedNotifications.length > 0) {
+      console.log(`[Sync Orders] Processing ${queuedNotifications.length} queued notifications`);
+      
+      for (const notif of queuedNotifications) {
+        try {
+          const userData = notif.users;
+          if (userData?.telegram_id && botToken) {
+            const payload = notif.payload;
+            const type = notif.type;
+            let message = '';
+
+            if (type === 'order_status') {
+              const status = payload.status;
+              const serviceName = payload.service_name || 'Service';
+              const orderId = payload.order_id;
+              const quantity = payload.quantity;
+              const charge = payload.charge || 0;
+              const currency = payload.currency || 'USD';
+
+              const statusEmoji = {
+                'pending': '⏳',
+                'processing': '⚙️',
+                'in_progress': '🔄',
+                'completed': '✅',
+                'partial': '⚠️',
+                'cancelled': '🚫',
+                'refilling': '♻️',
+                'refunded': '↩️',
+                'failed': '❌'
+              }[status] || 'ℹ️';
+
+              if (status === 'completed') {
+                message = `🎉 *Order Completed!*\n\n` +
+                  `Your order for *${serviceName}* is now finished.\n\n` +
+                  `🆔 ID: \`${String(orderId).split('-')[0]}\`\n` +
+                  `🔢 Quantity: ${quantity}\n` +
+                  `✅ Status: COMPLETED\n\n` +
+                  `Thank you for choosing BoostPilot! 🚀`;
+              } else if (status === 'pending') {
+                message = `🛒 *Order Placed!*\n\n` +
+                  `Your order for *${serviceName}* has been received and is now processing.\n\n` +
+                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
+                  `🔢 Quantity: ${quantity}\n` +
+                  `💰 Charge: ${currency} ${Number(charge).toFixed(2)}\n\n` +
+                  `We'll notify you when the status updates! 🚀`;
+              } else {
+                message = `🔔 *Order Update*\n\n` +
+                  `Your order for *${serviceName}* has been updated to *${String(status).toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
+                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
+                  `🔢 Quantity: ${quantity}\n` +
+                  `💰 Cost: ${currency} ${Number(charge).toFixed(2)}\n\n` +
+                  `Check details in the Mini App!`;
+              }
+            } else if (type === 'deposit_success') {
+              const amount = payload.amount || 0;
+              const currency = payload.currency || 'USD';
+              const reference = payload.reference || 'N/A';
+              message = `💰 *Deposit Successful!*\n\n` +
+                `Your deposit has been processed and your balance updated.\n\n` +
+                `💵 Amount: *${currency} ${Number(amount).toFixed(2)}*\n` +
+                `🆔 Reference: \`${reference}\`\n\n` +
+                `Thank you for topping up! 🚀`;
+            } else if (type === 'large_deposit') {
+              const amount = payload.amount || 0;
+              const reference = payload.reference || 'N/A';
+              // This might be for admins, but for now we send to the user if they have telegram
+              message = `⚠️ *Large Deposit Detected*\n\n` +
+                `A deposit of *$${Number(amount).toFixed(2)}* has been received.\n` +
+                `Reference: \`${reference}\`\n` +
+                `Time: ${new Date().toLocaleString()}`;
+            }
+
+            if (message) {
+              const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_id: userData.telegram_id,
+                  text: message,
+                  parse_mode: 'Markdown'
+                })
+              });
+
+              if (tgRes.ok) {
+                await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+              } else {
+                const errText = await tgRes.text();
+                console.error(`[Sync Orders] Failed to send queued notification ${notif.id}:`, errText);
+              }
+            } else {
+              // No message defined for this type, just mark as sent
+              await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+            }
+          } else {
+            // No telegram_id, just mark as sent (audit only)
+            await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+          }
+        } catch (err) {
+          console.error(`[Sync Orders] Error processing notification ${notif.id}:`, err);
+        }
       }
     }
 

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/features/announcements/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { ClientPortal } from '@/components/ui/client-portal';
 
 interface Announcement {
   id: string;
@@ -154,9 +155,10 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full max-w-[450px] h-auto max-h-[92vh] rounded-t-[2.5rem] sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden border-t sm:border border-white/10 animate-in slide-in-from-bottom-10 sm:slide-in-from-bottom-0 sm:zoom-in-95 duration-300">
-            <div className="flex justify-between items-center p-7 sm:p-8 border-b border-white/5 bg-muted/30 shrink-0">
+        <ClientPortal>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md animate-in fade-in duration-300">
+            <div className="bg-background w-full max-w-[450px] h-auto max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-white/10 animate-in zoom-in-95 duration-300">
+              <div className="flex justify-between items-center p-7 sm:p-8 border-b border-white/5 bg-muted/30 shrink-0">
               <div>
                 <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight">{currentAnn ? 'Edit Announcement' : 'New Announcement'}</h2>
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Notification details</p>
@@ -243,6 +245,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
             </form>
           </div>
         </div>
+      </ClientPortal>
       )}
     </AdminPageShell>
   );

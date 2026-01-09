@@ -46,10 +46,11 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "first_name": first_name,
             "last_name": last_name,
             "last_seen": datetime.now(timezone.utc).isoformat(),
+            "referral_code": str(telegram_id) # Ensure every user has a referral code
         }
         
         # Check if user exists to handle first-time welcome vs return
-        existing_user_res = supabase.table("users").select("id, total_spent_usd, loyalty_tier").eq("telegram_id", telegram_id).execute()
+        existing_user_res = supabase.table("users").select("id, total_spent_usd, loyalty_tier, referred_by").eq("telegram_id", telegram_id).execute()
         is_new_user = not existing_user_res.data
 
         if is_new_user:
@@ -87,6 +88,10 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             if user_rec.get('loyalty_tier') != new_tier:
                 data["loyalty_tier"] = new_tier
+
+            # Allow setting referred_by for existing users if they don't have one yet
+            if not user_rec.get('referred_by') and referrer_id and referrer_id != user_rec.get('id'):
+                data["referred_by"] = referrer_id
 
             # Use update to preserve currency and other settings
             supabase.table("users").update(data).eq("telegram_id", telegram_id).execute()

@@ -60,6 +60,19 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
     updates.referral_code = dbUser.telegram_id.toString();
   }
 
+  // Allow setting referred_by for existing users if they don't have one yet
+  if (!dbUser.referred_by && telegramUser.start_param) {
+    const { data: referrer } = await supabase
+      .from('users')
+      .select('id')
+      .eq('referral_code', telegramUser.start_param)
+      .maybeSingle();
+    
+    if (referrer && referrer.id !== dbUser.id) {
+      updates.referred_by = referrer.id;
+    }
+  }
+
   const { data: updatedUser, error: updateError } = await supabase
     .from('users')
     .update(updates)

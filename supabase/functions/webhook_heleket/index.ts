@@ -109,7 +109,8 @@ serve(async (req: Request) => {
         // Increment Balance in USD
         await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amountUSD })
 
-        // 1. Audit/Internal Notification
+        // 1. Queue Deposit Notification
+        // This will be processed by the centralized notification handler in sync_orders
         await supabaseClient.from('notifications').insert({
           user_id,
           type: 'deposit_success',
@@ -119,36 +120,8 @@ serve(async (req: Request) => {
             reference, 
             gateway: 'heleket'
           },
-          status: 'sent'
+          status: 'queued'
         })
-
-        // 2. Telegram Notification
-        if (transaction.users?.telegram_id && botToken) {
-          const message = `💰 *Deposit Successful!*\n\n` +
-            `Your deposit has been processed and your balance updated.\n\n` +
-            `💵 Amount: *$${amountUSD.toFixed(2)}*\n` +
-            `🆔 Reference: \`${reference}\`\n\n` +
-            `Thank you for topping up! 🚀`;
-
-          try {
-            const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                chat_id: transaction.users.telegram_id,
-                text: message,
-                parse_mode: 'Markdown'
-              })
-            });
-            
-            if (!tgRes.ok) {
-              const errText = await tgRes.text();
-              console.error(`[Webhook Heleket] Telegram Notify Failed for user ${transaction.users.telegram_id}:`, errText);
-            }
-          } catch (err) {
-            console.error(`[Webhook Heleket] Telegram Notify Error:`, err);
-          }
-        }
 
         // Large deposit alert (extra notification for admin or special handling)
         if (amountUSD >= 500) {

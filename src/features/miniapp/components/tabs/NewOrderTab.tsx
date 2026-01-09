@@ -559,7 +559,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
-      {/* Platform Selector - Sleek Horizontal Scroll */}
+      {/* Platform Selector - Two Column Grid */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
@@ -570,7 +570,26 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           </div>
         </div>
         
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            onClick={() => {
+              setSelectedPlatformId(null);
+              setSelectedCategory(null);
+              setSelectedService(null);
+              triggerHaptic('selection');
+            }}
+            className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+              !selectedPlatformId && selectedCategory !== 'Favorites'
+                ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
+                : theme === 'dark' 
+                  ? 'bg-white/5 border-white/5 text-white/40' 
+                  : 'bg-white border-gray-200 text-gray-500 shadow-sm'
+            }`}
+          >
+            <div className="w-4 h-4 flex items-center justify-center text-xs">🚀</div>
+            <span>All Platforms</span>
+          </button>
+
           <button
             onClick={() => {
               setSelectedPlatformId(null);
@@ -578,7 +597,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               setSelectedService(null);
               triggerHaptic('selection');
             }}
-            className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+            className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
               !selectedPlatformId && selectedCategory === 'Favorites'
                 ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                 : theme === 'dark' 
@@ -599,7 +618,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 setSelectedService(null);
                 triggerHaptic('selection');
               }}
-              className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+              className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
                 selectedPlatformId === platform.id 
                   ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                   : theme === 'dark' 

@@ -111,16 +111,16 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
         </div>
       </div>
 
-      {/* Platforms Horizontal Scroll - Very Compact */}
+      {/* Platforms Grid - Two Columns */}
       <div className="space-y-2">
-        <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div className="grid grid-cols-2 gap-2">
           <button
             onClick={() => {
               setSelectedPlatformId(null);
               setSelectedCategory(null);
               triggerHaptic('light');
             }}
-            className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+            className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
               !selectedPlatformId 
                 ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                 : theme === 'dark' 
@@ -129,7 +129,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             }`}
           >
             <div className="w-4 h-4 flex items-center justify-center text-xs">🚀</div>
-            <span>All</span>
+            <span>All Platforms</span>
           </button>
           {[...(dbPlatforms || [])]
             .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.name || '').localeCompare(b.name || ''))
@@ -141,7 +141,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 setSelectedCategory(null);
                 triggerHaptic('light');
               }}
-              className={`flex-shrink-0 flex items-center gap-2 px-5 py-2.5 rounded-full transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+              className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
                 selectedPlatformId === platform.id 
                   ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                   : theme === 'dark' 
@@ -152,7 +152,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               <div className="w-4 h-4 flex items-center justify-center">
                 <ServiceIcon icon={platform.icon || getPlatformIcon(platform.name)} size="xs" />
               </div>
-              <span>{platform.name}</span>
+              <span className="truncate">{platform.name}</span>
             </button>
           ))}
         </div>

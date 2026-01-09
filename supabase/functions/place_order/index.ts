@@ -440,43 +440,25 @@ serve(async (req) => {
         // ...
     }
 
-    // 7b. Send "Order Placed" Notification
+    // 7b. Notification
+    // We insert a notification record. If the trigger is active, it might create a duplicate,
+    // but the trigger has logic to prevent duplicates within 1 minute.
     try {
-        const botToken = Deno.env.get('BOT_TOKEN');
-        
-        // Always record in notifications table for audit/Mini App
-        const serviceName = service.name || 'Service';
         await supabaseClient.from('notifications').insert({
             user_id,
             type: 'order_status',
             payload: {
                 order_id: orderId,
-                status: 'pending',
-                service_name: serviceName
+                status: orderStatus,
+                service_name: service.name || 'Service',
+                quantity: totalQuantity,
+                charge: finalChargeRounded,
+                currency: user.currency || 'USD'
             },
-            status: 'sent'
+            status: 'queued'
         });
-
-        if (botToken && user.telegram_id) {
-            const message = `🛒 *Order Placed!*\n\n` +
-                `Your order for *${serviceName}* has been received and is now processing.\n\n` +
-                `🆔 Order ID: \`${orderId.split('-')[0]}\`\n` +
-                `🔢 Quantity: ${totalQuantity}\n` +
-                `💰 Charge: ${user.currency || 'USD'} ${finalChargeRounded.toFixed(2)}\n\n` +
-                `We'll notify you when the status updates! 🚀`;
-
-            fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    chat_id: user.telegram_id,
-                    text: message,
-                    parse_mode: 'Markdown'
-                })
-            }).catch(err => console.error('[Place Order] Notification failed:', err));
-        }
-    } catch (err) {
-        console.error('[Place Order] Notification logic error:', err);
+    } catch (notifErr) {
+        console.error('[Edge Function] Failed to insert notification:', notifErr);
     }
 
     const finalResponse = { success: true, order_id: orderId, provider_order_id: providerOrderId };

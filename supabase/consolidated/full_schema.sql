@@ -1,6 +1,8 @@
 -- Enable necessary extensions
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+CREATE EXTENSION IF NOT EXISTS "pg_cron";
+CREATE EXTENSION IF NOT EXISTS "pg_net";
 
 -- Create private schema for internal logs
 CREATE SCHEMA IF NOT EXISTS private;
@@ -21,7 +23,7 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
-    CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'completed', 'partial', 'refunded', 'failed', 'cancelled', 'refilling', 'in_progress');
+    CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'completed', 'partial', 'refunded', 'failed', 'cancelled', 'refilling', 'in_progress', 'awaiting', 'canceled');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -111,16 +113,17 @@ CREATE OR REPLACE FUNCTION public.sync_order_status(
     p_remains INT,
     p_start_count INT,
     p_refund_amount NUMERIC,
-    p_refund_reason TEXT
+    p_refund_reason TEXT,
+    p_cost NUMERIC DEFAULT NULL
 )
 RETURNS VOID AS $$
 DECLARE
     v_old_status public.order_status;
     v_user_id UUID;
-    v_currency TEXT;
+    v_service_id INT;
 BEGIN
     -- Get current state and lock the row
-    SELECT status, user_id, currency INTO v_old_status, v_user_id, v_currency
+    SELECT status, user_id, service_id INTO v_old_status, v_user_id, v_service_id
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -129,12 +132,13 @@ BEGIN
         RAISE EXCEPTION 'Order % not found', p_order_id;
     END IF;
 
-    -- Only update if status changed or it's a terminal update
+    -- Update order status and metrics
     UPDATE public.orders
     SET 
         status = p_new_status,
         remaining = p_remains,
         start_count = p_start_count,
+        cost = COALESCE(p_cost, cost),
         delivered = CASE WHEN p_remains IS NOT NULL THEN quantity - p_remains ELSE delivered END,
         completed_at = CASE WHEN p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN NOW() ELSE completed_at END,
         updated_at = NOW(),
@@ -161,7 +165,7 @@ BEGIN
             v_user_id,
             'refund',
             p_refund_amount,
-            v_currency,
+            'USD',
             'success',
             'REF-' || p_order_id,
             jsonb_build_object(
@@ -174,7 +178,7 @@ BEGIN
 
     -- Recalculate health if terminal
     IF p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN
-        PERFORM public.recalculate_service_health((SELECT service_id FROM public.orders WHERE id = p_order_id));
+        PERFORM public.recalculate_service_health(v_service_id);
     END IF;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -212,6 +216,8 @@ DECLARE
     v_order_id UUID;
     v_user_balance NUMERIC;
     v_currency TEXT;
+    v_refill_days INT;
+    v_has_refill BOOLEAN;
 BEGIN
     -- 1. Check and Lock User Balance
     SELECT balance, currency INTO v_user_balance, v_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
@@ -220,10 +226,15 @@ BEGIN
         RAISE EXCEPTION 'INSUFFICIENT_BALANCE';
     END IF;
 
-    -- 2. Deduct Balance
+    -- 2. Get Service Refill Info
+    SELECT has_refill, refill_days INTO v_has_refill, v_refill_days 
+    FROM public.services 
+    WHERE id = p_service_id;
+
+    -- 3. Deduct Balance
     UPDATE public.users SET balance = balance - p_charge WHERE id = p_user_id;
 
-    -- 3. Create Order Record (pending provider)
+    -- 4. Create Order Record (pending provider)
     INSERT INTO public.orders (
         user_id,
         service_id,
@@ -236,7 +247,8 @@ BEGIN
         promo_code,
         discount_amount,
         drip,
-        details
+        details,
+        refill_expiry
     ) VALUES (
         p_user_id,
         p_service_id,
@@ -249,10 +261,14 @@ BEGIN
         p_promo_code,
         p_discount_amount,
         p_drip,
-        p_details
+        p_details,
+        CASE 
+            WHEN v_has_refill AND v_refill_days > 0 THEN (NOW() + (v_refill_days || ' days')::INTERVAL)
+            ELSE NULL 
+        END
     ) RETURNING id INTO v_order_id;
 
-    -- 4. Record Transaction
+    -- 5. Record Transaction
     INSERT INTO public.transactions (
         user_id,
         type,
@@ -475,6 +491,51 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Notification on order status change
+CREATE OR REPLACE FUNCTION public.on_order_status_change_notify()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_service_name TEXT;
+BEGIN
+    -- Only notify if status has changed or it's a new order
+    IF (TG_OP = 'INSERT' OR (OLD.status IS DISTINCT FROM NEW.status)) THEN
+        -- Check if a notification for this order and status already exists (to prevent duplicates)
+        IF NOT EXISTS (
+            SELECT 1 FROM public.notifications 
+            WHERE user_id = NEW.user_id 
+            AND type = 'order_status' 
+            AND (payload->>'order_id')::uuid = NEW.id 
+            AND payload->>'status' = NEW.status
+            AND created_at > NOW() - INTERVAL '1 minute'
+        ) THEN
+            -- Fetch service name
+            SELECT name INTO v_service_name FROM public.services WHERE id = NEW.service_id;
+            
+            -- Insert into notifications table
+            INSERT INTO public.notifications (
+                user_id,
+                type,
+                payload,
+                status
+            ) VALUES (
+                NEW.user_id,
+                'order_status',
+                jsonb_build_object(
+                    'order_id', NEW.id,
+                    'status', NEW.status,
+                    'service_name', COALESCE(v_service_name, 'Service'),
+                    'quantity', NEW.quantity,
+                    'charge', NEW.charge,
+                    'currency', NEW.currency
+                ),
+                'queued'
+            );
+        END IF;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- ---------------------------------------------------------
 -- 3. Views
 -- ---------------------------------------------------------
@@ -556,6 +617,8 @@ CREATE TABLE public.services (
     health_status TEXT DEFAULT 'Unknown',
     health_metrics JSONB DEFAULT '{"avg_completion_time": 0, "success_rate": 0, "sample_size": 0}'::JSONB,
     has_refill BOOLEAN DEFAULT FALSE,
+    refill_days INT DEFAULT 0,
+    is_price_locked BOOLEAN DEFAULT FALSE,
     has_cancel BOOLEAN DEFAULT FALSE,
     has_drip BOOLEAN DEFAULT FALSE,
     popularity INTEGER DEFAULT 0,
@@ -624,6 +687,7 @@ CREATE TABLE public.orders (
     charge NUMERIC(15, 6) DEFAULT 0.00,
     completed_at TIMESTAMPTZ,
     refill_status TEXT,
+    refill_expiry TIMESTAMPTZ,
     refill_history JSONB DEFAULT '[]'::jsonb,
     is_manual_override BOOLEAN DEFAULT FALSE,
     last_sync_at TIMESTAMPTZ,
@@ -842,6 +906,11 @@ CREATE TRIGGER trigger_update_user_loyalty_and_stats
     FOR EACH ROW
     EXECUTE FUNCTION public.update_user_loyalty_and_stats();
 
+CREATE TRIGGER trigger_order_status_change_notify
+    AFTER INSERT OR UPDATE ON public.orders
+    FOR EACH ROW
+    EXECUTE FUNCTION public.on_order_status_change_notify();
+
 -- ---------------------------------------------------------
 -- 7. RLS Policies
 -- ---------------------------------------------------------
@@ -916,6 +985,42 @@ CREATE POLICY "Admins manage promos" ON public.promos FOR ALL TO authenticated U
 CREATE POLICY "Admins view audit logs" ON public.audit_logs FOR SELECT TO authenticated USING (public.check_is_admin());
 CREATE POLICY "Admins view provider balances" ON public.provider_balances FOR SELECT TO authenticated USING (public.check_is_admin());
 
+-- Announcements Policies
+CREATE POLICY "Public can view active announcements" ON public.announcements FOR SELECT USING (is_active = true);
+CREATE POLICY "Admins can manage announcements" ON public.announcements FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Tickets & Messages Policies
+CREATE POLICY "Users can view own tickets" ON public.tickets FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can create tickets" ON public.tickets FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Admins can manage tickets" ON public.tickets FOR ALL TO authenticated USING (public.check_is_admin());
+
+CREATE POLICY "Users can view messages of own tickets" ON public.ticket_messages FOR SELECT USING (EXISTS (SELECT 1 FROM public.tickets WHERE id = ticket_id AND user_id = auth.uid()));
+CREATE POLICY "Users can create messages for own tickets" ON public.ticket_messages FOR INSERT WITH CHECK (EXISTS (SELECT 1 FROM public.tickets WHERE id = ticket_id AND user_id = auth.uid()));
+CREATE POLICY "Admins can manage ticket_messages" ON public.ticket_messages FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Transactions Policies
+CREATE POLICY "Users can view own transactions" ON public.transactions FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Admins can manage transactions" ON public.transactions FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Favorites Policies
+CREATE POLICY "Users can manage own favorites" ON public.favorites FOR ALL USING (auth.uid() = user_id);
+
+-- Promo Usages Policies
+CREATE POLICY "Users can view own promo usages" ON public.promo_usages FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Admins can view all promo usages" ON public.promo_usages FOR SELECT TO authenticated USING (public.check_is_admin());
+
+-- Notifications Policies
+CREATE POLICY "Users can view own notifications" ON public.notifications FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own notifications" ON public.notifications FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Admins can manage notifications" ON public.notifications FOR ALL TO authenticated USING (public.check_is_admin());
+
+-- Order Audit Logs Policies
+CREATE POLICY "Admins can view order audit logs" ON public.order_audit_logs FOR SELECT TO authenticated USING (public.check_is_admin());
+
+-- Idempotency Keys Policies
+CREATE POLICY "Users can manage own idempotency keys" ON public.idempotency_keys FOR ALL USING (auth.uid() = user_id);
+CREATE POLICY "Admins can view all idempotency keys" ON public.idempotency_keys FOR SELECT TO authenticated USING (public.check_is_admin());
+
 -- ---------------------------------------------------------
 -- 8. Seed Data
 -- ---------------------------------------------------------
@@ -931,3 +1036,58 @@ INSERT INTO public.fx_rates (target_currency, rate, is_manual) VALUES
 ('NGN', 1500.00, false),
 ('EUR', 0.92, false)
 ON CONFLICT (target_currency) DO NOTHING;
+
+-- ---------------------------------------------------------
+-- 9. Cron Schedules (Supabase Specific)
+-- ---------------------------------------------------------
+
+-- Schedule the order sync to run every minute
+SELECT cron.schedule(
+    'sync-orders-every-minute',
+    '* * * * *',
+    $$
+    SELECT
+      net.http_post(
+        url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/sync_orders',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
+        ),
+        body := '{}'
+      )
+    $$
+);
+
+-- Schedule the service sync to run every 6 hours
+SELECT cron.schedule(
+    'sync-services-every-6-hours',
+    '0 */6 * * *',
+    $$
+    SELECT
+      net.http_post(
+        url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/sync_services',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
+        ),
+        body := '{}'
+      )
+    $$
+);
+
+-- Schedule the provider balance sync to run every hour
+SELECT cron.schedule(
+    'sync-balances-every-hour',
+    '0 * * * *',
+    $$
+    SELECT
+      net.http_post(
+        url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/sync_balances',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
+        ),
+        body := '{}'
+      )
+    $$
+);
