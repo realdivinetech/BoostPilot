@@ -260,6 +260,7 @@ export default function MiniAppContent() {
   const [selectedGateway, setSelectedGateway] = useState<string>('heleket');
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const [showAddFundsForm, setShowAddFundsForm] = useState(false);
+  const [showBalanceMenu, setShowBalanceMenu] = useState(false);
 
   // Use a ref to access latest orders in real-time subscription without resubscribing
   const ordersRef = useRef<Order[]>([]);
@@ -725,7 +726,7 @@ export default function MiniAppContent() {
         
         // Optimistic Balance Update
         if (user) {
-          const price = getPrice(estimatedCostUSD);
+          const price = getPrice(estimatedCostUSD, 'USD');
           setUser({
             ...user,
             balance: Math.max(0, user.balance - price.amount)
@@ -1073,10 +1074,12 @@ export default function MiniAppContent() {
   }, [user, fxRates]);
 
   const allowedCurrencies = useMemo(() => {
+    let list: string[] = ['USD'];
     if (Array.isArray(fxRates)) {
-      return fxRates.map((r: any) => r.target_currency);
+      const otherCurrencies = fxRates.map((r: any) => r.target_currency);
+      list = [...list, ...otherCurrencies];
     }
-    return ['USD'];
+    return Array.from(new Set(list)); // Remove duplicates
   }, [fxRates]);
 
   const filteredOrders = useMemo(() => {
@@ -1444,6 +1447,7 @@ export default function MiniAppContent() {
             handleCheckPaymentStatus={handleCheckPaymentStatus}
             showAddFundsForm={showAddFundsForm}
             setShowAddFundsForm={setShowAddFundsForm}
+            setShowBalanceMenu={setShowBalanceMenu}
             transactions={transactions}
             setHistoryView={setHistoryView}
           />
@@ -1509,13 +1513,16 @@ export default function MiniAppContent() {
 
           <div className="flex items-center gap-2 min-w-0 justify-end flex-1">
             <div 
-              onClick={handleAddFunds}
+              onClick={() => {
+                setShowBalanceMenu(true);
+                triggerHaptic('medium');
+              }}
               className="flex items-center gap-2 px-3 py-2 min-h-[38px] max-w-[140px] sm:max-w-[180px] rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm group/balance overflow-hidden"
             >
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground truncate leading-none">
                 {(() => {
-                  const price = getPrice(user?.balance || 0);
+                  const price = getPrice(user?.balance || 0, 'USD');
                   return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>
@@ -1563,6 +1570,106 @@ export default function MiniAppContent() {
           ))}
         </div>
       </nav>
+
+      {/* Balance Menu Modal */}
+      {showBalanceMenu && (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center p-4">
+          <div 
+            className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300"
+            onClick={() => setShowBalanceMenu(false)}
+          />
+          <div className={`relative w-full max-w-sm overflow-hidden rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
+            theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
+          }`}>
+            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-500" />
+            
+            <div className="p-8 pt-10">
+              <div className="flex flex-col items-center text-center mb-8">
+                <div className="w-16 h-16 rounded-[2rem] bg-primary/10 flex items-center justify-center mb-4 group">
+                  <Wallet className="w-8 h-8 text-primary group-hover:scale-110 transition-transform" />
+                </div>
+                <h3 className={`text-xl font-black uppercase tracking-tight mb-1 ${
+                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                }`}>
+                  Balance Settings
+                </h3>
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">
+                  Manage your funds and display
+                </p>
+              </div>
+
+              <div className="space-y-6">
+                {/* Current Balance Display */}
+                <div className={`p-6 rounded-[2rem] border text-center ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-100'
+                }`}>
+                  <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 block mb-2">Current Balance</span>
+                  <div className={`text-3xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                    {(() => {
+                      const price = getPrice(user?.balance || 0, 'USD');
+                      return formatPrice(price.amount, price.currency, true);
+                    })()}
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="grid grid-cols-1 gap-3">
+                  <button
+                    onClick={() => {
+                      setShowBalanceMenu(false);
+                      handleAddFunds();
+                    }}
+                    className="w-full py-4 bg-primary text-primary-foreground font-black uppercase tracking-[0.2em] rounded-2xl text-[11px] shadow-lg shadow-primary/20 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-3"
+                  >
+                    <PlusCircle className="w-4 h-4" />
+                    Add Funds
+                  </button>
+                </div>
+
+                {/* Currency Selection */}
+                <div className="space-y-4 pt-2">
+                  <div className="flex items-center justify-between px-1">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">Change Currency</span>
+                    {isUpdatingCurrency && (
+                      <div className="h-3 w-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    )}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    {allowedCurrencies.map(curr => (
+                      <button
+                        key={curr}
+                        onClick={() => {
+                          handleCurrencyChange(curr);
+                          triggerHaptic('selection');
+                        }}
+                        disabled={isUpdatingCurrency}
+                        className={`py-3 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all border ${
+                          user?.currency === curr 
+                            ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
+                            : 'bg-muted/50 border-border text-muted-foreground/60 hover:bg-muted'
+                        } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
+                      >
+                        {curr}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <button 
+                onClick={() => setShowBalanceMenu(false)}
+                className={`w-full mt-8 py-4 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] transition-all border ${
+                  theme === 'dark' 
+                    ? 'bg-white/5 border-white/10 text-white/40 hover:text-white hover:bg-white/10' 
+                    : 'bg-gray-100 border-gray-200 text-gray-400 hover:text-gray-600 hover:bg-gray-200'
+                }`}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Success Modal */}
       {showSuccessModal && (
@@ -1634,7 +1741,7 @@ export default function MiniAppContent() {
                   }`}>Total Cost</span>
                   <span className="text-sm font-black text-blue-500">
                     {(() => {
-                      const price = getPrice(lastOrder?.cost || 0);
+                      const price = getPrice(lastOrder?.cost || 0, 'USD');
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </span>

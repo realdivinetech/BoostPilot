@@ -201,38 +201,51 @@ serve(async (req: Request) => {
                 // Telegram Notification only if status actually changed
                 if (statusChanged) {
                   const userData = userMap.get(order.user_id);
-                  if (userData?.telegram_id && botToken) {
-                    const statusEmoji = {
-                      'pending': '⏳',
-                      'processing': '⚙️',
-                      'in_progress': '🔄',
-                      'completed': '✅',
-                      'partial': '⚠️',
-                      'cancelled': '🚫',
-                      'refilling': '♻️',
-                      'refunded': '↩️',
-                      'failed': '❌'
-                    }[newStatus] || 'ℹ️';
+                  
+                  // Always record in notifications table for audit/Mini App
+                  const serviceName = order.services?.name || 'Service';
+                  const statusEmoji = {
+                    'pending': '⏳',
+                    'processing': '⚙️',
+                    'in_progress': '🔄',
+                    'completed': '✅',
+                    'partial': '⚠️',
+                    'cancelled': '🚫',
+                    'refilling': '♻️',
+                    'refunded': '↩️',
+                    'failed': '❌'
+                  }[newStatus] || 'ℹ️';
 
-                    // Display charge in the currency it was placed in
+                  await supabaseClient.from('notifications').insert({
+                    user_id: order.user_id,
+                    type: 'order_status',
+                    payload: {
+                      order_id: order.id,
+                      status: newStatus,
+                      service_name: serviceName
+                    },
+                    status: 'sent'
+                  });
+
+                  if (userData?.telegram_id && botToken) {
                     const displayCharge = order.charge || 0;
                     const displayCurrency = order.currency || 'USD';
 
                     const message = newStatus === 'completed'
                       ? `🎉 *Order Completed!*\n\n` +
-                        `Your order for *${order.services.name}* is now finished.\n\n` +
+                        `Your order for *${serviceName}* is now finished.\n\n` +
                         `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
                         `🔢 Quantity: ${order.quantity}\n` +
                         `✅ Status: COMPLETED\n\n` +
                         `Thank you for choosing BoostPilot! 🚀`
                       : `🔔 *Order Update*\n\n` +
-                        `Your order for *${order.services.name}* has been updated to *${newStatus.toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
+                        `Your order for *${serviceName}* has been updated to *${newStatus.toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
                         `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
                         `🔢 Quantity: ${order.quantity}\n` +
                         `💰 Cost: ${displayCurrency} ${displayCharge.toFixed(2)}\n\n` +
                         `Check details in the Mini App!`;
 
-                    await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                    const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
                       method: 'POST',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify({
@@ -240,7 +253,16 @@ serve(async (req: Request) => {
                         text: message,
                         parse_mode: 'Markdown'
                       })
-                    }).catch(e => console.error('Telegram Notify Error:', e));
+                    });
+                    
+                    if (!tgRes.ok) {
+                      const errText = await tgRes.text();
+                      console.error(`[Sync Orders] Telegram Notify Failed for user ${userData.telegram_id}:`, errText);
+                    } else {
+                      console.log(`[Sync Orders] Telegram Notify Sent to user ${userData.telegram_id} for order ${order.id}`);
+                    }
+                  } else {
+                    console.warn(`[Sync Orders] Skipping Telegram notify for order ${order.id}: Missing ${!userData?.telegram_id ? 'telegram_id' : 'botToken'}`);
                   }
                 }
               }

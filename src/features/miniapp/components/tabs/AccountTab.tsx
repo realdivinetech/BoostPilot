@@ -52,6 +52,7 @@ interface AccountTabProps {
   handleCheckPaymentStatus: (transactionId: string) => void;
   showAddFundsForm: boolean;
   setShowAddFundsForm: (show: boolean) => void;
+  setShowBalanceMenu?: (show: boolean) => void;
   transactions: any[];
   setHistoryView: (view: 'orders' | 'transactions') => void;
 }
@@ -86,6 +87,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   handleCheckPaymentStatus,
   showAddFundsForm,
   setShowAddFundsForm,
+  setShowBalanceMenu,
   transactions,
   setHistoryView
 }) => {
@@ -118,7 +120,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <p className="text-[9px] font-black uppercase tracking-[0.3em] mb-2 text-muted-foreground/60">Current Balance</p>
             <div className="text-3xl font-black text-foreground">
               {(() => {
-                const price = getPrice(user?.balance || 0);
+                const price = getPrice(user?.balance || 0, 'USD');
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
@@ -266,7 +268,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
                     }`}>
                       {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}{(() => {
-                        const price = getPrice(Math.abs(tx.amount || 0));
+                        const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD');
                         return formatPrice(price.amount, price.currency, true);
                       })()}
                     </span>
@@ -335,7 +337,15 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
       {/* Stats Cards - Refactored for better NGN support */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div className="p-6 rounded-2xl border bg-card border-border shadow-sm hover:shadow-md transition-all group relative overflow-hidden">
+        <div 
+          onClick={() => {
+            if (setShowBalanceMenu) {
+              setShowBalanceMenu(true);
+              triggerHaptic('medium');
+            }
+          }}
+          className="p-6 rounded-2xl border bg-card border-border shadow-sm hover:shadow-md transition-all group relative overflow-hidden cursor-pointer active:scale-[0.98]"
+        >
           {/* Background decoration */}
           <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 blur-2xl rounded-full -translate-y-1/2 translate-x-1/2" />
           
@@ -347,7 +357,10 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Available Balance</span>
             </div>
             <button 
-              onClick={handleAddFunds}
+              onClick={(e) => {
+                e.stopPropagation();
+                handleAddFunds();
+              }}
               className="px-4 py-2 rounded-xl bg-blue-600 text-[10px] font-black uppercase tracking-widest text-white hover:bg-blue-700 transition-all active:scale-95 shadow-lg shadow-blue-600/20"
             >
               Top Up
@@ -356,7 +369,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="space-y-1">
             <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
-                const price = getPrice(user?.balance || 0);
+                const price = getPrice(user?.balance || 0, 'USD');
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
@@ -380,7 +393,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="space-y-1">
             <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
-                const price = getPrice(user?.spent_balance || 0);
+                const price = getPrice(user?.spent_balance || 0, 'USD');
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>

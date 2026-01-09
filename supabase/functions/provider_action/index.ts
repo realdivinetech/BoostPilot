@@ -172,6 +172,32 @@ serve(async (req: Request) => {
             })
             .eq('id', order.id);
         }
+
+        // Send Cancellation Notification
+        try {
+          const botToken = Deno.env.get('BOT_TOKEN');
+          const { data: userData } = await supabaseClient.from('users').select('telegram_id').eq('id', order.user_id).single();
+          if (botToken && userData?.telegram_id) {
+            const serviceName = (order.services as any)?.name || 'Service';
+            const message = `🚫 *Order Cancelled*\n\n` +
+              `Your order for *${serviceName}* has been cancelled.\n\n` +
+              `🆔 Order ID: \`${order.id.split('-')[0]}\`\n` +
+              `💰 Status: CANCELLED & REFUNDED\n\n` +
+              `The funds have been returned to your balance.`;
+
+            fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: userData.telegram_id,
+                text: message,
+                parse_mode: 'Markdown'
+              })
+            }).catch(err => console.error('[Provider Action] Cancel notify failed:', err));
+          }
+        } catch (err) {
+          console.error('[Provider Action] Notification error:', err);
+        }
       } else if (action === 'refill') {
         const refillId = firstItem.refill || firstItem.refill_id || firstItem.id;
         await supabaseClient

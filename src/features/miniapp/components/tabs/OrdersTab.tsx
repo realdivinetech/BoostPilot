@@ -183,7 +183,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     <span className={`text-sm font-black ${
                       theme === 'dark' ? 'text-white' : 'text-gray-900'
                     }`}>{(() => {
-                      const price = getPrice(order.charge || 0);
+                      const price = getPrice(order.charge || 0, order.currency || 'USD');
                       return formatPrice(price.amount, price.currency);
                     })()}</span>
                     <span className={`text-[10px] font-black uppercase tracking-widest block mt-1 ${
@@ -358,7 +358,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
                     }`}>
                       {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}{(() => {
-                        const price = getPrice(Math.abs(tx.amount || 0));
+                        const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD');
                         return formatPrice(price.amount, price.currency);
                       })()}
                     </span>

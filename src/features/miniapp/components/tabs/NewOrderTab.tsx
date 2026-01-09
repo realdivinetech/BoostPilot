@@ -685,7 +685,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       }`}>{service.name}</p>
                       <div className="flex items-center gap-2">
                         <span className={`text-[8px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-blue-400/60' : 'text-blue-600/60'}`}>
-                          {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)} / 1K
+                          {(() => {
+                            const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
+                            return `${formatPrice(price.amount, price.currency)} / 1K`;
+                          })()}
                         </span>
                       </div>
                     </div>
@@ -786,7 +789,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     </div>
                     {selectedService && (
                       <span className="text-[9px] font-black text-blue-500 block mt-0.5">
-                        {formatPrice(getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100))).amount, getPrice(0).currency)}
+                        {(() => {
+                          const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD');
+                          return formatPrice(price.amount, price.currency);
+                        })()}
                       </span>
                     )}
                   </div>
@@ -850,7 +856,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             {service.name}
                           </span>
                           <span className="text-[9px] font-black text-blue-500">
-                            {formatPrice(getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100))).amount, getPrice(0).currency)}
+                            {(() => {
+                              const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
+                              return formatPrice(price.amount, price.currency);
+                            })()}
                           </span>
                         </div>
                       </div>
@@ -895,7 +904,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               <span className="text-[6px] font-black text-gray-500 uppercase tracking-widest mb-0.5">Price</span>
               <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                 {(() => {
-                  const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)));
+                  const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD');
                   return formatPrice(price.amount, price.currency);
                 })()}
               </span>
@@ -958,7 +967,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[7px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
                       Balance: {(() => {
-                        const price = getPrice(user?.balance || 0);
+                        const price = getPrice(user?.balance || 0, 'USD');
                         return formatPrice(price.amount, price.currency, true);
                       })()}
                     </span>
@@ -967,21 +976,32 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <div className="text-right">
                   <div className="flex items-baseline justify-end gap-1.5">
                     <span className={`text-xl font-black block tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                      {formatPrice(calculatedCost, user?.currency || 'USD')}
+                      {(() => {
+                        const price = getPrice(calculatedCost, 'USD');
+                        return formatPrice(price.amount, price.currency);
+                      })()}
                     </span>
                     {appliedPromo && (
                       <span className="text-[9px] font-black text-green-500 line-through opacity-50">
-                        {formatPrice(getPrice(calculatedCost / (appliedPromo.discount_type === 'percent' ? (1 - (appliedPromo.value / 100)) : 1)).amount, user?.currency || 'USD')}
+                        {(() => {
+                          const basePrice = calculatedCost / (appliedPromo.discount_type === 'percent' ? (1 - (appliedPromo.value / 100)) : 1);
+                          const price = getPrice(basePrice, 'USD');
+                          return formatPrice(price.amount, price.currency);
+                        })()}
                       </span>
                     )}
                   </div>
                   {calculatedCost > 0 && (
                     <span className="text-[7px] font-bold text-blue-500/60 uppercase tracking-widest">
-                      {formatPrice(calculatedCost / (
-                        (selectedService.type || '').toLowerCase().includes('comments') 
-                          ? (orderFormData.details?.comments?.split('\n').filter((c: any) => c.trim()).length || 1)
-                          : (orderFormData.quantity || 1)
-                      ), user?.currency || 'USD')} / unit
+                      {(() => {
+                        const unitCostUSD = calculatedCost / (
+                          (selectedService.type || '').toLowerCase().includes('comments') 
+                            ? (orderFormData.details?.comments?.split('\n').filter((c: any) => c.trim()).length || 1)
+                            : (orderFormData.quantity || 1)
+                        );
+                        const price = getPrice(unitCostUSD, 'USD');
+                        return formatPrice(price.amount, price.currency);
+                      })()} / unit
                     </span>
                   )}
                 </div>

@@ -437,23 +437,46 @@ serve(async (req) => {
 
     // 7. Log Promo Usage if applied
     if (discountAmountUSD > 0 && promo_code) {
-        // We need the promo_id from the promo we fetched earlier
-        // But the promo variable is scoped inside the 4b block. 
-        // Let's refetch or store it. 
-        // For now, let's fix the schema mismatch: it should be promo_id
-        const { data: promoData } = await supabaseClient
-            .from('promos')
-            .select('id')
-            .eq('code', promo_code)
-            .single();
-            
-        if (promoData) {
-            await supabaseClient.from('promo_usages').insert({
-                promo_id: promoData.id,
-                user_id: user_id,
-                order_id: orderId
-            });
+        // ...
+    }
+
+    // 7b. Send "Order Placed" Notification
+    try {
+        const botToken = Deno.env.get('BOT_TOKEN');
+        
+        // Always record in notifications table for audit/Mini App
+        const serviceName = service.name || 'Service';
+        await supabaseClient.from('notifications').insert({
+            user_id,
+            type: 'order_status',
+            payload: {
+                order_id: orderId,
+                status: 'pending',
+                service_name: serviceName
+            },
+            status: 'sent'
+        });
+
+        if (botToken && user.telegram_id) {
+            const message = `🛒 *Order Placed!*\n\n` +
+                `Your order for *${serviceName}* has been received and is now processing.\n\n` +
+                `🆔 Order ID: \`${orderId.split('-')[0]}\`\n` +
+                `🔢 Quantity: ${totalQuantity}\n` +
+                `💰 Charge: ${user.currency || 'USD'} ${finalChargeRounded.toFixed(2)}\n\n` +
+                `We'll notify you when the status updates! 🚀`;
+
+            fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: user.telegram_id,
+                    text: message,
+                    parse_mode: 'Markdown'
+                })
+            }).catch(err => console.error('[Place Order] Notification failed:', err));
         }
+    } catch (err) {
+        console.error('[Place Order] Notification logic error:', err);
     }
 
     const finalResponse = { success: true, order_id: orderId, provider_order_id: providerOrderId };

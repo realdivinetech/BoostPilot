@@ -253,7 +253,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 <div className="text-right flex flex-col items-end">
                   <div className={`text-[11px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                     {(() => {
-                      const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)));
+                      const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </div>
