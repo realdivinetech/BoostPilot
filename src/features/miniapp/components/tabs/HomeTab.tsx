@@ -250,7 +250,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </h2>
           </div>
           <div className="grid gap-3">
-            {announcements.filter(Boolean).slice(0, 3).map(ann => (
+            {announcements.filter(ann => ann && ann.is_active !== false).slice(0, 3).map(ann => (
               <div key={ann.id || Math.random()} className={`p-4 rounded-xl border ${
                 ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
                 ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :

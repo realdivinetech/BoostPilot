@@ -92,15 +92,7 @@ serve(async (req: Request) => {
               const currency = payload.currency || 'USD';
 
               const statusEmoji = {
-                'pending': '⏳',
-                'processing': '⚙️',
-                'in_progress': '🔄',
-                'completed': '✅',
-                'partial': '⚠️',
-                'cancelled': '🚫',
-                'refilling': '♻️',
-                'refunded': '↩️',
-                'failed': '❌'
+                'completed': '✅'
               }[status] || 'ℹ️';
 
               if (status === 'completed') {
@@ -110,20 +102,11 @@ serve(async (req: Request) => {
                   `🔢 Quantity: ${quantity}\n` +
                   `✅ Status: COMPLETED\n\n` +
                   `Thank you for choosing BoostPilot! 🚀`;
-              } else if (status === 'pending') {
-                message = `🛒 *Order Placed!*\n\n` +
-                  `Your order for *${serviceName}* has been received and is now processing.\n\n` +
-                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
-                  `🔢 Quantity: ${quantity}\n` +
-                  `💰 Charge: ${currency} ${Number(charge).toFixed(2)}\n\n` +
-                  `We'll notify you when the status updates! 🚀`;
               } else {
-                message = `🔔 *Order Update*\n\n` +
-                  `Your order for *${serviceName}* has been updated to *${String(status).toUpperCase().replace('_', ' ')}* ${statusEmoji}\n\n` +
-                  `🆔 Order ID: \`${String(orderId).split('-')[0]}\`\n` +
-                  `🔢 Quantity: ${quantity}\n` +
-                  `💰 Cost: ${currency} ${Number(charge).toFixed(2)}\n\n` +
-                  `Check details in the Mini App!`;
+                // Skip notifications for other statuses as per user request
+                console.log(`[Sync Orders] Skipping notification for status: ${status}`);
+                await supabaseClient.from('notifications').delete().eq('id', notif.id);
+                continue;
               }
             } else if (type === 'deposit_success') {
               const amount = payload.amount || 0;
@@ -155,16 +138,16 @@ serve(async (req: Request) => {
               });
 
               if (tgRes.ok) {
-                await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+                await supabaseClient.from('notifications').delete().eq('id', notif.id);
               } else {
                 const errText = await tgRes.text();
                 console.error(`[Sync Orders] Failed to send queued notification ${notif.id}:`, errText);
               }
             } else {
-              await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+              await supabaseClient.from('notifications').delete().eq('id', notif.id);
             }
           } else {
-            await supabaseClient.from('notifications').update({ status: 'sent', updated_at: new Date().toISOString() }).eq('id', notif.id);
+            await supabaseClient.from('notifications').delete().eq('id', notif.id);
           }
         } catch (err) {
           console.error(`[Sync Orders] Error processing notification ${notif.id}:`, err);
@@ -353,23 +336,25 @@ serve(async (req: Request) => {
               }
 
                 // Fallback: Manually insert notification record if trigger is missing
-                // This ensures we have a record even if the DB trigger hasn't been applied
-                try {
-                  await supabaseClient.from('notifications').insert({
-                    user_id: order.user_id,
-                    type: 'order_status',
-                    payload: {
-                      order_id: order.id,
-                      status: newStatus,
-                      service_name: order.services?.name || 'Service',
-                      quantity: order.quantity,
-                      charge: order.charge,
-                      currency: order.currency
-                    },
-                    status: 'queued'
-                  });
-                } catch (notifErr) {
-                  console.error(`Failed to manually insert notification for order ${order.id}:`, notifErr);
+                // Only for 'completed' status as per user request
+                if (newStatus === 'completed' && statusChanged) {
+                  try {
+                    await supabaseClient.from('notifications').insert({
+                      user_id: order.user_id,
+                      type: 'order_status',
+                      payload: {
+                        order_id: order.id,
+                        status: newStatus,
+                        service_name: order.services?.name || 'Service',
+                        quantity: order.quantity,
+                        charge: order.charge,
+                        currency: order.currency
+                      },
+                      status: 'queued'
+                    });
+                  } catch (notifErr) {
+                    console.error(`Failed to manually insert notification for order ${order.id}:`, notifErr);
+                  }
                 }
                 
                 // Telegram Notification is now handled by the 'queued' processor at the end of this function

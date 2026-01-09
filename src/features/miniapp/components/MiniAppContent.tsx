@@ -364,8 +364,9 @@ export default function MiniAppContent() {
             }
           } else if (payload.eventType === 'UPDATE') {
             const updatedAnn = payload.new as Announcement;
-            if (updatedAnn.is_active === false) {
-              setAnnouncements(prev => prev.filter(a => a.id !== updatedAnn.id));
+            // Handle both cases: is_active set to false OR row becomes invisible to user (RLS)
+            if (!updatedAnn || updatedAnn.is_active === false) {
+              setAnnouncements(prev => prev.filter(a => a.id !== (updatedAnn?.id || payload.old?.id)));
             } else {
               setAnnouncements(prev => {
                 const exists = prev.some(a => a.id === updatedAnn.id);
