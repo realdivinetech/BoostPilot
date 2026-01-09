@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
     let finalStatus = 'pending';
     if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
       finalStatus = 'success';
-    } else if (['fail', 'system_fail', 'refund_fail', 'locked', 'cancel'].includes(heleketStatus) || isFinal === true) {
+    } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
       if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
         finalStatus = 'failed';
       }
@@ -106,16 +106,18 @@ export async function POST(req: NextRequest) {
 
     // 4. Update transaction and balance if successful
     if (finalStatus === 'success' && transaction.status === 'pending') {
-      const amountUSD = transaction.amount; // We already store amount in USD
+      const amountUSD = parseFloat(result.result?.payment_amount_usd || result.payment_amount_usd || transaction.amount);
       
       // Update transaction
       await supabase.from('transactions').update({
         status: 'success',
+        amount: amountUSD,
         metadata: {
           ...transaction.metadata,
           check_payload: result,
           confirmed_at: new Date().toISOString(),
-          confirmed_via: 'manual_check'
+          confirmed_via: 'manual_check',
+          heleket_status: heleketStatus
         }
       }).eq('id', transaction.id);
 
@@ -136,7 +138,8 @@ export async function POST(req: NextRequest) {
         metadata: {
           ...transaction.metadata,
           check_payload: result,
-          failed_at: new Date().toISOString()
+          failed_at: new Date().toISOString(),
+          heleket_status: heleketStatus
         }
       }).eq('id', transaction.id);
 

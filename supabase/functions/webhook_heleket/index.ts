@@ -24,6 +24,17 @@ serve(async (req: Request) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
 
+    // 1. IP Whitelist Check (31.133.220.8)
+    const clientIp = req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for') || '';
+    const HELEKET_IP = '31.133.220.8';
+    
+    // In local development or if behind multiple proxies, we might need more flexible checking,
+    // but for production this is the recommended security measure.
+    if (clientIp && !clientIp.includes(HELEKET_IP) && Deno.env.get('ENVIRONMENT') === 'production') {
+      console.warn(`Blocked request from unauthorized IP: ${clientIp}`);
+      return new Response(JSON.stringify({ error: 'Unauthorized IP' }), { status: 403, headers: corsHeaders });
+    }
+
     const raw = await req.text()
     const payload = JSON.parse(raw)
     const signature = payload.sign || req.headers.get('sign') || req.headers.get('x-heleket-signature') || ''
@@ -38,12 +49,9 @@ serve(async (req: Request) => {
     const payloadToSign = { ...payload };
     delete payloadToSign.sign;
 
-    // Use JSON.stringify with no spaces to match compact format
-    const compactJson = JSON.stringify(payloadToSign);
-    
-    // Heleket docs mention escaping slashes. In JS stringify does this for some characters 
-    // but we should ensure it matches PHP's JSON_UNESCAPED_UNICODE if needed.
-    // For now, standard compact stringify is the most common mismatch fix.
+    // IMPORTANT: Heleket docs mention escaping slashes in JS to match PHP's json_encode behavior.
+    // PHP's json_encode escapes slashes by default: / becomes \/
+    const compactJson = JSON.stringify(payloadToSign).replace(/\//g, '\\/');
     
     const b64Text = base64Encode(new TextEncoder().encode(compactJson));
     
@@ -51,21 +59,37 @@ serve(async (req: Request) => {
 
     if (signature.toLowerCase() !== expectedSign.toLowerCase()) {
       console.error(`Signature mismatch. Received: ${signature}, Expected: ${expectedSign}`);
-      // Fallback: Check if they just MD5 the raw body (some older versions/configs)
-      const fallbackSign = await md5(raw + apiKey);
+      // Fallback: Check without slash escaping just in case
+      const fallbackJson = JSON.stringify(payloadToSign);
+      const fallbackB64 = base64Encode(new TextEncoder().encode(fallbackJson));
+      const fallbackSign = await md5(fallbackB64 + apiKey);
+      
       if (signature.toLowerCase() !== fallbackSign.toLowerCase()) {
          throw new Error('Invalid signature');
       }
+      console.log('Signature matched via fallback (no slash escaping)');
     }
 
     const reference = payload.order_id || payload.reference || payload.uuid;
-    const status = payload.status;
+    const heleketStatus = payload.status;
+    const isFinal = payload.is_final;
+    
     // Heleket uses payment_amount_usd for the actual USD value paid
     const amountUSD = parseFloat(payload.payment_amount_usd || payload.amount);
     const currency = payload.currency || 'USD';
 
     if (!reference) {
         throw new Error('Invalid payload: missing reference');
+    }
+
+    // Map Heleket status to our system status
+    let systemStatus = 'pending';
+    if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+        systemStatus = 'success';
+    } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
+        if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+            systemStatus = 'failed';
+        }
     }
 
     // Look up the transaction by reference
@@ -84,7 +108,7 @@ serve(async (req: Request) => {
         return new Response(JSON.stringify({ message: 'Already processed' }), { headers: corsHeaders })
     }
 
-    if (status === 'success' || status === 'completed' || status === 'paid' || status === 'paid_over') {
+    if (systemStatus === 'success') {
         const user_id = transaction.user_id;
         
         // Update Transaction to success
@@ -95,7 +119,8 @@ serve(async (req: Request) => {
                 ...transaction.metadata,
                 webhook_payload: payload,
                 confirmed_at: new Date().toISOString(),
-                confirmed_via: 'webhook'
+                confirmed_via: 'webhook',
+                heleket_status: heleketStatus
             }
         }).eq('id', transaction.id)
 
@@ -103,7 +128,6 @@ serve(async (req: Request) => {
         await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amountUSD })
 
         // 1. Queue Deposit Notification
-        // This will be processed by the centralized notification handler in sync_orders
         await supabaseClient.from('notifications').insert({
           user_id,
           type: 'deposit_success',
@@ -115,23 +139,14 @@ serve(async (req: Request) => {
           },
           status: 'queued'
         })
-
-        // Large deposit alert (extra notification for admin or special handling)
-        if (amountUSD >= 500) {
-          await supabaseClient.from('notifications').insert({
-            user_id,
-            type: 'large_deposit',
-            payload: { amount: amountUSD, reference, when: new Date().toISOString() },
-            status: 'queued'
-          })
-        }
-    } else if (status === 'failed' || status === 'canceled') {
+    } else if (systemStatus === 'failed') {
         await supabaseClient.from('transactions').update({
             status: 'failed',
             metadata: { 
                 ...transaction.metadata,
                 webhook_payload: payload,
-                failed_at: new Date().toISOString()
+                failed_at: new Date().toISOString(),
+                heleket_status: heleketStatus
             }
         }).eq('id', transaction.id)
     }

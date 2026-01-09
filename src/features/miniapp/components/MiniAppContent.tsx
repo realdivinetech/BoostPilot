@@ -617,7 +617,7 @@ export default function MiniAppContent() {
 
       const endpoints: Record<string, string[]> = {
         services: ['/api/miniapp/services', '/api/miniapp/user/favorites'],
-        orders: ['/api/miniapp/orders'],
+        orders: ['/api/miniapp/orders', '/api/miniapp/payments/transactions'],
         support: ['/api/miniapp/tickets'],
         account: ['/api/miniapp/user/referrals', '/api/miniapp/payments/gateways', '/api/miniapp/payments/transactions']
       };
@@ -702,7 +702,7 @@ export default function MiniAppContent() {
     triggerHaptic('light');
     
     // Fetch tab-specific data lazily
-    if (['account', 'support'].includes(tab)) {
+    if (['account', 'support', 'orders'].includes(tab)) {
       // Small delay to ensure smooth transition before fetching
       setTimeout(() => fetchTabSpecificData(tab, true), 100);
     }

@@ -36,10 +36,11 @@ export default async function DepositsPage() {
             <TableHeader className="bg-muted/50">
               <TableRow>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Ref / Gateway</TableHead>
-                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Payment ID</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Payment Details</TableHead>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">User</TableHead>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Amount</TableHead>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Status</TableHead>
+                <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Confirmation</TableHead>
                 <TableHead className="font-black uppercase text-[14px] tracking-widest whitespace-nowrap h-16 px-8">Date</TableHead>
               </TableRow>
             </TableHeader>
@@ -51,6 +52,11 @@ export default async function DepositsPage() {
                       <span className="font-mono text-[14px] font-black text-muted-foreground">{t.reference || t.id.slice(0, 8)}</span>
                       <div className="flex items-center gap-3">
                         <span className="text-[12px] font-black uppercase tracking-widest bg-blue-500/10 px-2 py-1 rounded-lg text-blue-600">{(t.metadata as any)?.gateway || 'Manual'}</span>
+                        {(t.metadata as any)?.heleket_status && (
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase border px-1.5 py-0.5 rounded">
+                            {(t.metadata as any).heleket_status}
+                          </span>
+                        )}
                       </div>
                       {(t.metadata as any)?.user_currency && (t.metadata as any)?.user_currency !== 'USD' && (
                         <span className="text-[12px] font-black text-blue-500/60 uppercase tracking-tight">
@@ -61,15 +67,18 @@ export default async function DepositsPage() {
                   </TableCell>
                   <TableCell className="px-8 py-6">
                     <div className="flex flex-col gap-1">
-                      <span className="font-mono text-[13px] font-bold text-muted-foreground/60 break-all max-w-[200px]">
-                        {(t.metadata as any)?.invoice_id || 'N/A'}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-black text-muted-foreground/40 uppercase tracking-widest">Invoice:</span>
+                        <span className="font-mono text-[13px] font-bold text-muted-foreground/60 break-all max-w-[150px]">
+                          {(t.metadata as any)?.invoice_id || 'N/A'}
+                        </span>
+                      </div>
                       {(t.metadata as any)?.payment_url && (
                         <a 
                           href={(t.metadata as any).payment_url} 
                           target="_blank" 
                           rel="noopener noreferrer"
-                          className="text-[11px] text-blue-500 hover:underline font-bold uppercase tracking-tighter"
+                          className="text-[11px] text-blue-500 hover:underline font-bold uppercase tracking-tighter flex items-center gap-1"
                         >
                           View Payment Page
                         </a>
@@ -88,6 +97,22 @@ export default async function DepositsPage() {
                     <Badge variant={t.status === 'success' ? 'default' : t.status === 'pending' ? 'secondary' : 'destructive'} className="uppercase text-[12px] font-black px-3 py-1 rounded-lg tracking-widest shadow-sm">
                       {t.status}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="px-8 py-6">
+                    {t.status === 'success' ? (
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[11px] font-black uppercase tracking-widest text-green-600">
+                          Confirmed via {(t.metadata as any)?.confirmed_via || 'unknown'}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground font-medium">
+                          {new Date((t.metadata as any)?.confirmed_at || t.created_at).toLocaleString()}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/40">
+                        Awaiting Payment
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="px-8 py-6 text-[15px] text-muted-foreground font-medium whitespace-nowrap">
                     {new Date(t.created_at).toLocaleString()}

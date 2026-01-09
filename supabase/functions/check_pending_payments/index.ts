@@ -1,0 +1,204 @@
+import { serve } from "https://deno.land/std@0.177.0/http/server.ts"
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.7"
+import md5JS from "https://esm.sh/md5";
+import { encode as base64Encode } from "https://deno.land/std@0.177.0/encoding/base64.ts";
+
+const HELEKET_API_KEY = Deno.env.get('HELEKET_API_KEY') || '';
+const HELEKET_SHOP_ID = Deno.env.get('HELEKET_SHOP_ID') || '';
+const HELEKET_MERCHANT_ID = Deno.env.get('HELEKET_MERCHANT_ID') || HELEKET_SHOP_ID;
+const HELEKET_BASE_URL = "https://api.heleket.com/v1";
+const CRON_SECRET = Deno.env.get('CRON_SECRET');
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+}
+
+async function md5(text: string): Promise<string> {
+  return md5JS(text);
+}
+
+serve(async (req: Request) => {
+  if (req.method === 'OPTIONS') {
+    return new Response('ok', { headers: corsHeaders })
+  }
+
+  // Security check: Either a secret header or an internal Supabase trigger
+  const cronSecretHeader = req.headers.get('x-cron-secret');
+  if (CRON_SECRET && cronSecretHeader !== CRON_SECRET) {
+    // If it's not the secret, check if it's an internal call from Supabase (optional, but safer to just use secret)
+    // For now, we'll just log it and proceed if no secret is set (for testing)
+    if (CRON_SECRET) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
+    }
+  }
+
+  try {
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    )
+
+    // 1. Fetch pending add_fund transactions from the last 48 hours
+    // We increase to 48h to be sure we don't miss anything that was pending for a while
+    const twoDaysAgo = new Date();
+    twoDaysAgo.setHours(twoDaysAgo.getHours() - 48);
+
+    const { data: transactions, error: fetchError } = await supabase
+      .from('transactions')
+      .select('*, users(*)')
+      .eq('status', 'pending')
+      .eq('type', 'add_fund')
+      .gte('created_at', twoDaysAgo.toISOString());
+
+    if (fetchError) throw fetchError;
+
+    console.log(`[Cron] Checking ${transactions?.length || 0} pending transactions...`);
+
+    const results = [];
+
+    if (transactions) {
+      for (const tx of transactions) {
+        const gateway = tx.metadata?.gateway || 'heleket';
+        
+        if (gateway === 'heleket') {
+          try {
+            const invoiceId = tx.metadata?.invoice_id;
+            if (!invoiceId) {
+              console.warn(`[Cron] No invoice_id for transaction ${tx.id}`);
+              continue;
+            }
+
+            // Check status with Heleket
+            const data = { merchant_payment_uuid: invoiceId };
+            const compactPayload = JSON.stringify(data);
+            const b64Text = base64Encode(new TextEncoder().encode(compactPayload));
+            const sign = await md5(b64Text + HELEKET_API_KEY);
+
+            let checkResult = null;
+            let success = false;
+
+            // Try both endpoints
+            for (const ep of ["/payment/info", "/payment/information"]) {
+              try {
+                const response = await fetch(`${HELEKET_BASE_URL}${ep}`, {
+                  method: 'POST',
+                  headers: {
+                    'merchant': HELEKET_MERCHANT_ID,
+                    'Content-Type': 'application/json',
+                    'sign': sign
+                  },
+                  body: compactPayload
+                });
+
+                if (response.ok) {
+                  checkResult = await response.json();
+                  success = true;
+                  break;
+                }
+              } catch (e) {
+                console.error(`[Cron] Error checking ${tx.id} at ${ep}:`, e);
+              }
+            }
+
+            if (!success || !checkResult) {
+              results.push({ id: tx.id, status: 'error', message: 'API call failed' });
+              continue;
+            }
+
+            const heleketStatus = checkResult.result?.status || checkResult.status;
+            const isFinal = checkResult.result?.is_final || checkResult.is_final;
+            const amountUSD = parseFloat(checkResult.result?.payment_amount_usd || checkResult.payment_amount_usd || tx.amount);
+
+            let finalStatus = 'pending';
+            if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+              finalStatus = 'success';
+            } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
+              if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+                finalStatus = 'failed';
+              }
+            }
+
+            if (finalStatus === 'success') {
+              // Double check if already processed to avoid race conditions
+              const { data: currentTx } = await supabase
+                .from('transactions')
+                .select('status')
+                .eq('id', tx.id)
+                .single();
+              
+              if (currentTx?.status === 'success') {
+                results.push({ id: tx.id, status: 'already_success' });
+                continue;
+              }
+
+              // Update transaction
+              await supabase.from('transactions').update({
+                status: 'success',
+                amount: amountUSD,
+                metadata: {
+                  ...tx.metadata,
+                  cron_check_payload: checkResult,
+                  confirmed_at: new Date().toISOString(),
+                  confirmed_via: 'cron'
+                }
+              }).eq('id', tx.id);
+
+              // Increment balance
+              await supabase.rpc('increment_balance', { 
+                p_user_id: tx.user_id, 
+                p_amount: amountUSD 
+              });
+
+              // Queue notification
+              await supabase.from('notifications').insert({
+                user_id: tx.user_id,
+                type: 'deposit_success',
+                payload: { 
+                  amount: amountUSD, 
+                  currency: 'USD',
+                  reference: tx.reference, 
+                  gateway: 'heleket'
+                },
+                status: 'queued'
+              });
+
+              results.push({ id: tx.id, status: 'success' });
+            } else if (finalStatus === 'failed') {
+              await supabase.from('transactions').update({
+                status: 'failed',
+                metadata: {
+                  ...tx.metadata,
+                  cron_check_payload: checkResult,
+                  failed_at: new Date().toISOString()
+                }
+              }).eq('id', tx.id);
+              results.push({ id: tx.id, status: 'failed' });
+            } else {
+              results.push({ id: tx.id, status: 'still_pending', heleketStatus });
+            }
+
+          } catch (err) {
+            console.error(`[Cron] Failed to process transaction ${tx.id}:`, err);
+            results.push({ id: tx.id, status: 'error', error: err.message });
+          }
+        } else {
+          // Future gateways implementation
+          results.push({ id: tx.id, status: 'skipped', message: `Gateway ${gateway} not implemented in cron yet` });
+        }
+      }
+    }
+
+    return new Response(
+      JSON.stringify({ success: true, processed: results.length, results }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+    )
+
+  } catch (error) {
+    console.error('[Cron] Fatal error:', error);
+    return new Response(
+      JSON.stringify({ success: false, error: error.message }),
+      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 }
+    )
+  }
+})
