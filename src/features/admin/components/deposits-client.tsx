@@ -106,14 +106,47 @@ export default function DepositsClient({ initialTransactions }: DepositsClientPr
                         ID: {(t.metadata as any).invoice_id}
                       </span>
                     )}
+                    {(t.metadata as any)?.payer_currency && (
+                      <span className="text-[9px] font-bold text-muted-foreground/40 uppercase">
+                        Paid: {(t.metadata as any).payer_amount} {(t.metadata as any).payer_currency}
+                      </span>
+                    )}
                   </div>
                 </TableCell>
                 <TableCell className="px-6 py-4">
-                  <div className="flex flex-col">
-                    <span className="font-black text-[14px]">
-                      @{Array.isArray(t.users) ? t.users[0]?.username : t.users?.username || 'Unknown'}
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-black text-[14px]">
+                        @{Array.isArray(t.users) ? t.users[0]?.username : t.users?.username || 'Unknown'}
+                      </span>
+                      {((Array.isArray(t.users) ? t.users[0] : t.users)?.loyalty_tier) && (
+                        <Badge variant="outline" className="text-[9px] font-black uppercase px-1.5 py-0 bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+                          {(Array.isArray(t.users) ? t.users[0] : t.users).loyalty_tier}
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="text-[11px] text-muted-foreground font-medium">
+                      {(Array.isArray(t.users) ? t.users[0] : t.users)?.first_name} {(Array.isArray(t.users) ? t.users[0] : t.users)?.last_name}
                     </span>
-                    <span className="text-[10px] text-muted-foreground/40 font-mono">{t.user_id.slice(0, 8)}</span>
+                    <span className="text-[10px] text-muted-foreground/40 font-mono">
+                      ID: {(Array.isArray(t.users) ? t.users[0] : t.users)?.telegram_id || 'N/A'}
+                    </span>
+                  </div>
+                </TableCell>
+                <TableCell className="px-6 py-4">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-1.5">
+                      <Wallet className="w-3 h-3 text-muted-foreground/40" />
+                      <span className="text-[12px] font-black text-foreground">
+                        ${(Array.isArray(t.users) ? t.users[0] : t.users)?.balance?.toFixed(2) || '0.00'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <RefreshCcw className="w-3 h-3 text-muted-foreground/40" />
+                      <span className="text-[10px] font-bold text-muted-foreground/60">
+                        Total Spent: ${(Array.isArray(t.users) ? t.users[0] : t.users)?.total_spent_usd?.toFixed(2) || '0.00'}
+                      </span>
+                    </div>
                   </div>
                 </TableCell>
                 <TableCell className="px-6 py-4">
@@ -193,7 +226,7 @@ export default function DepositsClient({ initialTransactions }: DepositsClientPr
             ))}
             {(!transactions || transactions.length === 0) && (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-24 text-muted-foreground text-[14px] font-black uppercase tracking-widest">
+                <TableCell colSpan={8} className="text-center py-24 text-muted-foreground text-[14px] font-black uppercase tracking-widest">
                   No deposits found
                 </TableCell>
               </TableRow>
