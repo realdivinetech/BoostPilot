@@ -601,6 +601,35 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
             <div className="flex items-center justify-between group">
               <div className="space-y-1">
+                <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>Currency</p>
+                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Display currency</p>
+              </div>
+              <div className="relative">
+                <select 
+                  value={user?.currency || 'USD'}
+                  onChange={(e) => {
+                    handleCurrencyChange(e.target.value);
+                    triggerHaptic('selection');
+                  }}
+                  disabled={isUpdatingCurrency}
+                  className={`appearance-none bg-transparent pl-4 pr-8 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all cursor-pointer ${
+                    theme === 'dark' 
+                      ? 'text-blue-400 border-white/5 hover:bg-white/5' 
+                      : 'text-blue-600 border-gray-100 hover:bg-gray-50'
+                  } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
+                >
+                  {allowedCurrencies.map(curr => (
+                    <option key={curr} value={curr} className={theme === 'dark' ? 'bg-[#121212] text-white' : 'bg-white text-black'}>{curr}</option>
+                  ))}
+                </select>
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                  <ChevronDown className="w-3 h-3" />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between group">
+              <div className="space-y-1">
                 <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>App Theme</p>
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Light or Dark mode</p>
               </div>
