@@ -1760,7 +1760,7 @@ export default function MiniAppContent() {
             className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setShowBalanceMenu(false)}
           />
-          <div className={`relative w-full max-w-sm overflow-y-auto max-h-[90vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
+          <div className={`relative w-full max-w-sm overflow-y-auto max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
           }`}>
             <div className="sticky top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-500 z-10" />
@@ -1768,12 +1768,12 @@ export default function MiniAppContent() {
             {/* Drag Handle for mobile */}
             <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 rounded-full bg-muted-foreground/20 sm:hidden z-10" />
             
-            <div className="p-8 pt-16">
+            <div className="p-8 pt-12 pb-10">
               <div className="flex flex-col items-center text-center mb-8">
-                <div className="w-16 h-16 rounded-[2rem] bg-primary/10 flex items-center justify-center mb-4 group">
+                <div className="w-16 h-16 rounded-[2rem] bg-primary/10 flex items-center justify-center mb-4 group shrink-0">
                   <Wallet className="w-8 h-8 text-primary group-hover:scale-110 transition-transform" />
                 </div>
-                <h3 className={`text-xl font-black uppercase tracking-tight mb-1 ${
+                <h3 className={`text-xl font-black uppercase tracking-tight mb-1 break-words w-full ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>
                   Balance Settings
@@ -1785,11 +1785,11 @@ export default function MiniAppContent() {
 
               <div className="space-y-6">
                 {/* Current Balance Display */}
-                <div className={`p-6 rounded-[2rem] border text-center ${
+                <div className={`p-6 rounded-[2rem] border text-center overflow-hidden ${
                   theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-100'
                 }`}>
                   <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 block mb-2">Current Balance</span>
-                  <div className={`text-3xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
+                  <div className={`text-2xl sm:text-3xl font-black break-all ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                     {(() => {
                       const price = getPrice(user?.balance || 0, 'USD');
                       return formatPrice(price.amount, price.currency, true);
