@@ -20,7 +20,7 @@ export async function GET(req: NextRequest) {
 
   const { data: orders, error } = await supabase
     .from('orders')
-    .select('*, services(*, providers(name))')
+    .select('*, service:services(*, category:categories(name), provider:providers(name))')
     .eq('user_id', dbUser.id)
     .order('created_at', { ascending: false })
     .limit(50);

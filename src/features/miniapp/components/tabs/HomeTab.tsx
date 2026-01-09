@@ -154,8 +154,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     <Plus className="w-3.5 h-3.5" />
                   </div>
                   <Badge className={`uppercase text-[7px] font-black tracking-widest px-1.5 py-0.5 rounded-full ${
-                    order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
-                    'bg-blue-500/10 text-blue-500'
+                    (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500' : 
+                    ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500' :
+                    (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500' :
+                    'bg-red-500/10 text-red-500'
                   }`}>
                     {order.status || 'unknown'}
                   </Badge>
@@ -290,8 +292,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                 </div>
                 <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full ${
-                  order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
-                  'bg-blue-500/10 text-blue-500'
+                  (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500' : 
+                  ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500' :
+                  (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500' :
+                  'bg-red-500/10 text-red-500'
                 }`}>
                   {order.status || 'unknown'}
                 </Badge>

@@ -397,10 +397,22 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         <span className={`text-xs font-black uppercase tracking-tight block ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
                         }`}>
-                          {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
-                           tx.type === 'order_charge' ? 'Service Payment' :
-                           tx.type === 'refund' ? 'Refund Credited' : 
-                           tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
+                          {(() => {
+                            if (tx.type === 'add_fund') return `Deposit via ${tx.metadata?.gateway || 'Heleket'}`;
+                            if (tx.type === 'order_charge' || tx.type === 'refund') {
+                              const orderId = tx.metadata?.order_id;
+                              const order = filteredOrders.find(o => o.id === orderId);
+                              const categoryName = order?.service?.category?.name || order?.services?.categories?.name || order?.services?.category;
+                              
+                              if (tx.type === 'order_charge') {
+                                return categoryName ? `Paid for ${categoryName}` : 'Service Payment';
+                              } else {
+                                return categoryName ? `Refund for ${categoryName}` : 'Refund Credited';
+                              }
+                            }
+                            if (tx.type === 'adjustment') return 'Balance Adjustment';
+                            return tx.type.replace('_', ' ');
+                          })()}
                         </span>
                         <Badge className={`
                           uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none

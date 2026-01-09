@@ -616,6 +616,7 @@ export default function MiniAppContent() {
       }
 
       const endpoints: Record<string, string[]> = {
+        home: ['/api/miniapp/orders', '/api/miniapp/services', '/api/miniapp/user/referrals'],
         services: ['/api/miniapp/services', '/api/miniapp/user/favorites'],
         orders: ['/api/miniapp/orders', '/api/miniapp/payments/transactions'],
         support: ['/api/miniapp/tickets'],
