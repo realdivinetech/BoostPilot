@@ -26,7 +26,7 @@ function sanitizeServiceData(data: any) {
 
 import { importProviderServices } from '@/lib/providers/sync';
 
-export async function importServices(providerId: number, serviceIds: string[]) {
+export async function importServices(providerId: number, serviceIds: string[], autoCreateCategories: boolean = true) {
   try {
     const { role } = await getAdminContext();
     if (!canAccess(role, 'services')) throw new Error('Unauthorized');
@@ -47,7 +47,7 @@ export async function importServices(providerId: number, serviceIds: string[]) {
         'Content-Type': 'application/json',
         'Cookie': cookieString
       },
-      body: JSON.stringify({ providerId, serviceIds })
+      body: JSON.stringify({ providerId, serviceIds, autoCreateCategories })
     }).catch(err => console.error('[ImportAction] Background fetch failed:', err));
 
     return { success: true, message: 'Import started in background' };

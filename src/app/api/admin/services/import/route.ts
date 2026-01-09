@@ -13,16 +13,16 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { providerId, serviceIds } = body;
+    const { providerId, serviceIds, autoCreateCategories } = body;
 
     if (!providerId || !serviceIds || !Array.isArray(serviceIds)) {
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
     }
 
-    console.log(`[ImportAPI] Starting background import for provider ${providerId}, services: ${serviceIds.length}`);
+    console.log(`[ImportAPI] Starting background import for provider ${providerId}, services: ${serviceIds.length}, autoCreateCategories: ${autoCreateCategories}`);
 
     // Perform the import
-    const importedCount = await importProviderServices(providerId, serviceIds);
+    const importedCount = await importProviderServices(providerId, serviceIds, autoCreateCategories);
 
     console.log(`[ImportAPI] Background import completed. Imported ${importedCount} services.`);
 

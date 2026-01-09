@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
       .select('*, services(*, providers(name))')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
-      .limit(50),
+      .limit(100),
     supabase
       .from('user_favorites')
       .select('service_id')

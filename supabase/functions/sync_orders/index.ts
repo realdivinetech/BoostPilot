@@ -155,12 +155,12 @@ serve(async (req: Request) => {
                 continue
               }
 
-              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/\s+/g, '').replace(/_/g, '');
+              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/\s+/g, '').replace(/_/g, '').replace(/-/g, '');
               let newStatus = order.status
 
               if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish'].includes(rawStatus)) newStatus = 'completed'
-              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active'].includes(rawStatus)) {
-                if (['pending', 'awaiting'].includes(rawStatus)) newStatus = 'pending'
+              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued'].includes(rawStatus)) {
+                if (['pending', 'awaiting', 'orderplaced', 'queued'].includes(rawStatus)) newStatus = 'pending'
                 else newStatus = 'processing' 
               }
               else if (['partial', 'partiallycompleted', 'partially'].includes(rawStatus)) newStatus = 'partial'
@@ -170,8 +170,14 @@ serve(async (req: Request) => {
               }
               
               const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
-              const startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : 
+              let startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : 
                                providerStatus.start_at !== undefined ? Number(providerStatus.start_at) : undefined
+              
+              // Only update start_count if it's currently null or 0, to avoid it being reset to 0 by provider glitches
+              if (order.start_count !== null && order.start_count !== 0 && (startCount === 0 || startCount === undefined)) {
+                startCount = order.start_count;
+              }
+              
               const actualCost = providerStatus.charge !== undefined ? Number(providerStatus.charge) : undefined
               
               const statusChanged = newStatus !== order.status;

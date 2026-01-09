@@ -55,7 +55,7 @@ export async function findOrCreatePlatformAndCategory(serviceName: string, categ
   return { platformId: platform?.id, categoryId: category?.id };
 }
 
-export async function importProviderServices(providerId: number, serviceIds: string[]) {
+export async function importProviderServices(providerId: number, serviceIds: string[], autoCreateCategories: boolean = true) {
   const admin = createAdminClient();
   
   const { data: prov, error } = await admin
@@ -87,7 +87,6 @@ export async function importProviderServices(providerId: number, serviceIds: str
   for (const s of selectedServices) {
     try {
       // 1. Find or create platform and category with local caching
-      const cacheKey = `${s.name}|${s.category}`;
       let platformId: number | undefined;
       let categoryId: number | undefined;
 
@@ -106,7 +105,7 @@ export async function importProviderServices(providerId: number, serviceIds: str
         const { data: p } = await admin.from('platforms').select('id').eq('name', platformName).maybeSingle();
         if (p) {
           platformId = p.id;
-        } else {
+        } else if (autoCreateCategories) {
           const { data: newP } = await admin.from('platforms').insert({ name: platformName, is_active: true }).select('id').single();
           platformId = newP?.id;
         }
@@ -120,7 +119,7 @@ export async function importProviderServices(providerId: number, serviceIds: str
         const { data: c } = await admin.from('categories').select('id').eq('name', s.category).eq('platform_id', platformId).maybeSingle();
         if (c) {
           categoryId = c.id;
-        } else {
+        } else if (autoCreateCategories) {
           const { data: newC } = await admin.from('categories').insert({ 
             name: s.category, 
             platform_id: platformId,
@@ -135,8 +134,8 @@ export async function importProviderServices(providerId: number, serviceIds: str
 
       const serviceData: any = {
         name: s.name,
-        category_id: categoryId,
-        platform_id: platformId,
+        category_id: categoryId || null,
+        platform_id: platformId || null,
         provider_id: prov.id,
         provider_service_id: s.provider_service_id,
         rate_per_1000_base: s.rate_per_1000_base,

@@ -31,6 +31,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
   const [browserLoading, setBrowserLoading] = useState(false);
   const [browserSearch, setBrowserSearch] = useState('');
   const [isImporting, setIsImporting] = useState(false);
+  const [importWithCategories, setImportWithCategories] = useState(true);
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
   
   const [currentProvider, setCurrentProvider] = useState<Provider | null>(null);
@@ -71,7 +72,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
     try {
       const serviceIds = Array.from(selectedServiceIds);
       
-      const res = await importServices(currentProvider.id, serviceIds);
+      const res = await importServices(currentProvider.id, serviceIds, importWithCategories);
       
       if (res.success) {
         (window as any)?.bpToast?.show?.('Import started in background. You can close this window.', 'success');
@@ -665,21 +666,36 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
 
             {/* Footer */}
             <div className="p-4 sm:p-8 border-t border-border bg-muted/20 flex flex-col sm:flex-row justify-between items-center gap-4 sm:gap-6">
-              <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
-                <div className={`h-10 sm:h-12 px-4 sm:px-5 rounded-xl sm:rounded-2xl flex items-center gap-2 sm:gap-3 border transition-all flex-1 sm:flex-initial ${selectedServiceIds.size > 0 ? 'bg-primary/10 border-primary/20 text-primary' : 'bg-muted border-border text-muted-foreground'}`}>
-                  <Download className="h-4 w-4 sm:h-5 sm:w-5" />
-                  <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-widest">
-                    {selectedServiceIds.size} Selected
-                  </span>
+              <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
+                <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
+                  <div className={`h-10 sm:h-12 px-4 sm:px-5 rounded-xl sm:rounded-2xl flex items-center gap-2 sm:gap-3 border transition-all flex-1 sm:flex-initial ${selectedServiceIds.size > 0 ? 'bg-primary/10 border-primary/20 text-primary' : 'bg-muted border-border text-muted-foreground'}`}>
+                    <Download className="h-4 w-4 sm:h-5 sm:w-5" />
+                    <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-widest">
+                      {selectedServiceIds.size} Selected
+                    </span>
+                  </div>
+                  {selectedServiceIds.size > 0 && (
+                    <button 
+                      onClick={() => setSelectedServiceIds(new Set())}
+                      className="text-[11px] sm:text-[13px] font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
+                    >
+                      Clear
+                    </button>
+                  )}
                 </div>
-                {selectedServiceIds.size > 0 && (
-                  <button 
-                    onClick={() => setSelectedServiceIds(new Set())}
-                    className="text-[11px] sm:text-[13px] font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
-                  >
-                    Clear
-                  </button>
-                )}
+
+                <label className="flex items-center gap-2 cursor-pointer group">
+                  <div className={`w-10 h-6 rounded-full p-1 transition-colors ${importWithCategories ? 'bg-primary' : 'bg-muted border border-border'}`}>
+                    <div className={`w-4 h-4 bg-white rounded-full transition-transform ${importWithCategories ? 'translate-x-4' : 'translate-x-0'}`} />
+                  </div>
+                  <input 
+                    type="checkbox" 
+                    className="hidden" 
+                    checked={importWithCategories}
+                    onChange={(e) => setImportWithCategories(e.target.checked)}
+                  />
+                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-foreground transition-colors">Import Categories</span>
+                </label>
               </div>
 
               <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
