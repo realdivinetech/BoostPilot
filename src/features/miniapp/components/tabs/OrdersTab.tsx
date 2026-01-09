@@ -403,11 +403,12 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                               const orderId = tx.metadata?.order_id;
                               const order = filteredOrders.find(o => o.id === orderId);
                               const categoryName = order?.service?.category?.name || order?.services?.categories?.name || order?.services?.category;
+                              const idDisplay = orderId ? ` (#${orderId})` : '';
                               
                               if (tx.type === 'order_charge') {
-                                return categoryName ? `Paid for ${categoryName}` : 'Service Payment';
+                                return categoryName ? `Paid for ${categoryName}${idDisplay}` : `Service Payment${idDisplay}`;
                               } else {
-                                return categoryName ? `Refund for ${categoryName}` : 'Refund Credited';
+                                return categoryName ? `Refund for ${categoryName}${idDisplay}` : `Refund Credited${idDisplay}`;
                               }
                             }
                             if (tx.type === 'adjustment') return 'Balance Adjustment';
