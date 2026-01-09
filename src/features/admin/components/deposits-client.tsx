@@ -1,19 +1,55 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { RefreshCcw, ExternalLink, ShieldCheck, Globe, Hash, Wallet } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { checkDepositStatus } from '../actions';
 import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 
 interface DepositsClientProps {
   initialTransactions: any[];
 }
 
 export default function DepositsClient({ initialTransactions }: DepositsClientProps) {
+  const [transactions, setTransactions] = useState(initialTransactions);
   const [loading, setLoading] = useState<string | null>(null);
   const router = useRouter();
+  const supabase = createClient();
+
+  useEffect(() => {
+    setTransactions(initialTransactions);
+  }, [initialTransactions]);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('admin-deposits')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'transactions',
+          filter: 'type=eq.add_fund'
+        },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            setTransactions(prev => [payload.new, ...prev]);
+          } else if (payload.eventType === 'UPDATE') {
+            setTransactions(prev => prev.map(t => t.id === payload.new.id ? { ...t, ...payload.new } : t));
+          } else if (payload.eventType === 'DELETE') {
+            setTransactions(prev => prev.filter(t => t.id === payload.old.id));
+          }
+          router.refresh();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [supabase, router]);
 
   const handleSync = async (id: string) => {
     setLoading(id);
@@ -36,7 +72,8 @@ export default function DepositsClient({ initialTransactions }: DepositsClientPr
             <TableRow>
               <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">Reference</TableHead>
               <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">Gateway Info</TableHead>
-              <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">User</TableHead>
+              <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">User Details</TableHead>
+              <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">User Stats</TableHead>
               <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">Amount</TableHead>
               <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">Blockchain Details</TableHead>
               <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-16 px-6">Status</TableHead>
@@ -44,7 +81,7 @@ export default function DepositsClient({ initialTransactions }: DepositsClientPr
             </TableRow>
           </TableHeader>
           <TableBody>
-            {initialTransactions?.map((t) => (
+            {transactions?.map((t) => (
               <TableRow key={t.id} className="group hover:bg-blue-500/[0.02] transition-colors">
                 <TableCell className="px-6 py-4">
                   <div className="flex flex-col gap-1">

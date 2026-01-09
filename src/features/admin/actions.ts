@@ -1,5 +1,6 @@
 'use server';
 
+import crypto from 'node:crypto';
 import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
