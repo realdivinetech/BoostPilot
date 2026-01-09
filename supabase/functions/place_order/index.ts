@@ -276,13 +276,15 @@ serve(async (req) => {
     }
     const finalChargeRounded = Math.round(finalCharge * 1000000) / 1000000
 
-    // 5. Create Order Atomically (Deducts balance, inserts transaction, inserts order)
+    // 5. Create Order Atomically FIRST (Reserve Balance)
+    console.log('[Edge Function] Creating order atomically...');
     const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
         p_user_id: user_id,
         p_service_id: service_id,
         p_quantity: totalQuantity,
-        p_charge: finalChargeRounded, // This is in user's currency
-        p_cost: baseCostUSDRounded,   // Cost is always in USD (provider cost)
+        p_charge: finalChargeRounded,
+        p_cost: baseCostUSDRounded,
+        p_currency: user.currency || 'USD',
         p_link: link,
         p_details: details,
         p_promo_code: discountAmountUSDRounded > 0 ? promo_code : null,
@@ -290,23 +292,15 @@ serve(async (req) => {
         p_drip: runs ? { runs, interval, quantity_per_run: quantity } : null
     });
 
-    if (!createError && orderId) {
-        // Update currency in order record if not USD
-        if (user.currency !== 'USD') {
-            await supabaseClient.from('orders').update({ currency: user.currency }).eq('id', orderId);
-        }
-    }
-
     if (createError) {
-        console.error('[Edge Function] RPC Error:', createError);
-        const isInsufficient = createError.message?.includes('INSUFFICIENT_BALANCE');
+        console.error('[Edge Function] RPC Error during order creation:', createError);
         return new Response(JSON.stringify({ 
             success: false, 
-            error: isInsufficient ? 'Insufficient balance' : (createError.message || 'Failed to create order'), 
-            code: isInsufficient ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED',
-            details: createError
-        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: isInsufficient ? 400 : 500 })
+            error: createError.message === 'INSUFFICIENT_BALANCE' ? 'Insufficient balance' : 'Failed to create order', 
+            code: createError.message === 'INSUFFICIENT_BALANCE' ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED'
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 });
     }
+    console.log('[Edge Function] Order created successfully:', orderId);
 
     // 6. Place Order with Provider
     let providerOrderId = null;
@@ -382,6 +376,24 @@ serve(async (req) => {
             if ('key' in loggedParams) {
               loggedParams['key'] = '***'
             }
+            
+            if (providerResponse.order || providerResponse.order_id || providerResponse.id) {
+                providerOrderId = String(providerResponse.order || providerResponse.order_id || providerResponse.id);
+                orderStatus = 'processing';
+            } else if (providerResponse.error) {
+                 throw new Error(providerResponse.error);
+            } else {
+                 throw new Error('Unknown provider response format');
+            }
+
+            // Update order with provider info
+            await supabaseClient.from('orders').update({
+                provider_order_id: providerOrderId,
+                status: orderStatus,
+                updated_at: new Date().toISOString()
+            }).eq('id', orderId);
+
+            // Log provider response
             await supabaseClient.from('private.provider_logs').insert({
                 provider_id: provider.id,
                 order_id: orderId,
@@ -390,37 +402,77 @@ serve(async (req) => {
                 status_code: res.status
             });
 
-            if (providerResponse.order || providerResponse.order_id) {
-                providerOrderId = String(providerResponse.order || providerResponse.order_id);
-                orderStatus = 'processing';
-            } else if (providerResponse.error) {
-                 throw new Error(providerResponse.error);
-            } else {
-                 providerOrderId = providerResponse.id ? String(providerResponse.id) : null;
-                 if (providerOrderId) orderStatus = 'processing';
+            // Log Promo Usage if applied
+            if (discountAmountUSD > 0 && promo_code) {
+                try {
+                    const { data: promo } = await supabaseClient.from('promos').select('id').eq('code', promo_code).single();
+                    if (promo) {
+                        await supabaseClient.from('promo_usages').insert({
+                            promo_id: promo.id,
+                            user_id: user_id,
+                            order_id: orderId
+                        });
+                    }
+                } catch (promoLogErr) {
+                    console.error('[Edge Function] Failed to log promo usage:', promoLogErr);
+                }
             }
 
-            // Update Order with Provider Details
-            await supabaseClient.from('orders').update({
+            // Notification
+            try {
+                await supabaseClient.from('notifications').insert({
+                    user_id,
+                    type: 'order_status',
+                    payload: {
+                        order_id: orderId,
+                        status: orderStatus,
+                        service_name: service.name || 'Service',
+                        quantity: totalQuantity,
+                        charge: finalChargeRounded,
+                        currency: user.currency || 'USD'
+                    },
+                    status: 'queued'
+                });
+            } catch (notifErr) {
+                console.error('[Edge Function] Failed to insert notification:', notifErr);
+            }
+
+            const finalResponse = { 
+                success: true, 
+                order_id: orderId, 
                 provider_order_id: providerOrderId,
-                status: orderStatus,
-                updated_at: new Date().toISOString()
-            }).eq('id', orderId);
+                charge: finalChargeRounded,
+                currency: user.currency || 'USD'
+            };
+
+            // Store Idempotency Key
+            if (idempotencyKey) {
+                await supabaseClient.from('idempotency_keys').insert({
+                    key: idempotencyKey,
+                    user_id,
+                    response_body: finalResponse,
+                    status_code: 200
+                });
+            }
+
+            return new Response(JSON.stringify(finalResponse), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
         } catch (e) {
-            console.error("Provider Error", e);
-            // Mark order as failed and refund
-            // IMPORTANT: Use the actual charge the user paid (finalChargeRounded) for refund
+            console.error("Provider Error, refunding...", e);
+            const errorMessage = e instanceof Error ? e.message : String(e);
+
+            // ATOMIC REFUND and Status Update
             await supabaseClient.rpc('sync_order_status', {
                 p_order_id: orderId,
                 p_new_status: 'failed',
                 p_remains: totalQuantity,
                 p_start_count: 0,
                 p_refund_amount: finalChargeRounded,
-                p_refund_reason: `Provider Error: ${e instanceof Error ? e.message : String(e)}`
+                p_refund_reason: `Provider Error: ${errorMessage}`,
+                p_cost: 0
             });
-            
-            const errorResponse = { success: false, error: e instanceof Error ? e.message : String(e), code: 'PROVIDER_ERROR', order_id: orderId };
+
+            const errorResponse = { success: false, error: errorMessage, code: 'ORDER_FAILED' };
             
             if (idempotencyKey) {
                 await supabaseClient.from('idempotency_keys').insert({
@@ -433,50 +485,37 @@ serve(async (req) => {
 
             return new Response(JSON.stringify(errorResponse), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 });
         }
-    }
-
-    // 7. Log Promo Usage if applied
-    if (discountAmountUSD > 0 && promo_code) {
-        // ...
-    }
-
-    // 7b. Notification
-    // We insert a notification record. If the trigger is active, it might create a duplicate,
-    // but the trigger has logic to prevent duplicates within 1 minute.
-    try {
-        await supabaseClient.from('notifications').insert({
-            user_id,
-            type: 'order_status',
-            payload: {
-                order_id: orderId,
-                status: orderStatus,
-                service_name: service.name || 'Service',
-                quantity: totalQuantity,
-                charge: finalChargeRounded,
-                currency: user.currency || 'USD'
-            },
-            status: 'queued'
+    } else {
+        // Handle services without providers
+        const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
+            p_user_id: user_id,
+            p_service_id: service_id,
+            p_quantity: totalQuantity,
+            p_charge: finalChargeRounded,
+            p_cost: baseCostUSDRounded,
+            p_currency: user.currency || 'USD',
+            p_link: link,
+            p_details: details,
+            p_promo_code: discountAmountUSDRounded > 0 ? promo_code : null,
+            p_discount_amount: discountAmountUSDRounded,
+            p_drip: runs ? { runs, interval, quantity_per_run: quantity } : null
         });
-    } catch (notifErr) {
-        console.error('[Edge Function] Failed to insert notification:', notifErr);
+
+        if (createError) {
+            return new Response(JSON.stringify({ success: false, error: createError.message || 'Failed to create order', code: 'ORDER_CREATION_FAILED' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 });
+        }
+
+        const finalResponse = { 
+            success: true, 
+            order_id: orderId,
+            charge: finalChargeRounded,
+            currency: user.currency || 'USD'
+        };
+        if (idempotencyKey) {
+            await supabaseClient.from('idempotency_keys').insert({ key: idempotencyKey, user_id, response_body: finalResponse, status_code: 200 });
+        }
+        return new Response(JSON.stringify(finalResponse), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-
-    const finalResponse = { success: true, order_id: orderId, provider_order_id: providerOrderId };
-
-    // 8. Store Idempotency Key
-    if (idempotencyKey) {
-        await supabaseClient.from('idempotency_keys').insert({
-            key: idempotencyKey,
-            user_id,
-            response_body: finalResponse,
-            status_code: 200
-        });
-    }
-
-    return new Response(
-      JSON.stringify(finalResponse),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
 
   } catch (error) {
     const errorId = crypto.randomUUID().slice(0, 8)

@@ -13,8 +13,9 @@ DECLARE
     v_old_status public.order_status;
     v_user_id UUID;
     v_service_id INT;
+    v_currency TEXT;
 BEGIN
-    SELECT status, user_id, service_id INTO v_old_status, v_user_id, v_service_id
+    SELECT status, user_id, service_id, currency INTO v_old_status, v_user_id, v_service_id, v_currency
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -42,7 +43,7 @@ BEGIN
         INSERT INTO public.transactions (
             user_id, type, amount, currency, status, reference, metadata
         ) VALUES (
-            v_user_id, 'refund', p_refund_amount, 'USD', 'success', 'REF-' || p_order_id,
+            v_user_id, 'refund', p_refund_amount, v_currency, 'success', 'REF-' || p_order_id,
             jsonb_build_object('order_id', p_order_id, 'reason', p_refund_reason, 'automatic', true)
         );
     END IF;

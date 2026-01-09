@@ -495,6 +495,24 @@ export default function MiniAppContent() {
       )
       .subscribe();
 
+    // User specific balance/profile updates
+    const userChannel = supabase
+      .channel(`user-profile-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'users',
+          filter: `id=eq.${user.id}`
+        },
+        (payload) => {
+          console.log('MiniApp: User profile update received:', payload.new);
+          setUser(prev => prev ? { ...prev, ...payload.new } : (payload.new as User));
+        }
+      )
+      .subscribe();
+
     return () => {
       console.log('MiniApp: Unsubscribing from real-time updates');
       supabase.removeChannel(ordersChannel);
@@ -502,6 +520,7 @@ export default function MiniAppContent() {
       supabase.removeChannel(servicesChannel);
       supabase.removeChannel(platformsChannel);
       supabase.removeChannel(categoriesChannel);
+      supabase.removeChannel(userChannel);
     };
   }, [user?.id, triggerHaptic]);
 
@@ -854,10 +873,19 @@ export default function MiniAppContent() {
     try {
       const WebApp = await getWebApp();
       
-      // Calculate optimistic cost to deduct immediately
+      // Calculate pre-order estimate (including promo)
       const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
       const totalQty = orderFormData.runs > 0 ? orderFormData.quantity * orderFormData.runs : orderFormData.quantity;
-      const estimatedCostUSD = (rate / 1000) * totalQty;
+      let estimatedCostUSD = (rate / 1000) * totalQty;
+
+      // Apply promo discount to estimate if present
+      if (appliedPromo) {
+        if (appliedPromo.discount_type === 'percent') {
+          estimatedCostUSD = estimatedCostUSD * (1 - (appliedPromo.value / 100));
+        } else if (appliedPromo.discount_type === 'fixed') {
+          estimatedCostUSD = Math.max(0, estimatedCostUSD - appliedPromo.value);
+        }
+      }
       
       const res = await fetch('/api/miniapp/orders', {
         method: 'POST',
@@ -880,21 +908,18 @@ export default function MiniAppContent() {
       if (res.ok) {
         triggerHaptic('success');
         
-        // Optimistic Balance Update
-        if (user) {
-          const price = getPrice(estimatedCostUSD, 'USD');
-          setUser({
-            ...user,
-            balance: Math.max(0, user.balance - price.amount)
-          });
-        }
+        // Use actual charge from backend if available, fallback to converted estimate
+        const finalPrice = data.charge 
+          ? { amount: data.charge, currency: data.currency || user?.currency || 'USD' }
+          : getPrice(estimatedCostUSD, 'USD');
 
         // Set last order for success modal
         setLastOrder({
           id: data.order_id,
           service: selectedService.name,
           quantity: totalQty,
-          cost: estimatedCostUSD
+          cost: finalPrice.amount,
+          currency: finalPrice.currency
         });
         
         setShowSuccessModal(true);
@@ -910,7 +935,8 @@ export default function MiniAppContent() {
         });
         setAppliedPromo(null);
 
-        // Fetch fresh data in the background (silent)
+        // fetchData(true) is still good to ensure full state sync, 
+        // but real-time will handle the immediate balance and order update
         fetchData(true); 
       } else {
         const errorMessage = data.error || data.message || 'Failed to place order';
@@ -1897,7 +1923,7 @@ export default function MiniAppContent() {
                   }`}>Total Cost</span>
                   <span className="text-sm font-black text-blue-500">
                     {(() => {
-                      const price = getPrice(lastOrder?.cost || 0, 'USD');
+                      const price = getPrice(lastOrder?.cost || 0, lastOrder?.currency || 'USD');
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </span>

@@ -1,0 +1,79 @@
+DO $$
+BEGIN
+    -- Drop the function first to handle signature changes
+    DROP FUNCTION IF EXISTS public.create_order_atomic(UUID, INTEGER, INTEGER, NUMERIC, NUMERIC, TEXT, TEXT, JSONB, TEXT, NUMERIC, JSONB);
+    
+    -- Now create it
+    EXECUTE $func$
+    CREATE OR REPLACE FUNCTION public.create_order_atomic(
+        p_user_id UUID,
+        p_service_id INTEGER,
+        p_quantity INTEGER,
+        p_charge NUMERIC,
+        p_cost NUMERIC,
+        p_currency TEXT,
+        p_link TEXT,
+        p_details JSONB,
+        p_promo_code TEXT,
+        p_discount_amount NUMERIC,
+        p_drip JSONB
+    )
+    RETURNS UUID AS $body$
+    DECLARE
+        v_order_id UUID;
+        v_user_balance NUMERIC;
+        v_user_currency TEXT;
+        v_refill_days INTEGER;
+        v_has_refill BOOLEAN;
+    BEGIN
+        -- 1. Check and Lock User Balance
+        SELECT balance, currency INTO v_user_balance, v_user_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
+        
+        IF v_user_balance < p_charge THEN
+            RAISE EXCEPTION 'INSUFFICIENT_BALANCE';
+        END IF;
+
+        -- 2. Get Service Refill Info
+        SELECT has_refill, refill_days INTO v_has_refill, v_refill_days 
+        FROM public.services 
+        WHERE id = p_service_id;
+
+        -- 3. Deduct Balance
+        UPDATE public.users SET balance = balance - p_charge WHERE id = p_user_id;
+
+        -- 4. Create Order Record
+        INSERT INTO public.orders (
+            user_id,
+            service_id,
+            link,
+            quantity,
+            status,
+            cost,
+            charge,
+            currency,
+            promo_code,
+            discount_amount,
+            drip,
+            details,
+            refill_expiry
+        ) VALUES (
+            p_user_id,
+            p_service_id,
+            p_link,
+            p_quantity,
+            'pending',
+            p_cost,
+            p_charge,
+            COALESCE(p_currency, v_user_currency, 'USD'),
+            p_promo_code,
+            p_discount_amount,
+            p_drip,
+            p_details,
+            CASE WHEN v_has_refill AND v_refill_days > 0 THEN NOW() + (v_refill_days || ' days')::INTERVAL ELSE NULL END
+        ) RETURNING id INTO v_order_id;
+
+        RETURN v_order_id;
+    END;
+    $body$ LANGUAGE plpgsql SECURITY DEFINER;
+    $func$;
+END $$;

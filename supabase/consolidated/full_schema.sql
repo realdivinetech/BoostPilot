@@ -107,11 +107,13 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Sync Order Status with Atomic Refund
+DROP FUNCTION IF EXISTS public.sync_order_status(UUID, public.order_status, INTEGER, INTEGER, NUMERIC, TEXT);
+DROP FUNCTION IF EXISTS public.sync_order_status(UUID, public.order_status, INTEGER, INTEGER, NUMERIC, TEXT, NUMERIC);
 CREATE OR REPLACE FUNCTION public.sync_order_status(
     p_order_id UUID,
     p_new_status public.order_status,
-    p_remains INT,
-    p_start_count INT,
+    p_remains INTEGER,
+    p_start_count INTEGER,
     p_refund_amount NUMERIC,
     p_refund_reason TEXT,
     p_cost NUMERIC DEFAULT NULL
@@ -120,10 +122,10 @@ RETURNS VOID AS $$
 DECLARE
     v_old_status public.order_status;
     v_user_id UUID;
-    v_service_id INT;
+    v_service_id INTEGER;
+    v_currency TEXT;
 BEGIN
-    -- Get current state and lock the row
-    SELECT status, user_id, service_id INTO v_old_status, v_user_id, v_service_id
+    SELECT status, user_id, service_id, currency INTO v_old_status, v_user_id, v_service_id, v_currency
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -132,7 +134,6 @@ BEGIN
         RAISE EXCEPTION 'Order % not found', p_order_id;
     END IF;
 
-    -- Update order status and metrics
     UPDATE public.orders
     SET 
         status = p_new_status,
@@ -145,38 +146,19 @@ BEGIN
         last_sync_at = NOW()
     WHERE id = p_order_id;
 
-    -- Handle refund if needed
     IF p_refund_amount > 0 THEN
-        -- Increment balance
         UPDATE public.users
         SET balance = balance + p_refund_amount
         WHERE id = v_user_id;
 
-        -- Record transaction
         INSERT INTO public.transactions (
-            user_id,
-            type,
-            amount,
-            currency,
-            status,
-            reference,
-            metadata
+            user_id, type, amount, currency, status, reference, metadata
         ) VALUES (
-            v_user_id,
-            'refund',
-            p_refund_amount,
-            'USD',
-            'success',
-            'REF-' || p_order_id,
-            jsonb_build_object(
-                'order_id', p_order_id,
-                'reason', p_refund_reason,
-                'automatic', true
-            )
+            v_user_id, 'refund', p_refund_amount, COALESCE(v_currency, 'USD'), 'success', 'REF-' || p_order_id,
+            jsonb_build_object('order_id', p_order_id, 'reason', p_refund_reason, 'automatic', true)
         );
     END IF;
 
-    -- Recalculate health if terminal
     IF p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN
         PERFORM public.recalculate_service_health(v_service_id);
     END IF;
@@ -199,12 +181,14 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Atomic Order Creation
+DROP FUNCTION IF EXISTS public.create_order_atomic(UUID, INTEGER, INTEGER, NUMERIC, NUMERIC, TEXT, TEXT, JSONB, TEXT, NUMERIC, JSONB);
 CREATE OR REPLACE FUNCTION public.create_order_atomic(
     p_user_id UUID,
-    p_service_id INT,
-    p_quantity INT,
+    p_service_id INTEGER,
+    p_quantity INTEGER,
     p_charge NUMERIC,
     p_cost NUMERIC,
+    p_currency TEXT,
     p_link TEXT,
     p_details JSONB,
     p_promo_code TEXT,
@@ -215,12 +199,12 @@ RETURNS UUID AS $$
 DECLARE
     v_order_id UUID;
     v_user_balance NUMERIC;
-    v_currency TEXT;
-    v_refill_days INT;
+    v_user_currency TEXT;
+    v_refill_days INTEGER;
     v_has_refill BOOLEAN;
 BEGIN
     -- 1. Check and Lock User Balance
-    SELECT balance, currency INTO v_user_balance, v_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
+    SELECT balance, currency INTO v_user_balance, v_user_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
     
     IF v_user_balance < p_charge THEN
         RAISE EXCEPTION 'INSUFFICIENT_BALANCE';
@@ -234,7 +218,7 @@ BEGIN
     -- 3. Deduct Balance
     UPDATE public.users SET balance = balance - p_charge WHERE id = p_user_id;
 
-    -- 4. Create Order Record (pending provider)
+    -- 4. Create Order Record
     INSERT INTO public.orders (
         user_id,
         service_id,
@@ -257,51 +241,25 @@ BEGIN
         'pending',
         p_cost,
         p_charge,
-        v_currency,
+        COALESCE(p_currency, v_user_currency, 'USD'),
         p_promo_code,
         p_discount_amount,
         p_drip,
         p_details,
-        CASE 
-            WHEN v_has_refill AND v_refill_days > 0 THEN (NOW() + (v_refill_days || ' days')::INTERVAL)
-            ELSE NULL 
-        END
+        CASE WHEN v_has_refill AND v_refill_days > 0 THEN NOW() + (v_refill_days || ' days')::INTERVAL ELSE NULL END
     ) RETURNING id INTO v_order_id;
-
-    -- 5. Record Transaction
-    INSERT INTO public.transactions (
-        user_id,
-        type,
-        amount,
-        currency,
-        status,
-        reference,
-        metadata
-    ) VALUES (
-        p_user_id,
-        'order_charge',
-        -p_charge,
-        v_currency,
-        'success',
-        'ORD-' || v_order_id,
-        jsonb_build_object(
-            'order_id', v_order_id,
-            'service_id', p_service_id,
-            'quantity', p_quantity
-        )
-    );
 
     RETURN v_order_id;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Recalculate Service Health
-CREATE OR REPLACE FUNCTION public.recalculate_service_health(p_service_id INT)
+CREATE OR REPLACE FUNCTION public.recalculate_service_health(p_service_id INTEGER)
 RETURNS VOID AS $$
 DECLARE
     v_avg_completion_time FLOAT;
     v_success_rate FLOAT;
-    v_sample_size INT;
+    v_sample_size INTEGER;
     v_health_status TEXT;
 BEGIN
     WITH recent_orders AS (
@@ -341,7 +299,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Referral Leaderboard
-CREATE OR REPLACE FUNCTION public.get_referral_leaderboard(limit_count INT DEFAULT 5)
+CREATE OR REPLACE FUNCTION public.get_referral_leaderboard(limit_count INTEGER DEFAULT 5)
 RETURNS TABLE (
     user_id UUID,
     username TEXT,
@@ -366,6 +324,7 @@ END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Loyalty and Stats Update Trigger
+DROP FUNCTION IF EXISTS public.update_user_loyalty_and_stats() CASCADE;
 CREATE OR REPLACE FUNCTION public.update_user_loyalty_and_stats()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -373,56 +332,36 @@ DECLARE
     v_total_spent_usd NUMERIC;
     v_new_tier public.user_loyalty_tier;
     v_refund_usd NUMERIC := 0;
+    v_currency TEXT;
     v_referred_by UUID;
 BEGIN
-    -- Only proceed if status changed to a "done" state
-    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('completed', 'partial')) THEN
-        -- Calculate USD cost of this order
-        v_cost_usd := NEW.cost; -- Default if USD
-        IF NEW.currency <> 'USD' THEN
-            SELECT (NEW.cost / rate) INTO v_cost_usd 
-            FROM public.fx_rates 
-            WHERE target_currency = NEW.currency 
-            LIMIT 1;
-        END IF;
+    v_currency := COALESCE(NEW.currency, 'USD');
 
-        -- If partial, we should only count the delivered part
-        IF NEW.status = 'partial' AND NEW.remaining > 0 AND NEW.quantity > 0 THEN
-            v_cost_usd := v_cost_usd * (1 - (NEW.remaining::NUMERIC / NEW.quantity::NUMERIC));
-        END IF;
+    -- 1. Calculate USD equivalent of what the user was charged
+    IF v_currency = 'USD' THEN
+        v_cost_usd := NEW.charge;
+    ELSE
+        -- NEW.charge is in user currency, convert back to USD using the rate
+        SELECT (NEW.charge / NULLIF(rate, 0)) INTO v_cost_usd 
+        FROM public.fx_rates 
+        WHERE target_currency = v_currency 
+        LIMIT 1;
+    END IF;
+    
+    -- Ensure we have a valid cost
+    v_cost_usd := COALESCE(v_cost_usd, 0);
 
-        -- Get refund amount and normalize to USD
-        SELECT SUM(
-            CASE 
-                WHEN currency = 'USD' THEN amount
-                ELSE (amount / (SELECT rate FROM public.fx_rates f WHERE f.target_currency = t.currency LIMIT 1))
-            END
-        ) INTO v_refund_usd
-        FROM public.transactions t
-        WHERE metadata->>'order_id' = NEW.id::text AND type = 'refund';
-
-        -- Update users table
+    -- 2. Handle INSERT (New Order)
+    IF (TG_OP = 'INSERT') THEN
         UPDATE public.users
         SET 
-            spent_balance = COALESCE(spent_balance, 0) + (v_cost_usd - COALESCE(v_refund_usd, 0)),
-            total_spent_usd = COALESCE(total_spent_usd, 0) + v_cost_usd
+            spent_balance = spent_balance + v_cost_usd,
+            total_spent_usd = total_spent_usd + v_cost_usd
         WHERE id = NEW.user_id
         RETURNING total_spent_usd, referred_by INTO v_total_spent_usd, v_referred_by;
-
-        -- Determine New Tier
-        IF v_total_spent_usd >= 500 THEN
-            v_new_tier := 'gold';
-        ELSIF v_total_spent_usd >= 100 THEN
-            v_new_tier := 'silver';
-        ELSE
-            v_new_tier := 'bronze';
-        END IF;
-
-        -- Update tier if changed
-        UPDATE public.users SET loyalty_tier = v_new_tier WHERE id = NEW.user_id AND loyalty_tier <> v_new_tier;
-
-        -- Referral Bonus Logic: Award bonus
-        IF v_referred_by IS NOT NULL THEN
+        
+        -- Referral Bonus Logic (Awarded on Order Placement/Charge)
+        IF v_referred_by IS NOT NULL AND v_cost_usd > 0 THEN
             DECLARE
                 v_bonus_type TEXT;
                 v_bonus_value NUMERIC;
@@ -486,7 +425,45 @@ BEGIN
                 END IF;
             END;
         END IF;
+    
+    -- 3. Handle UPDATE (Status Change)
+    ELSIF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status) THEN
+        -- If status moves to a terminal "unspent" state, subtract from totals
+        IF NEW.status IN ('cancelled', 'failed', 'refunded') THEN
+            -- Calculate the USD equivalent of the refund
+            SELECT SUM(
+                CASE 
+                    WHEN t.currency = 'USD' THEN t.amount
+                    ELSE (t.amount / NULLIF((SELECT rate FROM public.fx_rates f WHERE f.target_currency = t.currency LIMIT 1), 0))
+                END
+            ) INTO v_refund_usd
+            FROM public.transactions t
+            WHERE t.metadata->>'order_id' = NEW.id::text AND t.type = 'refund';
+            
+            v_refund_usd := COALESCE(v_refund_usd, 0);
+
+            UPDATE public.users
+            SET 
+                spent_balance = GREATEST(0, spent_balance - v_refund_usd),
+                total_spent_usd = GREATEST(0, total_spent_usd - v_refund_usd)
+            WHERE id = NEW.user_id
+            RETURNING total_spent_usd INTO v_total_spent_usd;
+        END IF;
     END IF;
+
+    -- 4. Determine and Update Tier
+    IF v_total_spent_usd IS NOT NULL THEN
+        IF v_total_spent_usd >= 500 THEN
+            v_new_tier := 'gold';
+        ELSIF v_total_spent_usd >= 100 THEN
+            v_new_tier := 'silver';
+        ELSE
+            v_new_tier := 'bronze';
+        END IF;
+
+        UPDATE public.users SET loyalty_tier = v_new_tier WHERE id = NEW.user_id AND loyalty_tier <> v_new_tier;
+    END IF;
+
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -562,7 +539,7 @@ CREATE TABLE public.platforms (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     icon TEXT,
-    sort_order INT DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -570,9 +547,9 @@ CREATE TABLE public.platforms (
 CREATE TABLE public.categories (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
-    platform_id INT REFERENCES public.platforms(id) ON DELETE CASCADE,
+    platform_id INTEGER REFERENCES public.platforms(id) ON DELETE CASCADE,
     icon TEXT,
-    sort_order INT DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
     default_sort TEXT DEFAULT 'id',
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -584,7 +561,7 @@ CREATE TABLE public.providers (
     api_url TEXT NOT NULL,
     api_key TEXT,
     status TEXT DEFAULT 'active',
-    latency_ms INT DEFAULT 0,
+    latency_ms INTEGER DEFAULT 0,
     error_rate NUMERIC(5, 2) DEFAULT 0.00,
     metadata JSONB DEFAULT '{}'::jsonb,
     balance NUMERIC(15, 2) DEFAULT 0.00,
@@ -597,11 +574,11 @@ CREATE TABLE public.providers (
 CREATE TABLE public.services (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
-    category_id INT REFERENCES public.categories(id) ON DELETE CASCADE,
+    category_id INTEGER REFERENCES public.categories(id) ON DELETE CASCADE,
     rate_per_1000_base NUMERIC(15, 4) NOT NULL,
-    min_qty INT NOT NULL DEFAULT 10,
-    max_qty INT NOT NULL DEFAULT 10000,
-    provider_id INT REFERENCES public.providers(id) ON DELETE SET NULL,
+    min_qty INTEGER NOT NULL DEFAULT 10,
+    max_qty INTEGER NOT NULL DEFAULT 10000,
+    provider_id INTEGER REFERENCES public.providers(id) ON DELETE SET NULL,
     provider_service_id TEXT NOT NULL,
     markup_pct NUMERIC(5, 2) DEFAULT 0.00,
     tier_discounts JSONB DEFAULT '{}'::jsonb,
@@ -617,13 +594,13 @@ CREATE TABLE public.services (
     health_status TEXT DEFAULT 'Unknown',
     health_metrics JSONB DEFAULT '{"avg_completion_time": 0, "success_rate": 0, "sample_size": 0}'::JSONB,
     has_refill BOOLEAN DEFAULT FALSE,
-    refill_days INT DEFAULT 0,
+    refill_days INTEGER DEFAULT 0,
     is_price_locked BOOLEAN DEFAULT FALSE,
     has_cancel BOOLEAN DEFAULT FALSE,
     has_drip BOOLEAN DEFAULT FALSE,
     popularity INTEGER DEFAULT 0,
     icon TEXT,
-    sort_order INT DEFAULT 0,
+    sort_order INTEGER DEFAULT 0,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -640,7 +617,7 @@ CREATE TABLE public.users (
     referral_code TEXT UNIQUE,
     referred_by UUID REFERENCES public.users(id),
     is_blocked BOOLEAN DEFAULT FALSE,
-    risk_score INT DEFAULT 0,
+    risk_score INTEGER DEFAULT 0,
     kyc_status TEXT DEFAULT 'none',
     first_name TEXT,
     last_name TEXT,
@@ -668,22 +645,22 @@ CREATE TABLE public.transactions (
 CREATE TABLE public.orders (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES public.users(id) NOT NULL,
-    service_id INT REFERENCES public.services(id) NOT NULL,
+    service_id INTEGER REFERENCES public.services(id) NOT NULL,
     link TEXT NOT NULL,
-    quantity INT NOT NULL,
+    quantity INTEGER NOT NULL,
     status public.order_status DEFAULT 'pending',
     provider_order_id TEXT,
     cost NUMERIC(15, 6) NOT NULL,
     currency TEXT NOT NULL,
     drip JSONB,
     schedule_at TIMESTAMPTZ,
-    delivered INT DEFAULT 0,
-    remaining INT DEFAULT 0,
+    delivered INTEGER DEFAULT 0,
+    remaining INTEGER DEFAULT 0,
     notes TEXT,
     promo_code TEXT,
     discount_amount NUMERIC(15, 6) DEFAULT 0.00,
     details JSONB DEFAULT '{}'::jsonb,
-    start_count INT DEFAULT 0,
+    start_count INTEGER DEFAULT 0,
     charge NUMERIC(15, 6) DEFAULT 0.00,
     completed_at TIMESTAMPTZ,
     refill_status TEXT,
@@ -692,7 +669,7 @@ CREATE TABLE public.orders (
     is_manual_override BOOLEAN DEFAULT FALSE,
     last_sync_at TIMESTAMPTZ,
     refill_id TEXT,
-    provider_id INT REFERENCES public.providers(id) ON DELETE SET NULL,
+    provider_id INTEGER REFERENCES public.providers(id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -713,10 +690,10 @@ CREATE TABLE public.promos (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     code TEXT UNIQUE NOT NULL,
     type public.promo_discount_type NOT NULL,
-    value NUMERIC(15, 2) NOT NULL,
-    min_order_amount NUMERIC(15, 2) DEFAULT 0.00,
-    max_uses INT,
-    current_uses INT DEFAULT 0,
+    discount_value NUMERIC(15, 6) NOT NULL,
+    min_order_amount NUMERIC(15, 6) DEFAULT 0.00,
+    max_uses INTEGER,
+    current_uses INTEGER DEFAULT 0,
     is_active BOOLEAN DEFAULT TRUE,
     expires_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT NOW()
@@ -735,7 +712,7 @@ CREATE TABLE public.promo_usages (
 CREATE TABLE public.favorites (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES public.users(id) ON DELETE CASCADE,
-    service_id INT REFERENCES public.services(id) ON DELETE CASCADE,
+    service_id INTEGER REFERENCES public.services(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     UNIQUE(user_id, service_id)
 );
@@ -793,7 +770,7 @@ CREATE TABLE public.idempotency_keys (
     key TEXT UNIQUE NOT NULL,
     user_id UUID REFERENCES public.users(id),
     response_body JSONB,
-    status_code INT,
+    status_code INTEGER,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     expires_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '24 hours')
 );
@@ -803,7 +780,7 @@ CREATE INDEX IF NOT EXISTS idx_idempotency_key ON public.idempotency_keys(key);
 -- Provider Balances
 CREATE TABLE public.provider_balances (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    provider_id INT REFERENCES public.providers(id) ON DELETE CASCADE,
+    provider_id INTEGER REFERENCES public.providers(id) ON DELETE CASCADE,
     balance NUMERIC(15, 2) NOT NULL,
     currency TEXT NOT NULL DEFAULT 'USD',
     fetched_at TIMESTAMPTZ DEFAULT NOW()
@@ -870,10 +847,10 @@ CREATE TABLE public.notifications (
 CREATE TABLE private.provider_logs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     order_id UUID REFERENCES public.orders(id) ON DELETE CASCADE,
-    provider_id INT REFERENCES public.providers(id) ON DELETE CASCADE,
+    provider_id INTEGER REFERENCES public.providers(id) ON DELETE CASCADE,
     request JSONB,
     response JSONB,
-    status_code INT,
+    status_code INTEGER,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

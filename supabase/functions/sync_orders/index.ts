@@ -35,6 +35,7 @@ serve(async (req: Request) => {
         start_count,
         currency, 
         is_manual_override,
+        last_sync_at,
         services (
           name,
           provider_id,
@@ -49,7 +50,7 @@ serve(async (req: Request) => {
       .or('status.in.(pending,processing,refilling,in_progress),refill_status.in.(pending,processing)')
       .not('provider_order_id', 'is', null)
       .eq('is_manual_override', false)
-      .order('updated_at', { ascending: true }) // Sync oldest first
+      .order('last_sync_at', { ascending: true, nullsFirst: true }) // Sync least recently synced first
       .limit(500)
 
     if (error) throw error
@@ -130,15 +131,26 @@ serve(async (req: Request) => {
           }
           
           if (statusData && !statusData.error) {
+            // Handle both object and array response formats
+            const getStatus = (id: string) => {
+              if (Array.isArray(statusData)) {
+                return statusData.find((item: any) => String(item.order) === id || String(item.id) === id);
+              }
+              return statusData[id];
+            };
+
             for (const order of statusOrders) {
-              const providerStatus = statusData[order.provider_order_id]
+              const providerStatus = getStatus(order.provider_order_id)
               
               if (!providerStatus) {
+                // If not found in bulk status, we should still update last_sync_at to avoid getting stuck
+                await supabaseClient.from('orders').update({ last_sync_at: new Date().toISOString() }).eq('id', order.id);
                 console.warn(`[Sync Orders] No status found for provider order ${order.provider_order_id} (Order ID: ${order.id})`);
                 continue
               }
               
               if (providerStatus.error) {
+                await supabaseClient.from('orders').update({ last_sync_at: new Date().toISOString() }).eq('id', order.id);
                 console.error(`[Sync Orders] Provider error for order ${order.provider_order_id}: ${providerStatus.error}`);
                 continue
               }
@@ -147,35 +159,31 @@ serve(async (req: Request) => {
               let newStatus = order.status
 
               if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish'].includes(rawStatus)) newStatus = 'completed'
-              else if (['processing', 'inprogress', 'inprogress', 'pending', 'awaiting', 'ready'].includes(rawStatus)) {
-                // Map both 'inprogress' and 'in_progress' to our 'processing' or 'in_progress'
-                // Our DB uses 'processing' or 'in_progress'
-                if (rawStatus === 'pending' || rawStatus === 'awaiting') newStatus = 'pending'
-                else if (['processing', 'inprogress', 'ready'].includes(rawStatus)) {
-                    // Check if our enum has 'in_progress' or 'processing'
-                    // The query above uses both, but let's stick to a safe mapping
-                    newStatus = 'processing' 
-                }
+              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active'].includes(rawStatus)) {
+                if (['pending', 'awaiting'].includes(rawStatus)) newStatus = 'pending'
+                else newStatus = 'processing' 
               }
-              else if (['partial', 'partiallycompleted'].includes(rawStatus)) newStatus = 'partial'
-              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail'].includes(rawStatus)) {
-                newStatus = ['cancelled', 'canceled', 'rejected'].includes(rawStatus) ? 'cancelled' : 
+              else if (['partial', 'partiallycompleted', 'partially'].includes(rawStatus)) newStatus = 'partial'
+              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail', 'canceledbyuser'].includes(rawStatus)) {
+                newStatus = ['cancelled', 'canceled', 'rejected', 'canceledbyuser'].includes(rawStatus) ? 'cancelled' : 
                             rawStatus === 'refunded' ? 'refunded' : 'failed'
               }
               
               const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
-              const startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : undefined
+              const startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : 
+                               providerStatus.start_at !== undefined ? Number(providerStatus.start_at) : undefined
               const actualCost = providerStatus.charge !== undefined ? Number(providerStatus.charge) : undefined
               
               const statusChanged = newStatus !== order.status;
-              const countsChanged = remainsCount !== order.remaining || startCount !== order.start_count;
+              // Only consider counts changed if they are non-zero or status changed
+              const countsChanged = remainsCount !== undefined && remainsCount !== order.remaining || 
+                                   startCount !== undefined && startCount !== order.start_count;
               const costChanged = actualCost !== undefined && actualCost !== order.cost;
 
               if (statusChanged || countsChanged || costChanged) {
                 // Calculate refund amount if terminal and status changed
                 let refundAmount = 0;
                 if (statusChanged && ['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
-                  // Charge is in user currency
                   refundAmount = order.charge || 0;
                   if (newStatus === 'partial' && remainsCount !== undefined && order.quantity > 0) {
                     const unitPrice = (order.charge || 0) / order.quantity;
@@ -189,14 +197,21 @@ serve(async (req: Request) => {
                   p_new_status: newStatus,
                   p_remains: remainsCount,
                   p_start_count: startCount,
-                  p_refund_amount: refundAmount, // refundAmount is now correctly in user currency
-                  p_refund_reason: `Auto-sync: ${newStatus}`
+                  p_refund_amount: refundAmount,
+                  p_refund_reason: `Auto-sync: ${newStatus}`,
+                  p_cost: actualCost
                 });
 
                 if (rpcError) {
                   console.error(`RPC Error syncing order ${order.id}:`, rpcError);
                   continue;
                 }
+                
+                updates.push({ id: order.id, status: newStatus, remains: remainsCount });
+              } else {
+                // If nothing changed, still update last_sync_at to prevent stuck orders
+                await supabaseClient.from('orders').update({ last_sync_at: new Date().toISOString() }).eq('id', order.id);
+              }
 
                 // Fallback: Manually insert notification record if trigger is missing
                 // This ensures we have a record even if the DB trigger hasn't been applied
@@ -223,7 +238,6 @@ serve(async (req: Request) => {
               }
             }
           }
-        }
 
         // B. Handle Refill Status Polling
         const refillOrders = groupOrders.filter(o => ['pending', 'processing'].includes(o.refill_status) || o.status === 'refilling');
