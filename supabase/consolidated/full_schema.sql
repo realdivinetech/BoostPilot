@@ -114,7 +114,7 @@ CREATE OR REPLACE FUNCTION public.sync_order_status(
     p_new_status public.order_status,
     p_remains INTEGER,
     p_start_count INTEGER,
-    p_refund_amount NUMERIC,
+    p_refund_amount NUMERIC,     -- Amount in user currency for manual hint, otherwise calculated from charge_usd
     p_refund_reason TEXT,
     p_cost NUMERIC DEFAULT NULL
 )
@@ -124,8 +124,15 @@ DECLARE
     v_user_id UUID;
     v_service_id INTEGER;
     v_currency TEXT;
+    v_charge_usd NUMERIC;
+    v_charge_local NUMERIC;
+    v_quantity INTEGER;
+    v_refund_usd NUMERIC := 0;
+    v_refund_local NUMERIC := 0;
 BEGIN
-    SELECT status, user_id, service_id, currency INTO v_old_status, v_user_id, v_service_id, v_currency
+    -- Get order details including charge_usd
+    SELECT status, user_id, service_id, currency, charge, charge_usd, quantity 
+    INTO v_old_status, v_user_id, v_service_id, v_currency, v_charge_local, v_charge_usd, v_quantity
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -134,6 +141,7 @@ BEGIN
         RAISE EXCEPTION 'Order % not found', p_order_id;
     END IF;
 
+    -- Update order status
     UPDATE public.orders
     SET 
         status = p_new_status,
@@ -146,17 +154,43 @@ BEGIN
         last_sync_at = NOW()
     WHERE id = p_order_id;
 
-    IF p_refund_amount > 0 THEN
-        UPDATE public.users
-        SET balance = balance + p_refund_amount
-        WHERE id = v_user_id;
+    -- Handle refund if status is failed/cancelled/partial
+    IF p_new_status IN ('cancelled', 'refunded', 'failed') OR (p_new_status = 'partial' AND p_remains > 0) OR p_refund_amount > 0 THEN
+        
+        -- Calculate refund proportions if partial, else full refund
+        IF p_new_status = 'partial' AND p_remains > 0 AND v_quantity > 0 THEN
+            v_refund_usd := (v_charge_usd * p_remains) / v_quantity;
+            v_refund_local := (v_charge_local * p_remains) / v_quantity;
+        ELSIF p_refund_amount > 0 AND v_charge_local > 0 THEN
+            -- Manual refund amount provided in local currency, calculate USD proportion
+            v_refund_local := p_refund_amount;
+            v_refund_usd := (v_charge_usd * p_refund_amount) / v_charge_local;
+        ELSE
+            -- Full refund
+            v_refund_usd := v_charge_usd;
+            v_refund_local := v_charge_local;
+        END IF;
 
-        INSERT INTO public.transactions (
-            user_id, type, amount, currency, status, reference, metadata
-        ) VALUES (
-            v_user_id, 'refund', p_refund_amount, COALESCE(v_currency, 'USD'), 'success', 'REF-' || p_order_id,
-            jsonb_build_object('order_id', p_order_id, 'reason', p_refund_reason, 'automatic', true)
-        );
+        -- Apply refund to user balance (Always in USD)
+        IF v_refund_usd > 0 THEN
+            UPDATE public.users
+            SET balance = balance + v_refund_usd
+            WHERE id = v_user_id;
+
+            -- Record transaction in user currency for their history
+            INSERT INTO public.transactions (
+                user_id, type, amount, currency, status, reference, metadata
+            ) VALUES (
+                v_user_id, 'refund', v_refund_local, COALESCE(v_currency, 'USD'), 'success', 'REF-' || p_order_id,
+                jsonb_build_object(
+                    'order_id', p_order_id, 
+                    'reason', p_refund_reason, 
+                    'automatic', true,
+                    'refund_usd', v_refund_usd,
+                    'remains', p_remains
+                )
+            );
+        END IF;
     END IF;
 
     IF p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN
@@ -182,12 +216,14 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Atomic Order Creation
 DROP FUNCTION IF EXISTS public.create_order_atomic(UUID, INTEGER, INTEGER, NUMERIC, NUMERIC, TEXT, TEXT, JSONB, TEXT, NUMERIC, JSONB);
+DROP FUNCTION IF EXISTS public.create_order_atomic(UUID, INTEGER, INTEGER, NUMERIC, NUMERIC, NUMERIC, TEXT, TEXT, JSONB, TEXT, NUMERIC, JSONB);
 CREATE OR REPLACE FUNCTION public.create_order_atomic(
     p_user_id UUID,
     p_service_id INTEGER,
     p_quantity INTEGER,
-    p_charge NUMERIC,
-    p_cost NUMERIC,
+    p_charge NUMERIC,        -- Amount in user currency (for recording)
+    p_charge_usd NUMERIC,    -- Amount in USD (for balance deduction)
+    p_cost NUMERIC,          -- Provider cost in USD
     p_currency TEXT,
     p_link TEXT,
     p_details JSONB,
@@ -206,7 +242,8 @@ BEGIN
     -- 1. Check and Lock User Balance
     SELECT balance, currency INTO v_user_balance, v_user_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
     
-    IF v_user_balance < p_charge THEN
+    -- Use p_charge_usd for the balance check and deduction
+    IF v_user_balance < p_charge_usd THEN
         RAISE EXCEPTION 'INSUFFICIENT_BALANCE';
     END IF;
 
@@ -215,8 +252,8 @@ BEGIN
     FROM public.services 
     WHERE id = p_service_id;
 
-    -- 3. Deduct Balance
-    UPDATE public.users SET balance = balance - p_charge WHERE id = p_user_id;
+    -- 3. Deduct Balance (Always in USD)
+    UPDATE public.users SET balance = balance - p_charge_usd WHERE id = p_user_id;
 
     -- 4. Create Order Record
     INSERT INTO public.orders (
@@ -662,6 +699,7 @@ CREATE TABLE public.orders (
     details JSONB DEFAULT '{}'::jsonb,
     start_count INTEGER DEFAULT 0,
     charge NUMERIC(15, 6) DEFAULT 0.00,
+    charge_usd NUMERIC(15, 6) DEFAULT 0.00,
     completed_at TIMESTAMPTZ,
     refill_status TEXT,
     refill_expiry TIMESTAMPTZ,

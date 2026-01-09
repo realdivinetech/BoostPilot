@@ -1233,6 +1233,7 @@ export default function MiniAppContent() {
     if (!user) return { amount, currency: fromCurrency };
     const targetCurrency = user.currency || 'USD';
     
+    // If currencies are the same, return as is to avoid spread application or rounding issues
     if (fromCurrency === targetCurrency) return { amount, currency: targetCurrency };
 
     const rates = Array.isArray(fxRates) ? fxRates : [];
@@ -1242,6 +1243,9 @@ export default function MiniAppContent() {
     if (fromCurrency !== 'USD') {
       const fromRate = rates.find((r: any) => r && r.target_currency === fromCurrency);
       if (fromRate) {
+        // If converting from a local currency back to USD, we should use the base rate without spread
+        // or potentially the inverse spread if we want to be very precise.
+        // For now, dividing by the rate is the standard way to get back to USD.
         amountInUSD = amount / (fromRate.rate || 1);
       }
     }

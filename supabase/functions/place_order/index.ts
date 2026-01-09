@@ -265,6 +265,7 @@ serve(async (req) => {
     // Round to 6 decimal places for DB compatibility (NUMERIC(15,6))
     const baseCostUSDRounded = Math.round(((rate / 1000) * totalQuantity) * 1000000) / 1000000
     const discountAmountUSDRounded = Math.round(discountAmountUSD * 1000000) / 1000000
+    const finalCostUSDRounded = Math.round(finalCostUSD * 1000000) / 1000000
     
     // Calculate User Charge (Apply FX if needed)
     let finalCharge = finalCostUSD
@@ -283,6 +284,7 @@ serve(async (req) => {
         p_service_id: service_id,
         p_quantity: totalQuantity,
         p_charge: finalChargeRounded,
+        p_charge_usd: finalCostUSDRounded,
         p_cost: baseCostUSDRounded,
         p_currency: user.currency || 'USD',
         p_link: link,
