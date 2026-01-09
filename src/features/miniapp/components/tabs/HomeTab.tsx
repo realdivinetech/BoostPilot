@@ -154,12 +154,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     <Plus className="w-3.5 h-3.5" />
                   </div>
                   <Badge className={`uppercase text-[7px] font-black tracking-widest px-1.5 py-0.5 rounded-full ${
-                    (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500' : 
-                    ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500' :
-                    (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500' :
+                    order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
+                    order.status === 'processing' ? 'bg-blue-500/10 text-blue-500' :
+                    order.status === 'pending' ? 'bg-amber-500/10 text-amber-500' :
+                    order.status === 'partial' ? 'bg-amber-500/10 text-amber-500' :
                     'bg-red-500/10 text-red-500'
                   }`}>
-                    {order.status || 'unknown'}
+                    {order.status}
                   </Badge>
                 </div>
                 <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-0.5`}>{order.services?.name || 'Unknown Service'}</h4>
@@ -292,12 +293,17 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                 </div>
                 <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full ${
-                  (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500' : 
-                  ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500' :
-                  (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500' :
-                  'bg-red-500/10 text-red-500'
+                  (() => {
+                    const status = (order.status || '').toLowerCase();
+                    if (status === 'completed') return 'bg-green-500/10 text-green-500';
+                    if (status === 'processing' || status === 'inprogress' || status === 'in_progress') return 'bg-blue-500/10 text-blue-500';
+                    if (status === 'pending') return 'bg-amber-500/10 text-amber-500';
+                    if (status === 'partial') return 'bg-amber-500/10 text-amber-500';
+                    if (status === 'canceled' || status === 'cancelled' || status === 'failed') return 'bg-red-500/10 text-red-500';
+                    return 'bg-muted text-muted-foreground';
+                  })()
                 }`}>
-                  {order.status || 'unknown'}
+                  {order.status || 'Unknown'}
                 </Badge>
               </div>
             ))}

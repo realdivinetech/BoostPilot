@@ -35,7 +35,6 @@ export async function GET(req: NextRequest) {
     supabase
       .from('announcements')
       .select('*')
-      .eq('is_active', true)
       .order('created_at', { ascending: false }),
     supabase
       .from('promos')
@@ -47,13 +46,11 @@ export async function GET(req: NextRequest) {
     supabase
       .from('platforms')
       .select('*')
-      .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
     supabase
       .from('categories')
       .select('*, platforms:platform_id(*)')
-      .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
     supabase
@@ -67,12 +64,11 @@ export async function GET(req: NextRequest) {
     supabase
       .from('services')
       .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
-      .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
     supabase
       .from('orders')
-      .select('*, services(*, providers(name))')
+      .select('*, services(*, providers(name), categories(name))')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
       .limit(100),

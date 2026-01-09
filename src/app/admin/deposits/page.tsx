@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import DepositsClient from '@/features/admin/components/deposits-client';
@@ -17,7 +18,9 @@ export default async function DepositsPage() {
     );
   }
 
-  const { data: txs } = await supabase
+  // Use admin client for fetching to ensure full visibility of all user transactions
+  const adminClient = createAdminClient();
+  const { data: txs, error } = await adminClient
     .from('transactions')
     .select(`
       id, 
@@ -40,6 +43,10 @@ export default async function DepositsPage() {
     `)
     .eq('type', 'add_fund')
     .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('[Admin Deposits] Error fetching transactions:', error);
+  }
 
   return (
     <AdminPageShell

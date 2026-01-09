@@ -398,23 +398,17 @@ export default function MiniAppContent() {
           console.log('MiniApp: Real-time service change:', payload);
           if (payload.eventType === 'INSERT') {
             const newSvc = payload.new as Service;
-            if (newSvc.is_active !== false) {
-              setServices(prev => [...prev, newSvc]);
-            }
+            setServices(prev => [...prev, newSvc]);
           } else if (payload.eventType === 'UPDATE') {
             const updatedSvc = payload.new as Service;
-            if (updatedSvc.is_active === false) {
-              setServices(prev => prev.filter(s => s.id !== updatedSvc.id));
-            } else {
-              setServices(prev => {
-                const exists = prev.some(s => s.id === updatedSvc.id);
-                if (exists) {
-                  return prev.map(s => s.id === updatedSvc.id ? { ...s, ...updatedSvc } : s);
-                } else {
-                  return [...prev, updatedSvc];
-                }
-              });
-            }
+            setServices(prev => {
+              const exists = prev.some(s => s.id === updatedSvc.id);
+              if (exists) {
+                return prev.map(s => s.id === updatedSvc.id ? { ...s, ...updatedSvc } : s);
+              } else {
+                return [...prev, updatedSvc];
+              }
+            });
           } else if (payload.eventType === 'DELETE') {
             setServices(prev => prev.filter(s => s.id !== payload.old.id));
           }
@@ -435,23 +429,17 @@ export default function MiniAppContent() {
         (payload) => {
           if (payload.eventType === 'INSERT') {
             const newPlat = payload.new as any;
-            if (newPlat.is_active !== false) {
-              setDbPlatforms(prev => [...prev, newPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
-            }
+            setDbPlatforms(prev => [...prev, newPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
           } else if (payload.eventType === 'UPDATE') {
             const updatedPlat = payload.new as any;
-            if (updatedPlat.is_active === false) {
-              setDbPlatforms(prev => prev.filter(p => p.id !== updatedPlat.id));
-            } else {
-              setDbPlatforms(prev => {
-                const exists = prev.some(p => p.id === updatedPlat.id);
-                if (exists) {
-                  return prev.map(p => p.id === updatedPlat.id ? { ...p, ...updatedPlat } : p).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                } else {
-                  return [...prev, updatedPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                }
-              });
-            }
+            setDbPlatforms(prev => {
+              const exists = prev.some(p => p.id === updatedPlat.id);
+              if (exists) {
+                return prev.map(p => p.id === updatedPlat.id ? { ...p, ...updatedPlat } : p).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+              } else {
+                return [...prev, updatedPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+              }
+            });
           } else if (payload.eventType === 'DELETE') {
             setDbPlatforms(prev => prev.filter(p => p.id !== payload.old.id));
           }
@@ -472,23 +460,17 @@ export default function MiniAppContent() {
         (payload) => {
           if (payload.eventType === 'INSERT') {
             const newCat = payload.new as any;
-            if (newCat.is_active !== false) {
-              setDbCategories(prev => [...prev, newCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
-            }
+            setDbCategories(prev => [...prev, newCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
           } else if (payload.eventType === 'UPDATE') {
             const updatedCat = payload.new as any;
-            if (updatedCat.is_active === false) {
-              setDbCategories(prev => prev.filter(c => c.id !== updatedCat.id));
-            } else {
-              setDbCategories(prev => {
-                const exists = prev.some(c => c.id === updatedCat.id);
-                if (exists) {
-                  return prev.map(c => c.id === updatedCat.id ? { ...c, ...updatedCat } : c).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                } else {
-                  return [...prev, updatedCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                }
-              });
-            }
+            setDbCategories(prev => {
+              const exists = prev.some(c => c.id === updatedCat.id);
+              if (exists) {
+                return prev.map(c => c.id === updatedCat.id ? { ...c, ...updatedCat } : c).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+              } else {
+                return [...prev, updatedCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+              }
+            });
           } else if (payload.eventType === 'DELETE') {
             setDbCategories(prev => prev.filter(c => c.id !== payload.old.id));
           }
@@ -1302,20 +1284,39 @@ export default function MiniAppContent() {
     return Array.from(new Set(list)); // Remove duplicates
   }, [fxRates]);
 
-  const filteredOrders = useMemo(() => {
+  const normalizedOrders = useMemo(() => {
     if (!Array.isArray(orders)) return [];
-    if (orderFilter === 'all') return orders.filter(Boolean);
-    if (orderFilter === 'refills') return orders.filter(o => o && o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
-    return orders.filter(o => {
-      if (!o || !o.status) return false;
-      const status = o.status.toLowerCase();
+    return orders.filter(Boolean).map(o => {
+      let status = (o.status || 'pending').toLowerCase();
+      // Normalize common status variations
+      if (['in_progress', 'inprogress', 'processing'].includes(status)) status = 'processing';
+      if (['canceled', 'cancelled'].includes(status)) status = 'cancelled';
+      if (['completed', 'complete'].includes(status)) status = 'completed';
+      
+      // If services info is missing (common in real-time INSERT), try to find it in dbServices
+      let orderWithService = { ...o, status };
+      if (!orderWithService.services && orderWithService.service_id && Array.isArray(dbServices)) {
+        const service = dbServices.find(s => s.id === orderWithService.service_id);
+        if (service) {
+          orderWithService.services = service;
+        }
+      }
+      return orderWithService;
+    });
+  }, [orders, dbServices]);
+
+  const filteredOrders = useMemo(() => {
+    if (orderFilter === 'all') return normalizedOrders;
+    if (orderFilter === 'refills') return normalizedOrders.filter(o => o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
+    return normalizedOrders.filter(o => {
+      const status = o.status;
       const filter = orderFilter.toLowerCase();
       if (filter === 'completed') return status === 'completed';
-      if (filter === 'in_progress') return status === 'in_progress' || status === 'inprogress' || status === 'processing';
-      if (filter === 'canceled') return status === 'canceled' || status === 'cancelled';
+      if (filter === 'in_progress') return status === 'processing';
+      if (filter === 'canceled') return status === 'cancelled';
       return status === filter;
     });
-  }, [orders, orderFilter]);
+  }, [normalizedOrders, orderFilter]);
 
   const filteredServices = useMemo(() => {
     console.log('MiniApp filtering services:', {
@@ -1535,7 +1536,7 @@ export default function MiniAppContent() {
             theme={theme}
             user={user}
             loading={loading}
-            orders={orders}
+            orders={normalizedOrders}
             services={recommendedServices}
             promos={promos}
             announcements={announcements}
