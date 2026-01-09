@@ -23,35 +23,21 @@ const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.
 async function listAll() {
   const { data, error } = await supabase
     .from('transactions')
-    .select(`
-      id, 
-      user_id, 
-      amount, 
-      currency, 
-      reference, 
-      status, 
-      created_at, 
-      metadata, 
-      users (
-        username,
-        first_name,
-        last_name,
-        telegram_id,
-        balance,
-        total_spent_usd,
-        loyalty_tier
-      )
-    `)
-    .eq('type', 'add_fund')
-    .order('created_at', { ascending: false })
-    .limit(10);
+    .select('type');
   
   if (error) {
     console.error('Error fetching transactions:', error);
     return;
   }
-  console.log('Found transactions:', data.length);
-  console.log(JSON.stringify(data.slice(0, 1), null, 2));
+  const types = [...new Set(data.map(d => d.type))];
+  console.log('All transaction types in DB:', types);
+
+  const { data: deposits, error: depError } = await supabase
+    .from('transactions')
+    .select('id, type, status')
+    .eq('type', 'add_fund');
+  
+  console.log('add_fund transactions found:', deposits?.length || 0);
 }
 
 listAll();

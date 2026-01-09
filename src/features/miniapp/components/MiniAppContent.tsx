@@ -1293,17 +1293,17 @@ export default function MiniAppContent() {
       if (['canceled', 'cancelled'].includes(status)) status = 'cancelled';
       if (['completed', 'complete'].includes(status)) status = 'completed';
       
-      // If services info is missing (common in real-time INSERT), try to find it in dbServices
+      // If services info is missing (common in real-time INSERT), try to find it in services
       let orderWithService = { ...o, status };
-      if (!orderWithService.services && orderWithService.service_id && Array.isArray(dbServices)) {
-        const service = dbServices.find(s => s.id === orderWithService.service_id);
+      if (!orderWithService.services && orderWithService.service_id && Array.isArray(services)) {
+        const service = services.find(s => s.id === orderWithService.service_id);
         if (service) {
           orderWithService.services = service;
         }
       }
       return orderWithService;
     });
-  }, [orders, dbServices]);
+  }, [orders, services]);
 
   const filteredOrders = useMemo(() => {
     if (orderFilter === 'all') return normalizedOrders;
