@@ -25,34 +25,43 @@ serve(async (req: Request) => {
     )
 
     const raw = await req.text()
-    const signature = req.headers.get('sign') || req.headers.get('x-heleket-signature') || ''
+    const payload = JSON.parse(raw)
+    const signature = payload.sign || req.headers.get('sign') || req.headers.get('x-heleket-signature') || ''
     const apiKey = Deno.env.get('HELEKET_API_KEY') ?? ''
-    const botToken = Deno.env.get('BOT_TOKEN')
     
-    // Heleket signature is md5(base64(payload) + key)
-    const b64Text = base64Encode(new TextEncoder().encode(raw));
+    // Heleket signature algorithm from docs:
+    // 1. Remove 'sign' from payload
+    // 2. JSON encode (compact, no spaces, escaped slashes)
+    // 3. Base64 encode
+    // 4. MD5(Base64 + API_KEY)
     
-    let expectedSign = '';
-    try {
-      expectedSign = await md5(b64Text + apiKey);
-    } catch (e) {
-      console.error("MD5 hash failed. Environment might not support MD5 in crypto.subtle.digest");
-      throw new Error("Internal hash error");
-    }
+    const payloadToSign = { ...payload };
+    delete payloadToSign.sign;
+
+    // Use JSON.stringify with no spaces to match compact format
+    const compactJson = JSON.stringify(payloadToSign);
+    
+    // Heleket docs mention escaping slashes. In JS stringify does this for some characters 
+    // but we should ensure it matches PHP's JSON_UNESCAPED_UNICODE if needed.
+    // For now, standard compact stringify is the most common mismatch fix.
+    
+    const b64Text = base64Encode(new TextEncoder().encode(compactJson));
+    
+    let expectedSign = await md5(b64Text + apiKey);
 
     if (signature.toLowerCase() !== expectedSign.toLowerCase()) {
       console.error(`Signature mismatch. Received: ${signature}, Expected: ${expectedSign}`);
-      // Fallback: some gateways use md5(raw + key)
-      const expectedSignRaw = await md5(raw + apiKey);
-      if (signature.toLowerCase() !== expectedSignRaw.toLowerCase()) {
+      // Fallback: Check if they just MD5 the raw body (some older versions/configs)
+      const fallbackSign = await md5(raw + apiKey);
+      if (signature.toLowerCase() !== fallbackSign.toLowerCase()) {
          throw new Error('Invalid signature');
       }
     }
 
-    const payload = JSON.parse(raw)
-    const reference = payload.order_id || payload.reference;
+    const reference = payload.order_id || payload.reference || payload.uuid;
     const status = payload.status;
-    const amount = parseFloat(payload.amount);
+    // Heleket uses payment_amount_usd for the actual USD value paid
+    const amountUSD = parseFloat(payload.payment_amount_usd || payload.amount);
     const currency = payload.currency || 'USD';
 
     if (!reference) {
@@ -75,34 +84,18 @@ serve(async (req: Request) => {
         return new Response(JSON.stringify({ message: 'Already processed' }), { headers: corsHeaders })
     }
 
-    if (status === 'success' || status === 'completed' || status === 'paid') {
+    if (status === 'success' || status === 'completed' || status === 'paid' || status === 'paid_over') {
         const user_id = transaction.user_id;
         
-        // Convert to USD if needed (though we expect USD)
-        let amountUSD = amount;
-        if (currency !== 'USD') {
-            const { data: sourceFx } = await supabaseClient
-                .from('fx_rates')
-                .select('rate, spread_pct')
-                .eq('target_currency', currency)
-                .single()
-            
-            if (sourceFx) {
-                amountUSD = amount / (sourceFx.rate * (1 + (sourceFx.spread_pct / 100)))
-            } else {
-                console.error(`FX rate for ${currency} not found!`)
-                // If no FX rate, we use the amount as is but log a warning
-            }
-        }
-
         // Update Transaction to success
         await supabaseClient.from('transactions').update({
             status: 'success',
-            amount: amountUSD, // Ensure we store the final USD amount
+            amount: amountUSD, // Ensure we store the final USD amount actually paid
             metadata: { 
                 ...transaction.metadata,
                 webhook_payload: payload,
-                confirmed_at: new Date().toISOString()
+                confirmed_at: new Date().toISOString(),
+                confirmed_via: 'webhook'
             }
         }).eq('id', transaction.id)
 

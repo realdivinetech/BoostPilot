@@ -724,6 +724,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   <TableHead className="font-black uppercase text-[13px] tracking-widest w-20 px-4 h-11">Order</TableHead>
                   <TableHead className="font-black uppercase text-[13px] tracking-widest px-4 h-11">Name</TableHead>
                   <TableHead className="font-black uppercase text-[13px] tracking-widest px-4 h-11">Default Markup</TableHead>
+                  <TableHead className="font-black uppercase text-[13px] tracking-widest px-4 h-11">Status</TableHead>
                   <TableHead className="font-black uppercase text-[13px] tracking-widest text-right px-4 h-11">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -744,6 +745,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       </div>
                     </TableCell>
                     <TableCell className="font-black text-green-600 text-[15px] px-4 py-2.5">+{p.markup_pct}%</TableCell>
+                    <TableCell className="px-4 py-2.5">
+                      {p.is_active ? (
+                        <Badge variant="default" className="uppercase text-[10px] font-black px-3 py-1 h-6 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded-lg">Active</Badge>
+                      ) : (
+                        <Badge variant="secondary" className="uppercase text-[10px] font-black px-3 py-1 h-6 opacity-40 rounded-lg">Inactive</Badge>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right px-4 py-1.5">
                       <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                         <Button onClick={() => handleOpenPlatformEdit(p)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-primary/10 hover:text-primary">
@@ -1434,6 +1442,24 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   />
                 </div>
               </div>
+              <div className="pt-4 space-y-4">
+                <label className="group flex items-center gap-3 cursor-pointer">
+                  <div className="relative">
+                    <input
+                      type="checkbox"
+                      id="platform_is_active"
+                      name="is_active"
+                      checked={platformFormData.is_active ?? true}
+                      onChange={(e) => setPlatformFormData(prev => ({ ...prev, is_active: e.target.checked }))}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-white/5 rounded-full border border-white/10 peer-checked:bg-blue-600 peer-checked:border-blue-500 transition-all duration-300"></div>
+                    <div className="absolute top-1 left-1 w-4 h-4 bg-muted-foreground rounded-full transition-all duration-300 peer-checked:translate-x-5 peer-checked:bg-white"></div>
+                  </div>
+                  <span className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground group-hover:text-white transition-colors">Active Platform</span>
+                </label>
+              </div>
+
               <div className="pt-4 flex gap-3">
                 <Button 
                   type="button" 

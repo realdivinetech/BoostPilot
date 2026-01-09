@@ -66,3 +66,18 @@ export const formatPrice = (amount: number, currency: string, isBalance: boolean
   // For normal numbers, just 2 decimal places
   return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
+
+export const formatDateTimeUTC1 = (dateString: string | Date) => {
+  if (!dateString) return 'N/A';
+  const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
+  
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'numeric',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: 'Africa/Lagos' // UTC+1
+  }).format(date);
+};

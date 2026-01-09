@@ -134,27 +134,27 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
           {[...(dbPlatforms || [])]
             .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.name || '').localeCompare(b.name || ''))
             .map(platform => (
-            <button
-              key={platform.id}
-              onClick={() => {
-                setSelectedPlatformId(platform.id);
-                setSelectedCategory(null);
-                triggerHaptic('light');
-              }}
-              className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
-                selectedPlatformId === platform.id 
-                  ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
-                  : theme === 'dark' 
-                    ? 'bg-white border-white/5 text-white/40' 
-                    : 'bg-white border-gray-100 text-gray-500 shadow-sm'
-              }`}
-            >
-              <div className="w-4 h-4 flex items-center justify-center">
-                <ServiceIcon icon={platform.icon || getPlatformIcon(platform.name)} size="xs" />
-              </div>
-              <span className="truncate">{platform.name}</span>
-            </button>
-          ))}
+              <button
+                key={platform.id}
+                onClick={() => {
+                  setSelectedPlatformId(platform.id);
+                  setSelectedCategory(null);
+                  triggerHaptic('light');
+                }}
+                className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+                  selectedPlatformId === platform.id 
+                    ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
+                    : theme === 'dark' 
+                      ? 'bg-white border-white/5 text-white/40' 
+                      : 'bg-white border-gray-100 text-gray-500 shadow-sm'
+                }`}
+              >
+                <div className="w-4 h-4 flex items-center justify-center">
+                  <ServiceIcon icon={platform.icon || getPlatformIcon(platform.name)} size="xs" />
+                </div>
+                <span className="truncate">{platform.name}</span>
+              </button>
+            ))}
         </div>
       </div>
 
@@ -184,11 +184,6 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             <SelectItem value="all">ALL CATEGORIES</SelectItem>
             {(() => {
               const filteredCats = [...(dbCategories || [])].filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId);
-              console.log('ServicesTab: rendering categories dropdown:', {
-                total: dbCategories?.length,
-                filtered: filteredCats.length,
-                selectedPlatformId
-              });
               return filteredCats
                 .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                 .map(cat => (

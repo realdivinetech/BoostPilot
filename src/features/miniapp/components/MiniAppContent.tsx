@@ -133,8 +133,8 @@ const ServicesSkeleton = () => (
        </div>
      </div>
      <div className="space-y-4">
-       {[1, 2, 3, 4].map(i => (
-         <Skeleton key={i} className="h-32 w-full rounded-[32px]" />
+       {[1, 2, 3, 4, 5].map(i => (
+         <Skeleton key={i} className="h-28 w-full rounded-2xl" />
        ))}
      </div>
    </div>
@@ -514,6 +514,37 @@ export default function MiniAppContent() {
       )
       .subscribe();
 
+    // Transactions real-time updates
+    const transactionsChannel = supabase
+      .channel(`user-transactions-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'transactions',
+          filter: `user_id=eq.${user.id}`
+        },
+        (payload) => {
+          console.log('MiniApp: Transaction update received:', payload.eventType, payload.new);
+          if (payload.eventType === 'INSERT') {
+            setTransactions(prev => [payload.new, ...prev]);
+            // If it's a deposit success, maybe trigger a haptic or toast
+            if (payload.new.type === 'add_fund' && payload.new.status === 'success') {
+              triggerHaptic('success');
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            setTransactions(prev => prev.map(tx => tx.id === payload.new.id ? payload.new : tx));
+            if (payload.new.status === 'success' && payload.old.status !== 'success') {
+              triggerHaptic('success');
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setTransactions(prev => prev.filter(tx => tx.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
     return () => {
       console.log('MiniApp: Unsubscribing from real-time updates');
       supabase.removeChannel(ordersChannel);
@@ -522,6 +553,7 @@ export default function MiniAppContent() {
       supabase.removeChannel(platformsChannel);
       supabase.removeChannel(categoriesChannel);
       supabase.removeChannel(userChannel);
+      supabase.removeChannel(transactionsChannel);
     };
   }, [user?.id, triggerHaptic]);
 

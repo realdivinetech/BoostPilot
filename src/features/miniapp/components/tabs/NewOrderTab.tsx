@@ -95,13 +95,6 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   isValidatingPromo,
   setAppliedPromo
 }) => {
-  console.log('NewOrderTab render:', {
-    dbPlatformsCount: dbPlatforms?.length,
-    dbCategoriesCount: dbCategories?.length,
-    selectedPlatformId,
-    selectedCategory,
-    servicesCount: services?.length
-  });
   const [openDropdown, setOpenDropdown] = React.useState<'platform' | 'category' | 'service' | null>(null);
 
   React.useEffect(() => {
