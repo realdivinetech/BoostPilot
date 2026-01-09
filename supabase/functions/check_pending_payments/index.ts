@@ -69,36 +69,44 @@ serve(async (req: Request) => {
               continue;
             }
 
-            // Check status with Heleket
-            const data = { merchant_payment_uuid: invoiceId };
-            const compactPayload = JSON.stringify(data);
-            const b64Text = base64Encode(new TextEncoder().encode(compactPayload));
-            const sign = await md5(b64Text + HELEKET_API_KEY);
+            // Try both payloads if needed
+            const payloads = [
+              { merchant_payment_uuid: invoiceId },
+              { order_id: invoiceId }
+            ];
 
             let checkResult = null;
             let success = false;
 
-            // Try both endpoints
-            for (const ep of ["/payment/info", "/payment/information"]) {
-              try {
-                const response = await fetch(`${HELEKET_BASE_URL}${ep}`, {
-                  method: 'POST',
-                  headers: {
-                    'merchant': HELEKET_MERCHANT_ID,
-                    'Content-Type': 'application/json',
-                    'sign': sign
-                  },
-                  body: compactPayload
-                });
+            for (const payloadObj of payloads) {
+              const compactPayload = JSON.stringify(payloadObj);
+              const b64Text = base64Encode(new TextEncoder().encode(compactPayload));
+              const sign = await md5(b64Text + HELEKET_API_KEY);
 
-                if (response.ok) {
-                  checkResult = await response.json();
-                  success = true;
-                  break;
+              for (const ep of ["/payment/info", "/payment/information"]) {
+                try {
+                  const response = await fetch(`${HELEKET_BASE_URL}${ep}`, {
+                    method: 'POST',
+                    headers: {
+                      'merchant': HELEKET_MERCHANT_ID,
+                      'Content-Type': 'application/json',
+                      'sign': sign
+                    },
+                    body: compactPayload
+                  });
+
+                  if (response.ok) {
+                    checkResult = await response.json();
+                    if (checkResult && (checkResult.result || checkResult.status !== 'error')) {
+                      success = true;
+                      break;
+                    }
+                  }
+                } catch (e) {
+                  console.error(`[Cron] Error checking ${tx.id} at ${ep}:`, e);
                 }
-              } catch (e) {
-                console.error(`[Cron] Error checking ${tx.id} at ${ep}:`, e);
               }
+              if (success) break;
             }
 
             if (!success || !checkResult) {
@@ -106,17 +114,16 @@ serve(async (req: Request) => {
               continue;
             }
 
-            const heleketStatus = checkResult.result?.status || checkResult.status;
-            const isFinal = checkResult.result?.is_final || checkResult.is_final;
-            const amountUSD = parseFloat(checkResult.result?.payment_amount_usd || checkResult.payment_amount_usd || tx.amount);
+            const result = checkResult.result || checkResult;
+            const heleketStatus = result.status || result.payment_status;
+            const isFinal = result.is_final || result.state === 2;
+            const amountUSD = parseFloat(result.payment_amount_usd || result.amount || tx.amount);
 
             let finalStatus = 'pending';
             if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
               finalStatus = 'success';
             } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
-              if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
-                finalStatus = 'failed';
-              }
+              finalStatus = 'failed';
             }
 
             if (finalStatus === 'success') {

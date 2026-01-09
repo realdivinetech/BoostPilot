@@ -1,0 +1,37 @@
+const { createClient } = require('@supabase/supabase-js');
+const fs = require('fs');
+const path = require('path');
+
+function loadEnv() {
+  const envPath = path.resolve(process.cwd(), '.env.local');
+  if (fs.existsSync(envPath)) {
+    const content = fs.readFileSync(envPath, 'utf8');
+    content.split('\n').forEach(line => {
+      const match = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
+      if (match) {
+        let value = match[2] || '';
+        if (value.startsWith('"') && value.endsWith('"')) value = value.slice(1, -1);
+        process.env[match[1]] = value;
+      }
+    });
+  }
+}
+
+loadEnv();
+const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+async function listPending() {
+  const { data, error } = await supabase
+    .from('transactions')
+    .select('id, reference, status, amount, metadata, users(username)')
+    .eq('status', 'pending')
+    .eq('type', 'add_fund');
+  
+  if (error) {
+    console.error(error);
+    return;
+  }
+  console.log(JSON.stringify(data, null, 2));
+}
+
+listPending();
