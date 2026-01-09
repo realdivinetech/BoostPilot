@@ -11,23 +11,30 @@ PROMO_CODE = 0
 async def promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry point for promo conversation via callback."""
     query = update.callback_query
-    await query.answer()
+    if query:
+        await query.answer()
     
     keyboard = [[InlineKeyboardButton("🔙 Cancel", callback_data="promo_cancel")]]
     reply_markup = InlineKeyboardMarkup(keyboard)
     
-    await query.edit_message_text(
-        "🎁 **Redeem Promo Code**\n\n"
-        "Please enter your promo code below:",
-        reply_markup=reply_markup,
-        parse_mode='Markdown'
-    )
+    if query:
+        await query.edit_message_text(
+            "🎁 **Redeem Promo Code**\n\n"
+            "Please enter your promo code below:",
+            reply_markup=reply_markup,
+            parse_mode='Markdown'
+        )
     return PROMO_CODE
 
 async def promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle promo code input."""
+    if not update.message or not update.message.text:
+        return PROMO_CODE
+        
     code = update.message.text.strip()
     user = update.effective_user
+    if not user:
+        return ConversationHandler.END
     
     # Process redemption
     result_text = await process_promo_redemption(user, code)
@@ -41,18 +48,22 @@ async def promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def promo_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Cancel promo flow."""
     query = update.callback_query
-    await query.answer()
+    if query:
+        await query.answer()
     
     # Return to profile
     from handlers.general import profile_command
     await profile_command(update, context)
     return ConversationHandler.END
 
-async def process_promo_redemption(user, code):
+async def process_promo_redemption(user, code: str):
     """
     Core logic for redeeming a promo code.
     Returns a formatted string with the result.
     """
+    if not user:
+        return "❌ **User context missing.**"
+
     try:
         # 1. Fetch promo
         promo_res = supabase.table("promos").select("*").eq("code", code).single().execute()
@@ -61,13 +72,14 @@ async def process_promo_redemption(user, code):
         
         promo = promo_res.data
         
-        if not promo['active']:
+        if not promo.get('active'):
             return "❌ **This promo code is no longer active.**"
             
         # 2. Check Global Max Uses
-        if promo['max_uses']:
-            usage_count = supabase.table("promo_usages").select("id", count="exact").eq("promo_code", code).execute()
-            if usage_count.count >= promo['max_uses']:
+        if promo.get('max_uses'):
+            usage_count_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_code", code).execute()
+            count = getattr(usage_count_res, 'count', 0)
+            if count is not None and count >= promo['max_uses']:
                 return "❌ **This promo code has reached its maximum usage limit.**"
 
         # 3. Check Per User Limit
@@ -78,10 +90,11 @@ async def process_promo_redemption(user, code):
         
         user_db_id = user_res.data['id']
         
-        user_usage = supabase.table("promo_usages").select("id", count="exact").eq("promo_code", code).eq("user_id", user_db_id).execute()
+        user_usage_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_code", code).eq("user_id", user_db_id).execute()
+        user_count = getattr(user_usage_res, 'count', 0)
         limit = promo.get('per_user_limit', 1)
-        if user_usage.count >= limit:
-            return f"❌ **You have already used this promo code {user_usage.count} times** (Limit: {limit})."
+        if user_count is not None and user_count >= limit:
+            return f"❌ **You have already used this promo code {user_count} times** (Limit: {limit})."
 
         # 4. Apply Benefit
         if promo['discount_type'] == 'fixed':
@@ -125,17 +138,19 @@ async def promo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user: return
 
     if not context.args:
-        await update.message.reply_text(
-            "🎁 **Redeem Promo Code**\n\n"
-            "Usage: `/promo <code_name>`\n"
-            "Or go to Profile -> Redeem Promo",
-            parse_mode='Markdown'
-        )
+        if update.message:
+            await update.message.reply_text(
+                "🎁 **Redeem Promo Code**\n\n"
+                "Usage: `/promo <code_name>`\n"
+                "Or go to Profile -> Redeem Promo",
+                parse_mode='Markdown'
+            )
         return
 
     code = context.args[0].strip()
     result_text = await process_promo_redemption(user, code)
-    await update.message.reply_text(result_text, parse_mode='Markdown')
+    if update.message:
+        await update.message.reply_text(result_text, parse_mode='Markdown')
 
 async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
@@ -147,7 +162,8 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
     try:
         user_res = supabase.table("users").select("*").eq("telegram_id", user.id).single().execute()
         if not user_res.data:
-            await update.message.reply_text("User not found.")
+            if update.message:
+                await update.message.reply_text("User not found.")
             return
         
         u = user_res.data
@@ -202,14 +218,14 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         
         if update.callback_query:
             await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-        else:
+        elif update.message:
             await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
             
     except Exception as e:
         logger.error(f"Error in referral_dashboard: {e}")
-        if update.callback_query:
+        if update.callback_query and update.callback_query.message:
             await update.callback_query.message.reply_text("Error loading referral data.")
-        else:
+        elif update.message:
             await update.message.reply_text("Error loading referral data.")
 
 async def referral_command(update: Update, context: ContextTypes.DEFAULT_TYPE):

@@ -8,24 +8,35 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /profile command handler.
     """
-    user_id = update.effective_user.id
-    
-    res = supabase.table("users").select("*").eq("telegram_id", user_id).execute()
-    if not res.data:
-        await update.message.reply_text("Profile not found. /start")
+    user = update.effective_user
+    if not user:
         return
     
-    user = res.data[0]
-    usd_balance = float(user.get('balance', 0))
-    user_currency = user.get('currency', 'USD')
+    query = update.callback_query
+    if query:
+        await query.answer()
+    
+    res = supabase.table("users").select("*").eq("telegram_id", user.id).execute()
+    if not res.data or not isinstance(res.data, list) or len(res.data) == 0:
+        msg = "Profile not found. /start"
+        if query:
+            await query.edit_message_text(msg)
+        elif update.message:
+            await update.message.reply_text(msg)
+        return
+    
+    user_data = res.data[0]
+    db_user_id = user_data.get('id')
+    usd_balance = float(user_data.get('balance', 0))
+    user_currency = user_data.get('currency', 'USD')
     
     # Get referral stats
-    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", user['id']).single().execute()
+    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).single().execute()
     ref_stats = ref_res.data or {}
     
     # Get total referral earnings
-    earn_res = supabase.table("transactions").select("amount").eq("user_id", user['id']).eq("type", "reward").eq("status", "success").execute()
-    total_earned_usd = sum(float(t['amount']) for t in earn_res.data or [])
+    earn_res = supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success").execute()
+    total_earned_usd = sum(float(t.get('amount', 0)) for t in (earn_res.data or []))
     
     # Convert balance and earnings for display
     balance, currency = get_price(usd_balance, user_currency)
@@ -34,15 +45,15 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"👤 **Your Pilot Profile**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"**ID:** `{user['telegram_id']}`\n"
-        f"**Username:** @{user['username']}\n"
+        f"**ID:** `{user_data.get('telegram_id', 'Unknown')}`\n"
+        f"**Username:** @{user_data.get('username', 'Unknown')}\n"
         f"**Balance:** {currency} {balance:.2f}\n"
-        f"**Loyalty Tier:** {user['loyalty_tier'].upper()}\n"
-        f"**Member Since:** {datetime.fromisoformat(user['created_at'].replace('Z', '+00:00')).strftime('%b %d, %Y')}\n\n"
+        f"**Loyalty Tier:** {str(user_data.get('loyalty_tier', 'basic')).upper()}\n"
+        f"**Member Since:** {datetime.fromisoformat(str(user_data.get('created_at', datetime.now().isoformat())).replace('Z', '+00:00')).strftime('%b %d, %Y')}\n\n"
         f"🤝 **Referral Stats**\n"
         f"• **Referrals:** {ref_stats.get('referral_count', 0)}\n"
         f"• **Total Earnings:** {currency} {earnings:.2f}\n"
-        f"• **Code:** `{user['referral_code']}`\n\n"
+        f"• **Code:** `{user_data.get('referral_code', 'N/A')}`\n\n"
         f"💡 _Share your code to earn 5% commission on every friend's deposit!_"
     )
     
@@ -54,9 +65,9 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
     
-    if update.callback_query:
-        await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    if query:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -75,8 +86,10 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "💡 *Tip: The Mini App provides the most features and best experience!*"
     )
     
+    bot_username = context.bot.username if context.bot else "BoostPilotBot"
+    
     keyboard = [
-        [InlineKeyboardButton("📂 Open Mini App", web_app={"url": f"https://{context.bot.username}.t.me"})],
+        [InlineKeyboardButton("📂 Open Mini App", web_app={"url": f"https://{bot_username}.t.me"})],
         [InlineKeyboardButton("🎫 Support Center", callback_data="ticket_menu")],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
     ]
@@ -84,7 +97,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if update.callback_query:
         await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -92,18 +105,28 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     Routes menu_ callbacks.
     """
     query = update.callback_query
+    if not query:
+        return
     data = query.data
+    if not data:
+        return
+    if not update.effective_user:
+        return
     user_id = update.effective_user.id
+    
     # Lightweight debounce: ignore identical callback repeated within 700ms
-    last_key = context.user_data.get("last_menu_key")
-    last_time = context.user_data.get("last_menu_time", 0.0)
+    user_data = context.user_data if context.user_data is not None else {}
+    last_key = user_data.get("last_menu_key")
+    last_time = user_data.get("last_menu_time", 0.0)
     key = data
     now = time.time()
     if last_key == key and (now - last_time) < 0.7:
         await query.answer("Please wait a moment...", show_alert=False)
         return
-    context.user_data["last_menu_key"] = key
-    context.user_data["last_menu_time"] = now
+    
+    if context.user_data is not None:
+        context.user_data["last_menu_key"] = key
+        context.user_data["last_menu_time"] = now
     
     if data == "menu_start":
         from handlers.onboarding import start_command

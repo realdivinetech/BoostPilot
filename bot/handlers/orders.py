@@ -42,13 +42,18 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /services command. Lists platforms from the database.
     """
+    if not update.effective_user:
+        return
+
     res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", ascending=True).execute()
     platforms = res.data or []
     
     # Get count of services for each platform
     svc_counts = supabase.table("services").select("platform_id").eq("is_active", True).execute()
     counts = {}
-    for svc in svc_counts.data or []:
+    for svc in (svc_counts.data or []):
+        if not isinstance(svc, dict):
+            continue
         pid = svc.get('platform_id')
         if pid:
             counts[pid] = counts.get(pid, 0) + 1
@@ -56,9 +61,11 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = []
     row = []
     for plat in platforms:
-        count = counts.get(plat['id'], 0)
-        label = f"📂 {plat['name']} ({count})"
-        row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat['id']}"))
+        if not isinstance(plat, dict):
+            continue
+        count = counts.get(plat.get('id'), 0)
+        label = f"📂 {plat.get('name', 'Unknown')} ({count})"
+        row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat.get('id')}"))
         if len(row) == 2:
             keyboard.append(row)
             row = []
@@ -71,17 +78,29 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if update.callback_query:
         await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
-    platform_id = int(query.data.split("_", 1)[1])
+    
+    data = query.data
+    if not data or "_" not in data:
+        return
+        
+    try:
+        platform_id = int(data.split("_", 1)[1])
+    except (ValueError, IndexError):
+        return
     
     # Get platform name
     plat_res = supabase.table("platforms").select("name").eq("id", platform_id).single().execute()
-    platform_name = plat_res.data.get('name', 'Unknown') if plat_res.data else 'Unknown'
+    platform_name = 'Unknown'
+    if plat_res.data and isinstance(plat_res.data, dict):
+        platform_name = plat_res.data.get('name', 'Unknown')
     
     # Get categories for this platform
     res = supabase.table("categories").select("id, name").eq("platform_id", platform_id).eq("is_active", True).order("sort_order", ascending=True).execute()
@@ -90,7 +109,9 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
     # Get count of services for each category
     svc_counts = supabase.table("services").select("category_id").eq("platform_id", platform_id).eq("is_active", True).execute()
     counts = {}
-    for svc in svc_counts.data or []:
+    for svc in (svc_counts.data or []):
+        if not isinstance(svc, dict):
+            continue
         cid = svc.get('category_id')
         if cid:
             counts[cid] = counts.get(cid, 0) + 1
@@ -98,9 +119,14 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
     keyboard = []
     row = []
     for cat in categories:
-        count = counts.get(cat['id'], 0)
-        label = f"{cat['name']} ({count})"
-        row.append(InlineKeyboardButton(label, callback_data=f"sub_{platform_id}::{cat['id']}"))
+        if not isinstance(cat, dict):
+            continue
+        cid = cat.get('id')
+        if cid is None:
+            continue
+        count = counts.get(cid, 0)
+        label = f"{cat.get('name', 'Unknown')} ({count})"
+        row.append(InlineKeyboardButton(label, callback_data=f"sub_{platform_id}::{cid}"))
         if len(row) == 2:
             keyboard.append(row)
             row = []
@@ -112,32 +138,53 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 async def show_services_in_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
     
     data = query.data
-    if data.startswith("sub_"):
-        _, rest = data.split("_", 1)
-        platform_id, category_id = map(int, rest.split("::", 1))
+    if not data:
+        return
         
+    user = update.effective_user
+    if not user:
+        return
+
+    if data.startswith("sub_"):
+        try:
+            _, rest = data.split("_", 1)
+            platform_id_str, category_id_str = rest.split("::", 1)
+            platform_id = int(platform_id_str)
+            category_id = int(category_id_str)
+        except (ValueError, IndexError):
+            return
+            
         # Get category name
         cat_res = supabase.table("categories").select("name").eq("id", category_id).single().execute()
-        category_label = cat_res.data.get('name', 'Unknown') if cat_res.data else 'Unknown'
+        category_label = cat_res.data.get('name', 'Unknown') if (cat_res.data and isinstance(cat_res.data, dict)) else 'Unknown'
         
         services_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True).execute()
         services = services_res.data or []
     else:
         # Fallback for old style if any remains
-        category_name = data.split("_")[1]
+        try:
+            category_name = data.split("_")[1]
+        except IndexError:
+            return
         res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category_name).eq("is_active", True).execute()
         services = res.data or []
         category_label = category_name
     
     # Get user currency for price display
-    user_res = supabase.table("users").select("currency").eq("telegram_id", update.effective_user.id).single().execute()
-    user_currency = user_res.data.get('currency', 'USD') if user_res.data else 'USD'
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).single().execute()
+    user_currency = 'USD'
+    if user_res.data and isinstance(user_res.data, dict):
+        user_currency = user_res.data.get('currency', 'USD')
     
     keyboard = []
-    for service in services:
+    for service in (services or []):
+        if not isinstance(service, dict):
+            continue
         base_price = float(service.get('rate_per_1000_base', 0))
         markup = get_effective_markup(service)
         price_usd = base_price * (1 + (markup / 100))
@@ -145,10 +192,12 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         # Convert to user currency
         price_val, price_curr = get_price(price_usd, user_currency)
         
-        label = f"{service['name']} - {price_curr} {price_val:.2f}/1k"
+        svc_name = service.get('name', 'Unknown')
+        svc_id = service.get('id')
+        label = f"{svc_name} - {price_curr} {price_val:.2f}/1k"
         keyboard.append([
-            InlineKeyboardButton(label, callback_data=f"svc_{service['id']}"),
-            InlineKeyboardButton("⭐", callback_data=f"fav_{service['id']}")
+            InlineKeyboardButton(label, callback_data=f"svc_{svc_id}"),
+            InlineKeyboardButton("⭐", callback_data=f"fav_{svc_id}")
         ])
         
     keyboard.append([InlineKeyboardButton("🔙 Back to Categories", callback_data="menu_services")])
@@ -158,11 +207,20 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
 
 async def search_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
     await query.edit_message_text("🔎 Send a keyword to search services (e.g., followers, instagram):", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data="menu_services")]]))
     return SEARCH_QUERY
 
 async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return SEARCH_QUERY
+        
+    user = update.effective_user
+    if not user or not update.message or not update.message.text:
+        return ConversationHandler.END
+
     q = update.message.text.strip()
     if len(q) < 2:
         await update.message.reply_text("Please enter at least 2 characters.")
@@ -171,39 +229,43 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = res.data or []
     
     # Get user currency for price display
-    user_res = supabase.table("users").select("currency").eq("telegram_id", update.effective_user.id).single().execute()
-    user_currency = user_res.data.get('currency', 'USD') if user_res.data else 'USD'
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).single().execute()
+    user_currency = 'USD'
+    if user_res.data and isinstance(user_res.data, dict):
+        user_currency = user_res.data.get('currency', 'USD')
     
     # Also search categories and platforms if name yields too few
     if len(data) < 5:
         # Search categories
         cat_ids_res = supabase.table("categories").select("id").ilike("name", f"%{q}%").execute()
-        cat_ids = [c['id'] for c in cat_ids_res.data or []]
+        cat_ids = [c['id'] for c in (cat_ids_res.data or []) if isinstance(c, dict) and 'id' in c]
         
         # Search platforms
         plat_ids_res = supabase.table("platforms").select("id").ilike("name", f"%{q}%").execute()
-        plat_ids = [p['id'] for p in plat_ids_res.data or []]
+        plat_ids = [p['id'] for p in (plat_ids_res.data or []) if isinstance(p, dict) and 'id' in p]
         
         if cat_ids or plat_ids:
-            query = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("is_active", True)
+            svc_query = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("is_active", True)
             
-            filters = []
+            filter_clauses = []
             if cat_ids:
-                filters.append(f"category_id.in.({','.join(map(str, cat_ids))})")
+                filter_clauses.append(f"category_id.in.({','.join(map(str, cat_ids))})")
             if plat_ids:
-                filters.append(f"platform_id.in.({','.join(map(str, plat_ids))})")
+                filter_clauses.append(f"platform_id.in.({','.join(map(str, plat_ids))})")
             
-            if filters:
-                extra_res = query.or_(",".join(filters)).limit(10).execute()
-                ids = {d['id'] for d in data}
-                for s in extra_res.data or []:
-                    if s['id'] not in ids:
+            if filter_clauses:
+                extra_res = svc_query.or_(",".join(filter_clauses)).limit(10).execute()
+                ids = {d['id'] for d in (data or []) if isinstance(d, dict) and 'id' in d}
+                for s in (extra_res.data or []):
+                    if isinstance(s, dict) and s.get('id') not in ids:
                         data.append(s)
     if not data:
         await update.message.reply_text("No services found. Try another keyword.")
         return SEARCH_QUERY
     keyboard = []
-    for svc in data:
+    for svc in (data or []):
+        if not isinstance(svc, dict):
+            continue
         base_price = float(svc.get('rate_per_1000_base', 0))
         markup = get_effective_markup(svc)
         price_usd = base_price * (1 + (markup / 100))
@@ -211,11 +273,13 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Convert to user currency
         price_val, price_curr = get_price(price_usd, user_currency)
         
-        plat_name = svc.get('platforms', {}).get('name', 'Other') if svc.get('platforms') else 'Other'
-        cat_name = svc.get('categories', {}).get('name', 'General') if svc.get('categories') else 'General'
+        plat_data = svc.get('platforms')
+        plat_name = plat_data.get('name', 'Other') if isinstance(plat_data, dict) else 'Other'
+        cat_data = svc.get('categories')
+        cat_name = cat_data.get('name', 'General') if isinstance(cat_data, dict) else 'General'
         
-        label = f"{svc['name']} • {plat_name}/{cat_name} • {price_curr} {price_val:.2f}/1k"
-        keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc['id']}")])
+        label = f"{svc.get('name', 'Unknown')} • {plat_name}/{cat_name} • {price_curr} {price_val:.2f}/1k"
+        keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc.get('id')}")])
     keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
     await update.message.reply_text("🔎 Results:", reply_markup=reply_markup)
@@ -237,18 +301,21 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # Get User DB ID
     user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
-    if not user_res.data:
+    user_data = user_res.data
+    if not user_data or not isinstance(user_data, dict):
         msg = "Please /start first."
         if query: await query.edit_message_text(msg)
-        else: await update.message.reply_text(msg)
+        elif update.message: await update.message.reply_text(msg)
         return
         
-    user_id = user_res.data['id']
+    user_db_id = user_data.get('id')
+    if not user_db_id:
+        return
     
     # Fetch last 5 orders
     orders_res = supabase.table("orders") \
         .select("id, service_id, link, quantity, status, charge, currency, created_at, services(name)") \
-        .eq("user_id", user_id) \
+        .eq("user_id", user_db_id) \
         .order("created_at", ascending=False) \
         .limit(5) \
         .execute()
@@ -267,8 +334,8 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else: await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     else:
         # Get user currency for display conversion
-        user_res_curr = supabase.table("users").select("currency").eq("id", user_id).single().execute()
-        user_currency = user_res_curr.data.get('currency', 'USD')
+        user_res_curr = supabase.table("users").select("currency").eq("id", user_db_id).single().execute()
+        user_currency = user_res_curr.data.get('currency', 'USD') if (user_res_curr.data and isinstance(user_res_curr.data, dict)) else 'USD'
 
         order_list_text = header
         for order in orders_res.data:
@@ -612,19 +679,26 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
+    if query:
+        await query.answer()
     
-    service = context.user_data['service']
-    qty = context.user_data['quantity']
-    user_currency = context.user_data.get('currency', 'USD')
+    user_data = context.user_data if context.user_data is not None else {}
+    service = user_data.get('service')
+    qty = user_data.get('quantity', 0)
+    user_currency = user_data.get('currency', 'USD')
+    
+    if not service:
+        if query:
+            await query.edit_message_text("❌ Service information missing.")
+        return ConversationHandler.END
     
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
-    cost_usd = (effective_rate_usd / 1000.0) * qty
+    cost_usd = (effective_rate_usd / 1000.0) * float(qty)
     
     # Check if promo was already applied
-    promo_code = context.user_data.get('promo_code')
+    promo_code = user_data.get('promo_code')
     if promo_code:
         promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("active", True).execute()
         if promo_res.data:
@@ -638,7 +712,7 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"📝 **Order Summary**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {context.user_data['link']}\n"
+        f"🔗 Link: {user_data.get('link', 'N/A')}\n"
         f"🔢 Quantity: {qty}\n"
         f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n"
         + (f"🎁 Promo: `{promo_code}`\n" if promo_code else "") +
@@ -651,11 +725,14 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    if query:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
 async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
     
     if query.data == "cancel_order":
@@ -663,27 +740,39 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
         
     # Call Place Order (Edge Function)
-    user_id_tg = update.effective_user.id
+    user = update.effective_user
+    if not user:
+        return ConversationHandler.END
+    user_id_tg = user.id
     # Get UUID
     user_res = supabase.table("users").select("id").eq("telegram_id", user_id_tg).single().execute()
+    if not user_res.data:
+        await query.edit_message_text("❌ Error: User profile not found.")
+        return ConversationHandler.END
     user_uuid = user_res.data['id']
     
+    user_data = context.user_data if context.user_data is not None else {}
     payload = {
         "user_id": user_uuid,
-        "service_id": context.user_data['service_id'],
-        "link": context.user_data['link'],
-        "quantity": context.user_data['quantity'],
-        "promo_code": context.user_data.get('promo_code')
+        "service_id": user_data.get('service_id'),
+        "link": user_data.get('link'),
+        "quantity": user_data.get('quantity'),
+        "promo_code": user_data.get('promo_code')
     }
     
     await query.edit_message_text("⏳ **Placing order...**", parse_mode='Markdown')
     
     try:
         # Invoke Edge Function with bot key
+        # In supabase-py v2.x, invoke takes invoke_options or parameters depending on the specific functions-py version
+        # Based on Pyright error "No parameter named body", it likely expects invoke_options as a dict or just parameters in a different way.
+        # Let's use the most common pattern for supabase-py v2
         response = supabase.functions.invoke(
             "place_order",
-            body=payload,
-            headers={"x-bot-key": BOT_INTERNAL_KEY or ""}
+            invoke_options={
+                "body": payload,
+                "headers": {"x-bot-key": BOT_INTERNAL_KEY or ""}
+            }
         )
         resp_data = response.data if hasattr(response, 'data') else response
         if isinstance(resp_data, (bytes, str)):

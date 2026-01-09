@@ -295,14 +295,15 @@ export default function MiniAppContent() {
     } catch (e) {}
   }, [getWebApp]);
 
-  // Real-time subscription for orders
+  // Real-time subscription for orders, announcements, services, platforms and categories
   useEffect(() => {
     if (!user?.id) return;
 
     const supabase = createClient();
-    console.log('MiniApp: Subscribing to real-time orders for user:', user.id);
+    console.log('MiniApp: Subscribing to real-time updates');
 
-    const subscription = supabase
+    // User specific orders
+    const ordersChannel = supabase
       .channel(`user-orders-${user.id}`)
       .on(
         'postgres_changes',
@@ -343,9 +344,164 @@ export default function MiniAppContent() {
       )
       .subscribe();
 
+    // Global announcements
+    const announcementsChannel = supabase
+      .channel('global-announcements')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'announcements'
+        },
+        (payload) => {
+          console.log('MiniApp: Real-time announcement change:', payload);
+          if (payload.eventType === 'INSERT') {
+            const newAnn = payload.new as Announcement;
+            if (newAnn.is_active !== false) {
+              setAnnouncements(prev => [newAnn, ...prev]);
+              triggerHaptic('light');
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedAnn = payload.new as Announcement;
+            if (updatedAnn.is_active === false) {
+              setAnnouncements(prev => prev.filter(a => a.id !== updatedAnn.id));
+            } else {
+              setAnnouncements(prev => {
+                const exists = prev.some(a => a.id === updatedAnn.id);
+                if (exists) {
+                  return prev.map(a => a.id === updatedAnn.id ? { ...a, ...updatedAnn } : a);
+                } else {
+                  return [updatedAnn, ...prev];
+                }
+              });
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setAnnouncements(prev => prev.filter(a => a.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    // Global services
+    const servicesChannel = supabase
+      .channel('global-services')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'services'
+        },
+        (payload) => {
+          console.log('MiniApp: Real-time service change:', payload);
+          if (payload.eventType === 'INSERT') {
+            const newSvc = payload.new as Service;
+            if (newSvc.is_active !== false) {
+              setServices(prev => [...prev, newSvc]);
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedSvc = payload.new as Service;
+            if (updatedSvc.is_active === false) {
+              setServices(prev => prev.filter(s => s.id !== updatedSvc.id));
+            } else {
+              setServices(prev => {
+                const exists = prev.some(s => s.id === updatedSvc.id);
+                if (exists) {
+                  return prev.map(s => s.id === updatedSvc.id ? { ...s, ...updatedSvc } : s);
+                } else {
+                  return [...prev, updatedSvc];
+                }
+              });
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setServices(prev => prev.filter(s => s.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    // Global platforms
+    const platformsChannel = supabase
+      .channel('global-platforms')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'platforms'
+        },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const newPlat = payload.new as any;
+            if (newPlat.is_active !== false) {
+              setDbPlatforms(prev => [...prev, newPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedPlat = payload.new as any;
+            if (updatedPlat.is_active === false) {
+              setDbPlatforms(prev => prev.filter(p => p.id !== updatedPlat.id));
+            } else {
+              setDbPlatforms(prev => {
+                const exists = prev.some(p => p.id === updatedPlat.id);
+                if (exists) {
+                  return prev.map(p => p.id === updatedPlat.id ? { ...p, ...updatedPlat } : p).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                } else {
+                  return [...prev, updatedPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                }
+              });
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setDbPlatforms(prev => prev.filter(p => p.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    // Global categories
+    const categoriesChannel = supabase
+      .channel('global-categories')
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'categories'
+        },
+        (payload) => {
+          if (payload.eventType === 'INSERT') {
+            const newCat = payload.new as any;
+            if (newCat.is_active !== false) {
+              setDbCategories(prev => [...prev, newCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedCat = payload.new as any;
+            if (updatedCat.is_active === false) {
+              setDbCategories(prev => prev.filter(c => c.id !== updatedCat.id));
+            } else {
+              setDbCategories(prev => {
+                const exists = prev.some(c => c.id === updatedCat.id);
+                if (exists) {
+                  return prev.map(c => c.id === updatedCat.id ? { ...c, ...updatedCat } : c).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                } else {
+                  return [...prev, updatedCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                }
+              });
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setDbCategories(prev => prev.filter(c => c.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
     return () => {
-      console.log('MiniApp: Unsubscribing from real-time orders');
-      supabase.removeChannel(subscription);
+      console.log('MiniApp: Unsubscribing from real-time updates');
+      supabase.removeChannel(ordersChannel);
+      supabase.removeChannel(announcementsChannel);
+      supabase.removeChannel(servicesChannel);
+      supabase.removeChannel(platformsChannel);
+      supabase.removeChannel(categoriesChannel);
     };
   }, [user?.id, triggerHaptic]);
 

@@ -25,7 +25,10 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Upsert user
     try:
         # Check for deep link or referral in args
-        start_param = context.args[0] if context.args else None
+        start_param = None
+        if context.args is not None and len(context.args) > 0:
+            start_param = context.args[0]
+            
         referrer_id = None
         
         if start_param:
@@ -35,8 +38,10 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if not is_deep_link:
                 try:
                     ref_res = supabase.table("users").select("id").eq("referral_code", start_param).execute()
-                    if ref_res.data:
-                        referrer_id = ref_res.data[0]['id']
+                    if ref_res.data and len(ref_res.data) > 0:
+                        ref_user = ref_res.data[0]
+                        if isinstance(ref_user, dict):
+                            referrer_id = ref_user.get('id')
                 except Exception as e:
                     logger.error(f"Error resolving referral code: {e}")
 
@@ -76,7 +81,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             # For returning users, update tier based on spend
-            user_rec = existing_user_res.data[0]
+            user_data_list = existing_user_res.data or []
+            user_rec = user_data_list[0] if user_data_list and isinstance(user_data_list[0], dict) else {}
             total_spent = float(user_rec.get('total_spent_usd') or 0)
             
             if total_spent >= 500:
@@ -99,55 +105,37 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             welcome_text = (
                 f"👋 **Welcome back, {first_name}!** 🚀\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                f"Ready to skyrocket your social media today? Your assistant is active and ready to serve!"
+                f"I am your personal **Social Media Growth Assistant**. I'll help you boost your online presence instantly and safely!\n\n"
+                f"👇 **Select an option below to get started:**"
             )
 
-        # Adjust Launch URL if there's a deep link parameter
-        launch_url = WEB_APP_URL
-        if start_param and any(start_param.startswith(prefix) for prefix in ['svc_', 'ticket_', 'history', 'refills', 'account', 'favorites', 'services']):
-            launch_url = f"{WEB_APP_URL}?startapp={start_param}"
-
-        # Main Menu Keyboard
         keyboard = [
+            [InlineKeyboardButton("📂 Open Mini App", web_app={"url": f"{WEB_APP_URL}"})],
             [
-                InlineKeyboardButton("🛒 Launch Full Mini App", web_app={"url": launch_url}), # type: ignore
+                InlineKeyboardButton("👤 Profile", callback_data="menu_profile"),
+                InlineKeyboardButton("💰 Add Funds", callback_data="menu_add_funds")
             ],
             [
                 InlineKeyboardButton("🛍 Services", callback_data="menu_services"),
-                InlineKeyboardButton("💰 Wallet", callback_data="menu_add_funds"),
+                InlineKeyboardButton("📦 My Orders", callback_data="menu_orders")
             ],
             [
-                InlineKeyboardButton("📦 My Orders", callback_data="menu_orders"),
-                InlineKeyboardButton("👤 My Profile", callback_data="menu_profile"),
+                InlineKeyboardButton("⭐ Favorites", callback_data="menu_favorites"),
+                InlineKeyboardButton("🎫 Support", callback_data="ticket_menu")
             ],
-            [
-                InlineKeyboardButton("🎫 Support", callback_data="ticket_menu"),
-                InlineKeyboardButton("🎁 Promo", callback_data="menu_referral"),
-            ],
-            [
-                InlineKeyboardButton("❓ Help Center", callback_data="menu_help"),
-            ],
+            [InlineKeyboardButton("❓ Help & FAQ", callback_data="menu_help")]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
-        
-        try:
-            if update.callback_query:
-                await update.callback_query.edit_message_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
-            elif update.message:
-                await update.message.reply_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
-            else:
-                # Fallback: send via context.bot
-                chat_id = update.effective_chat.id if update.effective_chat else None
-                if chat_id:
-                    await context.bot.send_message(chat_id=chat_id, text=welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
-        except Exception as e:
-            logger.error(f"Delivery error: {e}")
-            if update.message:
-                await update.message.reply_text("Welcome! Use the menu below to get started.")
+
+        if update.callback_query:
+            await update.callback_query.edit_message_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
+        elif update.message:
+            await update.message.reply_text(welcome_text, reply_markup=reply_markup, parse_mode='Markdown')
 
     except Exception as e:
         logger.error(f"Error in start_command: {e}")
-        try:
-            await update.message.reply_text("An error occurred while setting up your profile. Please try again later.")
-        except Exception:
-            pass
+        error_msg = "❌ An error occurred. Please try again later."
+        if update.callback_query:
+            await update.callback_query.answer(error_msg, show_alert=True)
+        elif update.message:
+            await update.message.reply_text(error_msg)"}]}

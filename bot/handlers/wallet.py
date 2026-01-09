@@ -9,7 +9,7 @@ import uuid
 logger = logging.getLogger(__name__)
 
 # Initialize Gateway - Prioritize Merchant ID if available (it's the valid UUID in env)
-heleket = HeleketGateway(HELEKET_API_KEY, HELEKET_MERCHANT_ID or HELEKET_SHOP_ID)
+heleket = HeleketGateway(HELEKET_API_KEY or "", HELEKET_MERCHANT_ID or HELEKET_SHOP_ID or "")
 
 # Stages for custom amount conversation
 ENTER_AMOUNT = 1
@@ -19,18 +19,28 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     /balance command handler.
     Shows current balance and last 3 transactions.
     """
-    user_id = update.effective_user.id
+    user = update.effective_user
+    if not user:
+        return
+
+    query = update.callback_query
+    if query:
+        await query.answer()
     
     # Fetch User Balance
-    response = supabase.table("users").select("balance, currency, id").eq("telegram_id", user_id).execute()
-    if not response.data:
-        await update.message.reply_text("Please start the bot first with /start")
+    response = supabase.table("users").select("balance, currency, id, loyalty_tier").eq("telegram_id", user.id).execute()
+    if not response.data or not isinstance(response.data, list) or len(response.data) == 0:
+        msg = "Please start the bot first with /start"
+        if query:
+            await query.edit_message_text(msg)
+        elif update.message:
+            await update.message.reply_text(msg)
         return
         
-    user = response.data[0]
-    db_user_id = user.get('id')
-    usd_balance = float(user.get('balance', 0))
-    user_currency = user.get('currency', 'USD')
+    user_data = response.data[0]
+    db_user_id = user_data.get('id')
+    usd_balance = float(user_data.get('balance', 0))
+    user_currency = user_data.get('currency', 'USD')
     
     # Convert balance for display
     balance, currency = get_price(usd_balance, user_currency)
@@ -39,17 +49,17 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tx_res = supabase.table("transactions") \
         .select("type, amount, status, created_at, currency") \
         .eq("user_id", db_user_id) \
-        .order("created_at", ascending=False) \
+        .order("created_at", desc=True) \
         .limit(3) \
         .execute()
         
     tx_lines = []
-    for tx in tx_res.data or []:
-        tx_usd = float(tx['amount'])
+    for tx in (tx_res.data or []):
+        tx_usd = float(tx.get('amount', 0))
         # Convert to current user preferred currency for consistency
         tx_val, tx_curr = get_price(tx_usd, user_currency)
-        emoji = '🟢' if tx['type'] == 'add_fund' else '🔴'
-        tx_lines.append(f"{emoji} {tx['type']}: {tx_curr} {tx_val:.2f} ({tx['status']})")
+        emoji = '🟢' if tx.get('type') == 'add_fund' else '🔴'
+        tx_lines.append(f"{emoji} {tx.get('type', 'unknown')}: {tx_curr} {tx_val:.2f} ({tx.get('status', 'pending')})")
 
     tx_text = "\n".join(tx_lines) if tx_lines else "No recent transactions."
 
@@ -57,7 +67,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"💰 **Wallet Balance**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"Current Balance: **{currency} {balance:.2f}**\n"
-        f"Loyalty Tier: **{user.get('loyalty_tier', 'basic').upper()}**\n\n"
+        f"Loyalty Tier: **{user_data.get('loyalty_tier', 'basic').upper()}**\n\n"
         f"📜 **Recent Transactions:**\n"
         f"{tx_text}\n\n"
         f"💡 _Add funds to keep your growth active!_"
@@ -69,9 +79,9 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
     
-    if update.callback_query:
-        await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    if query:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -82,9 +92,12 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
     
-    user_id = update.effective_user.id
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user_id).execute()
-    user_currency = user_res.data[0].get('currency', 'USD') if user_res.data else 'USD'
+    user = update.effective_user
+    if not user:
+        return
+        
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).execute()
+    user_currency = user_res.data[0].get('currency', 'USD') if (user_res.data and len(user_res.data) > 0) else 'USD'
     
     # Base USD amounts
     amounts_usd = [10, 25, 50, 100]
@@ -94,9 +107,12 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Create rows of 2
     for i in range(0, len(converted), 2):
         row = []
-        for amt_val, curr_code in converted[i:i+2]:
-            usd_val = amounts_usd[converted.index((amt_val, curr_code))]
-            row.append(InlineKeyboardButton(f"{curr_code} {amt_val:,.0f}", callback_data=f"pay_{usd_val}"))
+        for j, (amt_val, curr_code) in enumerate(converted[i:i+2]):
+            # Get the index in the original amounts_usd list
+            idx = i + j
+            if idx < len(amounts_usd):
+                usd_val = amounts_usd[idx]
+                row.append(InlineKeyboardButton(f"{curr_code} {amt_val:,.0f}", callback_data=f"pay_{usd_val}"))
         keyboard.append(row)
         
     keyboard.append([InlineKeyboardButton("✏️ Custom Amount (USD)", callback_data="pay_custom")])
@@ -111,7 +127,7 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if query:
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def prompt_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -119,6 +135,8 @@ async def prompt_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYP
     Asks user to enter a custom amount in USD.
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
     
     await query.edit_message_text(
@@ -129,6 +147,9 @@ async def prompt_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYP
     return ENTER_AMOUNT
 
 async def handle_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return ENTER_AMOUNT
+        
     text = update.message.text
     try:
         amount_usd = float(text)
@@ -148,33 +169,50 @@ async def create_payment_link(update: Update, context: ContextTypes.DEFAULT_TYPE
     Generates a payment link from button click.
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
     
     data = query.data
+    if not data:
+        return ConversationHandler.END
+        
     if data == "pay_custom":
         return await prompt_custom_amount(update, context)
         
-    amount_usd = float(data.split("_")[1])
+    try:
+        amount_usd = float(data.split("_")[1])
+    except (ValueError, IndexError):
+        return ConversationHandler.END
+        
     return await generate_payment_link_logic(update, context, amount_usd)
 
 async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFAULT_TYPE, amount_usd: float):
     # Determine if we are replying to message or editing query
     query = update.callback_query
     user = update.effective_user
+    if not user:
+        return ConversationHandler.END
     
     # Check if gateway is enabled
     settings_res = supabase.table("settings").select("value").eq("key", "gateways").single().execute()
-    gateways_config = settings_res.data.get('value', {}) if settings_res.data else {}
+    gateways_config = settings_res.data.get('value', {}) if (settings_res.data and isinstance(settings_res.data, dict)) else {}
     if not gateways_config.get('heleket', {}).get('enabled', True):
         text = "❌ Payment gateway is currently disabled. Please try again later."
         if query:
             await query.edit_message_text(text, parse_mode='Markdown')
-        else:
+        elif update.message:
             await update.message.reply_text(text, parse_mode='Markdown')
         return ConversationHandler.END
 
     # Get user currency
     user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).single().execute()
+    if not user_res.data:
+        text = "Please start the bot first."
+        if query: await query.edit_message_text(text)
+        elif update.message: await update.message.reply_text(text)
+        return ConversationHandler.END
+
     user_currency = user_res.data.get('currency', 'USD')
     db_user_id = user_res.data.get('id')
     
@@ -198,8 +236,12 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     
     if "error" in invoice:
         logger.error(f"Heleket error: {invoice['error']}")
-        await query.edit_message_text("❌ Failed to generate payment link. Please try again later.")
-        return
+        msg = "❌ Failed to generate payment link. Please try again later."
+        if query:
+            await query.edit_message_text(msg)
+        elif update.message:
+            await update.message.reply_text(msg)
+        return ConversationHandler.END
         
     # RECORD PENDING TRANSACTION
     # This is critical so the webhook can find it later
@@ -223,11 +265,11 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
         text = "❌ Failed to initialize deposit in our database. Please try again or contact support."
         if query:
             await query.edit_message_text(text, parse_mode='Markdown')
-        else:
+        elif update.message:
             await update.message.reply_text(text, parse_mode='Markdown')
         return ConversationHandler.END
 
-    url = invoice.get("url")
+    url = str(invoice.get("url", ""))
     text = (
         f"✅ **Payment Link Generated!**\n\n"
         f"Amount: **USD {amount_usd:.2f}** ({user_currency} {amount_converted:,.2f})\n"
@@ -237,22 +279,23 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     )
     
     keyboard = [
-        [InlineKeyboardButton("💳 Pay Now", url=url)],
+        [InlineKeyboardButton("💳 Pay Now", url=url)] if url else [],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
     ]
-    reply_markup = InlineKeyboardMarkup(keyboard)
+    reply_markup = InlineKeyboardMarkup([k for k in keyboard if k])
 
     if query:
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     
     return ConversationHandler.END
 
 async def cancel_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    await query.answer()
-    await query.edit_message_text("❌ Deposit cancelled.")
+    if query:
+        await query.answer()
+        await query.edit_message_text("❌ Deposit cancelled.")
     return ConversationHandler.END
 
 # Conversation Handler for Custom Amount

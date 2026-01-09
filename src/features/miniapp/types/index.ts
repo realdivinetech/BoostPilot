@@ -45,6 +45,7 @@ export interface Service {
   has_refill: boolean;
   has_cancel: boolean;
   has_drip: boolean;
+  is_active?: boolean;
   type?: string;
   extra_parameters?: Record<string, any>;
   field_labels?: Record<string, string>;
@@ -91,6 +92,7 @@ export interface Announcement {
   title: string;
   content: string;
   type: 'info' | 'warning' | 'success' | 'promotion';
+  is_active?: boolean;
   created_at: string;
 }
 

@@ -14,6 +14,7 @@ from telegram.ext import (
     filters,
     Application,
 )
+from typing import Optional
 from config import TELEGRAM_TOKEN, PORT, WEBHOOK_URL
 from database import supabase
 from handlers.onboarding import start_command
@@ -36,7 +37,7 @@ logger = logging.getLogger(__name__)
 warnings.filterwarnings("ignore", category=PTBUserWarning)
 
 # Global application instance
-ptb_application: Application = None
+ptb_application: Optional[Application] = None
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     logger.error(msg="Exception while handling an update:", exc_info=context.error)

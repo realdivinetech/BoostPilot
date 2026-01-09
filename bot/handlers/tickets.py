@@ -31,7 +31,7 @@ async def ticket_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if query:
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def ticket_create_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -55,14 +55,24 @@ async def ticket_create_entry(update: Update, context: ContextTypes.DEFAULT_TYPE
     
     if query:
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
         
     return SUBJECT
 
 async def enter_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return SUBJECT
+        
     subject = update.message.text
-    context.user_data['ticket_subject'] = subject
+    if context.user_data is None:
+        # We can't really set user_data if it's None, but we can use it if it's a dict.
+        # However, PTB should ensure it's a dict if we use it.
+        # For type checking, we can use a local reference.
+        pass
+    
+    user_data = context.user_data if context.user_data is not None else {}
+    user_data['ticket_subject'] = subject
     
     keyboard = [[InlineKeyboardButton("🔙 Cancel", callback_data="ticket_cancel")]]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -76,11 +86,18 @@ async def enter_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return MESSAGE
 
 async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return MESSAGE
+        
     message = update.message.text
     user = update.effective_user
+    if not user:
+        return ConversationHandler.END
     
+    user_data = context.user_data if context.user_data is not None else {}
+        
     # Check if this is a reply or a new ticket
-    reply_ticket_id = context.user_data.get('reply_ticket_id')
+    reply_ticket_id = user_data.get('reply_ticket_id')
     
     if reply_ticket_id:
         # It's a reply
@@ -94,7 +111,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # Re-open if closed
             supabase.table("tickets").update({"status": "open"}).eq("id", reply_ticket_id).execute()
             
-            context.user_data.pop('reply_ticket_id', None)
+            user_data.pop('reply_ticket_id', None)
             
             keyboard = [
                 [InlineKeyboardButton("🎫 View Ticket", callback_data=f"ticket_view_{reply_ticket_id}")],
@@ -105,14 +122,14 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("✅ Reply sent successfully!", reply_markup=reply_markup)
             
             # Update current view if user is in one
-            context.user_data['view_ticket_id'] = reply_ticket_id
+            user_data['view_ticket_id'] = reply_ticket_id
             
             # Notify Admin
             if ADMIN_TELEGRAM_ID:
                 try:
                     await context.bot.send_message(
                         chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"💬 **New Reply on Ticket #{str(reply_ticket_id)[:8]}**\nUser: @{user.username}\nMessage: {message}",
+                        text=f"💬 **New Reply on Ticket #{str(reply_ticket_id)[:8]}**\nUser: @{user.username or 'unknown'}\nMessage: {message}",
                         parse_mode='Markdown'
                     )
                 except Exception: pass
@@ -124,7 +141,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
 
     # New Ticket Flow
-    subject = context.user_data.get('ticket_subject', 'No Subject')
+    subject = user_data.get('ticket_subject', 'No Subject')
     try:
         user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
         if not user_res.data:
@@ -141,7 +158,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "priority": "normal"
         }).execute()
         
-        if ticket_res.data:
+        if ticket_res.data and isinstance(ticket_res.data, list) and len(ticket_res.data) > 0:
             ticket_id = ticket_res.data[0]['id']
             # Create First Message
             supabase.table("ticket_messages").insert({
@@ -171,7 +188,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try:
                     await context.bot.send_message(
                         chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"🆕 **New Ticket**\nUser: @{user.username}\nSubject: {subject}\nMessage: {message}",
+                        text=f"🆕 **New Ticket**\nUser: @{user.username or 'unknown'}\nSubject: {subject}\nMessage: {message}",
                         parse_mode='Markdown'
                     )
                 except Exception as e:
@@ -192,9 +209,8 @@ async def ticket_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
         await ticket_menu(update, context)
-    else:
+    elif update.message:
         await update.message.reply_text("❌ Ticket creation canceled.")
-        # If canceled by command, maybe show menu
     return ConversationHandler.END
 
 async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -204,6 +220,8 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer()
         
     user = update.effective_user
+    if not user:
+        return
     
     try:
         user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
@@ -213,7 +231,7 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         user_uuid = user_res.data['id']
         
         # Fetch tickets
-        tickets_res = supabase.table("tickets").select("*").eq("user_id", user_uuid).order("created_at", ascending=False).limit(5).execute()
+        tickets_res = supabase.table("tickets").select("*").eq("user_id", user_uuid).order("created_at", desc=True).limit(5).execute()
         
         if not tickets_res.data:
             text = (
@@ -232,12 +250,13 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "Select a ticket to view messages or send a reply:"
             )
             keyboard = []
-            for t in tickets_res.data:
-                status_emoji = "🟢" if t['status'] == 'open' else "🔴" if t['status'] == 'closed' else "🟡"
+            for t in (tickets_res.data or []):
+                status_emoji = "🟢" if t.get('status') == 'open' else "🔴" if t.get('status') == 'closed' else "🟡"
                 # Subject truncation for cleaner list
-                display_subject = (t['subject'][:25] + '..') if len(t['subject']) > 25 else t['subject']
-                label = f"{status_emoji} {display_subject} ({t['status'].upper()})"
-                keyboard.append([InlineKeyboardButton(label, callback_data=f"ticket_view_{t['id']}")])
+                subject = str(t.get('subject', 'No Subject'))
+                display_subject = (subject[:25] + '..') if len(subject) > 25 else subject
+                label = f"{status_emoji} {display_subject} ({str(t.get('status', 'unknown')).upper()})"
+                keyboard.append([InlineKeyboardButton(label, callback_data=f"ticket_view_{t.get('id')}")])
             
             keyboard.append([InlineKeyboardButton("➕ Open New Ticket", callback_data="ticket_create")])
             keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
@@ -246,7 +265,7 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
         if query:
             await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-        else:
+        elif update.message:
             await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
             
     except Exception as e:
@@ -258,74 +277,87 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
     
+    user_data = context.user_data if context.user_data is not None else {}
+
     # Try to get ticket_id from context if not in callback_data (for coming back from reply)
-    if query and query.data.startswith("ticket_view_"):
+    ticket_id = None
+    if query and query.data and query.data.startswith("ticket_view_"):
         ticket_id = query.data.split("_")[-1]
     else:
-        ticket_id = context.user_data.get('view_ticket_id')
+        ticket_id = user_data.get('view_ticket_id')
         
     if not ticket_id:
-        if query: await query.edit_message_text("❌ Ticket ID missing.")
+        msg = "❌ Ticket ID missing."
+        if query: await query.edit_message_text(msg)
+        elif update.message: await update.message.reply_text(msg)
         return
 
-    context.user_data['view_ticket_id'] = ticket_id
+    user_data['view_ticket_id'] = ticket_id
     
     # Fetch ticket and messages
     ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).single().execute()
     if not ticket_res.data:
-        if query: await query.edit_message_text("❌ Ticket not found.")
+        msg = "❌ Ticket not found."
+        if query: await query.edit_message_text(msg)
+        elif update.message: await update.message.reply_text(msg)
         return
     
     t = ticket_res.data
-    messages = sorted(t.get('ticket_messages', []), key=lambda x: x['created_at'])
+    messages = sorted(t.get('ticket_messages', []) or [], key=lambda x: x.get('created_at', ''))
     
-    status_emoji = "🟢" if t['status'] == 'open' else "🔴" if t['status'] == 'closed' else "🟡"
+    status_emoji = "🟢" if t.get('status') == 'open' else "🔴" if t.get('status') == 'closed' else "🟡"
     text = (
         f"🎫 **Ticket Detail**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"**Subject:** {t['subject']}\n"
-        f"**Status:** {status_emoji} {t['status'].upper()}\n"
-        f"**ID:** `{str(t['id'])[:8]}`\n\n"
+        f"**Subject:** {t.get('subject', 'No Subject')}\n"
+        f"**Status:** {status_emoji} {str(t.get('status', 'unknown')).upper()}\n"
+        f"**ID:** `{str(t.get('id'))[:8]}`\n\n"
         f"💬 **Conversation:**\n"
     )
     
     for m in messages:
-        sender = "👤 **You**" if m['sender'] == 'user' else "👨‍💻 **Support**"
+        sender = "👤 **You**" if m.get('sender') == 'user' else "👨‍💻 **Support**"
         # Format date nicely
         try:
             from datetime import datetime
-            dt = datetime.fromisoformat(m['created_at'].replace('Z', '+00:00'))
+            dt = datetime.fromisoformat(str(m.get('created_at', datetime.now().isoformat())).replace('Z', '+00:00'))
             msg_date = dt.strftime('%b %d, %H:%M')
         except Exception:
-            msg_date = m['created_at'].split('T')[0]
+            msg_date = str(m.get('created_at', '')).split('T')[0]
 
-        text += f"{sender} • _{msg_date}_\n{m['message']}\n\n"
+        text += f"{sender} • _{msg_date}_\n{m.get('message', '')}\n\n"
     
     text += "━━━━━━━━━━━━━━━━━━━━━━"
         
     keyboard = [
-        [InlineKeyboardButton("💬 Reply", callback_data=f"ticket_reply_{t['id']}")],
+        [InlineKeyboardButton("💬 Reply", callback_data=f"ticket_reply_{t.get('id')}")],
         [InlineKeyboardButton("🔙 Back to List", callback_data="ticket_list")]
     ]
     
     # Allow closing if open
-    if t['status'] != 'closed':
-        keyboard.insert(1, [InlineKeyboardButton("🔒 Close Ticket", callback_data=f"ticket_close_{t['id']}")])
+    if t.get('status') != 'closed':
+        keyboard.insert(1, [InlineKeyboardButton("🔒 Close Ticket", callback_data=f"ticket_close_{t.get('id')}")])
         
     reply_markup = InlineKeyboardMarkup(keyboard)
     
     if query:
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def ticket_reply_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry for replying to a ticket."""
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
     
+    if not query.data:
+        return ConversationHandler.END
+
     ticket_id = query.data.split("_")[-1]
-    context.user_data['reply_ticket_id'] = ticket_id
+    user_data = context.user_data if context.user_data is not None else {}
+    user_data['reply_ticket_id'] = ticket_id
     
     await query.edit_message_text(
         "💬 **Send Reply**\n\nPlease enter your message below:",
@@ -337,8 +369,13 @@ async def ticket_reply_entry(update: Update, context: ContextTypes.DEFAULT_TYPE)
 async def ticket_close(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Close a ticket."""
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
     
+    if not query.data:
+        return
+
     ticket_id = query.data.split("_")[-1]
     supabase.table("tickets").update({"status": "closed"}).eq("id", ticket_id).execute()
     
