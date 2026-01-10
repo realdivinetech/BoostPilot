@@ -829,11 +829,22 @@ export default function MiniAppContent() {
         const stored = localStorage.getItem('bp_theme');
         if (stored === 'light' || stored === 'dark') {
           setTheme(stored);
-          document.documentElement.classList.toggle('dark', stored === 'dark');
+        } else if ((window as any).Telegram?.WebApp?.colorScheme) {
+          setTheme((window as any).Telegram.WebApp.colorScheme);
         }
       } catch (e) {}
     }
   }, []);
+
+  // Sync theme to document class
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      document.documentElement.classList.toggle('dark', theme === 'dark');
+      try {
+        localStorage.setItem('bp_theme', theme);
+      } catch (e) {}
+    }
+  }, [theme]);
 
   const handleBack = useCallback(() => {
     if (showTicketModal) {

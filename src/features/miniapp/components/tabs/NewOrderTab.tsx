@@ -816,7 +816,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             selectedService.health_status === 'Good' ? 'text-green-500' :
                             selectedService.health_status === 'Fair' ? 'text-amber-500' :
                             'text-red-500'
-                          } opacity-60`}>
+                          } opacity-80`}>
                             {selectedService.health_status}
                           </span>
                         </div>
@@ -884,7 +884,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                                   service.health_status === 'Good' ? 'text-green-500' :
                                   service.health_status === 'Fair' ? 'text-amber-500' :
                                   'text-red-500'
-                                } opacity-60`}>
+                                } opacity-80`}>
                                   {service.health_status}
                                 </span>
                               </div>
@@ -925,7 +925,21 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <span className="px-1 py-0.5 rounded-md text-[6px] font-black bg-blue-500/10 text-blue-500 uppercase tracking-widest">
                   {selectedService.platforms?.name || 'Service'}
                 </span>
-                <span className="text-[6px] font-black text-white/20 uppercase tracking-widest">ID: {selectedService.id}</span>
+                <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>ID: {selectedService.id}</span>
+                {selectedService.health_status && (
+                  <div className="flex items-center gap-1 ml-auto">
+                    <span className={`w-1 h-1 rounded-full ${
+                      selectedService.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                      selectedService.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                      'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                    }`} />
+                    <span className={`text-[6px] font-black uppercase tracking-widest ${
+                      selectedService.health_status === 'Good' ? 'text-green-500' :
+                      selectedService.health_status === 'Fair' ? 'text-amber-500' :
+                      'text-red-500'
+                    } opacity-80`}>{selectedService.health_status}</span>
+                  </div>
+                )}
               </div>
               <h4 className={`text-[10px] font-black uppercase tracking-tight leading-tight line-clamp-2 ${
                 theme === 'dark' ? 'text-white' : 'text-gray-900'
@@ -998,7 +1012,23 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               
               <div className="flex justify-between items-center relative z-10">
                 <div className="space-y-0.5">
-                  <span className="text-[8px] font-black text-blue-500 uppercase tracking-widest block">Total Amount</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[8px] font-black text-blue-500 uppercase tracking-widest block">Total Amount</span>
+                    {selectedService.health_status && (
+                      <div className="flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-full border border-white/5">
+                        <span className={`w-1 h-1 rounded-full ${
+                          selectedService.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                          selectedService.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                          'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                        }`} />
+                        <span className={`text-[6px] font-black uppercase tracking-widest ${
+                          selectedService.health_status === 'Good' ? 'text-green-500' :
+                          selectedService.health_status === 'Fair' ? 'text-amber-500' :
+                          'text-red-500'
+                        } opacity-80`}>{selectedService.health_status}</span>
+                      </div>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[7px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
                       Balance: {(() => {

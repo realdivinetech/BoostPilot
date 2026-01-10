@@ -62,14 +62,6 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   ServicesSkeleton,
   handleTabChange
 }) => {
-  console.log('ServicesTab render:', {
-    dbPlatformsCount: dbPlatforms?.length,
-    dbCategoriesCount: dbCategories?.length,
-    sortedServicesCount: sortedServices?.length,
-    selectedPlatformId,
-    selectedCategory
-  });
-
   if (loading) return <ServicesSkeleton theme={theme} />;
 
   return (
@@ -145,7 +137,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               selectedPlatformId === platform.id
                 ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                 : theme === 'dark' 
-                  ? 'bg-white border-white/5 text-white/40' 
+                  ? 'bg-white border-white/5 text-white/60' 
                   : 'bg-white border-gray-100 text-gray-500 shadow-sm'
             }`}
           >
@@ -229,7 +221,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className={`text-[9px] font-black opacity-20 min-w-[40px]`}>
+                    <span className={`text-[9px] font-black opacity-60 min-w-[40px]`}>
                       #{service.id}
                     </span>
                     <h3 className={`text-[11px] font-black leading-tight truncate ${
@@ -245,9 +237,9 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                           'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
                         }`} />
                         <span className={`text-[7px] font-black uppercase tracking-widest ${
-                          service.health_status === 'Good' ? 'text-green-500/60' :
-                          service.health_status === 'Fair' ? 'text-amber-500/60' :
-                          'text-red-500/60'
+                          service.health_status === 'Good' ? 'text-green-500/80' :
+                          service.health_status === 'Fair' ? 'text-amber-500/80' :
+                          'text-red-500/80'
                         }`}>
                           {service.health_status}
                         </span>
@@ -255,7 +247,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 ml-[48px]">
-                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-30">
+                    <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60`}>
                       {service.categories?.name || service.category}
                     </span>
                   </div>
@@ -268,7 +260,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </div>
-                  <div className="text-[9px] font-black uppercase tracking-widest opacity-20 leading-none">Per 1k</div>
+                  <div className="text-[9px] font-black uppercase tracking-widest opacity-40 leading-none">Per 1k</div>
                 </div>
               </div>
             ))}

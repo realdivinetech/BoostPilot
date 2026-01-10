@@ -110,14 +110,14 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </button>
           <div className="flex-1">
             <h2 className="text-lg font-black uppercase tracking-tight text-foreground">Add Funds</h2>
-            <p className="text-[9px] font-bold uppercase tracking-widest text-muted-foreground/60">Top up your balance</p>
+            <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Top up your balance</p>
           </div>
         </div>
 
         {/* Current Balance Card */}
         <div className="p-6 rounded-2xl border relative overflow-hidden bg-card border-border shadow-xl shadow-blue-900/5">
           <div className="relative z-10">
-            <p className="text-[9px] font-black uppercase tracking-[0.3em] mb-2 text-muted-foreground/60">Current Balance</p>
+            <p className={`text-[9px] font-black uppercase tracking-[0.3em] mb-2 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Current Balance</p>
             <div className="text-3xl font-black text-foreground">
               {(() => {
                 const price = getPrice(user?.balance || 0, 'USD');
@@ -143,7 +143,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 className={`py-3 rounded-2xl text-[10px] font-black transition-all border ${
                   paymentAmount === amount 
                     ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
-                    : 'bg-muted/50 border-border text-muted-foreground/60 hover:bg-muted shadow-sm'
+                    : `bg-muted/50 border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-muted shadow-sm`
                 }`}
               >
                 {formatPrice(amount, 'USD', true)}
@@ -158,14 +158,14 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               value={paymentAmount ?? ''}
               onChange={(e) => setPaymentAmount(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
               placeholder="Custom amount..."
-              className="w-full pl-14 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground/30"
+              className={`w-full pl-14 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}
             />
           </div>
         </div>
 
         {/* Gateway Selection */}
         <div className="space-y-4">
-          <label className="text-[9px] font-black uppercase tracking-widest px-1 text-muted-foreground/60">Select Payment Gateway</label>
+          <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Select Payment Gateway</label>
           <div className="space-y-3">
             <button
               onClick={() => {
@@ -175,7 +175,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               className={`w-full p-4 rounded-xl border transition-all flex items-center justify-between group ${
                 selectedGateway === 'heleket'
                   ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20'
-                  : 'bg-muted/50 border-border text-muted-foreground/60 hover:bg-muted'
+                  : `bg-muted/50 border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-muted`
               }`}
             >
               <div className="flex items-center gap-4">
@@ -186,11 +186,11 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 </div>
                 <div className="text-left">
                   <span className="text-xs font-black uppercase tracking-tight block">Heleket Pay</span>
-                  <span className="text-[8px] font-black uppercase tracking-widest opacity-60">Crypto • Instant • Low Fee</span>
+                  <span className="text-[8px] font-black uppercase tracking-widest opacity-80">Crypto • Instant • Low Fee</span>
                 </div>
               </div>
               <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                selectedGateway === 'heleket' ? 'border-white bg-white text-primary' : 'border-current opacity-20'
+                selectedGateway === 'heleket' ? 'border-white bg-white text-primary' : 'border-current opacity-40'
               }`}>
                 {selectedGateway === 'heleket' && <div className="w-1.5 h-1.5 bg-primary rounded-full" />}
               </div>
@@ -216,7 +216,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               </>
             )}
           </button>
-          <p className={`text-[8px] font-black uppercase tracking-[0.2em] mt-4 opacity-40 text-center`}>
+          <p className={`text-[8px] font-black uppercase tracking-[0.2em] mt-4 opacity-60 text-center`}>
             You will be redirected to the secure payment portal
           </p>
         </div>
@@ -224,7 +224,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         {/* Transaction History */}
         <div className="space-y-4">
           <div className="flex justify-between items-center px-4">
-            <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground/60">Recent Transactions</h3>
+            <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Recent Transactions</h3>
             <button 
               onClick={() => {
                 setHistoryView('transactions');
@@ -238,7 +238,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="space-y-3">
             {transactions.length === 0 ? (
               <div className="p-10 text-center rounded-xl border border-dashed bg-muted/30 border-border">
-                <p className="text-[10px] font-black uppercase tracking-widest opacity-40">No recent transactions</p>
+                <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>No recent transactions</p>
               </div>
             ) : (
               transactions.slice(0, 5).map(tx => (
@@ -258,7 +258,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                          tx.type === 'refund' ? 'Refund Credited' : 
                          tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
                       </span>
-                      <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">
+                      <span className={`text-[9px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>
                         {new Date(tx.created_at).toLocaleDateString()}
                       </span>
                     </div>
@@ -273,7 +273,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       })()}
                     </span>
                     <div className="flex items-center gap-2 mt-1">
-                      <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground/60">{tx.status}</span>
+                      <span className={`text-[8px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>{tx.status}</span>
                       {tx.status === 'pending' && tx.type === 'add_fund' && (
                          <button 
                            onClick={() => {
@@ -354,7 +354,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               <div className="w-10 h-10 rounded-2xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
                 <Wallet className="w-5 h-5 text-blue-500" />
               </div>
-              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Available Balance</span>
+              <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Available Balance</span>
             </div>
             <button 
               onClick={(e) => {
@@ -388,7 +388,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="w-10 h-10 rounded-2xl bg-purple-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
               <Layers className="w-5 h-5 text-purple-400" />
             </div>
-            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Total Invested</span>
+            <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Total Invested</span>
           </div>
           <div className="space-y-1">
             <div className="text-2xl font-black text-foreground break-all leading-tight">
@@ -398,7 +398,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               })()}
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="text-[9px] font-bold text-muted-foreground/40 uppercase tracking-widest">Lifetime Value</span>
+              <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-widest`}>Lifetime Value</span>
             </div>
           </div>
         </div>
@@ -407,7 +407,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       {/* Currency Selector */}
       <div className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <h3 className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground/60">Display Currency</h3>
+          <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Display Currency</h3>
           {isUpdatingCurrency && (
             <div className="h-3 w-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
           )}
@@ -424,7 +424,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
                 user?.currency === curr 
                   ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
-                  : 'bg-card border-border text-muted-foreground/60 hover:bg-accent'
+                  : `bg-card border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-accent`
               } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
             >
               {curr}
@@ -435,18 +435,18 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
       {/* Profile Details */}
       <div className="p-6 rounded-xl border bg-card border-border shadow-sm">
-        <h3 className="text-[10px] font-black uppercase tracking-[0.3em] mb-4 text-muted-foreground/60">Profile Information</h3>
+        <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] mb-4 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Profile Information</h3>
         <div className="space-y-4">
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Username</span>
+            <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Username</span>
             <span className="text-sm font-black text-foreground">@{user?.username || 'N/A'}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Telegram ID</span>
+            <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Telegram ID</span>
             <span className="text-sm font-black text-foreground">{user?.telegram_id || 'N/A'}</span>
           </div>
           <div className="flex justify-between items-center">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/60">Email</span>
+            <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Email</span>
             <span className="text-sm font-black text-foreground">{user?.email || 'Not Linked'}</span>
           </div>
         </div>
@@ -455,7 +455,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       {/* Referral System */}
       <div className="space-y-4">
         <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          theme === 'dark' ? 'text-white/60' : 'text-gray-400'
         }`}>Referral Program</h3>
         
         <div className={`p-6 rounded-2xl border bg-gradient-to-br transition-all duration-500 ${
@@ -472,13 +472,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   </p>
                   <div className="absolute -top-1 -right-4 w-2 h-2 rounded-full bg-blue-500 animate-ping" />
                 </div>
-                <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Total Referrals</p>
+                <p className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Total Referrals</p>
               </div>
             </div>
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Your Invite Link</p>
+                <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Your Invite Link</p>
                 <span className="text-[8px] font-bold text-blue-500 uppercase tracking-tighter animate-pulse">Earn {referralConfig?.commission_pct || 10}% Commission</span>
               </div>
               <div className={`flex items-center gap-2 p-4 rounded-2xl border transition-all ${
@@ -509,7 +509,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               <div className="space-y-4 pt-2">
                 <div className="flex items-center gap-2">
                   <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
-                  <p className={`text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Top Referrers</p>
+                  <p className={`text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Top Referrers</p>
                   <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
                 </div>
                 <div className="space-y-3">
@@ -529,7 +529,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       </div>
                       <div className="flex items-center gap-2">
                         <span className={`text-[10px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>{ref.referral_count}</span>
-                        <span className="text-[8px] font-bold text-muted-foreground/40 uppercase">Refs</span>
+                        <span className={`text-[8px] font-bold uppercase ${theme === 'dark' ? 'text-white/40' : 'text-muted-foreground/60'}`}>Refs</span>
                       </div>
                     </div>
                   ))}
@@ -543,7 +543,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       {/* Settings */}
       <div className="space-y-4">
         <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          theme === 'dark' ? 'text-white/60' : 'text-gray-400'
         }`}>Settings</h3>
         
         <div className={`p-6 rounded-2xl border transition-all duration-500 ${
@@ -553,7 +553,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="flex items-center justify-between group">
               <div className="space-y-1">
                 <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>Notifications</p>
-                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Order updates & News</p>
+                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Order updates & News</p>
               </div>
               <button 
                 onClick={() => {
@@ -573,7 +573,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="flex items-center justify-between group">
               <div className="space-y-1">
                 <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>Language</p>
-                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Interface language</p>
+                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Interface language</p>
               </div>
               <div className="relative">
                 <select 
@@ -602,7 +602,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="flex items-center justify-between group">
               <div className="space-y-1">
                 <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>Currency</p>
-                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Display currency</p>
+                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Display currency</p>
               </div>
               <div className="relative">
                 <select 
@@ -631,7 +631,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="flex items-center justify-between group">
               <div className="space-y-1">
                 <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>App Theme</p>
-                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>Light or Dark mode</p>
+                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Light or Dark mode</p>
               </div>
               <button 
                 onClick={toggleTheme}
@@ -661,7 +661,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       {/* Quick Actions */}
       <div className="space-y-4">
         <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 ${
-          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+          theme === 'dark' ? 'text-white/60' : 'text-gray-400'
         }`}>Management</h3>
         <div className="grid grid-cols-1 gap-3">
           <button 
@@ -680,7 +680,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'
                 }`}>Add Funds</span>
                 <span className={`text-[10px] font-bold uppercase tracking-widest ${
-                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  theme === 'dark' ? 'text-white/60' : 'text-gray-400'
                 }`}>Instant top up</span>
               </div>
             </div>
@@ -706,7 +706,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   theme === 'dark' ? 'text-white group-hover:text-purple-400' : 'text-gray-900 group-hover:text-purple-600'
                 }`}>Support Center</span>
                 <span className={`text-[10px] font-bold uppercase tracking-widest ${
-                  theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                  theme === 'dark' ? 'text-white/60' : 'text-gray-400'
                 }`}>Get help from our team</span>
               </div>
             </div>

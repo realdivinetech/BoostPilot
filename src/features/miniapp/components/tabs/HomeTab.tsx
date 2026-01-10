@@ -39,6 +39,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   triggerHaptic,
   HomeSkeleton
 }) => {
+  const sortedOrders = React.useMemo(() => {
+    if (!Array.isArray(orders)) return [];
+    return [...orders]
+      .filter(Boolean)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }, [orders]);
+
   if (loading) return <HomeSkeleton theme={theme} />;
 
   return (
@@ -101,7 +108,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
             <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[7px] font-black group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
           </div>
-          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-blue-400/60 transition-colors`}>Completed Orders</span>
+          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-blue-400/60 transition-colors`}>Completed Orders</span>
           <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{totalCompletedOrders || 0}</span>
         </div>
         <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-xl backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
@@ -111,7 +118,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
             <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[7px] font-black group-hover:border-purple-400 group-hover:text-purple-400">INVESTED</Badge>
           </div>
-          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
+          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
           <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
             const price = getPrice(user?.spent_balance || 0, 'USD');
             return formatPrice(price.amount, price.currency, true);
@@ -119,17 +126,16 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </div>
       </div>
 
-      {/* Quick Reorder */}
-      {Array.isArray(orders) && orders.filter(Boolean).length > 0 && (
+      {/* Quick Reorder Shortcut */}
+      {sortedOrders.length > 0 && (
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
-            <h2 className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
-              <FileText className="w-3 h-3" /> Quick Reorder
+            <h2 className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
+              <Zap className="w-3 h-3" /> Quick Reorder
             </h2>
-            <button onClick={() => handleTabChange('orders')} className="text-[9px] font-black text-blue-400 uppercase tracking-widest hover:underline">View All</button>
           </div>
-          <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-            {orders.filter(Boolean).slice(0, 3).map(order => (
+          <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
+            {sortedOrders.slice(0, 5).map(order => (
               <div 
                 key={order.id || Math.random()} 
                 onClick={() => {
@@ -179,9 +185,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     );
                   })()}
                 </h4>
-                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-3`}>{order.link || 'No link'}</p>
+                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} font-bold truncate mb-3`}>{order.link || 'No link'}</p>
                 <div className={`flex items-center justify-between pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
-                  <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
+                  <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/80' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
                   <span className="text-[10px] font-black text-blue-400">{(() => {
                     const price = getPrice(order.charge || 0, order.currency || 'USD');
                     return formatPrice(price.amount, price.currency);
@@ -198,7 +204,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
             <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
-              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+              theme === 'dark' ? 'text-white/60' : 'text-gray-400'
             }`}>
               <Zap className="w-3 h-3" /> Active Offers
             </h2>
@@ -224,7 +230,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       })()} OFF`}
                     </Badge>
                     <span className={`text-[8px] font-black uppercase tracking-widest ${
-                      theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                      theme === 'dark' ? 'text-white/60' : 'text-gray-400'
                     }`}>Ends {promo.ends_at ? new Date(promo.ends_at).toLocaleDateString() : 'Never'}</span>
                   </div>
                   <div className="space-y-1">
@@ -232,7 +238,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       theme === 'dark' ? 'text-white' : 'text-gray-900'
                     }`}>Code: {promo.code || 'N/A'}</h3>
                     <p className={`text-[10px] font-bold uppercase tracking-widest ${
-                      theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                      theme === 'dark' ? 'text-white/70' : 'text-gray-400'
                     }`}>Apply at checkout</p>
                   </div>
                   <button 
@@ -262,7 +268,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
             <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
-              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+              theme === 'dark' ? 'text-white/60' : 'text-gray-400'
             }`}>
               <Bell className="w-3 h-3" /> Latest Updates
             </h2>
@@ -276,8 +282,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               }`}>
                 <div className="flex items-center gap-2 mb-1">
                   <div className={`w-1.5 h-1.5 rounded-full ${
-                    ann.type === 'promotion' ? 'bg-blue-500' : 
-                    ann.type === 'warning' ? 'bg-amber-500' :
+                    ann.type === 'promotion' ? 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]' : 
+                    ann.type === 'warning' ? 'bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]' :
                     theme === 'dark' ? 'bg-white/40' : 'bg-blue-500/40'
                   }`} />
                   <h3 className={`text-xs font-black uppercase tracking-tight ${
@@ -285,7 +291,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   }`}>{ann.title || 'No Title'}</h3>
                 </div>
                 <p className={`text-[10px] leading-relaxed line-clamp-2 ${
-                  theme === 'dark' ? 'text-white/40' : 'text-gray-500'
+                  theme === 'dark' ? 'text-white/80' : 'text-gray-500'
                 }`}>{ann.content || 'No Content'}</p>
               </div>
             ))}
@@ -294,14 +300,14 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       )}
 
       {/* Recent Orders Shortcut */}
-      {Array.isArray(orders) && orders.filter(Boolean).length > 0 && (
+      {sortedOrders.length > 0 && (
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
-            <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'} uppercase tracking-[0.3em]`}>Recent Orders</h2>
+            <h2 className={`text-[10px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-[0.3em]`}>Recent Orders</h2>
             <button onClick={() => handleTabChange('orders')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
           </div>
           <div className="space-y-3">
-            {orders.filter(Boolean).slice(0, 2).map(order => (
+            {sortedOrders.slice(0, 5).map(order => (
               <div key={order.id || Math.random()} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-xl flex items-center justify-between border`}>
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -312,15 +318,15 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       return (
                         <div className="flex items-center gap-1 flex-shrink-0">
                           <span className={`w-1 h-1 rounded-full ${
-                            svc.health_status === 'Good' ? 'bg-green-500' :
-                            svc.health_status === 'Fair' ? 'bg-amber-500' :
-                            'bg-red-500'
+                            svc.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                            svc.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                            'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
                           }`} />
                         </div>
                       );
                     })()}
                   </div>
-                  <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
+                  <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                 </div>
                 <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full ${
                   (() => {
