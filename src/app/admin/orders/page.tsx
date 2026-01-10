@@ -17,49 +17,25 @@ export default async function OrdersPage() {
     );
   }
   
-  // First, let's try a simpler query to see if it's the relationships causing issues
   let { data: orders, error: ordersError } = await supabase
     .from('orders')
     .select('*, users(username, currency, telegram_id), services(name, providers(name))')
     .order('created_at', { ascending: false });
 
-  if (ordersError) {
-    console.error('Database error fetching orders with relationships:', ordersError);
+  if ((ordersError || !orders || orders.length === 0) && role === 'owner') {
+    if (ordersError) console.error('Database error fetching orders with relationships:', ordersError);
     
-    if (role === 'owner') {
-      const adminClient = createAdminClient();
-      const { data: adminOrders, error: adminError } = await adminClient
-        .from('orders')
-        .select('*, users(username, currency, telegram_id), services(name, providers(name))')
-        .order('created_at', { ascending: false });
-      
-      if (!adminError) {
-        orders = adminOrders;
-        ordersError = null;
-      } else {
-        console.error('Admin client also failed to fetch orders:', adminError);
-        // Fallback to even simpler query if relationships fail
-        const { data: simpleOrders, error: simpleError } = await supabase
-          .from('orders')
-          .select('*, users(telegram_id)')
-          .order('created_at', { ascending: false });
-          
-        if (simpleError) {
-          console.error('Database error fetching simple orders:', simpleError);
-        } else {
-          orders = simpleOrders;
-        }
-      }
+    const adminClient = createAdminClient();
+    const { data: adminOrders, error: adminError } = await adminClient
+      .from('orders')
+      .select('*, users(username, currency, telegram_id), services(name, providers(name))')
+      .order('created_at', { ascending: false });
+    
+    if (!adminError) {
+      orders = adminOrders;
+      ordersError = null;
     } else {
-      // Fallback for non-owner if relationship query fails
-      const { data: simpleOrders, error: simpleError } = await supabase
-        .from('orders')
-        .select('*, users(telegram_id)')
-        .order('created_at', { ascending: false });
-        
-      if (!simpleError) {
-        orders = simpleOrders;
-      }
+      console.error('Admin client also failed to fetch orders:', adminError);
     }
   }
 
@@ -67,7 +43,7 @@ export default async function OrdersPage() {
     .from('fx_rates')
     .select('target_currency, rate');
 
-  if (fxError && role === 'owner') {
+  if ((fxError || !fxRates || fxRates.length === 0) && role === 'owner') {
     const { data: adminFx } = await createAdminClient()
       .from('fx_rates')
       .select('target_currency, rate');

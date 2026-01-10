@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,10 +18,18 @@ export default async function PromotionsPage() {
     );
   }
 
-  const { data: promos } = await supabase
+  let { data: promos, error } = await supabase
     .from('promos')
     .select('*')
     .order('created_at', { ascending: false });
+
+  if ((error || !promos || promos.length === 0) && role === 'owner') {
+    const { data: adminPromos } = await createAdminClient()
+      .from('promos')
+      .select('*')
+      .order('created_at', { ascending: false });
+    promos = adminPromos;
+  }
 
   return (
     <PromotionsClient initialPromos={promos || []} />

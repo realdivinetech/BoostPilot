@@ -55,24 +55,16 @@ export default async function Home() {
   let ordersCount = ordersRes.count;
   let totalUsersBalance = (totalBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
 
-  if (usersRes.error || ordersRes.error || totalBalanceRes.error) {
-    console.error('Admin Dashboard: Error fetching counts with regular client:', { 
-      usersError: usersRes.error, 
-      ordersError: ordersRes.error,
-      balanceError: totalBalanceRes.error 
-    });
-    if (role === 'owner') {
-      const adminClient = createAdminClient();
-
-      const [adminUsersRes, adminOrdersRes, adminBalanceRes] = await Promise.all([
-        adminClient.from('users').select('id', { count: 'exact', head: true }),
-        adminClient.from('orders').select('id', { count: 'exact', head: true }),
-        adminClient.from('users').select('balance'),
-      ]);
-      usersCount = adminUsersRes.count;
-      ordersCount = adminOrdersRes.count;
-      totalUsersBalance = (adminBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
-    }
+  if ((usersRes.error || !usersRes.count) && role === 'owner') {
+    const adminClient = createAdminClient();
+    const [adminUsersRes, adminOrdersRes, adminBalanceRes] = await Promise.all([
+      adminClient.from('users').select('id', { count: 'exact', head: true }),
+      adminClient.from('orders').select('id', { count: 'exact', head: true }),
+      adminClient.from('users').select('balance'),
+    ]);
+    usersCount = adminUsersRes.count;
+    ordersCount = adminOrdersRes.count;
+    totalUsersBalance = (adminBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
   }
 
   const { data: deposits, error: depositsError } = await supabase
@@ -83,7 +75,7 @@ export default async function Home() {
     .limit(5000);
   
   let finalDeposits = deposits;
-  if (depositsError && role === 'owner') {
+  if ((depositsError || !deposits || deposits.length === 0) && role === 'owner') {
     const { data: adminDeposits } = await createAdminClient()
       .from('transactions')
       .select('amount, created_at')
@@ -101,7 +93,7 @@ export default async function Home() {
     .limit(5000);
 
   let finalCharges = charges;
-  if (chargesError && role === 'owner') {
+  if ((chargesError || !charges || charges.length === 0) && role === 'owner') {
     const { data: adminCharges } = await createAdminClient()
       .from('transactions')
       .select('amount, created_at')

@@ -26,7 +26,7 @@ export default async function ReferralsPage() {
     .eq('key', 'referral_config')
     .single();
 
-  if (error && role === 'owner') {
+  if ((error || !setting) && role === 'owner') {
     const { data: adminSetting } = await createAdminClient()
       .from('settings')
       .select('*')

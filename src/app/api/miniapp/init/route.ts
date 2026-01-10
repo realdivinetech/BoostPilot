@@ -78,6 +78,33 @@ export async function GET(req: NextRequest) {
       .eq('user_id', dbUser.id)
   ]);
 
+  console.log('Init API Data Counts:', {
+    announcements: announcementsRes.data?.length || 0,
+    promos: promosRes.data?.length || 0,
+    platforms: platformsRes.data?.length || 0,
+    categories: categoriesRes.data?.length || 0,
+    services: servicesRes.data?.length || 0,
+    orders: ordersRes.data?.length || 0,
+    favorites: favoritesRes.data?.length || 0
+  });
+
+  if (servicesRes.data && servicesRes.data.length > 0) {
+    const first = servicesRes.data[0];
+    console.log('Init API: Sample service data:', {
+      id: first.id,
+      name: first.name,
+      platform_id: first.platform_id,
+      category_id: first.category_id,
+      is_active: first.is_active,
+      platform_joined: !!first.platforms,
+      category_joined: !!first.categories
+    });
+  }
+
+  if (servicesRes.error) console.error('Init API Services Error:', servicesRes.error);
+  if (categoriesRes.error) console.error('Init API Categories Error:', categoriesRes.error);
+  if (platformsRes.error) console.error('Init API Platforms Error:', platformsRes.error);
+
   // Enhance services with health data if missing
   const enhancedServices = (servicesRes.data || []).map(svc => ({
     ...svc,

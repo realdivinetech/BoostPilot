@@ -1357,8 +1357,25 @@ export default function MiniAppContent() {
       }
 
       const matchesFavorite = !showFavoritesOnly || favorites.includes(s.id);
+      const isActive = s.is_active !== false;
 
-      return matchesSearch && matchesPlatform && matchesCategory && matchesFavorite;
+      const result = matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
+      
+      if (!result && services.length < 50) { // Only log if we have few services to avoid spam
+        console.log(`Service ${s.id} (${s.name}) filtered out:`, {
+          matchesSearch,
+          matchesPlatform,
+          matchesCategory,
+          matchesFavorite,
+          isActive,
+          platformId,
+          selectedPlatformId,
+          categoryName: s.categories?.name || s.category,
+          selectedCategory
+        });
+      }
+
+      return result;
     });
   }, [services, searchQuery, selectedPlatformId, selectedCategory, showFavoritesOnly, favorites]);
 

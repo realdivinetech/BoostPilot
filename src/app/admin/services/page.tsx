@@ -19,25 +19,25 @@ export default async function ServicesPage() {
   }
 
   let { data: services, error: servicesError } = await supabase.from('services').select('*').order('id', { ascending: true });
-  if (servicesError && role === 'owner') {
+  if ((servicesError || !services || services.length === 0) && role === 'owner') {
     const { data: adminServices } = await createAdminClient().from('services').select('*').order('id', { ascending: true });
     services = adminServices;
   }
 
   let { data: providers, error: providersError } = await supabase.from('providers').select('id, name, markup_pct').order('name', { ascending: true });
-  if (providersError && role === 'owner') {
+  if ((providersError || !providers || providers.length === 0) && role === 'owner') {
     const { data: adminProviders } = await createAdminClient().from('providers').select('id, name, markup_pct').order('name', { ascending: true });
     providers = adminProviders;
   }
 
   let { data: platforms, error: platformsError } = await supabase.from('platforms').select('*').order('name', { ascending: true });
-  if (platformsError && role === 'owner') {
+  if ((platformsError || !platforms || platforms.length === 0) && role === 'owner') {
     const { data: adminPlatforms } = await createAdminClient().from('platforms').select('*').order('name', { ascending: true });
     platforms = adminPlatforms;
   }
 
   let { data: categories, error: categoriesError } = await supabase.from('categories').select('*').order('name', { ascending: true });
-  if (categoriesError && role === 'owner') {
+  if ((categoriesError || !categories || categories.length === 0) && role === 'owner') {
     const { data: adminCategories } = await createAdminClient().from('categories').select('*').order('name', { ascending: true });
     categories = adminCategories;
   }

@@ -26,7 +26,7 @@ export default async function FXPage() {
     .select('*')
     .order('target_currency', { ascending: true });
 
-  if (error && role === 'owner') {
+  if ((error || !rates || rates.length === 0) && role === 'owner') {
     const { data: adminRates } = await createAdminClient()
       .from('fx_rates')
       .select('*')

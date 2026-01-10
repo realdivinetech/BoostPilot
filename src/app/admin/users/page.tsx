@@ -39,8 +39,8 @@ export default async function UsersPage() {
       supabase.from('user_referral_stats').select('*')
     ]);
 
-    if (usersRes.error) {
-      console.error('[UsersPage] Users fetch error:', usersRes.error);
+    if (usersRes.error || !usersRes.data || usersRes.data.length === 0) {
+      if (usersRes.error) console.error('[UsersPage] Users fetch error:', usersRes.error);
       if (role === 'owner') {
         console.log('[UsersPage] Attempting owner-level bypass for users');
         const { data: adminUsers, error: adminError } = await createAdminClient()
@@ -54,11 +54,13 @@ export default async function UsersPage() {
       users = usersRes.data;
     }
 
-    if (statsRes.data) {
+    if (!statsRes.data || statsRes.data.length === 0) {
+      if (role === 'owner') {
+        const { data: adminStats } = await createAdminClient().from('user_referral_stats').select('*');
+        if (adminStats) referralStats = adminStats;
+      }
+    } else {
       referralStats = statsRes.data;
-    } else if (role === 'owner') {
-      const { data: adminStats } = await createAdminClient().from('user_referral_stats').select('*');
-      if (adminStats) referralStats = adminStats;
     }
 
     // Merge referral stats into users
@@ -72,8 +74,8 @@ export default async function UsersPage() {
     });
     users = usersWithStats;
 
-    if (fxRes.error) {
-      console.error('[UsersPage] FX rates fetch error:', fxRes.error);
+    if (fxRes.error || !fxRes.data || fxRes.data.length === 0) {
+      if (fxRes.error) console.error('[UsersPage] FX rates fetch error:', fxRes.error);
       if (role === 'owner') {
         console.log('[UsersPage] Attempting owner-level bypass for FX');
         const { data: adminFx } = await createAdminClient().from('fx_rates').select('*');
