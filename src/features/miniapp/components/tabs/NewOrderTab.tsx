@@ -751,7 +751,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <SelectItem value="all">ALL CATEGORIES</SelectItem>
                 <SelectItem value="Favorites">⭐ FAVORITES</SelectItem>
                 {(() => {
-                  const filteredCats = (dbCategories || []).filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId);
+                  const filteredCats = (dbCategories || []).filter(cat => !selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId));
                   console.log('NewOrderTab: rendering categories dropdown:', {
                     total: dbCategories?.length,
                     filtered: filteredCats.length,

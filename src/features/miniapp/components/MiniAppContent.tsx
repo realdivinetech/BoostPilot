@@ -631,6 +631,12 @@ export default function MiniAppContent() {
         setOrders(data.orders || []);
         setTotalCompletedOrders(data.totalCompletedOrders || 0);
         setFavorites(data.favorites || []);
+
+        console.log('MiniApp: Data state updated:', {
+          platforms: (data.platforms || []).map((p: any) => ({ id: p.id, name: p.name })),
+          categories: (data.categories || []).slice(0, 3).map((c: any) => ({ id: c.id, name: c.name, platform_id: c.platform_id })),
+          servicesCount: (data.services || []).length
+        });
       }
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
@@ -1409,10 +1415,14 @@ export default function MiniAppContent() {
     });
 
     const result = services.filter(s => {
-      // Resolve category name for multiple uses
-      const categoryName = s.categories?.name || 
-                          s.category || 
-                          dbCategories.find(c => String(c.id) === String(s.category_id))?.name || '';
+      // Resolve IDs for reliable matching
+      const sPlatformId = s.platform_id || s.platforms?.id;
+      const sCategoryId = s.category_id || s.categories?.id;
+
+      // Resolve category name for filtering and search
+      // Priority: 1. Joined categories object, 2. Lookup in dbCategories by ID, 3. fallback to s.category string column
+      const dbCat = dbCategories.find(c => String(c.id) === String(sCategoryId));
+      const categoryName = s.categories?.name || dbCat?.name || s.category || '';
 
       // 1. Search Match
       const matchesSearch = !searchQuery || 
@@ -1420,7 +1430,7 @@ export default function MiniAppContent() {
         categoryName.toLowerCase().includes(searchQuery.toLowerCase());
       
       // 2. Platform Match
-      const sPlatformId = s.platforms?.id || s.platform_id;
+      // We use String comparison to be safe against number/string mismatches
       const matchesPlatform = !selectedPlatformId || String(sPlatformId) === String(selectedPlatformId);
       
       // 3. Category Match
@@ -1428,14 +1438,18 @@ export default function MiniAppContent() {
       if (selectedCategory === 'Favorites') {
         matchesCategory = favorites.includes(s.id);
       } else {
-        matchesCategory = !selectedCategory || selectedCategory === 'all' || categoryName === selectedCategory;
+        // If no category selected or "all", it matches. 
+        // Otherwise, we match by name. We trim to be safe.
+        matchesCategory = !selectedCategory || selectedCategory === 'all' || 
+          categoryName.trim() === selectedCategory.trim();
       }
 
       // 4. Favorites Toggle
       const matchesFavorite = !showFavoritesOnly || favorites.includes(s.id);
       
       // 5. Active Status
-      const isActive = s.is_active !== false;
+      // Be extra careful with isActive check
+      const isActive = s.is_active === true || s.is_active === null || s.is_active === undefined;
 
       const isMatched = matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
       
@@ -1449,7 +1463,9 @@ export default function MiniAppContent() {
           matchesFavorite,
           isActive,
           sPlatformId,
-          selectedPlatformId
+          selectedPlatformId,
+          sCategoryId,
+          categoryName
         });
       }
       

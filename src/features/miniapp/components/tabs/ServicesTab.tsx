@@ -181,7 +181,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
           <SelectContent>
             <SelectItem value="all">ALL CATEGORIES</SelectItem>
             {(() => {
-              const filteredCats = [...(dbCategories || [])].filter(cat => !selectedPlatformId || cat.platform_id === selectedPlatformId);
+              const filteredCats = [...(dbCategories || [])].filter(cat => !selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId));
               return filteredCats
                 .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                 .map(cat => (
