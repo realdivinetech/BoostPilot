@@ -75,7 +75,9 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
       const res = await importServices(currentProvider.id, serviceIds, importWithCategories);
       
       if (res.success) {
-        (window as any)?.bpToast?.show?.('Import started in background. You can close this window.', 'success');
+        (window as any)?.bpToast?.show?.(res.message || 'Import completed successfully', 'success');
+      } else {
+        (window as any)?.bpToast?.show?.(res.error || 'Failed to import services', 'error');
       }
       
       setIsBrowserOpen(false);

@@ -31,29 +31,25 @@ export async function importServices(providerId: number, serviceIds: string[], a
     const { role } = await getAdminContext();
     if (!canAccess(role, 'services')) throw new Error('Unauthorized');
 
-    // Return immediately to the client to avoid timeout
-    // The actual work will happen in the background via a fire-and-forget fetch to our own API
-    // This allows the import to continue even if the user closes the browser
-    const protocol = process.env.NODE_ENV === 'development' ? 'http' : 'https';
-    const host = process.env.VERCEL_URL || 'localhost:3000';
+    // In a serverless environment, fire-and-forget fetch often fails because the 
+    // execution context is destroyed when the response is sent.
+    // To fix this, we'll use the imported function directly if we're in a server action,
+    // but we'll still keep the API route for other potential uses.
     
-    // We don't await this fetch to let it run in the background
-    const cookieStore = await cookies();
-    const cookieString = cookieStore.toString();
+    // We'll perform the import directly here
+    const importedCount = await importProviderServices(providerId, serviceIds, autoCreateCategories);
 
-    fetch(`${protocol}://${host}/api/admin/services/import`, {
-      method: 'POST',
-      headers: { 
-        'Content-Type': 'application/json',
-        'Cookie': cookieString
-      },
-      body: JSON.stringify({ providerId, serviceIds, autoCreateCategories })
-    }).catch(err => console.error('[ImportAction] Background fetch failed:', err));
+    revalidatePath('/admin/services');
+    revalidatePath('/admin/providers');
 
-    return { success: true, message: 'Import started in background' };
+    return { 
+      success: true, 
+      message: `Successfully imported ${importedCount} services`,
+      count: importedCount
+    };
   } catch (error: any) {
     console.error('[AdminAction] importServices failed:', error);
-    throw error;
+    return { success: false, error: error.message };
   }
 }
 

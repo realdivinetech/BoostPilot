@@ -71,7 +71,7 @@ export async function importProviderServices(providerId: number, serviceIds: str
 
   const selectedServices = allServices.filter(s => serviceIds.includes(s.provider_service_id));
   
-  // Get existing services for this provider to determine if we should update or insert
+  // Get existing services for this provider
   const { data: existingServices } = await admin
     .from('services')
     .select('id, provider_service_id')
@@ -79,18 +79,77 @@ export async function importProviderServices(providerId: number, serviceIds: str
 
   const existingMap = new Map(existingServices?.map(s => [s.provider_service_id, s.id]) || []);
   
-  // Cache for platforms and categories to avoid redundant DB calls
-  const platformCache = new Map<string, number>();
-  const categoryCache = new Map<string, number>();
+  // Fetch all platforms and categories to populate cache
+  const { data: allPlatforms } = await admin.from('platforms').select('id, name');
+  const { data: allCategories } = await admin.from('categories').select('id, name, platform_id');
+
+  const platformCache = new Map<string, number>(allPlatforms?.map(p => [p.name.toLowerCase(), p.id]) || []);
+  const categoryCache = new Map<string, number>(allCategories?.map(c => [`${c.platform_id}|${c.name.toLowerCase()}`, c.id]) || []);
 
   let importedCount = 0;
+  const platformsToCreate = new Set<string>();
+  const categoriesToCreate = new Map<string, { name: string, platformName: string }>();
+
+  // First pass: identify missing platforms and categories
+  for (const s of selectedServices) {
+    const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
+    let platformName = platforms.find(p => 
+      s.name.toLowerCase().includes(p.toLowerCase()) || 
+      s.category.toLowerCase().includes(p.toLowerCase())
+    ) || 'Other';
+    if (platformName === 'X') platformName = 'Twitter';
+
+    if (!platformCache.has(platformName.toLowerCase())) {
+      platformsToCreate.add(platformName);
+    }
+  }
+
+  // Create missing platforms
+  if (autoCreateCategories && platformsToCreate.size > 0) {
+    for (const pName of Array.from(platformsToCreate)) {
+      const { data: newP } = await admin.from('platforms').insert({ name: pName, is_active: true }).select('id').single();
+      if (newP) platformCache.set(pName.toLowerCase(), newP.id);
+    }
+  }
+
+  // Second pass: identify missing categories
+  for (const s of selectedServices) {
+    const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
+    let platformName = platforms.find(p => 
+      s.name.toLowerCase().includes(p.toLowerCase()) || 
+      s.category.toLowerCase().includes(p.toLowerCase())
+    ) || 'Other';
+    if (platformName === 'X') platformName = 'Twitter';
+
+    const platformId = platformCache.get(platformName.toLowerCase());
+    if (platformId) {
+      const catKey = `${platformId}|${s.category.toLowerCase()}`;
+      if (!categoryCache.has(catKey)) {
+        categoriesToCreate.set(catKey, { name: s.category, platformName });
+      }
+    }
+  }
+
+  // Create missing categories
+  if (autoCreateCategories && categoriesToCreate.size > 0) {
+    for (const [key, catInfo] of Array.from(categoriesToCreate.entries())) {
+      const platformId = platformCache.get(catInfo.platformName.toLowerCase());
+      if (platformId) {
+        const { data: newC } = await admin.from('categories').insert({ 
+          name: catInfo.name, 
+          platform_id: platformId,
+          is_active: true,
+          sort_order: 0,
+          markup_pct: 0
+        }).select('id').single();
+        if (newC) categoryCache.set(key, newC.id);
+      }
+    }
+  }
+
+  // Final pass: import services
   for (const s of selectedServices) {
     try {
-      // 1. Find or create platform and category with local caching
-      let platformId: number | undefined;
-      let categoryId: number | undefined;
-
-      // Simple heuristic for platform name from service/category
       const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
       let platformName = platforms.find(p => 
         s.name.toLowerCase().includes(p.toLowerCase()) || 
@@ -98,42 +157,15 @@ export async function importProviderServices(providerId: number, serviceIds: str
       ) || 'Other';
       if (platformName === 'X') platformName = 'Twitter';
 
-      // Check cache first
-      if (platformCache.has(platformName)) {
-        platformId = platformCache.get(platformName);
-      } else {
-        const { data: p } = await admin.from('platforms').select('id').eq('name', platformName).maybeSingle();
-        if (p) {
-          platformId = p.id;
-        } else if (autoCreateCategories) {
-          const { data: newP } = await admin.from('platforms').insert({ name: platformName, is_active: true }).select('id').single();
-          platformId = newP?.id;
-        }
-        if (platformId) platformCache.set(platformName, platformId);
-      }
-
-      const catKey = `${platformId}|${s.category}`;
-      if (categoryCache.has(catKey)) {
-        categoryId = categoryCache.get(catKey);
-      } else if (platformId) {
-        const { data: c } = await admin.from('categories').select('id').eq('name', s.category).eq('platform_id', platformId).maybeSingle();
-        if (c) {
-          categoryId = c.id;
-        } else if (autoCreateCategories) {
-          const { data: newC } = await admin.from('categories').insert({ 
-            name: s.category, 
-            platform_id: platformId,
-            is_active: true,
-            sort_order: 0,
-            markup_pct: 0
-          }).select('id').single();
-          categoryId = newC?.id;
-        }
-        if (categoryId) categoryCache.set(catKey, categoryId);
+      const platformId = platformCache.get(platformName.toLowerCase());
+      let categoryId: number | undefined;
+      if (platformId) {
+        categoryId = categoryCache.get(`${platformId}|${s.category.toLowerCase()}`);
       }
 
       const serviceData: any = {
         name: s.name,
+        category: s.category,
         category_id: categoryId || null,
         platform_id: platformId || null,
         provider_id: prov.id,
@@ -143,6 +175,8 @@ export async function importProviderServices(providerId: number, serviceIds: str
         max_qty: s.max_qty,
         type: s.type || 'Default',
         description: s.description || null,
+        has_refill: s.refill || false,
+        has_cancel: s.cancel || false,
         is_active: true,
         updated_at: new Date().toISOString()
       };
@@ -158,12 +192,17 @@ export async function importProviderServices(providerId: number, serviceIds: str
         res = await admin.from('services').insert(serviceData);
       }
 
-      if (!res.error) importedCount++;
+      if (res.error) {
+        console.error(`Error importing service ${s.name}:`, res.error);
+      } else {
+        importedCount++;
+      }
     } catch (e) {
-      console.error(`Error importing service ${s.name}:`, e);
+      console.error(`Exception importing service ${s.name}:`, e);
     }
   }
 
+  console.log(`[Sync] Finished importing ${importedCount}/${selectedServices.length} services for provider ${prov.name}`);
   return importedCount;
 }
 
@@ -197,7 +236,7 @@ export async function syncProviderServices(providerId: number, force: boolean = 
   const updates = services
     .filter(s => existingMap.has(s.provider_service_id))
     .map(s => {
-      const local = existingMap.get(s.provider_service_id)
+      const local = existingMap.get(s.provider_service_id) as any
       const shouldUpdatePrice = force || !local.is_price_locked;
       
       return {
