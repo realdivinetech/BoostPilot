@@ -74,7 +74,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('orders');
               triggerHaptic('light');
             }}
-            className={`flex-1 px-4 py-2.5 rounded-2xl text-[14px] font-black uppercase tracking-widest transition-all ${
+            className={`flex-1 px-4 py-2.5 rounded-2xl text-[16px] font-black uppercase tracking-widest transition-all ${
               historyView === 'orders' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -87,7 +87,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('transactions');
               triggerHaptic('light');
             }}
-            className={`flex-1 px-4 py-2.5 rounded-2xl text-[14px] font-black uppercase tracking-widest transition-all ${
+            className={`flex-1 px-4 py-2.5 rounded-2xl text-[16px] font-black uppercase tracking-widest transition-all ${
               historyView === 'transactions' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -106,7 +106,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   setOrderFilter(f as any);
                   triggerHaptic('light');
                 }}
-                className={`text-[14px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
+                className={`text-[16px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
                   orderFilter === f 
                     ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/10' 
                     : theme === 'dark' 
@@ -133,10 +133,10 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 <FileText className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
               </div>
               <div className="space-y-1">
-                <p className={`text-base font-black uppercase tracking-tight ${
+                <p className={`text-[18px] font-black uppercase tracking-tight ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>Empty Archives</p>
-                <p className={`text-[12px] font-bold uppercase tracking-widest ${
+                <p className={`text-[16px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
               </div>
@@ -171,11 +171,11 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   <div className="flex justify-between items-start mb-3">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className={`text-[9px] font-black uppercase tracking-widest ${
+                        <span className={`text-[13px] font-black uppercase tracking-widest ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                         }`}>#{String(order.id || '').slice(0, 8)}</span>
                         <Badge className={`
-                          uppercase text-[8px] font-black tracking-widest px-1.5 py-0 rounded-lg flex items-center gap-1
+                          uppercase text-[12px] font-black tracking-widest px-1.5 py-0 rounded-lg flex items-center gap-1
                           ${(order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                             ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' : 
                             (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
@@ -191,7 +191,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           {order.status || 'unknown'}
                         </Badge>
                       </div>
-                      <h3 className={`font-black text-xs uppercase leading-tight group-hover:text-blue-400 transition-colors ${
+                      <h3 className={`font-black text-[16px] uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>{order.services?.name || 'Unknown Service'}</h3>
                       
@@ -203,7 +203,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           (order.services?.health_status || 'Unknown').toLowerCase() === 'poor' ? 'bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.5)]' :
                           'bg-gray-500'
                         }`} />
-                        <span className={`text-[8px] font-black uppercase tracking-widest ${
+                        <span className={`text-[12px] font-black uppercase tracking-widest ${
                           (order.services?.health_status || 'Unknown').toLowerCase() === 'good' ? 'text-green-500/40' :
                           (order.services?.health_status || 'Unknown').toLowerCase() === 'fair' ? 'text-amber-500/40' :
                           (order.services?.health_status || 'Unknown').toLowerCase() === 'poor' ? 'text-red-500/40' :
@@ -214,13 +214,13 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       </div>
                     </div>
                     <div className="text-right">
-                      <span className={`text-xs font-black ${
+                      <span className={`text-[16px] font-black ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>{(() => {
                         const price = getPrice(order.charge || 0, order.currency || 'USD');
                         return formatPrice(price.amount, price.currency);
                       })()}</span>
-                      <span className={`text-[8px] font-black uppercase tracking-widest block mt-0.5 ${
+                      <span className={`text-[12px] font-black uppercase tracking-widest block mt-0.5 ${
                         theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                       }`}>{order.created_at ? formatDateTimeUTC1(order.created_at) : 'N/A'}</span>
                     </div>
@@ -231,26 +231,26 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   }`}>
                     <div className="flex gap-3">
                       <div className="flex flex-col">
-                        <span className={`text-[8px] font-black uppercase tracking-widest mb-0.5 ${
+                        <span className={`text-[12px] font-black uppercase tracking-widest mb-0.5 ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                         }`}>Qty</span>
-                        <span className={`text-[10px] font-black ${
+                        <span className={`text-[14px] font-black ${
                           theme === 'dark' ? 'text-white/60' : 'text-gray-700'
                         }`}>{ (order.quantity || 0).toLocaleString()}</span>
                       </div>
                       <div className="flex flex-col">
-                        <span className={`text-[8px] font-black uppercase tracking-widest mb-0.5 ${
+                        <span className={`text-[12px] font-black uppercase tracking-widest mb-0.5 ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                         }`}>Start</span>
-                        <span className={`text-[10px] font-black ${
+                        <span className={`text-[14px] font-black ${
                           theme === 'dark' ? 'text-white/60' : 'text-gray-700'
                         }`}>{order.start_count ?? '—'}</span>
                       </div>
                       <div className="flex flex-col">
-                        <span className={`text-[8px] font-black uppercase tracking-widest mb-0.5 ${
+                        <span className={`text-[12px] font-black uppercase tracking-widest mb-0.5 ${
                           theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                         }`}>Remains</span>
-                        <span className={`text-[10px] font-black ${
+                        <span className={`text-[14px] font-black ${
                           theme === 'dark' ? 'text-white/60' : 'text-gray-700'
                         }`}>{order.remaining ?? '—'}</span>
                       </div>
@@ -268,7 +268,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                               }
                               handleOrderAction(order.id, 'refill');
                             }}
-                            className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest transition-all ${
+                            className={`px-3 py-1.5 rounded-xl text-[13px] font-black uppercase tracking-widest transition-all ${
                               order.refill_status === 'pending'
                                 ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
                                 : (order.refill_expiry && new Date(order.refill_expiry) < new Date())
@@ -287,7 +287,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                             e.stopPropagation();
                             handleOrderAction(order.id, 'cancel');
                           }}
-                          className="px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-90 transition-all"
+                          className="px-3 py-1.5 rounded-xl text-[13px] font-black uppercase tracking-widest bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-90 transition-all"
                         >
                           Cancel
                         </button>
@@ -304,7 +304,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 }`}>
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
-                      <span className={`text-[10px] font-black uppercase tracking-widest ${
+                      <span className={`text-[14px] font-black uppercase tracking-widest ${
                         theme === 'dark' ? 'text-white/40' : 'text-gray-500'
                       }`}>Show</span>
                       <select 
@@ -314,7 +314,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           setCurrentPage(1);
                           triggerHaptic('selection');
                         }}
-                        className={`text-[10px] font-black uppercase bg-transparent border-none focus:ring-0 ${
+                        className={`text-[14px] font-black uppercase bg-transparent border-none focus:ring-0 ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
                         }`}
                       >
@@ -342,7 +342,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         <ChevronLeft className="w-4 h-4" />
                       </button>
 
-                      <span className={`text-[10px] font-black uppercase tracking-widest ${
+                      <span className={`text-[14px] font-black uppercase tracking-widest ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>
                         {currentPage} <span className="opacity-40">/</span> {totalPages}
@@ -379,10 +379,10 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 <Wallet className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
               </div>
               <div className="space-y-1">
-                <p className={`text-sm font-black uppercase tracking-tight ${
+                <p className={`text-[18px] font-black uppercase tracking-tight ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>Wallet History Empty</p>
-                <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                <p className={`text-[14px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>Your financial records will appear here</p>
               </div>
@@ -412,7 +412,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-xs font-black uppercase tracking-tight block ${
+                        <span className={`text-[16px] font-black uppercase tracking-tight block ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
                         }`}>
                           {(() => {
@@ -434,7 +434,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           })()}
                         </span>
                         <Badge className={`
-                          uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none
+                          uppercase text-[12px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none
                           ${tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
                             tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
                             'bg-red-500/10 text-red-500'}
@@ -448,20 +448,20 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                               handleCheckPaymentStatus(tx.id);
                               triggerHaptic('light');
                             }}
-                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
+                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[11px] font-black text-primary hover:bg-primary/20 transition-colors"
                           >
                             <RefreshCcw className="w-2 h-2" />
                             VERIFY
                           </button>
                         )}
                       </div>
-                      <span className={`text-[10px] font-bold uppercase tracking-widest opacity-40`}>
+                      <span className={`text-[14px] font-bold uppercase tracking-widest opacity-40`}>
                         {new Date(tx.created_at).toLocaleString()}
                       </span>
                     </div>
                   </div>
                   <div className="text-right">
-                    <span className={`text-lg font-black block ${
+                    <span className={`text-[16px] font-black block ${
                       tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
                     }`}>
                       {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}{(() => {
@@ -470,7 +470,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       })()}
                     </span>
                     {tx.metadata?.order_id && (
-                      <span className={`text-[10px] font-black uppercase tracking-widest opacity-30`}>
+                      <span className={`text-[14px] font-black uppercase tracking-widest opacity-30`}>
                         Order #{String(tx.metadata.order_id).slice(0, 8)}
                       </span>
                     )}
@@ -480,8 +480,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   <div className={`flex items-center justify-between pt-4 border-t border-dashed ${
                     theme === 'dark' ? 'border-white/5' : 'border-gray-100'
                   }`}>
-                    <span className="text-[10px] font-black uppercase tracking-widest opacity-30">Reference ID</span>
-                    <span className="text-[10px] font-mono opacity-40 select-all">{tx.reference}</span>
+                    <span className="text-[14px] font-black uppercase tracking-widest opacity-30">Reference ID</span>
+                    <span className="text-[14px] font-mono opacity-40 select-all">{tx.reference}</span>
                   </div>
                 )}
               </div>
@@ -510,10 +510,10 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               <HelpCircle className="w-6 h-6" />
             </div>
             <div className="text-left">
-              <span className={`text-sm font-black uppercase tracking-tight block ${
+              <span className={`text-[18px] font-black uppercase tracking-tight block ${
                 theme === 'dark' ? 'text-white' : 'text-gray-900'
               }`}>Need Assistance?</span>
-              <span className={`text-[10px] font-bold uppercase tracking-widest ${
+              <span className={`text-[14px] font-bold uppercase tracking-widest ${
                 theme === 'dark' ? 'text-white/40' : 'text-gray-400'
               }`}>Open a support ticket 24/7</span>
             </div>

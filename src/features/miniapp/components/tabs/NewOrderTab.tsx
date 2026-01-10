@@ -149,19 +149,19 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             }`}>
               {linkError ? <AlertCircle className="w-2 h-2" /> : <Search className="w-2 h-2" />}
             </div>
-            <label className={`text-[12px] font-black uppercase tracking-widest transition-colors ${
+            <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
               linkError
                 ? 'text-red-500'
                 : (theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600')
             }`}>{fieldLabel}</label>
           </div>
           {linkError ? (
-            <span className="text-[11px] font-black text-red-500 uppercase tracking-widest animate-pulse">
+            <span className="text-[9px] font-black text-red-500 uppercase tracking-widest animate-pulse">
               Invalid {fieldLabel.includes('Username') ? 'Username' : 'Link'} Format
             </span>
           ) : (
             selectedService.field_descriptions?.link && (
-              <span className="text-[11px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
+              <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
             )
           )}
         </div>
@@ -171,7 +171,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             placeholder="https://..."
             value={orderFormData.link}
             onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, link: e.target.value }))}
-            className={`w-full px-3 py-2 rounded-lg text-[13px] font-black focus:outline-none transition-all border ${
+            className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border ${
               linkError
                 ? (theme === 'dark' ? 'bg-red-500/5 border-red-500/50 text-white focus:border-red-500' : 'bg-red-50 border-red-200 text-red-900 focus:border-red-500')
                 : (theme === 'dark' 
@@ -191,11 +191,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         fields.push(
           <div key={field.key} className="space-y-1.5 group">
             <div className="flex justify-between px-1">
-              <label className={`text-[12px] font-black uppercase tracking-widest transition-colors ${
+              <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>{field.label}</label>
               {selectedService.field_descriptions?.[field.key] && (
-                <span className="text-[11px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions[field.key]}</span>
+                <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions[field.key]}</span>
               )}
             </div>
             <div className="relative">
@@ -207,7 +207,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   ...prev, 
                   details: { ...prev.details, [field.key]: field.type === 'number' ? (e.target.value === '' ? '' : parseInt(e.target.value) || 0) : e.target.value }
                 }))}
-                className={`w-full px-3 py-2 rounded-lg text-[13px] font-black focus:outline-none transition-all border ${
+                className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
                     : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
@@ -228,11 +228,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               <div className={`w-4 h-4 rounded flex items-center justify-center ${theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
                 <Zap className="w-2 h-2" />
               </div>
-              <label className={`text-[12px] font-black uppercase tracking-widest transition-colors ${
+              <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>{selectedService.field_labels?.quantity || 'Quantity'}</label>
             </div>
-            <span className={`text-[11px] font-black uppercase tracking-widest ${
+            <span className={`text-[9px] font-black uppercase tracking-widest ${
               theme === 'dark' ? 'text-blue-400/60' : 'text-blue-500/60'
             }`}>
               {selectedService.min_qty.toLocaleString()} - {selectedService.max_qty.toLocaleString()}
@@ -244,7 +244,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               placeholder={`${selectedService.min_qty}+`}
               value={orderFormData.quantity ?? ''}
               onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, quantity: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
-              className={`w-full px-3 py-2 rounded-lg text-[13px] font-black focus:outline-none transition-all border ${
+              className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
                   : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -264,11 +264,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               <div className={`w-4 h-4 rounded flex items-center justify-center ${theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
                 <Copy className="w-2 h-2" />
               </div>
-              <label className={`text-[12px] font-black uppercase tracking-widest transition-colors ${
+              <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>Comments</label>
             </div>
-            <span className="text-[11px] font-black text-blue-500 uppercase tracking-widest">
+            <span className="text-[9px] font-black text-blue-500 uppercase tracking-widest">
               {orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim().length > 0).length || 0} Lines
             </span>
           </div>
@@ -281,7 +281,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 ...prev, 
                 details: { ...prev.details, comments: e.target.value }
               }))}
-              className={`w-full px-3 py-2 rounded-lg text-[13px] font-black focus:outline-none transition-all border resize-none ${
+              className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border resize-none ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
                   : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -301,7 +301,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               <div className={`w-4 h-4 rounded flex items-center justify-center ${theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
                 <Zap className="w-2 h-2" />
               </div>
-              <label className={`text-[12px] font-black uppercase tracking-widest transition-colors ${
+              <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>Posts</label>
             </div>
@@ -314,7 +314,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   ...prev, 
                   details: { ...prev.details, posts: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }
                 }))}
-                className={`w-full px-3 py-2 rounded-lg text-[13px] font-black focus:outline-none transition-all border ${
+                className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
                     : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -327,7 +327,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               <div className={`w-4 h-4 rounded flex items-center justify-center ${theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'}`}>
                 <Clock className="w-2 h-2" />
               </div>
-              <label className={`text-[12px] font-black uppercase tracking-widest transition-colors ${
+              <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>Delay</label>
             </div>
@@ -338,7 +338,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   ...prev, 
                   details: { ...prev.details, delay: parseInt(e.target.value) || 0 }
                 }))}
-                className={`w-full px-3 py-2 rounded-lg text-[13px] font-black focus:outline-none transition-all border appearance-none ${
+                className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border appearance-none ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50 focus:bg-white/[0.08]' 
                     : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -377,10 +377,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <RefreshCcw className={`w-3 h-3 ${orderFormData.runs > 0 ? 'animate-spin-slow' : ''}`} />
               </div>
               <div>
-                <span className={`text-[12px] font-black uppercase tracking-widest block ${
+                <span className={`text-[10px] font-black uppercase tracking-widest block ${
                   orderFormData.runs > 0 ? 'text-blue-500' : (theme === 'dark' ? 'text-white/40' : 'text-gray-500')
                 }`}>Drip-Feed</span>
-                <span className={`text-[10px] font-bold uppercase tracking-widest ${
+                <span className={`text-[8px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>Automated</span>
               </div>
@@ -412,7 +412,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <div className="space-y-1.5 group">
                   <div className="flex items-center gap-1.5 px-1">
                     <Zap className={`w-2.5 h-2.5 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'}`} />
-                    <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+                    <label className={`text-[8px] font-black uppercase tracking-widest transition-colors ${
                       theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
                     }`}>Runs</label>
                   </div>
@@ -423,7 +423,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       placeholder="Min 2"
                       value={orderFormData.runs ?? ''}
                       onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, runs: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
-                      className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border ${
+                      className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
                         theme === 'dark' 
                           ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50' 
                           : 'bg-white border-blue-100 text-gray-900 shadow-sm focus:border-blue-500/50'
@@ -434,7 +434,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <div className="space-y-1.5 group">
                   <div className="flex items-center gap-1.5 px-1">
                     <Clock className={`w-2.5 h-2.5 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-500'}`} />
-                    <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
+                    <label className={`text-[8px] font-black uppercase tracking-widest transition-colors ${
                       theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
                     }`}>Interval</label>
                   </div>
