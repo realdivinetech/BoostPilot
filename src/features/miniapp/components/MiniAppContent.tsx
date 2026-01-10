@@ -196,6 +196,7 @@ export default function MiniAppContent() {
   const [user, setUser] = useState<User | null>(null);
   const [services, setServices] = useState<Service[]>([]);
   const [orders, setOrders] = useState<Order[]>([]);
+  const [totalCompletedOrders, setTotalCompletedOrders] = useState<number>(0);
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -323,15 +324,31 @@ export default function MiniAppContent() {
               if (prev.some(o => o.id === newOrder.id)) return prev;
               return [newOrder, ...prev];
             });
+
+            // Update total completed orders if inserted as completed
+            if (newOrder.status === 'completed') {
+              setTotalCompletedOrders(prev => prev + 1);
+            }
+
             triggerHaptic('light');
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
+            const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
+            
             setOrders(prev => prev.map(o => 
               o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
             ));
+
+            // Update total completed orders if status changed to completed
+            if (updatedOrder.status === 'completed' && (!oldOrder || oldOrder.status !== 'completed')) {
+              setTotalCompletedOrders(prev => prev + 1);
+            }
+            // Decrement if it was completed but changed to something else
+            else if (updatedOrder.status !== 'completed' && oldOrder && oldOrder.status === 'completed') {
+              setTotalCompletedOrders(prev => Math.max(0, prev - 1));
+            }
             
             // Show notification if status changed to completed/cancelled
-            const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
             if (oldOrder && oldOrder.status !== updatedOrder.status) {
               if (['completed', 'cancelled', 'failed', 'partial'].includes(updatedOrder.status)) {
                 triggerHaptic('success');
@@ -568,6 +585,7 @@ export default function MiniAppContent() {
         setFxRates(data.fxRates);
         setServices(data.services || []);
         setOrders(data.orders || []);
+        setTotalCompletedOrders(data.totalCompletedOrders || 0);
         setFavorites(data.favorites || []);
       }
     } catch (error) {
@@ -623,7 +641,18 @@ export default function MiniAppContent() {
             setServices(data);
           }
           if (url.includes('/favorites')) setFavorites(data);
-          if (url.includes('/orders')) setOrders(data);
+          if (url.includes('/orders')) {
+            setOrders(prev => {
+              const newOrders = [...data];
+              const existingIds = new Set(newOrders.map(o => o.id));
+              prev.forEach(o => {
+                if (!existingIds.has(o.id)) {
+                  newOrders.push(o);
+                }
+              });
+              return newOrders.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+            });
+          }
           if (url.includes('/tickets')) setTickets(data);
           if (url.includes('/referrals')) {
             setReferralStats(data.stats);
@@ -1286,7 +1315,10 @@ export default function MiniAppContent() {
 
   const normalizedOrders = useMemo(() => {
     if (!Array.isArray(orders)) return [];
-    return orders.filter(Boolean).map(o => {
+    return [...orders]
+      .filter(Boolean)
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .map(o => {
       let status = (o.status || 'pending').toLowerCase();
       // Normalize common status variations
       if (['in_progress', 'inprogress', 'processing'].includes(status)) status = 'processing';
@@ -1554,6 +1586,7 @@ export default function MiniAppContent() {
             user={user}
             loading={loading}
             orders={normalizedOrders}
+            totalCompletedOrders={totalCompletedOrders}
             services={recommendedServices}
             promos={promos}
             announcements={announcements}

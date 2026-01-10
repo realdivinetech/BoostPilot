@@ -84,7 +84,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             <input 
               type="text"
               placeholder="SEARCH SERVICES..."
-              className={`w-full text-[9px] font-black uppercase tracking-widest rounded-xl py-3 pl-10 pr-10 focus:outline-none transition-all border ${
+              className={`w-full text-[11px] font-black uppercase tracking-widest rounded-xl py-3 pl-10 pr-10 focus:outline-none transition-all border ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
                   : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-blue-500/50'
@@ -120,7 +120,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               setSelectedCategory(null);
               triggerHaptic('light');
             }}
-            className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+            className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[12px] font-black uppercase tracking-widest active:scale-95 ${
               !selectedPlatformId 
                 ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                 : theme === 'dark' 
@@ -128,7 +128,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   : 'bg-white border-gray-200 text-gray-500 shadow-sm'
             }`}
           >
-            <div className="w-4 h-4 flex items-center justify-center text-xs">🚀</div>
+            <div className="w-4 h-4 flex items-center justify-center text-sm">🚀</div>
             <span>All Platforms</span>
           </button>
           {[...(dbPlatforms || [])]
@@ -141,7 +141,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   setSelectedCategory(null);
                   triggerHaptic('light');
                 }}
-                className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[10px] font-black uppercase tracking-widest active:scale-95 ${
+                className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[12px] font-black uppercase tracking-widest active:scale-95 ${
                   selectedPlatformId === platform.id 
                     ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                     : theme === 'dark' 
@@ -175,7 +175,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
                 <Plus className="w-4 h-4 text-blue-500" />
               </div>
-              <span className="font-black uppercase tracking-widest">
+              <span className="text-[12px] font-black uppercase tracking-widest">
                 <SelectValue placeholder="ALL CATEGORIES" />
               </span>
             </div>
@@ -229,30 +229,45 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className={`text-[9px] font-black opacity-20 min-w-[40px]`}>
+                    <span className={`text-[11px] font-black opacity-20 min-w-[40px]`}>
                       #{service.id}
                     </span>
-                    <h3 className={`text-[11px] font-black leading-tight truncate ${
+                    <h3 className={`text-[13px] font-black leading-tight truncate ${
                       theme === 'dark' ? 'text-white' : 'text-gray-900'
                     }`}>
                       {service.name}
                     </h3>
                   </div>
-                  <div className="flex items-center gap-2 mt-0.5 ml-[48px]">
-                    <span className="text-[8px] font-bold uppercase tracking-widest opacity-30">
+                  <div className="flex items-center gap-3 mt-0.5 ml-[50px]">
+                    <span className="text-[10px] font-bold uppercase tracking-widest opacity-30">
                       {service.categories?.name || service.category}
                     </span>
+                    {/* Health Status Indicator */}
+                    <div className="flex items-center gap-1">
+                      <div className={`w-1.5 h-1.5 rounded-full ${
+                        (service.health_status || 'Good').toLowerCase() === 'good' ? 'bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.5)]' :
+                        (service.health_status || 'Good').toLowerCase() === 'fair' ? 'bg-amber-500 shadow-[0_0_5px_rgba(245,158,11,0.5)]' :
+                        'bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.5)]'
+                      }`} />
+                      <span className={`text-[9px] font-black uppercase tracking-widest ${
+                        (service.health_status || 'Good').toLowerCase() === 'good' ? 'text-green-500/60' :
+                        (service.health_status || 'Good').toLowerCase() === 'fair' ? 'text-amber-500/60' :
+                        'text-red-500/60'
+                      }`}>
+                        {service.health_status || 'Good'}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 <div className="text-right flex flex-col items-end">
-                  <div className={`text-[11px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
+                  <div className={`text-[13px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                     {(() => {
                       const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </div>
-                  <div className="text-[7px] font-black uppercase tracking-widest opacity-20 leading-none">Per 1k</div>
+                  <div className="text-[9px] font-black uppercase tracking-widest opacity-20 leading-none">Per 1k</div>
                 </div>
               </div>
             ))}

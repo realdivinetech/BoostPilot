@@ -20,10 +20,10 @@ export async function GET(req: NextRequest) {
 
   const { data: orders, error } = await supabase
     .from('orders')
-    .select('*, service:services(*, category:categories(name), provider:providers(name))')
+    .select('*, services:services(*, categories:categories(name), providers:providers(name))')
     .eq('user_id', dbUser.id)
     .order('created_at', { ascending: false })
-    .limit(50);
+    .limit(100);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

@@ -30,7 +30,8 @@ export async function GET(req: NextRequest) {
     adminRoleRes,
     servicesRes,
     ordersRes,
-    favoritesRes
+    favoritesRes,
+    totalCompletedOrdersRes
   ] = await Promise.all([
     supabase
       .from('announcements')
@@ -75,7 +76,12 @@ export async function GET(req: NextRequest) {
     supabase
       .from('user_favorites')
       .select('service_id')
+      .eq('user_id', dbUser.id),
+    supabase
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
       .eq('user_id', dbUser.id)
+      .eq('status', 'completed')
   ]);
 
   console.log('Init API Data Counts:', {
@@ -85,7 +91,8 @@ export async function GET(req: NextRequest) {
     categories: categoriesRes.data?.length || 0,
     services: servicesRes.data?.length || 0,
     orders: ordersRes.data?.length || 0,
-    favorites: favoritesRes.data?.length || 0
+    favorites: favoritesRes.data?.length || 0,
+    totalCompletedOrders: totalCompletedOrdersRes.count || 0
   });
 
   if (servicesRes.data && servicesRes.data.length > 0) {
@@ -129,6 +136,7 @@ export async function GET(req: NextRequest) {
     fxRates: fxRes.data || [],
     services: enhancedServices,
     orders: ordersRes.data || [],
+    totalCompletedOrders: totalCompletedOrdersRes.count || 0,
     favorites: (favoritesRes.data || []).map(f => f.service_id)
   });
 }

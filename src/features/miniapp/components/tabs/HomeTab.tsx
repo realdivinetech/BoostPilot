@@ -9,6 +9,7 @@ interface HomeTabProps {
   user: any;
   loading: boolean;
   orders: any[];
+  totalCompletedOrders: number;
   services: any[];
   promos: any[];
   announcements: any[];
@@ -26,6 +27,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   user,
   loading,
   orders,
+  totalCompletedOrders,
   services,
   promos,
   announcements,
@@ -99,8 +101,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </div>
             <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[7px] font-black group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
           </div>
-          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-blue-400/60 transition-colors`}>Total Orders</span>
-          <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{Array.isArray(orders) ? orders.length : 0}</span>
+          <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-blue-400/60 transition-colors`}>Completed Orders</span>
+          <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{totalCompletedOrders || 0}</span>
         </div>
         <div className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-xl backdrop-blur-md group transition-all border hover:scale-[1.02]`}>
           <div className="flex justify-between items-start mb-2">
