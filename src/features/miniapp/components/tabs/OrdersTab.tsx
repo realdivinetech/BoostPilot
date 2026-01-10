@@ -255,7 +255,9 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                                 ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
                                 : (order.refill_expiry && new Date(order.refill_expiry) < new Date())
                                   ? 'bg-gray-500/20 text-gray-500 border border-gray-500/20 cursor-not-allowed'
-                                  : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
+                                  : theme === 'dark' 
+                                    ? 'bg-green-500/80 text-white shadow-lg shadow-green-500/10 active:scale-90' 
+                                    : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
                             }`}
                             disabled={order.refill_status === 'pending' || (order.refill_expiry && new Date(order.refill_expiry) < new Date())}
                           >
@@ -268,8 +270,11 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           onClick={(e) => {
                             e.stopPropagation();
                             handleOrderAction(order.id, 'cancel');
+                            triggerHaptic('medium');
                           }}
-                          className="px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest bg-red-600 text-white shadow-lg shadow-red-600/20 active:scale-90 transition-all"
+                          className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase tracking-widest text-white shadow-lg transition-all ${
+                            theme === 'dark' ? 'bg-red-500/80 shadow-red-500/10' : 'bg-red-600 shadow-red-600/20'
+                          } active:scale-90`}
                         >
                           Cancel
                         </button>
@@ -301,7 +306,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         }`}
                       >
                         {[5, 10, 20, 50, 100].map(size => (
-                          <option key={size} value={size} className={theme === 'dark' ? 'bg-[#1a1a1a] text-white' : 'bg-white text-gray-900'}>
+                          <option key={size} value={size} className={theme === 'dark' ? 'bg-[#1a1a1a] text-white/90' : 'bg-white text-gray-900'}>
                             {size} per page
                           </option>
                         ))}

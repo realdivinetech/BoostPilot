@@ -404,7 +404,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   : (theme === 'dark' ? 'bg-white/10' : 'bg-gray-200')
               }`}
             >
-              <div className={`w-3 h-3 rounded-full bg-white transition-all duration-300 shadow-sm ${
+              <div className={`w-3 h-3 rounded-full transition-all duration-300 shadow-sm ${
+                orderFormData.runs > 0 ? 'bg-white' : (theme === 'dark' ? 'bg-white/20' : 'bg-gray-400')
+              } ${
                 orderFormData.runs > 0 ? 'translate-x-4' : 'translate-x-0'
               }`} />
             </button>

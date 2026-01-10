@@ -841,6 +841,30 @@ export default function MiniAppContent() {
         if (process.env.NODE_ENV !== 'development') {
           router.push('/access-denied');
         } else {
+          // Fetch initial orders
+          const { data: initialOrdersData, error: ordersError } = await supabase
+            .from('orders')
+            .select('*, services:services(*, categories:categories(name), providers:providers(name))')
+            .eq('user_id', dbUser.id)
+            .order('created_at', { ascending: false })
+            .limit(100);
+
+          if (!ordersError && initialOrdersData) {
+            setOrders(prev => {
+              const orderMap = new Map(prev.map(o => [o.id, o]));
+              initialOrdersData.forEach((o: Order) => {
+                if (!orderMap.has(o.id)) {
+                  orderMap.set(o.id, o);
+                } else {
+                  // Merge if existing (keep real-time updates if they are newer/more detailed)
+                  orderMap.set(o.id, { ...o, ...orderMap.get(o.id) });
+                }
+              });
+              return Array.from(orderMap.values())
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+            });
+          }
+
           setLoading(false);
           setIsInitialLoading(false);
         }

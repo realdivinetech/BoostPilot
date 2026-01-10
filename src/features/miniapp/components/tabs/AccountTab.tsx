@@ -182,7 +182,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 <div className={`w-9 h-9 rounded-2xl flex items-center justify-center ${
                   selectedGateway === 'heleket' ? 'bg-white/20' : 'bg-muted'
                 }`}>
-                  <Zap className={`w-4 h-4 ${selectedGateway === 'heleket' ? 'text-white' : 'text-primary'}`} />
+                  <Zap className={`w-4 h-4 ${selectedGateway === 'heleket' ? 'text-white' : (theme === 'dark' ? 'text-blue-400' : 'text-primary')}`} />
                 </div>
                 <div className="text-left">
                   <span className="text-xs font-black uppercase tracking-tight block">Heleket Pay</span>
@@ -202,7 +202,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <button 
             onClick={handleCreateInvoice}
             disabled={isCreatingInvoice || paymentAmount < 1}
-            className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/20 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
+            className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
           >
             {isCreatingInvoice ? (
               <>
@@ -619,7 +619,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
                 >
                   {allowedCurrencies.map(curr => (
-                    <option key={curr} value={curr} className={theme === 'dark' ? 'bg-[#121212] text-white' : 'bg-white text-black'}>{curr}</option>
+                    <option key={curr} value={curr} className={theme === 'dark' ? 'bg-[#121212] text-white/90' : 'bg-white text-black'}>{curr}</option>
                   ))}
                 </select>
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
