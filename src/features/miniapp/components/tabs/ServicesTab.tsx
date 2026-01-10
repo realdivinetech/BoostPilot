@@ -235,6 +235,22 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     }`}>
                       {service.name}
                     </h3>
+                    {service.health_status && (
+                      <div className="flex items-center gap-1">
+                        <span className={`w-1.5 h-1.5 rounded-full ${
+                          service.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                          service.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                          'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                        }`} />
+                        <span className={`text-[7px] font-black uppercase tracking-widest ${
+                          service.health_status === 'Good' ? 'text-green-500/60' :
+                          service.health_status === 'Fair' ? 'text-amber-500/60' :
+                          'text-red-500/60'
+                        }`}>
+                          {service.health_status}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5 ml-[48px]">
                     <span className="text-[10px] font-bold uppercase tracking-widest opacity-30">

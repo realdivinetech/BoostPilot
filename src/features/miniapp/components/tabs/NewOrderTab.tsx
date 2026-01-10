@@ -800,11 +800,29 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     />
                   </div>
                   <div className="flex-1 min-w-0 text-left">
-                    <div className="text-[10px] font-black uppercase tracking-tight leading-snug break-words">
-                      {selectedService ? selectedService.name : "SELECT SERVICE"}
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <div className="text-[10px] font-black uppercase tracking-tight leading-snug break-words truncate">
+                        {selectedService ? selectedService.name : "SELECT SERVICE"}
+                      </div>
+                      {selectedService?.health_status && (
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <span className={`w-1 h-1 rounded-full ${
+                            selectedService.health_status === 'Good' ? 'bg-green-500' :
+                            selectedService.health_status === 'Fair' ? 'bg-amber-500' :
+                            'bg-red-500'
+                          }`} />
+                          <span className={`text-[6px] font-black uppercase tracking-widest ${
+                            selectedService.health_status === 'Good' ? 'text-green-500/60' :
+                            selectedService.health_status === 'Fair' ? 'text-amber-500/60' :
+                            'text-red-500/60'
+                          }`}>
+                            {selectedService.health_status}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     {selectedService && (
-                      <span className="text-[9px] font-black text-blue-500 block mt-0.5">
+                      <span className="text-[9px] font-black text-blue-500 block">
                         {(() => {
                           const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD');
                           return formatPrice(price.amount, price.currency);
@@ -851,9 +869,27 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                           />
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          <span className="text-[10px] font-black uppercase tracking-tight leading-snug break-words whitespace-normal">
-                            {service.name}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-black uppercase tracking-tight leading-snug break-words whitespace-normal">
+                              {service.name}
+                            </span>
+                            {service.health_status && (
+                              <div className="flex items-center gap-1 flex-shrink-0">
+                                <span className={`w-1 h-1 rounded-full ${
+                                  service.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                                  service.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                                  'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                                }`} />
+                                <span className={`text-[6px] font-black uppercase tracking-widest ${
+                                  service.health_status === 'Good' ? 'text-green-500/60' :
+                                  service.health_status === 'Fair' ? 'text-amber-500/60' :
+                                  'text-red-500/60'
+                                }`}>
+                                  {service.health_status}
+                                </span>
+                              </div>
+                            )}
+                          </div>
                           <span className="text-[9px] font-black text-blue-500">
                             {(() => {
                               const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');

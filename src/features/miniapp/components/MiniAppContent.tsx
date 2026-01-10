@@ -628,7 +628,10 @@ export default function MiniAppContent() {
         setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
         setServices(data.services || []);
-        setOrders(data.orders || []);
+        const initialOrders = (data.orders || []).sort((a: any, b: any) => 
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+        setOrders(initialOrders);
         setTotalCompletedOrders(data.totalCompletedOrders || 0);
         setFavorites(data.favorites || []);
 
@@ -693,14 +696,17 @@ export default function MiniAppContent() {
           if (url.includes('/favorites')) setFavorites(data);
           if (url.includes('/orders')) {
             setOrders(prev => {
-              const newOrders = [...data];
-              const existingIds = new Set(newOrders.map(o => o.id));
-              prev.forEach(o => {
-                if (!existingIds.has(o.id)) {
-                  newOrders.push(o);
-                }
+              // Create a map of existing orders for quick lookup
+              const orderMap = new Map(prev.map(o => [o.id, o]));
+              
+              // Add/Update orders from new data
+              data.forEach((o: Order) => {
+                orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o });
               });
-              return newOrders.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+
+              // Convert back to array and sort by created_at DESC
+              return Array.from(orderMap.values())
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
             });
           }
           if (url.includes('/tickets')) setTickets(data);
