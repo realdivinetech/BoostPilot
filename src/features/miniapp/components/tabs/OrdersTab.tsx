@@ -74,7 +74,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('orders');
               triggerHaptic('light');
             }}
-            className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+            className={`flex-1 px-4 py-2.5 rounded-2xl text-[14px] font-black uppercase tracking-widest transition-all ${
               historyView === 'orders' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -87,7 +87,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               setHistoryView('transactions');
               triggerHaptic('light');
             }}
-            className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+            className={`flex-1 px-4 py-2.5 rounded-2xl text-[14px] font-black uppercase tracking-widest transition-all ${
               historyView === 'transactions' 
                 ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
                 : theme === 'dark' ? 'text-white/40' : 'text-gray-500'
@@ -106,7 +106,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   setOrderFilter(f as any);
                   triggerHaptic('light');
                 }}
-                className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
+                className={`text-[14px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
                   orderFilter === f 
                     ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/10' 
                     : theme === 'dark' 
@@ -133,10 +133,10 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 <FileText className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
               </div>
               <div className="space-y-1">
-                <p className={`text-sm font-black uppercase tracking-tight ${
+                <p className={`text-base font-black uppercase tracking-tight ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>Empty Archives</p>
-                <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                <p className={`text-[12px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
               </div>
@@ -194,6 +194,24 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       <h3 className={`font-black text-xs uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>{order.services?.name || 'Unknown Service'}</h3>
+                      
+                      {/* Health Status Indicator */}
+                      <div className="flex items-center gap-1 mt-0.5">
+                        <div className={`w-1 h-1 rounded-full ${
+                          (order.services?.health_status || 'Unknown').toLowerCase() === 'good' ? 'bg-green-500 shadow-[0_0_5px_rgba(34,197,94,0.5)]' :
+                          (order.services?.health_status || 'Unknown').toLowerCase() === 'fair' ? 'bg-amber-500 shadow-[0_0_5px_rgba(245,158,11,0.5)]' :
+                          (order.services?.health_status || 'Unknown').toLowerCase() === 'poor' ? 'bg-red-500 shadow-[0_0_5px_rgba(239,68,68,0.5)]' :
+                          'bg-gray-500'
+                        }`} />
+                        <span className={`text-[8px] font-black uppercase tracking-widest ${
+                          (order.services?.health_status || 'Unknown').toLowerCase() === 'good' ? 'text-green-500/40' :
+                          (order.services?.health_status || 'Unknown').toLowerCase() === 'fair' ? 'text-amber-500/40' :
+                          (order.services?.health_status || 'Unknown').toLowerCase() === 'poor' ? 'text-red-500/40' :
+                          'text-gray-500/40'
+                        }`}>
+                          Health: {order.services?.health_status || 'Unknown'}
+                        </span>
+                      </div>
                     </div>
                     <div className="text-right">
                       <span className={`text-xs font-black ${

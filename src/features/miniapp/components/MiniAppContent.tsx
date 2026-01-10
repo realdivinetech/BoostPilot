@@ -355,7 +355,15 @@ export default function MiniAppContent() {
               }
             }
           } else if (payload.eventType === 'DELETE') {
-            setOrders(prev => prev.filter(o => o.id !== payload.old.id));
+            const deletedOrderId = payload.old.id;
+            const deletedOrder = ordersRef.current.find(o => o.id === deletedOrderId);
+            
+            setOrders(prev => prev.filter(o => o.id !== deletedOrderId));
+
+            // Decrement total completed orders if the deleted order was completed
+            if (deletedOrder && (deletedOrder.status === 'completed' || (deletedOrder.status as any) === 'complete')) {
+              setTotalCompletedOrders(prev => Math.max(0, prev - 1));
+            }
           }
         }
       )
@@ -1325,9 +1333,9 @@ export default function MiniAppContent() {
       if (['canceled', 'cancelled'].includes(status)) status = 'cancelled';
       if (['completed', 'complete'].includes(status)) status = 'completed';
       
-      // If services info is missing (common in real-time INSERT), try to find it in services
+      // Always try to find latest service info to ensure names/icons are up to date
       let orderWithService = { ...o, status };
-      if (!orderWithService.services && orderWithService.service_id && Array.isArray(services)) {
+      if (orderWithService.service_id && Array.isArray(services)) {
         const service = services.find(s => s.id === orderWithService.service_id);
         if (service) {
           orderWithService.services = service;
