@@ -842,10 +842,11 @@ export default function MiniAppContent() {
           router.push('/access-denied');
         } else {
           // Fetch initial orders
-          const { data: initialOrdersData, error: ordersError } = await supabase
+          const supabaseClient = createClient();
+          const { data: initialOrdersData, error: ordersError } = await supabaseClient
             .from('orders')
             .select('*, services:services(*, categories:categories(name), providers:providers(name))')
-            .eq('user_id', dbUser.id)
+            .eq('user_id', user?.id)
             .order('created_at', { ascending: false })
             .limit(100);
 
@@ -872,7 +873,7 @@ export default function MiniAppContent() {
     };
 
     initWebApp();
-  }, [getWebApp, handleTabChange, router, fetchData]);
+  }, [getWebApp, handleTabChange, router, fetchData, user?.id]);
 
   useEffect(() => {
     setMounted(true);
