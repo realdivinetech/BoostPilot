@@ -138,7 +138,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                 }`}>No Orders Found</p>
                 <p className={`text-[10px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                }`}>You haven't placed any orders yet</p>
+                }`}>You haven&apos;t placed any orders yet</p>
               </div>
             </div>
           ) : (

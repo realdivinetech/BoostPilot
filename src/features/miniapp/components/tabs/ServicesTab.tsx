@@ -224,9 +224,28 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     <span className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
                       {service.category || service.categories?.name}
                     </span>
-                    <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 shadow-[0_0_8px_rgba(34,197,94,0.1)]">
-                      <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse shadow-[0_0_4px_rgba(34,197,94,0.8)]" />
-                      <span className="text-[6px] font-black text-green-500 uppercase tracking-widest">STABLE</span>
+                    <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border shadow-[0_0_8px_rgba(0,0,0,0.05)] ${
+                      service.health_status === 'Good' ? 'bg-green-500/10 border-green-500/20' :
+                      service.health_status === 'Fair' ? 'bg-amber-500/10 border-amber-500/20' :
+                      service.health_status === 'Poor' ? 'bg-red-500/10 border-red-500/20' :
+                      'bg-green-500/10 border-green-500/20'
+                    }`}>
+                      <div className={`w-1 h-1 rounded-full animate-pulse shadow-sm ${
+                        service.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.8)]' :
+                        service.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.8)]' :
+                        service.health_status === 'Poor' ? 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.8)]' :
+                        'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.8)]'
+                      }`} />
+                      <span className={`text-[6px] font-black uppercase tracking-widest ${
+                        service.health_status === 'Good' ? 'text-green-500' :
+                        service.health_status === 'Fair' ? 'text-amber-500' :
+                        service.health_status === 'Poor' ? 'text-red-500' :
+                        'text-green-500'
+                      }`}>
+                        {service.health_status === 'Good' ? 'STABLE' : 
+                         service.health_status === 'Fair' ? 'DEGRADED' : 
+                         service.health_status === 'Poor' ? 'DOWN' : 'STABLE'}
+                      </span>
                     </div>
                   </div>
                   <h3 className={`text-[10px] font-black uppercase leading-tight tracking-tight line-clamp-2 ${

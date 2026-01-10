@@ -999,7 +999,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             )}
           </div>
 
-          <div className="space-y-3 pt-3 border-t border-white/5">
+          <div className={`space-y-3 pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
             {renderDynamicFields()}
 
             {/* Order Summary Card - Compact */}
@@ -1015,7 +1015,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   <div className="flex items-center gap-2">
                     <span className="text-[8px] font-black text-blue-500 uppercase tracking-widest block">Total Amount</span>
                     {selectedService.health_status && (
-                      <div className="flex items-center gap-1 bg-white/5 px-1.5 py-0.5 rounded-full border border-white/5">
+                      <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border ${
+                        theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-blue-100/50 border-blue-200/50'
+                      }`}>
                         <span className={`w-1 h-1 rounded-full ${
                           selectedService.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
                           selectedService.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
