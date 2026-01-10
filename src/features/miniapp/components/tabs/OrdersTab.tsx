@@ -448,7 +448,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                               handleCheckPaymentStatus(tx.id);
                               triggerHaptic('light');
                             }}
-                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[11px] font-black text-primary hover:bg-primary/20 transition-colors"
+                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[13px] font-black text-primary hover:bg-primary/20 transition-colors"
                           >
                             <RefreshCcw className="w-2 h-2" />
                             VERIFY
