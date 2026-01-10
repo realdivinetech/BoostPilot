@@ -95,6 +95,23 @@ export async function GET(req: NextRequest) {
     totalCompletedOrders: totalCompletedOrdersRes.count || 0
   });
 
+  // Check for critical errors
+  const errors = {
+    announcements: announcementsRes.error,
+    promos: promosRes.error,
+    platforms: platformsRes.error,
+    categories: categoriesRes.error,
+    services: servicesRes.error,
+    orders: ordersRes.error,
+    favorites: favoritesRes.error,
+    totalCompletedOrders: totalCompletedOrdersRes.error
+  };
+
+  const hasErrors = Object.values(errors).some(e => e !== null);
+  if (hasErrors) {
+    console.error('Init API errors:', errors);
+  }
+
   if (servicesRes.data && servicesRes.data.length > 0) {
     const first = servicesRes.data[0];
     console.log('Init API: Sample service data:', {

@@ -367,7 +367,9 @@ export default function MiniAppContent() {
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log(`MiniApp: Orders channel status for user ${user.id}:`, status);
+      });
 
     // Global announcements
     const announcementsChannel = supabase
@@ -407,7 +409,9 @@ export default function MiniAppContent() {
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log('MiniApp: Announcements channel status:', status);
+      });
 
     // Global services
     const servicesChannel = supabase
@@ -439,7 +443,9 @@ export default function MiniAppContent() {
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log('MiniApp: Services channel status:', status);
+      });
 
     // Global platforms
     const platformsChannel = supabase
@@ -470,7 +476,9 @@ export default function MiniAppContent() {
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log('MiniApp: Platforms channel status:', status);
+      });
 
     // Global categories
     const categoriesChannel = supabase
@@ -501,7 +509,9 @@ export default function MiniAppContent() {
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log('MiniApp: Categories channel status:', status);
+      });
 
     // User specific balance/profile updates
     const userChannel = supabase
@@ -577,19 +587,45 @@ export default function MiniAppContent() {
       console.log('MiniApp: init response status:', res.status);
       if (res.ok) {
         const data = await res.json();
-        console.log('MiniApp: init data received:', {
+        console.log('MiniApp: init data raw response:', {
+          hasPlatforms: !!data.platforms,
+          hasCategories: !!data.categories,
+          hasServices: !!data.services,
+          platformsCount: data.platforms?.length,
+          categoriesCount: data.categories?.length,
+          servicesCount: data.services?.length,
+          firstService: data.services?.[0] ? {
+            id: data.services[0].id,
+            name: data.services[0].name,
+            platform_id: data.services[0].platform_id,
+            category_id: data.services[0].category_id
+          } : 'none'
+        });
+        console.log('MiniApp: Initial data received:', {
+          user: !!data.user,
           platforms: data.platforms?.length,
           categories: data.categories?.length,
           services: data.services?.length,
           orders: data.orders?.length,
-          promos: data.promos?.length,
-          announcements: data.announcements?.length
+          favorites: data.favorites?.length
         });
+        
+        if (data.services && data.services.length > 0) {
+          const s = data.services[0];
+          console.log('MiniApp: First service joins:', {
+            id: s.id,
+            hasPlatforms: !!s.platforms,
+            hasCategories: !!s.categories,
+            platformName: s.platforms?.name,
+            categoryName: s.categories?.name
+          });
+        }
+
         setUser(data.user);
         setAnnouncements(data.announcements);
         setPromos(data.promos);
-        setDbPlatforms(data.platforms);
-        setDbCategories(data.categories);
+        setDbPlatforms(data.platforms || []);
+        setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
         setServices(data.services || []);
         setOrders(data.orders || []);
@@ -1359,65 +1395,71 @@ export default function MiniAppContent() {
   }, [normalizedOrders, orderFilter]);
 
   const filteredServices = useMemo(() => {
-    console.log('MiniApp filtering services:', {
-      servicesCount: services.length,
+    if (services.length === 0) {
+      console.log('MiniApp: No services to filter');
+      return [];
+    }
+
+    console.log('MiniApp: Filtering services:', {
+      total: services.length,
       selectedPlatformId,
       selectedCategory,
       searchQuery,
       showFavoritesOnly
     });
-    
-    if (services.length > 0) {
-      const firstSvc = services[0];
-      console.log('MiniApp: first service data:', {
-        id: firstSvc.id,
-        platform_id: firstSvc.platform_id,
-        category_id: firstSvc.category_id,
-        platforms_joined: !!firstSvc.platforms,
-        categories_joined: !!firstSvc.categories
-      });
-    }
 
-    return services.filter(s => {
+    const result = services.filter(s => {
+      // Resolve category name for multiple uses
+      const categoryName = s.categories?.name || 
+                          s.category || 
+                          dbCategories.find(c => String(c.id) === String(s.category_id))?.name || '';
+
+      // 1. Search Match
       const matchesSearch = !searchQuery || 
         s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (s.category && s.category.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (s.categories?.name && s.categories.name.toLowerCase().includes(searchQuery.toLowerCase()));
+        categoryName.toLowerCase().includes(searchQuery.toLowerCase());
       
-      const platformId = s.platforms?.id || s.platform_id;
-      const matchesPlatform = !selectedPlatformId || platformId === selectedPlatformId;
+      // 2. Platform Match
+      const sPlatformId = s.platforms?.id || s.platform_id;
+      const matchesPlatform = !selectedPlatformId || String(sPlatformId) === String(selectedPlatformId);
       
-      // Handle "Favorites" virtual category
+      // 3. Category Match
       let matchesCategory = false;
       if (selectedCategory === 'Favorites') {
         matchesCategory = favorites.includes(s.id);
       } else {
-        const categoryName = s.categories?.name || s.category;
-        matchesCategory = !selectedCategory || categoryName === selectedCategory;
+        matchesCategory = !selectedCategory || selectedCategory === 'all' || categoryName === selectedCategory;
       }
 
+      // 4. Favorites Toggle
       const matchesFavorite = !showFavoritesOnly || favorites.includes(s.id);
+      
+      // 5. Active Status
       const isActive = s.is_active !== false;
 
-      const result = matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
+      const isMatched = matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
       
-      if (!result && services.length < 50) { // Only log if we have few services to avoid spam
-        console.log(`Service ${s.id} (${s.name}) filtered out:`, {
-          matchesSearch,
-          matchesPlatform,
-          matchesCategory,
-          matchesFavorite,
-          isActive,
-          platformId,
-          selectedPlatformId,
-          categoryName: s.categories?.name || s.category,
-          selectedCategory
-        });
-      }
-
-      return result;
+      return isMatched;
     });
-  }, [services, searchQuery, selectedPlatformId, selectedCategory, showFavoritesOnly, favorites]);
+
+    console.log('MiniApp: Filtering result:', {
+      input: services.length,
+      output: result.length
+    });
+
+    if (result.length === 0 && services.length > 0) {
+      const sample = services[0];
+      console.log('MiniApp: Sample service that failed filter:', {
+        id: sample.id,
+        name: sample.name,
+        sPlatformId: sample.platforms?.id || sample.platform_id,
+        sCategoryName: sample.categories?.name || sample.category,
+        isActive: sample.is_active
+      });
+    }
+
+    return result;
+  }, [services, searchQuery, selectedPlatformId, selectedCategory, showFavoritesOnly, favorites, dbCategories]);
 
   const sortedServices = useMemo(() => {
     let sorted = [...filteredServices];
@@ -1426,46 +1468,57 @@ export default function MiniAppContent() {
     if (!searchQuery) {
       sorted.sort((a, b) => {
         if (!a || !b) return 0;
+
+        // Get platform metadata (from joined object or state)
+        const platA = a.platforms || dbPlatforms.find(p => String(p.id) === String(a.platform_id));
+        const platB = b.platforms || dbPlatforms.find(p => String(p.id) === String(b.platform_id));
+
         // 1. Group by platform sort_order, then name
-        const sortA = a.platforms?.sort_order ?? 0;
-        const sortB = b.platforms?.sort_order ?? 0;
+        const sortA = platA?.sort_order ?? 0;
+        const sortB = platB?.sort_order ?? 0;
         if (sortA !== sortB) return sortA - sortB;
         
-        const platA = a.platforms?.name || '';
-        const platB = b.platforms?.name || '';
-        if (platA !== platB) return platA.localeCompare(platB);
+        const platNameA = platA?.name || '';
+        const platNameB = platB?.name || '';
+        if (platNameA !== platNameB) return platNameA.localeCompare(platNameB);
+
+        // Get category metadata (from joined object or state)
+        const catA = a.categories || dbCategories.find(c => String(c.id) === String(a.category_id));
+        const catB = b.categories || dbCategories.find(c => String(c.id) === String(b.category_id));
 
         // 2. Group by category sort_order, then name
-        const cSortA = a.categories?.sort_order ?? 0;
-        const cSortB = b.categories?.sort_order ?? 0;
+        const cSortA = catA?.sort_order ?? 0;
+        const cSortB = catB?.sort_order ?? 0;
         if (cSortA !== cSortB) return cSortA - cSortB;
 
-        const catA = a.categories?.name || a.category || '';
-        const catB = b.categories?.name || b.category || '';
-        if (catA !== catB) return catA.localeCompare(catB);
+        const catNameA = catA?.name || a.category || '';
+        const catNameB = catB?.name || b.category || '';
+        if (catNameA !== catNameB) return catNameA.localeCompare(catNameB);
 
         // 3. Apply selected sort within category
-        const currentCatObj = a.categories;
-        const effectiveSort = sortBy === 'default' ? (currentCatObj?.default_sort || 'default') : sortBy;
+        const effectiveSort = sortBy === 'default' ? (catA?.default_sort || 'default') : sortBy;
 
         switch (effectiveSort) {
-          case 'price_asc':
+          case 'price_asc': {
             const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
             const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
             return priceA - priceB;
-          case 'price_desc':
+          }
+          case 'price_desc': {
             const priceA_desc = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
             const priceB_desc = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
             return priceB_desc - priceA_desc;
+          }
           case 'popularity':
             return (b.popularity || 0) - (a.popularity || 0);
           case 'speed':
             return (a.eta_hint || '').localeCompare(b.eta_hint || '');
-          case 'default':
+          case 'default': {
             const sSortA = a.sort_order ?? 0;
             const sSortB = b.sort_order ?? 0;
             if (sSortA !== sSortB) return sSortA - sSortB;
             return a.id - b.id;
+          }
           default:
             return a.id - b.id;
         }
@@ -1515,7 +1568,7 @@ export default function MiniAppContent() {
     }
 
     return sorted;
-  }, [filteredServices, sortBy, searchQuery]);
+  }, [filteredServices, sortBy, searchQuery, dbPlatforms, dbCategories]);
 
   const recommendedServices = useMemo(() => sortedServices.slice(0, 10), [sortedServices]);
 
@@ -1665,6 +1718,8 @@ export default function MiniAppContent() {
             user={user}
             getPrice={getPrice}
             triggerHaptic={triggerHaptic}
+            favorites={favorites}
+            toggleFavorite={toggleFavorite}
             ServicesSkeleton={ServicesSkeleton}
             handleApplyPromo={handleApplyPromo}
             appliedPromo={appliedPromo}

@@ -54,6 +54,8 @@ interface NewOrderTabProps {
   user: any;
   getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
+  favorites: number[];
+  toggleFavorite: (id: number) => void;
   ServicesSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
   handleApplyPromo: () => void;
   appliedPromo: any;
@@ -89,6 +91,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   user,
   getPrice,
   triggerHaptic,
+  favorites,
+  toggleFavorite,
   ServicesSkeleton,
   handleApplyPromo,
   appliedPromo,
@@ -814,29 +818,12 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 theme === 'dark' ? 'bg-[#121212] border-white/10' : 'bg-white border-gray-200'
               }`}>
                 {(() => {
-                  const filtered = sortedServices.filter(s => {
-                    const platformId = s.platforms?.id || s.platform_id;
-                    const matchesPlatform = !selectedPlatformId || platformId === selectedPlatformId;
-                    
-                    let matchesCategory = false;
-                    if (!selectedCategory || selectedCategory === 'all') {
-                      matchesCategory = true;
-                    } else if (selectedCategory === 'Favorites') {
-                      // Handled by the sortedServices logic or favorites state if available
-                      // For now, let's assume if 'Favorites' is selected, we filter by it
-                      // Note: favorites state is not passed to NewOrderTab yet in props, but it's in MiniAppContent
-                      matchesCategory = true; // Temporary
-                    } else {
-                      const categoryName = s.categories?.name || s.category;
-                      matchesCategory = categoryName === selectedCategory;
-                    }
-                    
-                    return matchesPlatform && matchesCategory;
-                  });
+                  // sortedServices is already filtered by platform and category in MiniAppContent
+                  const filtered = sortedServices;
 
                   console.log('NewOrderTab: rendering services list:', {
-                    total: sortedServices.length,
-                    filtered: filtered.length,
+                    total: services.length,
+                    sorted: sortedServices.length,
                     selectedPlatformId,
                     selectedCategory
                   });

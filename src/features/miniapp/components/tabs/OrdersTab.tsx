@@ -107,7 +107,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   triggerHaptic('light');
                 }}
                 className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
-                  orderFilter === f 
+                  orderFilter === filter 
                     ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/10' 
                     : theme === 'dark' 
                       ? 'bg-white/5 border-white/10 text-white/40'
@@ -234,7 +234,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         }`}>Remains</span>
                         <span className={`text-[10px] font-black ${
                           theme === 'dark' ? 'text-white/60' : 'text-gray-700'
-                        }`}>{order.remaining ?? '—'}</span>
+                        }`}>{order.remains ?? '—'}</span>
                       </div>
                     </div>
 
