@@ -1122,10 +1122,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               </button>
 
               <div className="flex items-center justify-center gap-1 py-0.5">
-                <ShieldCheck className={`w-2 h-2 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
-                <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`}>
-                  Secure Transaction
-                </span>
+                <ShieldCheck className={`w-2 h-2 ${theme === 'dark' ? 'text-white/40' : 'text-gray-300'}`} />
+              <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-300'}`}>
+                100% Safe & Organic
+              </span>
               </div>
             </div>
           </div>

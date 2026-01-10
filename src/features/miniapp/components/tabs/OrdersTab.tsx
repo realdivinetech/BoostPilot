@@ -130,15 +130,15 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto ${
                 theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
               }`}>
-                <FileText className={`w-8 h-8 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`} />
+                <FileText className={`w-8 h-8 ${theme === 'dark' ? 'text-white/20' : 'text-gray-300'}`} />
               </div>
               <div className="space-y-1">
                 <p className={`text-sm font-black uppercase tracking-tight ${
-                  theme === 'dark' ? 'text-white' : 'text-gray-900'
-                }`}>Empty Archives</p>
+                  theme === 'dark' ? 'text-white/80' : 'text-gray-900'
+                }`}>No Orders Found</p>
                 <p className={`text-[10px] font-bold uppercase tracking-widest ${
-                  theme === 'dark' ? 'text-white/60' : 'text-gray-400'
-                }`}>No {orderFilter !== 'all' ? orderFilter : ''} orders detected</p>
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>You haven't placed any orders yet</p>
               </div>
             </div>
           ) : (

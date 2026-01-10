@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
       .order('id', { ascending: true }),
     supabase
       .from('orders')
-      .select('*, services(*, providers(name), categories(name))')
+      .select('*, services:services(*, categories:categories(name), providers:providers(name))')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
       .limit(100),

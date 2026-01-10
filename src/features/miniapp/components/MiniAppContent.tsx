@@ -628,10 +628,29 @@ export default function MiniAppContent() {
         setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
         setServices(data.services || []);
-        const initialOrders = (data.orders || []).sort((a: any, b: any) => 
-          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-        );
-        setOrders(initialOrders);
+        
+        // Merge orders to avoid losing real-time updates that might have arrived during fetch
+        const initialOrders = data.orders || [];
+        setOrders(prev => {
+          const orderMap = new Map(prev.map(o => [o.id, o]));
+          initialOrders.forEach((o: Order) => {
+            if (!orderMap.has(o.id)) {
+              orderMap.set(o.id, o);
+            } else {
+              // Merge if existing (keep real-time updates if they are newer/more detailed)
+              orderMap.set(o.id, { ...o, ...orderMap.get(o.id) });
+            }
+          });
+          return Array.from(orderMap.values())
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        });
+
+        // Mark tabs as fresh to avoid immediate redundant fetches
+        const nowFetch = Date.now();
+        lastFetchedRef.current['home'] = nowFetch;
+        lastFetchedRef.current['services'] = nowFetch;
+        lastFetchedRef.current['orders'] = nowFetch;
+        
         setTotalCompletedOrders(data.totalCompletedOrders || 0);
         setFavorites(data.favorites || []);
 
@@ -651,7 +670,17 @@ export default function MiniAppContent() {
     }
   }, [getWebApp]);
 
+  const lastFetchedRef = useRef<Record<string, number>>({});
+
   const fetchTabSpecificData = useCallback(async (tab: string, silent = false) => {
+    // Avoid redundant fetches within 30 seconds
+    const now = Date.now();
+    if (lastFetchedRef.current[tab] && now - lastFetchedRef.current[tab] < 30000 && silent) {
+      console.log(`MiniApp: skipping redundant fetch for ${tab}`);
+      return;
+    }
+    lastFetchedRef.current[tab] = now;
+
     try {
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
@@ -1382,26 +1411,33 @@ export default function MiniAppContent() {
 
   const normalizedOrders = useMemo(() => {
     if (!Array.isArray(orders)) return [];
+    
+    // Create a map for faster service lookup
+    const serviceMap = new Map();
+    if (Array.isArray(services)) {
+      services.forEach(s => serviceMap.set(s.id, s));
+    }
+
     return [...orders]
       .filter(Boolean)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .map(o => {
-      let status = (o.status || 'pending').toLowerCase();
-      // Normalize common status variations
-      if (['in_progress', 'inprogress', 'processing'].includes(status)) status = 'processing';
-      if (['canceled', 'cancelled'].includes(status)) status = 'cancelled';
-      if (['completed', 'complete'].includes(status)) status = 'completed';
-      
-      // Always try to find latest service info to ensure names/icons are up to date
-      let orderWithService = { ...o, status };
-      if (orderWithService.service_id && Array.isArray(services)) {
-        const service = services.find(s => s.id === orderWithService.service_id);
-        if (service) {
-          orderWithService.services = service;
+        let status = (o.status || 'pending').toLowerCase();
+        // Normalize common status variations
+        if (['in_progress', 'inprogress', 'processing'].includes(status)) status = 'processing';
+        if (['canceled', 'cancelled'].includes(status)) status = 'cancelled';
+        if (['completed', 'complete'].includes(status)) status = 'completed';
+        
+        // Always try to find latest service info to ensure names/icons are up to date
+        let orderWithService = { ...o, status };
+        if (orderWithService.service_id) {
+          const service = serviceMap.get(orderWithService.service_id);
+          if (service) {
+            orderWithService.services = service;
+          }
         }
-      }
-      return orderWithService;
-    });
+        return orderWithService;
+      });
   }, [orders, services]);
 
   const filteredOrders = useMemo(() => {
@@ -1423,16 +1459,9 @@ export default function MiniAppContent() {
       return [];
     }
 
-    console.log('MiniApp: Filtering services:', {
-      total: services.length,
-      selectedPlatformId,
-      selectedCategory,
-      searchQuery,
-      showFavoritesOnly
-    });
-
     const result = services.filter(s => {
       // Resolve IDs for reliable matching
+      // We check both direct column and joined object to be robust
       const sPlatformId = s.platform_id || s.platforms?.id;
       const sCategoryId = s.category_id || s.categories?.id;
 
@@ -1448,29 +1477,35 @@ export default function MiniAppContent() {
       
       // 2. Platform Match
       // We use String comparison to be safe against number/string mismatches
+      // Also handle cases where sPlatformId might be missing but we want to show it if no platform is selected
       const matchesPlatform = !selectedPlatformId || String(sPlatformId) === String(selectedPlatformId);
       
       // 3. Category Match
       let matchesCategory = false;
+      const isAll = !selectedCategory || selectedCategory === 'all';
+      
       if (selectedCategory === 'Favorites') {
         matchesCategory = favorites.includes(s.id);
       } else {
         // If no category selected or "all", it matches. 
-        // Otherwise, we match by name. We trim to be safe.
-        matchesCategory = !selectedCategory || selectedCategory === 'all' || 
-          categoryName.trim() === selectedCategory.trim();
+        // Otherwise, we match by name or by ID if selectedCategory is an ID
+        const matchesName = selectedCategory && categoryName.trim().toLowerCase() === selectedCategory.trim().toLowerCase();
+        const matchesId = selectedCategory && String(sCategoryId) === String(selectedCategory);
+        
+        matchesCategory = isAll || matchesName || matchesId;
       }
 
       // 4. Favorites Toggle
       const matchesFavorite = !showFavoritesOnly || favorites.includes(s.id);
       
       // 5. Active Status
-      // Be extra careful with isActive check
-      const isActive = s.is_active === true || s.is_active === null || s.is_active === undefined;
+      // Be extra careful with isActive check - default to true if missing
+      const isActive = s.is_active !== false;
 
       const isMatched = matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
       
-      if (selectedCategory && selectedCategory !== 'all' && selectedCategory !== 'Favorites' && categoryName === selectedCategory && !isMatched) {
+      // Debug logging for specific category selection issues
+      if (selectedCategory && !isAll && categoryName.trim().toLowerCase() === selectedCategory.trim().toLowerCase() && !isMatched) {
         console.log('MiniApp: Service in selected category filtered out:', {
           id: s.id,
           name: s.name,
@@ -1490,18 +1525,21 @@ export default function MiniAppContent() {
     });
 
     console.log('MiniApp: Filtering result:', {
-      input: services.length,
-      output: result.length
+      totalServices: services.length,
+      selectedPlatformId,
+      selectedCategory,
+      searchQuery,
+      resultCount: result.length
     });
 
     if (result.length === 0 && services.length > 0) {
-      const sample = services[0];
-      console.log('MiniApp: Sample service that failed filter:', {
-        id: sample.id,
-        name: sample.name,
-        sPlatformId: sample.platforms?.id || sample.platform_id,
-        sCategoryName: sample.categories?.name || sample.category,
-        isActive: sample.is_active
+      const firstSvc = services[0];
+      console.log('MiniApp: Filter result empty. Sample service:', {
+        id: firstSvc.id,
+        name: firstSvc.name,
+        platformId: firstSvc.platform_id || firstSvc.platforms?.id,
+        categoryId: firstSvc.category_id || firstSvc.categories?.id,
+        categoryName: firstSvc.categories?.name || firstSvc.category
       });
     }
 

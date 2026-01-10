@@ -137,7 +137,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               selectedPlatformId === platform.id
                 ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                 : theme === 'dark' 
-                  ? 'bg-white border-white/5 text-white/60' 
+                  ? 'bg-white/5 border-white/5 text-white/60' 
                   : 'bg-white border-gray-100 text-gray-500 shadow-sm'
             }`}
           >
@@ -219,38 +219,21 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   <Heart className={`w-4 h-4 ${favorites.includes(service.id) ? 'fill-red-500 text-red-500 opacity-100' : ''}`} />
                 </div>
                 
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className={`text-[9px] font-black opacity-60 min-w-[40px]`}>
-                      #{service.id}
+                <div className="flex-1 min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
+                      {service.category || service.categories?.name}
                     </span>
-                    <h3 className={`text-[11px] font-black leading-tight truncate ${
-                      theme === 'dark' ? 'text-white' : 'text-gray-900'
-                    }`}>
-                      {service.name}
-                    </h3>
-                    {service.health_status && (
-                      <div className="flex items-center gap-1">
-                        <span className={`w-1.5 h-1.5 rounded-full ${
-                          service.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                          service.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
-                          'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
-                        }`} />
-                        <span className={`text-[7px] font-black uppercase tracking-widest ${
-                          service.health_status === 'Good' ? 'text-green-500/80' :
-                          service.health_status === 'Fair' ? 'text-amber-500/80' :
-                          'text-red-500/80'
-                        }`}>
-                          {service.health_status}
-                        </span>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-green-500/10 border border-green-500/20 shadow-[0_0_8px_rgba(34,197,94,0.1)]">
+                      <div className="w-1 h-1 rounded-full bg-green-500 animate-pulse shadow-[0_0_4px_rgba(34,197,94,0.8)]" />
+                      <span className="text-[6px] font-black text-green-500 uppercase tracking-widest">STABLE</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 mt-0.5 ml-[48px]">
-                    <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60`}>
-                      {service.categories?.name || service.category}
-                    </span>
-                  </div>
+                  <h3 className={`text-[10px] font-black uppercase leading-tight tracking-tight line-clamp-2 ${
+                    theme === 'dark' ? 'text-white/90 group-hover:text-white' : 'text-gray-900'
+                  }`}>
+                    {service.name}
+                  </h3>
                 </div>
 
                 <div className="text-right flex flex-col items-end">

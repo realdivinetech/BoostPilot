@@ -684,7 +684,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 }`}>Instant top up</span>
               </div>
             </div>
-            <div className={`p-2 rounded-lg transition-all ${theme === 'dark' ? 'bg-white/5 text-white/20 group-hover:text-white' : 'bg-gray-50 text-gray-300 group-hover:text-gray-600'}`}>
+            <div className={`p-2 rounded-lg transition-all ${theme === 'dark' ? 'bg-white/5 text-white/40 group-hover:text-white' : 'bg-gray-50 text-gray-300 group-hover:text-gray-600'}`}>
               <ExternalLink className="w-4 h-4" />
             </div>
           </button>
@@ -710,7 +710,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 }`}>Get help from our team</span>
               </div>
             </div>
-            <div className={`p-2 rounded-lg transition-all ${theme === 'dark' ? 'bg-white/5 text-white/20 group-hover:text-white' : 'bg-gray-50 text-gray-300 group-hover:text-gray-600'}`}>
+            <div className={`p-2 rounded-lg transition-all ${theme === 'dark' ? 'bg-white/5 text-white/40 group-hover:text-white' : 'bg-gray-50 text-gray-300 group-hover:text-gray-600'}`}>
               <ExternalLink className="w-4 h-4" />
             </div>
           </button>
