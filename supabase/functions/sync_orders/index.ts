@@ -335,28 +335,6 @@ serve(async (req: Request) => {
                 await supabaseClient.from('orders').update({ last_sync_at: new Date().toISOString() }).eq('id', order.id);
               }
 
-                // Fallback: Manually insert notification record if trigger is missing
-                // Only for 'completed' status as per user request
-                if (newStatus === 'completed' && statusChanged) {
-                  try {
-                    await supabaseClient.from('notifications').insert({
-                      user_id: order.user_id,
-                      type: 'order_status',
-                      payload: {
-                        order_id: order.id,
-                        status: newStatus,
-                        service_name: order.services?.name || 'Service',
-                        quantity: order.quantity,
-                        charge: order.charge,
-                        currency: order.currency
-                      },
-                      status: 'queued'
-                    });
-                  } catch (notifErr) {
-                    console.error(`Failed to manually insert notification for order ${order.id}:`, notifErr);
-                  }
-                }
-                
                 // Telegram Notification is now handled by the 'queued' processor at the end of this function
                 // which picks up notifications created by the database trigger on order status change.
               }

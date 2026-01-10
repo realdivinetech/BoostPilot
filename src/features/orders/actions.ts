@@ -83,60 +83,6 @@ export async function updateOrderStatus(id: string, status: string) {
       reason: 'Manual status override via admin dashboard'
     });
 
-    // Send notification to user
-    try {
-      const { data: user } = await supabase
-        .from('users')
-        .select('telegram_id')
-        .eq('id', order.user_id)
-        .single();
-
-      if (user?.telegram_id) {
-        const serviceName = (order.services as any)?.name || `Service #${order.service_id}`;
-        const statusEmoji = {
-          'pending': '⏳',
-          'processing': '⚙️',
-          'in_progress': '🔄',
-          'completed': '✅',
-          'partial': '⚠️',
-          'cancelled': '🚫',
-          'refilling': '♻️',
-          'refunded': '↩️',
-          'failed': '❌'
-        }[status] || '❓';
-
-        const text = status === 'completed' 
-          ? `🎉 **Order Completed!**\n\n` +
-            `Your order for **${serviceName}** is now finished.\n\n` +
-            `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-            `🔢 Qty: ${(order as any).quantity || 'N/A'}\n` +
-            `✅ Status: COMPLETED\n\n` +
-            `Thank you for choosing BoostPilot! 🚀`
-          : `📦 **Order Status Update**\n\n` +
-            `🆔 ID: \`${order.id.split('-')[0]}\`\n` +
-            `🛒 Service: ${serviceName}\n` +
-            `Status: ${statusEmoji} ${status.toUpperCase()}\n\n` +
-            `Check details in the Mini App!`;
-
-        await sendTelegramMessage(user.telegram_id, text);
-
-        // Also insert into notifications table
-        await supabase.from('notifications').insert({
-          user_id: order.user_id,
-          type: 'order_status',
-          payload: {
-            order_id: order.id,
-            status: status,
-            service_name: serviceName
-          },
-          status: 'sent'
-        });
-      }
-    } catch (notificationError) {
-      console.error('Failed to send order notification:', notificationError);
-      // Don't fail the status update if notification fails
-    }
-
     revalidatePath('/admin/orders');
     return { success: true };
   } catch (error: any) {
