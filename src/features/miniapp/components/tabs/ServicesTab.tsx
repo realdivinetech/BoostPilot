@@ -179,7 +179,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               return filteredCats
                 .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                 .map(cat => (
-                  <SelectItem key={cat.id} value={cat.name} className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{cat.name}</SelectItem>
+                  <SelectItem key={cat.id} value={cat.id.toString()} className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{cat.name}</SelectItem>
                 ));
             })()}
           </SelectContent>

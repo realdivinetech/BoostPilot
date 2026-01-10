@@ -494,6 +494,7 @@ serve(async (req) => {
             p_service_id: service_id,
             p_quantity: totalQuantity,
             p_charge: finalChargeRounded,
+            p_charge_usd: finalCostUSDRounded,
             p_cost: baseCostUSDRounded,
             p_currency: user.currency || 'USD',
             p_link: link,
