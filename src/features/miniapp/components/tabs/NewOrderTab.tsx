@@ -619,8 +619,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 selectedPlatformId === platform.id 
                   ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                   : theme === 'dark' 
-                    ? 'bg-white border-white/5 text-white/40' 
-                    : 'bg-white border-gray-100 text-gray-500 shadow-sm'
+                    ? 'bg-white/5 border-white/5 text-white/60 hover:bg-white/10' 
+                    : 'bg-white border-gray-100 text-gray-500 shadow-sm hover:bg-gray-50'
               }`}
             >
               <ServiceIcon 
@@ -735,32 +735,31 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             >
               <SelectTrigger className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border transition-all ${
                 theme === 'dark' 
-                  ? 'bg-white/5 border-white/5 text-white/60' 
-                  : 'bg-white border-gray-200 text-gray-600 shadow-sm'
+                  ? 'bg-white/5 border-white/10 text-white/80' 
+                  : 'bg-white border-gray-200 text-gray-700 shadow-sm'
               }`}>
                 <div className="flex items-center gap-2">
                   <div className="p-1.5 rounded-lg bg-blue-500/10">
                     <Plus className="w-3 h-3 text-blue-500" />
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[200px]">
+                  <span className={`text-[10px] font-black uppercase tracking-widest truncate max-w-[200px] ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>
                     <SelectValue placeholder="ALL CATEGORIES" />
                   </span>
                 </div>
               </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">ALL CATEGORIES</SelectItem>
-                <SelectItem value="Favorites">⭐ FAVORITES</SelectItem>
+              <SelectContent className={`${
+                theme === 'dark' ? 'bg-[#0f0f0f] border-white/10' : 'bg-white border-gray-200'
+              }`}>
+                <SelectItem value="all" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>ALL CATEGORIES</SelectItem>
+                <SelectItem value="Favorites" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>⭐ FAVORITES</SelectItem>
                 {(() => {
                   const filteredCats = (dbCategories || []).filter(cat => !selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId));
-                  console.log('NewOrderTab: rendering categories dropdown:', {
-                    total: dbCategories?.length,
-                    filtered: filteredCats.length,
-                    selectedPlatformId
-                  });
                   return filteredCats
                     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                     .map(cat => (
-                      <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                      <SelectItem key={cat.id} value={cat.name} className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{cat.name}</SelectItem>
                     ));
                 })()}
               </SelectContent>
@@ -787,8 +786,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             >
               <SelectTrigger className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all min-h-[4rem] h-auto [&>span]:line-clamp-none ${
                 theme === 'dark' 
-                  ? 'bg-white/5 border-white/5 text-white/60' 
-                  : 'bg-white border-gray-200 text-gray-600 shadow-sm'
+                  ? 'bg-white/5 border-white/10 text-white/80' 
+                  : 'bg-white border-gray-200 text-gray-700 shadow-sm'
               }`}>
                 <div className="flex items-center gap-3 flex-1 min-w-0 py-1">
                   <div className="flex-shrink-0">
@@ -801,7 +800,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   </div>
                   <div className="flex-1 min-w-0 text-left">
                     <div className="flex items-center gap-2 mb-0.5">
-                      <div className="text-[10px] font-black uppercase tracking-tight leading-snug break-words truncate">
+                      <div className={`text-[10px] font-black uppercase tracking-tight leading-snug break-words truncate ${
+                        theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>
                         {selectedService ? selectedService.name : "SELECT SERVICE"}
                       </div>
                       {selectedService?.health_status && (
@@ -812,10 +813,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             'bg-red-500'
                           }`} />
                           <span className={`text-[6px] font-black uppercase tracking-widest ${
-                            selectedService.health_status === 'Good' ? 'text-green-500/60' :
-                            selectedService.health_status === 'Fair' ? 'text-amber-500/60' :
-                            'text-red-500/60'
-                          }`}>
+                            selectedService.health_status === 'Good' ? 'text-green-500' :
+                            selectedService.health_status === 'Fair' ? 'text-amber-500' :
+                            'text-red-500'
+                          } opacity-60`}>
                             {selectedService.health_status}
                           </span>
                         </div>
@@ -833,21 +834,16 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 </div>
               </SelectTrigger>
               <SelectContent className={`max-h-[400px] w-[var(--radix-select-trigger-width)] z-[100] border shadow-2xl ${
-                theme === 'dark' ? 'bg-[#121212] border-white/10' : 'bg-white border-gray-200'
+                theme === 'dark' ? 'bg-[#0f0f0f] border-white/10' : 'bg-white border-gray-200'
               }`}>
                 {(() => {
                   // sortedServices is already filtered by platform and category in MiniAppContent
                   const filtered = sortedServices;
 
-                  console.log('NewOrderTab: rendering services list:', {
-                    total: services.length,
-                    sorted: sortedServices.length,
-                    selectedPlatformId,
-                    selectedCategory
-                  });
-
                   if (filtered.length === 0) {
-                    return <div className="p-4 text-center text-[10px] font-black opacity-20 uppercase tracking-widest">No Services Found</div>;
+                    return <div className={`p-4 text-center text-[10px] font-black uppercase tracking-widest ${
+                      theme === 'dark' ? 'text-white/20' : 'text-gray-300'
+                    }`}>No Services Found</div>;
                   }
 
                   return filtered.map(service => (
@@ -855,8 +851,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       key={service.id} 
                       value={service.id.toString()}
                       textValue={service.name}
-                      className={`py-3 px-4 cursor-pointer border-b last:border-0 ${
-                        theme === 'dark' ? 'border-white/5 focus:bg-white/5' : 'border-gray-50 focus:bg-gray-50'
+                      className={`py-3 px-4 cursor-pointer border-b last:border-0 outline-none ${
+                        theme === 'dark' 
+                          ? 'border-white/5 focus:bg-white/10 data-[state=checked]:bg-white/10 text-white/80 focus:text-white' 
+                          : 'border-gray-50 focus:bg-gray-50 data-[state=checked]:bg-gray-50 text-gray-700 focus:text-gray-900'
                       }`}
                     >
                       <div className="flex items-center gap-3 w-full pr-2">
@@ -870,7 +868,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-black uppercase tracking-tight leading-snug break-words whitespace-normal">
+                            <span className={`text-[10px] font-black uppercase tracking-tight leading-snug break-words whitespace-normal ${
+                              theme === 'dark' ? 'text-white' : 'text-gray-900'
+                            }`}>
                               {service.name}
                             </span>
                             {service.health_status && (
@@ -881,10 +881,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                                   'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
                                 }`} />
                                 <span className={`text-[6px] font-black uppercase tracking-widest ${
-                                  service.health_status === 'Good' ? 'text-green-500/60' :
-                                  service.health_status === 'Fair' ? 'text-amber-500/60' :
-                                  'text-red-500/60'
-                                }`}>
+                                  service.health_status === 'Good' ? 'text-green-500' :
+                                  service.health_status === 'Fair' ? 'text-amber-500' :
+                                  'text-red-500'
+                                } opacity-60`}>
                                   {service.health_status}
                                 </span>
                               </div>

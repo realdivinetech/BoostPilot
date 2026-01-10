@@ -45,7 +45,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   handleCheckPaymentStatus
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(50);
 
   // Reset page when filter changes
   React.useEffect(() => {

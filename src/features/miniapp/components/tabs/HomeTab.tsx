@@ -165,7 +165,20 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     {order.status}
                   </Badge>
                 </div>
-                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-0.5`}>{order.services?.name || 'Unknown Service'}</h4>
+                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-0.5 flex items-center gap-1.5`}>
+                  {order.services?.name || 'Unknown Service'}
+                  {(() => {
+                    const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
+                    if (!svc?.health_status) return null;
+                    return (
+                      <span className={`w-1 h-1 rounded-full flex-shrink-0 ${
+                        svc.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                        svc.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                        'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                      }`} />
+                    );
+                  })()}
+                </h4>
                 <p className={`text-[9px] ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'} font-bold truncate mb-3`}>{order.link || 'No link'}</p>
                 <div className={`flex items-center justify-between pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
                   <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
@@ -291,7 +304,22 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             {orders.filter(Boolean).slice(0, 2).map(order => (
               <div key={order.id || Math.random()} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-xl flex items-center justify-between border`}>
                 <div className="space-y-1">
-                  <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase`}>{order.services?.name || 'Unknown Service'}</h4>
+                  <div className="flex items-center gap-2">
+                    <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase`}>{order.services?.name || 'Unknown Service'}</h4>
+                    {(() => {
+                      const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
+                      if (!svc?.health_status) return null;
+                      return (
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <span className={`w-1 h-1 rounded-full ${
+                            svc.health_status === 'Good' ? 'bg-green-500' :
+                            svc.health_status === 'Fair' ? 'bg-amber-500' :
+                            'bg-red-500'
+                          }`} />
+                        </div>
+                      );
+                    })()}
+                  </div>
                   <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                 </div>
                 <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full ${

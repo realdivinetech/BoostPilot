@@ -124,8 +124,8 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               !selectedPlatformId 
                 ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
                 : theme === 'dark' 
-                  ? 'bg-white/5 border-white/5 text-white/40' 
-                  : 'bg-white border-gray-200 text-gray-500 shadow-sm'
+                  ? 'bg-white/5 border-white/5 text-white/60 hover:bg-white/10' 
+                  : 'bg-white border-gray-200 text-gray-500 shadow-sm hover:bg-gray-50'
             }`}
           >
             <div className="w-4 h-4 flex items-center justify-center text-xs">🚀</div>
@@ -167,25 +167,27 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
         >
           <SelectTrigger className={cn(
             "h-14",
-            theme === 'dark' ? 'bg-white/5 border-white/5 text-white' : 'bg-white border-gray-200 text-blue-600'
+            theme === 'dark' ? 'bg-white/5 border-white/10 text-white/80' : 'bg-white border-gray-200 text-blue-600 shadow-sm'
           )}>
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
                 <Plus className="w-4 h-4 text-blue-500" />
               </div>
-              <span className="font-black uppercase tracking-widest">
+              <span className={`font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                 <SelectValue placeholder="ALL CATEGORIES" />
               </span>
             </div>
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ALL CATEGORIES</SelectItem>
+          <SelectContent className={`${
+            theme === 'dark' ? 'bg-[#0f0f0f] border-white/10' : 'bg-white border-gray-200'
+          }`}>
+            <SelectItem value="all" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>ALL CATEGORIES</SelectItem>
             {(() => {
               const filteredCats = [...(dbCategories || [])].filter(cat => !selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId));
               return filteredCats
                 .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                 .map(cat => (
-                  <SelectItem key={cat.id} value={cat.name}>{cat.name}</SelectItem>
+                  <SelectItem key={cat.id} value={cat.name} className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{cat.name}</SelectItem>
                 ));
             })()}
           </SelectContent>
