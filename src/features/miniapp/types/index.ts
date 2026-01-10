@@ -79,6 +79,7 @@ export interface Order {
   refill_history?: any[];
   cost: number;
   charge: number;
+  charge_usd?: number;
   currency: string;
   created_at: string;
   details?: Record<string, any>;

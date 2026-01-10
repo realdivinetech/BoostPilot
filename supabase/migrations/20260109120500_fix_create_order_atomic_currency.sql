@@ -56,11 +56,13 @@ BEGIN
             status,
             cost,
             charge,
+            charge_usd,
             currency,
             promo_code,
             discount_amount,
             drip,
             details,
+            remaining,
             refill_expiry
         ) VALUES (
             p_user_id,
@@ -70,13 +72,39 @@ BEGIN
             'pending',
             p_cost,
             p_charge,
+            p_charge_usd,
             COALESCE(p_currency, v_user_currency, 'USD'),
             p_promo_code,
             p_discount_amount,
             p_drip,
             p_details,
+            p_quantity,
             CASE WHEN v_has_refill AND v_refill_days > 0 THEN NOW() + (v_refill_days || ' days')::INTERVAL ELSE NULL END
         ) RETURNING id INTO v_order_id;
+
+        -- 5. Create Transaction Record
+        INSERT INTO public.transactions (
+            user_id,
+            type,
+            amount,
+            currency,
+            reference,
+            status,
+            metadata
+        ) VALUES (
+            p_user_id,
+            'order_charge',
+            -p_charge, -- Negative amount for deduction
+            COALESCE(p_currency, v_user_currency, 'USD'),
+            v_order_id::TEXT,
+            'success',
+            jsonb_build_object(
+                'order_id', v_order_id,
+                'service_id', p_service_id,
+                'quantity', p_quantity,
+                'charge_usd', p_charge_usd
+            )
+        );
 
         RETURN v_order_id;
     END;

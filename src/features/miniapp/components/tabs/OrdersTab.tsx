@@ -234,7 +234,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         }`}>Remains</span>
                         <span className={`text-[10px] font-black ${
                           theme === 'dark' ? 'text-white/80' : 'text-gray-700'
-                        }`}>{order.remains ?? '—'}</span>
+                        }`}>{order.remaining ?? '—'}</span>
                       </div>
                     </div>
 

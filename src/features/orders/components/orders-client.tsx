@@ -26,6 +26,7 @@ interface Order {
   status: string;
   cost: number;
   charge?: number;
+  charge_usd?: number;
   currency: string;
   start_count?: number;
   remaining?: number;
@@ -102,24 +103,35 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
     return order.users?.username || 'Unknown';
   };
 
+  const getUSDCharge = (order: Order) => {
+    // 1. If charge_usd is explicitly set, use it (canonical)
+    if (order.charge_usd !== undefined && order.charge_usd !== null && order.charge_usd !== 0) {
+      return order.charge_usd;
+    }
+
+    // 2. If currency is USD, use charge
+    if (order.currency === 'USD' || !order.currency) {
+      return order.charge || 0;
+    }
+
+    // 3. If currency is something else, convert charge back to USD
+    const rate = fxRates.find(r => r.target_currency === order.currency)?.rate || 1;
+    return (order.charge || 0) / rate;
+  };
+
   const getDisplayCharge = (order: Order) => {
-    const chargeUSD = order.charge || 0;
-    const user = Array.isArray(order.users) ? order.users[0] : order.users;
-    const userCurrency = user?.currency || 'USD';
+    const chargeInUserCurrency = order.charge || 0;
+    const userCurrency = order.currency || 'USD';
 
-    if (userCurrency === 'USD') return `$${chargeUSD.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-    const rate = fxRates.find(r => r.target_currency === userCurrency)?.rate || 1;
-    const chargeInCurrency = chargeUSD * rate;
-    
     // Simple symbol mapping
     const symbols: Record<string, string> = { 'NGN': '₦', 'EUR': '€', 'GBP': '£' };
     const symbol = symbols[userCurrency] || '';
     
-    return `${symbol}${chargeInCurrency.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${userCurrency})`;
+    return `${symbol}${chargeInUserCurrency.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${userCurrency})`;
   };
 
-  const getAmountInAdminCurrency = (amountUSD: number) => {
+  const getAmountInAdminCurrency = (order: Order) => {
+    const amountUSD = getUSDCharge(order);
     if (adminCurrency === 'USD') return `$${amountUSD.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     
     const targetRate = fxRates.find(r => r.target_currency === adminCurrency)?.rate || 1;
@@ -218,7 +230,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                           <span className="opacity-40 uppercase text-[9px] font-black">Qty</span>
                         </div>
                         <div className="sm:hidden flex items-center gap-1 text-[11px] font-bold text-green-600 dark:text-green-400">
-                          <span>{getAmountInAdminCurrency(order.charge || 0)}</span>
+                          <span>{getAmountInAdminCurrency(order)}</span>
                         </div>
                       </div>
                     </div>
@@ -251,7 +263,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                   <TableCell className="whitespace-nowrap px-6 py-5 hidden sm:table-cell">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-black text-[14px] text-green-600 dark:text-green-400">
-                        {getAmountInAdminCurrency(order.charge || 0)}
+                        {getAmountInAdminCurrency(order)}
                       </span>
                       <div className="flex flex-col opacity-60">
                         <span className="text-[11px] text-muted-foreground uppercase font-black tracking-widest">
