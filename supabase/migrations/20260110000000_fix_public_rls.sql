@@ -49,6 +49,3 @@ BEGIN
         USING (true);
     END IF;
 END $$;
-
--- Orders (should be user-specific, but let's check)
--- Orders policy should be something like: auth.uid() = user_id
