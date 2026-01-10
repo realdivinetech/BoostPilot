@@ -1439,6 +1439,20 @@ export default function MiniAppContent() {
 
       const isMatched = matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
       
+      if (selectedCategory && selectedCategory !== 'all' && selectedCategory !== 'Favorites' && categoryName === selectedCategory && !isMatched) {
+        console.log('MiniApp: Service in selected category filtered out:', {
+          id: s.id,
+          name: s.name,
+          matchesSearch,
+          matchesPlatform,
+          matchesCategory,
+          matchesFavorite,
+          isActive,
+          sPlatformId,
+          selectedPlatformId
+        });
+      }
+      
       return isMatched;
     });
 
