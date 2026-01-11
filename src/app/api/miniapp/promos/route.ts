@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
   const { data: promos, error } = await supabase
     .from('promos')
     .select('*')
-    .eq('active', true)
-    .gte('ends_at', new Date().toISOString())
+    .eq('is_active', true)
+    .gte('expires_at', new Date().toISOString())
     .lte('starts_at', new Date().toISOString())
     .order('created_at', { ascending: false });
 

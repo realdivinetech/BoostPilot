@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     .from('promos')
     .select('*')
     .eq('code', code.toUpperCase())
-    .eq('active', true)
+    .eq('is_active', true)
     .single();
 
   if (promoError || !promo) {
@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   if (promo.starts_at && new Date(promo.starts_at) > now) {
     return NextResponse.json({ error: 'Promo code not yet active' }, { status: 400 });
   }
-  if (promo.ends_at && new Date(promo.ends_at) < now) {
+  if (promo.expires_at && new Date(promo.expires_at) < now) {
     return NextResponse.json({ error: 'Promo code expired' }, { status: 400 });
   }
 
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     code: promo.code,
-    discount_type: promo.discount_type,
-    value: promo.value
+    type: promo.type,
+    discount_value: promo.discount_value
   });
 }

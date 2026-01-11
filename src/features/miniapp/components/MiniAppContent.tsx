@@ -248,6 +248,17 @@ export default function MiniAppContent() {
       }
     }
   }, [selectedServiceId, services]);
+
+  // Keep selectedService in sync with real-time updates
+  useEffect(() => {
+    if (selectedService && services.length > 0) {
+      const latestService = services.find(s => s.id === selectedService.id);
+      if (latestService && JSON.stringify(latestService) !== JSON.stringify(selectedService)) {
+        console.log('MiniApp: Syncing selectedService with real-time update');
+        setSelectedService(latestService);
+      }
+    }
+  }, [services, selectedService]);
   
   // Referral & Settings State
   const [referralStats, setReferralStats] = useState<any>(null);
@@ -427,17 +438,23 @@ export default function MiniAppContent() {
           console.log('MiniApp: Real-time service change:', payload);
           if (payload.eventType === 'INSERT') {
             const newSvc = payload.new as Service;
-            setServices(prev => [...prev, newSvc]);
+            if (newSvc.is_active !== false) {
+              setServices(prev => [...prev, newSvc]);
+            }
           } else if (payload.eventType === 'UPDATE') {
             const updatedSvc = payload.new as Service;
-            setServices(prev => {
-              const exists = prev.some(s => s.id === updatedSvc.id);
-              if (exists) {
-                return prev.map(s => s.id === updatedSvc.id ? { ...s, ...updatedSvc } : s);
-              } else {
-                return [...prev, updatedSvc];
-              }
-            });
+            if (updatedSvc.is_active === false) {
+              setServices(prev => prev.filter(s => s.id !== updatedSvc.id));
+            } else {
+              setServices(prev => {
+                const exists = prev.some(s => s.id === updatedSvc.id);
+                if (exists) {
+                  return prev.map(s => s.id === updatedSvc.id ? { ...s, ...updatedSvc } : s);
+                } else {
+                  return [...prev, updatedSvc];
+                }
+              });
+            }
           } else if (payload.eventType === 'DELETE') {
             setServices(prev => prev.filter(s => s.id !== payload.old.id));
           }
@@ -458,19 +475,26 @@ export default function MiniAppContent() {
           table: 'platforms'
         },
         (payload) => {
+          console.log('MiniApp: Real-time platform change:', payload);
           if (payload.eventType === 'INSERT') {
             const newPlat = payload.new as any;
-            setDbPlatforms(prev => [...prev, newPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+            if (newPlat.is_active !== false) {
+              setDbPlatforms(prev => [...prev, newPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+            }
           } else if (payload.eventType === 'UPDATE') {
             const updatedPlat = payload.new as any;
-            setDbPlatforms(prev => {
-              const exists = prev.some(p => p.id === updatedPlat.id);
-              if (exists) {
-                return prev.map(p => p.id === updatedPlat.id ? { ...p, ...updatedPlat } : p).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-              } else {
-                return [...prev, updatedPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-              }
-            });
+            if (updatedPlat.is_active === false) {
+              setDbPlatforms(prev => prev.filter(p => p.id !== updatedPlat.id));
+            } else {
+              setDbPlatforms(prev => {
+                const exists = prev.some(p => p.id === updatedPlat.id);
+                if (exists) {
+                  return prev.map(p => p.id === updatedPlat.id ? { ...p, ...updatedPlat } : p).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                } else {
+                  return [...prev, updatedPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                }
+              });
+            }
           } else if (payload.eventType === 'DELETE') {
             setDbPlatforms(prev => prev.filter(p => p.id !== payload.old.id));
           }
@@ -491,19 +515,26 @@ export default function MiniAppContent() {
           table: 'categories'
         },
         (payload) => {
+          console.log('MiniApp: Real-time category change:', payload);
           if (payload.eventType === 'INSERT') {
             const newCat = payload.new as any;
-            setDbCategories(prev => [...prev, newCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+            if (newCat.is_active !== false) {
+              setDbCategories(prev => [...prev, newCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
+            }
           } else if (payload.eventType === 'UPDATE') {
             const updatedCat = payload.new as any;
-            setDbCategories(prev => {
-              const exists = prev.some(c => c.id === updatedCat.id);
-              if (exists) {
-                return prev.map(c => c.id === updatedCat.id ? { ...c, ...updatedCat } : c).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-              } else {
-                return [...prev, updatedCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-              }
-            });
+            if (updatedCat.is_active === false) {
+              setDbCategories(prev => prev.filter(c => c.id !== updatedCat.id));
+            } else {
+              setDbCategories(prev => {
+                const exists = prev.some(c => c.id === updatedCat.id);
+                if (exists) {
+                  return prev.map(c => c.id === updatedCat.id ? { ...c, ...updatedCat } : c).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                } else {
+                  return [...prev, updatedCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
+                }
+              });
+            }
           } else if (payload.eventType === 'DELETE') {
             setDbCategories(prev => prev.filter(c => c.id !== payload.old.id));
           }
@@ -1509,9 +1540,9 @@ export default function MiniAppContent() {
       const sCategoryId = s.category_id || s.categories?.id;
 
       // Resolve category name for filtering and search
-      // Priority: 1. Joined categories object, 2. Lookup in dbCategories by ID, 3. fallback to s.category string column
+      // Priority: 1. Lookup in dbCategories by ID (source of truth), 2. Joined categories object, 3. fallback to s.category string column
       const dbCat = dbCategories.find(c => String(c.id) === String(sCategoryId));
-      const categoryName = s.categories?.name || dbCat?.name || s.category || '';
+      const categoryName = dbCat?.name || s.categories?.name || s.category || '';
 
       // 1. Search Match
       const matchesSearch = !searchQuery || 
@@ -1597,9 +1628,9 @@ export default function MiniAppContent() {
       sorted.sort((a, b) => {
         if (!a || !b) return 0;
 
-        // Get platform metadata (from joined object or state)
-        const platA = a.platforms || dbPlatforms.find(p => String(p.id) === String(a.platform_id));
-        const platB = b.platforms || dbPlatforms.find(p => String(p.id) === String(b.platform_id));
+        // Get platform metadata (from standalone state or joined object)
+        const platA = dbPlatforms.find(p => String(p.id) === String(a.platform_id)) || a.platforms;
+        const platB = dbPlatforms.find(p => String(p.id) === String(b.platform_id)) || b.platforms;
 
         // 1. Group by platform sort_order, then name
         const sortA = platA?.sort_order ?? 0;
@@ -1610,9 +1641,9 @@ export default function MiniAppContent() {
         const platNameB = platB?.name || '';
         if (platNameA !== platNameB) return platNameA.localeCompare(platNameB);
 
-        // Get category metadata (from joined object or state)
-        const catA = a.categories || dbCategories.find(c => String(c.id) === String(a.category_id));
-        const catB = b.categories || dbCategories.find(c => String(c.id) === String(b.category_id));
+        // Get category metadata (from standalone state or joined object)
+        const catA = dbCategories.find(c => String(c.id) === String(a.category_id)) || a.categories;
+        const catB = dbCategories.find(c => String(c.id) === String(b.category_id)) || b.categories;
 
         // 2. Group by category sort_order, then name
         const cSortA = catA?.sort_order ?? 0;

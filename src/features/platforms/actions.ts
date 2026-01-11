@@ -27,6 +27,7 @@ export async function createPlatform(data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
+    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] createPlatform failed:', error);
@@ -41,12 +42,14 @@ export async function updatePlatform(id: number, data: any) {
 
     const admin = createAdminClient();
     const sanitizedData = sanitizePlatformData(data);
+    console.debug('[AdminAction] Updating platform:', { id, sanitizedData });
     const { error } = await admin.from('platforms').update(sanitizedData).eq('id', id);
     if (error) {
       console.error('[AdminAction] Error updating platform:', error);
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
+    console.debug('[AdminAction] Platform updated and path revalidated');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] updatePlatform failed:', error);

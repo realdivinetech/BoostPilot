@@ -483,6 +483,7 @@ CREATE TABLE public.platforms (
     markup_pct NUMERIC(5, 2) DEFAULT 0.00,
     is_active BOOLEAN DEFAULT TRUE,
     sort_order INTEGER DEFAULT 0,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -496,6 +497,7 @@ CREATE TABLE public.categories (
     is_active BOOLEAN DEFAULT TRUE,
     sort_order INTEGER DEFAULT 0,
     default_sort TEXT DEFAULT 'id',
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -551,6 +553,7 @@ CREATE TABLE public.services (
     popularity INTEGER DEFAULT 0,
     icon TEXT,
     sort_order INTEGER DEFAULT 0,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -830,6 +833,21 @@ CREATE INDEX idx_provider_balances_fetched_at ON public.provider_balances(fetche
 -- ---------------------------------------------------------
 CREATE TRIGGER update_orders_updated_at
     BEFORE UPDATE ON public.orders
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_platforms_updated_at
+    BEFORE UPDATE ON public.platforms
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_categories_updated_at
+    BEFORE UPDATE ON public.categories
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_services_updated_at
+    BEFORE UPDATE ON public.services
     FOR EACH ROW
     EXECUTE FUNCTION public.update_updated_at_column();
 

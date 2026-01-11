@@ -41,6 +41,7 @@ export async function importServices(providerId: number, serviceIds: string[], a
 
     revalidatePath('/admin/services');
     revalidatePath('/admin/providers');
+    revalidatePath('/api/miniapp/init');
 
     return { 
       success: true, 
@@ -99,6 +100,7 @@ export async function createService(data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
+    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] createService failed:', error);
@@ -113,12 +115,15 @@ export async function updateService(id: number, data: any) {
 
     const admin = createAdminClient();
     const sanitizedData = sanitizeServiceData(data);
+    console.debug('[AdminAction] Updating service:', { id, sanitizedData });
     const { error } = await admin.from('services').update(sanitizedData).eq('id', id);
     if (error) {
       console.error('[AdminAction] Error updating service:', error);
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
+    revalidatePath('/api/miniapp/init');
+    console.debug('[AdminAction] Service updated and path revalidated');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] updateService failed:', error);

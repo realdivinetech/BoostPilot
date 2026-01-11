@@ -232,7 +232,7 @@ serve(async (req) => {
             if (!expiresAt || now <= expiresAt) {
                 // Check usage limits
                 const [{ count: usesUsages }, { count: usesOrders }] = await Promise.all([
-                    supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_id', promo.id), 
+                    supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code), 
                     supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo_code)
                 ])
                 
@@ -241,7 +241,7 @@ serve(async (req) => {
                 if (!promo.max_uses || totalUses < promo.max_uses) {
                     // Check per-user limit
                     const [{ count: userUsesUsages }, { count: userUsesOrders }] = await Promise.all([
-                        supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_id', promo.id),
+                        supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_code', promo_code),
                         supabaseClient.from('orders').select('id', { count: 'exact', head: true }).eq('user_id', user_id).eq('promo_code', promo_code)
                     ])
                     
@@ -326,7 +326,16 @@ serve(async (req) => {
             const apiUrl = provider.api_url;
             const apiKey = provider.api_key;
             
+            console.log('[Edge Function] Attempting to place order with provider:', {
+                providerId: provider.id,
+                providerName: provider.name,
+                apiUrl: apiUrl,
+                serviceId: service.provider_service_id,
+                quantity: quantity
+            });
+
             if (!apiUrl || !apiKey) {
+                console.error('[Edge Function] Provider API credentials missing:', { providerId: provider.id });
                 throw new Error('Provider API URL or Key missing');
             }
 
@@ -347,13 +356,15 @@ serve(async (req) => {
                 }
             }
 
+            console.log('[Edge Function] Sending request to provider:', apiUrl);
+            
             let res = await fetch(apiUrl, {
                 method: 'POST',
                 body: payload,
             });
 
             let responseText = await res.text();
-            console.log(`Provider Response (${res.status}):`, responseText);
+            console.log(`[Edge Function] Provider Response (${res.status}):`, responseText);
 
             // Fallback: Try /add endpoint if first attempt fails or returns 404/405
             if (res.status === 404 || res.status === 405 || responseText.includes('action_not_found')) {
@@ -418,14 +429,10 @@ serve(async (req) => {
             // Log Promo Usage if applied
             if (discountAmountUSD > 0 && promo_code) {
                 try {
-                    const { data: promo } = await supabaseClient.from('promos').select('id').eq('code', promo_code).single();
-                    if (promo) {
-                        await supabaseClient.from('promo_usages').insert({
-                            promo_id: promo.id,
-                            user_id: user_id,
-                            order_id: orderId
-                        });
-                    }
+                    await supabaseClient.from('promo_usages').insert({
+                        promo_code: promo_code,
+                        user_id: user_id
+                    });
                 } catch (promoLogErr) {
                     console.error('[Edge Function] Failed to log promo usage:', promoLogErr);
                 }
@@ -503,26 +510,7 @@ serve(async (req) => {
             return new Response(JSON.stringify(errorResponse), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 });
         }
     } else {
-        // Handle services without providers
-        const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
-            p_user_id: user_id,
-            p_service_id: service_id,
-            p_quantity: totalQuantity,
-            p_charge: finalChargeRounded,
-            p_charge_usd: finalCostUSDRounded,
-            p_cost: baseCostUSDRounded,
-            p_currency: user.currency || 'USD',
-            p_link: link,
-            p_details: details,
-            p_promo_code: discountAmountUSDRounded > 0 ? promo_code : null,
-            p_discount_amount: discountAmountUSDRounded,
-            p_drip: runs ? { runs, interval, quantity_per_run: quantity } : null
-        });
-
-        if (createError) {
-            return new Response(JSON.stringify({ success: false, error: createError.message || 'Failed to create order', code: 'ORDER_CREATION_FAILED' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 });
-        }
-
+        // Handle services without providers (Already created above, just return success)
         const finalResponse = { 
             success: true, 
             order_id: orderId,

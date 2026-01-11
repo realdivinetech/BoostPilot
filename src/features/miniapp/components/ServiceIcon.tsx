@@ -7,6 +7,7 @@ interface ServiceIconProps {
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
   theme?: 'dark' | 'light';
+  version?: string | number;
 }
 
 export const ServiceIcon: React.FC<ServiceIconProps> = ({ 
@@ -14,7 +15,8 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({
   name = '', 
   size = 'md', 
   className = '',
-  theme = 'dark'
+  theme = 'dark',
+  version
 }) => {
   // Resolve the icon source
   let src = icon || '';
@@ -24,7 +26,7 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({
   const isRelativeStoragePath = src && !src.startsWith('http') && !src.startsWith('/') && (src.includes('/') || src.includes('.'));
   
   if (isRelativeStoragePath && supabaseUrl) {
-    src = `${supabaseUrl}/storage/v1/object/public/media/${src}`;
+    src = `${supabaseUrl}/storage/v1/object/public/media/${src}${version ? `?v=${version}` : ''}`;
   }
 
   // Improved URL detection: starts with http, starts with /, or looks like a storage path

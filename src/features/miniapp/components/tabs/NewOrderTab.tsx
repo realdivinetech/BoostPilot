@@ -608,7 +608,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             <span>Favorites</span>
           </button>
 
-          {dbPlatforms.map(platform => (
+          {dbPlatforms.filter(p => p.is_active !== false).map(platform => (
             <button
               key={platform.id}
               onClick={() => {
@@ -630,6 +630,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 name={platform.name}
                 size="xs"
                 theme={selectedPlatformId === platform.id ? 'light' : theme}
+                version={platform.updated_at || platform.created_at}
               />
               <span className="truncate">{platform.name}</span>
             </button>
@@ -696,6 +697,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       name={service.name}
                       size="sm"
                       theme={theme}
+                      version={service.updated_at || service.created_at}
                     />
                     <div className="flex-1 text-left min-w-0">
                       <p className={`text-[10px] font-black uppercase tracking-wider truncate ${
@@ -757,7 +759,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <SelectItem value="all" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>ALL CATEGORIES</SelectItem>
                 <SelectItem value="Favorites" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>⭐ FAVORITES</SelectItem>
                 {(() => {
-                  const filteredCats = (dbCategories || []).filter(cat => !selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId));
+                  const filteredCats = (dbCategories || []).filter(cat => 
+                    (cat.is_active !== false) && 
+                    (!selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId))
+                  );
                   return filteredCats
                     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                     .map(cat => (
@@ -798,6 +803,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       name={selectedService?.name}
                       size="sm"
                       theme={theme}
+                      version={selectedService?.updated_at || selectedService?.created_at}
                     />
                   </div>
                   <div className="flex-1 min-w-0 text-left">
@@ -866,6 +872,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             name={service.name}
                             size="sm"
                             theme={theme}
+                            version={service.updated_at || service.created_at}
                           />
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
@@ -921,11 +928,16 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               name={selectedService.name}
               size="sm"
               theme={theme}
+              version={selectedService.updated_at || selectedService.created_at}
             />
             <div className="space-y-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
                 <span className="px-1 py-0.5 rounded-md text-[6px] font-black bg-blue-500/10 text-blue-500 uppercase tracking-widest">
-                  {selectedService.platforms?.name || 'Service'}
+                  {(() => {
+                    const pId = selectedService.platform_id || selectedService.platforms?.id;
+                    const dbPlat = dbPlatforms.find(p => String(p.id) === String(pId));
+                    return dbPlat?.name || selectedService.platforms?.name || 'Service';
+                  })()}
                 </span>
                 <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>ID: {selectedService.id}</span>
                 {selectedService.health_status && (

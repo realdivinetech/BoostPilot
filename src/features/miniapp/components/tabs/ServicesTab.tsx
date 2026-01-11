@@ -124,6 +124,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             All
           </button>
           {[...(dbPlatforms || [])]
+            .filter(p => p.is_active !== false)
             .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.name || '').localeCompare(b.name || ''))
             .map(platform => (
               <button
@@ -177,7 +178,10 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
           }`}>
             <SelectItem value="all" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>ALL CATEGORIES</SelectItem>
             {(() => {
-              const filteredCats = [...(dbCategories || [])].filter(cat => !selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId));
+              const filteredCats = [...(dbCategories || [])].filter(cat => 
+                (cat.is_active !== false) && 
+                (!selectedPlatformId || String(cat.platform_id) === String(selectedPlatformId))
+              );
               return filteredCats
                 .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                 .map(cat => (
@@ -214,6 +218,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     name={service.name}
                     size="sm"
                     theme={theme}
+                    version={service.updated_at || service.created_at}
                   />
                 </div>
 
@@ -224,7 +229,11 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 <div className="flex-1 min-w-0 space-y-1">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className={`text-[8px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
-                      {service.category || service.categories?.name}
+                      {(() => {
+                        const sCategoryId = service.category_id || service.categories?.id;
+                        const dbCat = dbCategories.find(c => String(c.id) === String(sCategoryId));
+                        return dbCat?.name || service.categories?.name || service.category || '';
+                      })()}
                     </span>
                     <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border shadow-[0_0_8px_rgba(0,0,0,0.05)] ${
                       service.health_status === 'Good' ? 'bg-green-500/10 border-green-500/20' :

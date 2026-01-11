@@ -1,0 +1,42 @@
+export interface IconSource {
+  icon?: string;
+  name?: string;
+  category?: string;
+  categories?: { icon?: string; name?: string };
+  platforms?: { icon?: string; name?: string };
+}
+
+export const getServiceIcon = (service: IconSource) => {
+  if (!service) return '✨';
+  if (service.icon) return service.icon;
+  if (service.categories?.icon) return service.categories.icon;
+  if (service.platforms?.icon) return service.platforms.icon;
+  
+  const name = (service.platforms?.name || service.category || service.name || '').toLowerCase();
+  if (name.includes('instagram')) return '📸';
+  if (name.includes('tiktok')) return '🎵';
+  if (name.includes('youtube')) return '🎥';
+  if (name.includes('telegram')) return '✈️';
+  if (name.includes('twitter') || name.includes(' x') || name === 'x') return '🐦';
+  if (name.includes('facebook')) return '📘';
+  if (name.includes('snapchat')) return '👻';
+  if (name.includes('linkedin')) return '💼';
+  if (name.includes('discord')) return '🎮';
+  if (name.includes('spotify')) return '🎼';
+  
+  return '✨';
+};
+
+export const getPlatformIcon = (name: string) => {
+  const n = name.toLowerCase();
+  if (n.includes('instagram')) return '📸';
+  if (n.includes('telegram')) return '✈️';
+  if (n.includes('twitter') || n.includes(' x') || n === 'x') return '🐦';
+  if (n.includes('youtube')) return '📺';
+  if (n.includes('tiktok')) return '🎵';
+  if (n.includes('facebook')) return '👥';
+  if (n.includes('spotify')) return '🎧';
+  if (n.includes('discord')) return '🎮';
+  if (n.includes('linkedin')) return '💼';
+  return '🌟';
+};

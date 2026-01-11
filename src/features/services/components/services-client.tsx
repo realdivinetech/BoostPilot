@@ -26,10 +26,26 @@ import { useCurrency } from '@/features/admin/context/CurrencyContext';
 import { createClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/shared/utils';
 import ImagePicker from '@/features/media/components/ImagePicker';
+import { getServiceIcon } from '@/lib/shared/icons';
 
 // --- Memoized Components ---
 
-const ServiceRow = memo(({ 
+const resolveIcon = (icon: string | undefined) => {
+    if (!icon) return null;
+    if (icon.startsWith('http') || icon.startsWith('data:')) return icon;
+    
+    // Check if it's a relative storage path
+    const isRelative = !icon.startsWith('/') && (icon.includes('/') || icon.includes('.'));
+    if (isRelative) {
+      const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+      if (supabaseUrl) {
+        return `${supabaseUrl}/storage/v1/object/public/media/${icon}`;
+      }
+    }
+    return null; // Return null if it's just text (emoji)
+  };
+
+  const ServiceRow = memo(({ 
   svc, 
   adminCurrency,
   platform,
@@ -52,28 +68,8 @@ const ServiceRow = memo(({
   handleDelete: (id: number) => void,
   confirmDeleteId: number | null
 }) => {
-  // Use the same logic as miniapp utils for consistency
-  const getServiceIcon = (s: Service, cat?: Category, plat?: Platform) => {
-    if (s.icon) return s.icon;
-    if (cat?.icon) return cat.icon;
-    if (plat?.icon) return plat.icon;
-    
-    const name = (plat?.name || s.category || '').toLowerCase();
-    if (name.includes('instagram')) return '📸';
-    if (name.includes('tiktok')) return '🎵';
-    if (name.includes('youtube')) return '🎥';
-    if (name.includes('telegram')) return '✈️';
-    if (name.includes('twitter') || name.includes(' x')) return '🐦';
-    if (name.includes('facebook')) return '📘';
-    if (name.includes('snapchat')) return '👻';
-    if (name.includes('linkedin')) return '💼';
-    if (name.includes('discord')) return '🎮';
-    if (name.includes('spotify')) return '🎼';
-    
-    return '✨';
-  };
-
-  const icon = getServiceIcon(svc, category, platform);
+  const icon = getServiceIcon({ ...svc, categories: category, platforms: platform });
+  const resolvedIcon = resolveIcon(icon);
 
   return (
     <TableRow className="group hover:bg-muted/30 transition-all duration-500 border-border">
@@ -91,9 +87,9 @@ const ServiceRow = memo(({
           <div className="flex items-center gap-3">
             {icon && (
               <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-xl shadow-inner border border-border group-hover:scale-110 transition-transform duration-500 overflow-hidden relative">
-                {icon.startsWith('http') ? (
+                {resolvedIcon ? (
                   <Image 
-                    src={icon} 
+                    src={resolvedIcon} 
                     alt="" 
                     fill 
                     className="object-cover"
@@ -735,8 +731,8 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <TableCell className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-lg bg-muted/50 flex items-center justify-center text-lg border border-border overflow-hidden relative">
-                          {p.icon && p.icon.startsWith('http') ? (
-                            <Image src={p.icon} alt="" fill className="object-cover" />
+                          {p.icon && resolveIcon(p.icon) ? (
+                            <Image src={resolveIcon(p.icon)!} alt="" fill className="object-cover" />
                           ) : (
                             <span>{p.icon || '✨'}</span>
                           )}
@@ -788,8 +784,8 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <TableCell className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 rounded-lg bg-muted/50 flex items-center justify-center text-lg border border-border overflow-hidden relative">
-                          {c.icon && c.icon.startsWith('http') ? (
-                            <Image src={c.icon} alt="" fill className="object-cover" />
+                          {c.icon && resolveIcon(c.icon) ? (
+                            <Image src={resolveIcon(c.icon)!} alt="" fill className="object-cover" />
                           ) : (
                             <span>{c.icon || '✨'}</span>
                           )}

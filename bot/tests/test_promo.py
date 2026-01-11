@@ -69,11 +69,11 @@ async def test_process_promo_redemption_success():
     promo_data = {
         'id': 'promo-uuid',
         'code': 'SAVE10',
-        'active': True,
+        'is_active': True,
         'max_uses': 100,
         'per_user_limit': 1,
-        'discount_type': 'fixed',
-        'value': 10.0
+        'type': 'fixed',
+        'discount_value': 10.0
     }
     
     user_db_data = {'id': 'user-uuid'}

@@ -21,13 +21,13 @@ vi.mock('../actions', () => ({
 const mockPromos = [
   {
     code: 'SAVE10',
-    discount_type: 'percent' as const,
-    value: 10,
+    type: 'percent' as const,
+    discount_value: 10,
     max_uses: 100,
     per_user_limit: 1,
     starts_at: '2023-01-01',
-    ends_at: '2023-12-31',
-    active: true,
+    expires_at: '2023-12-31',
+    is_active: true,
     created_at: '2023-01-01'
   }
 ];
