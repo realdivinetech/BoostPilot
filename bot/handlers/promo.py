@@ -72,12 +72,12 @@ async def process_promo_redemption(user, code: str):
         
         promo = promo_res.data
         
-        if not promo.get('active'):
+        if not promo.get('is_active'):
             return "❌ **This promo code is no longer active.**"
             
         # 2. Check Global Max Uses
         if promo.get('max_uses'):
-            usage_count_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_code", code).execute()
+            usage_count_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_id", promo['id']).execute()
             count = getattr(usage_count_res, 'count', 0)
             if count is not None and count >= promo['max_uses']:
                 return "❌ **This promo code has reached its maximum usage limit.**"
@@ -90,15 +90,15 @@ async def process_promo_redemption(user, code: str):
         
         user_db_id = user_res.data['id']
         
-        user_usage_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_code", code).eq("user_id", user_db_id).execute()
+        user_usage_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_id", promo['id']).eq("user_id", user_db_id).execute()
         user_count = getattr(user_usage_res, 'count', 0)
         limit = promo.get('per_user_limit', 1)
         if user_count is not None and user_count >= limit:
             return f"❌ **You have already used this promo code {user_count} times** (Limit: {limit})."
 
         # 4. Apply Benefit
-        if promo['discount_type'] == 'fixed':
-            amount = promo['value']
+        if promo['type'] == 'fixed':
+            amount = promo['discount_value']
             # Call increment_balance RPC
             supabase.rpc("increment_balance", {"p_user_id": user_db_id, "p_amount": amount}).execute()
             
@@ -121,7 +121,7 @@ async def process_promo_redemption(user, code: str):
             
             return f"✅ **Success!** `${amount:,.2f}` has been added to your balance."
             
-        elif promo['discount_type'] == 'percent':
+        elif promo['type'] == 'percent':
              return "⚠️ **Percentage discount promos are not yet supported for direct redemption.**"
         
         return "❌ **Unknown promo type.**"

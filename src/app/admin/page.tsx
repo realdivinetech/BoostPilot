@@ -67,9 +67,11 @@ export default async function Home() {
     totalUsersBalance = (adminBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
   }
 
+  const { data: fxRates } = await supabase.from('fx_rates').select('*');
+
   const { data: deposits, error: depositsError } = await supabase
     .from('transactions')
-    .select('amount, created_at')
+    .select('amount, currency, created_at')
     .eq('type', 'add_fund')
     .eq('status', 'success')
     .limit(5000);
@@ -78,7 +80,7 @@ export default async function Home() {
   if ((depositsError || !deposits || deposits.length === 0) && role === 'owner') {
     const { data: adminDeposits } = await createAdminClient()
       .from('transactions')
-      .select('amount, created_at')
+      .select('amount, currency, created_at')
       .eq('type', 'add_fund')
       .eq('status', 'success')
       .limit(5000);
@@ -86,25 +88,29 @@ export default async function Home() {
   }
   
   const { data: charges, error: chargesError } = await supabase
-    .from('transactions')
-    .select('amount, created_at')
-    .eq('type', 'order_charge')
-    .eq('status', 'success')
+    .from('orders')
+    .select('charge_usd, created_at')
+    .not('status', 'in', '("cancelled","failed","refunded")')
     .limit(5000);
 
   let finalCharges = charges;
   if ((chargesError || !charges || charges.length === 0) && role === 'owner') {
     const { data: adminCharges } = await createAdminClient()
-      .from('transactions')
-      .select('amount, created_at')
-      .eq('type', 'order_charge')
-      .eq('status', 'success')
+      .from('orders')
+      .select('charge_usd, created_at')
+      .not('status', 'in', '("cancelled","failed","refunded")')
       .limit(5000);
     finalCharges = adminCharges;
   }
 
-  const gmv = Math.abs((finalCharges || []).reduce((sum, t) => sum + Number(t.amount || 0), 0));
-  const totalDeposits = Math.abs((finalDeposits || []).reduce((sum, t) => sum + Number(t.amount || 0), 0));
+  const gmv = (finalCharges || []).reduce((sum, t) => sum + Number((t as any).charge_usd || 0), 0);
+  
+  const totalDeposits = (finalDeposits || []).reduce((sum, tx) => {
+    const amount = Number(tx.amount || 0);
+    if (tx.currency === 'USD' || !tx.currency) return sum + amount;
+    const rate = (fxRates || []).find(r => r.target_currency === tx.currency)?.rate || 1;
+    return sum + (amount / rate);
+  }, 0);
 
   function lastNDays(n: number) {
     const days: Date[] = [];
@@ -118,21 +124,29 @@ export default async function Home() {
     return days;
   }
 
-  function seriesByDay(items: { amount: any; created_at?: any }[], n = 14) {
+  function seriesByDay(items: any[], n = 14, isOrders = false) {
     const days = lastNDays(n);
     return days.map((day) => {
       const next = new Date(day);
       next.setDate(day.getDate() + 1);
       const total = (items || []).reduce((sum, it) => {
-        const ts = new Date((it as any).created_at);
-        return ts >= day && ts < next ? sum + Number(it.amount || 0) : sum;
+        const ts = new Date(it.created_at);
+        if (ts >= day && ts < next) {
+          if (isOrders) return sum + Number(it.charge_usd || 0);
+          
+          const amount = Number(it.amount || 0);
+          if (it.currency === 'USD' || !it.currency) return sum + amount;
+          const rate = (fxRates || []).find(r => r.target_currency === it.currency)?.rate || 1;
+          return sum + (amount / rate);
+        }
+        return sum;
       }, 0);
       return Number(total.toFixed(2));
     });
   }
 
-  const gmvSeries = seriesByDay(finalCharges || [], 14);
-  const depositSeries = seriesByDay(finalDeposits || [], 14);
+  const gmvSeries = seriesByDay(finalCharges || [], 14, true);
+  const depositSeries = seriesByDay(finalDeposits || [], 14, false);
 
   let { data: recentOrders, error: recentOrdersError } = await supabase
     .from('orders')

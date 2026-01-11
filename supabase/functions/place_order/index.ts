@@ -222,15 +222,14 @@ serve(async (req) => {
             .from('promos')
             .select('*')
             .eq('code', promo_code)
-            .eq('active', true) 
+            .eq('is_active', true) 
             .single()
         
         if (promo && !promoError) {
             const now = new Date().toISOString()
-            const startsAt = promo.starts_at ? new Date(promo.starts_at).toISOString() : null
-            const endsAt = promo.ends_at ? new Date(promo.ends_at).toISOString() : null 
+            const expiresAt = promo.expires_at ? new Date(promo.expires_at).toISOString() : null 
 
-            if ((!startsAt || now >= startsAt) && (!endsAt || now <= endsAt)) {
+            if (!expiresAt || now <= expiresAt) {
                 // Check usage limits
                 const [{ count: usesUsages }, { count: usesOrders }] = await Promise.all([
                     supabaseClient.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_id', promo.id), 
@@ -249,11 +248,11 @@ serve(async (req) => {
                     const totalUserUses = (userUsesUsages || 0) + (userUsesOrders || 0)
                     
                     if (!promo.per_user_limit || totalUserUses < promo.per_user_limit) {
-                        if (promo.discount_type === 'percent') { 
-                            discountAmountUSD = costUSD * (promo.value / 100)
+                        if (promo.type === 'percent') { 
+                            discountAmountUSD = costUSD * (promo.discount_value / 100)
                             finalCostUSD = costUSD - discountAmountUSD
-                        } else if (promo.discount_type === 'fixed') {
-                            discountAmountUSD = Math.min(costUSD, promo.value)
+                        } else if (promo.type === 'fixed') {
+                            discountAmountUSD = Math.min(costUSD, promo.discount_value)
                             finalCostUSD = costUSD - discountAmountUSD
                         }
                     }
@@ -296,10 +295,22 @@ serve(async (req) => {
 
     if (createError) {
         console.error('[Edge Function] RPC Error during order creation:', createError);
+        
+        // Calculate current balance in user currency for friendly error message
+        let currentBalanceUser = user.balance;
+        if (user.currency !== 'USD') {
+            currentBalanceUser = user.balance * exchangeRate; // Use raw rate for balance display
+        }
+        const currentBalanceRounded = Math.round(currentBalanceUser * 100) / 100;
+        const finalChargeUserRounded = Math.round(finalCharge * 100) / 100;
+
         return new Response(JSON.stringify({ 
             success: false, 
             error: createError.message === 'INSUFFICIENT_BALANCE' ? 'Insufficient balance' : 'Failed to create order', 
-            code: createError.message === 'INSUFFICIENT_BALANCE' ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED'
+            code: createError.message === 'INSUFFICIENT_BALANCE' ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED',
+            required: finalChargeUserRounded,
+            current: currentBalanceRounded,
+            currency: user.currency || 'USD'
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 });
     }
     console.log('[Edge Function] Order created successfully:', orderId);
@@ -442,6 +453,10 @@ serve(async (req) => {
             const finalResponse = { 
                 success: true, 
                 order_id: orderId, 
+                order: {
+                    id: orderId,
+                    status: orderStatus
+                },
                 provider_order_id: providerOrderId,
                 charge: finalChargeRounded,
                 currency: user.currency || 'USD'

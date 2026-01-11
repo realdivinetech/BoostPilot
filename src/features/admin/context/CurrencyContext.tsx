@@ -56,7 +56,11 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    return `${currency} ${finalAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const precision = Math.abs(finalAmount) < 0.01 ? 6 : (Math.abs(finalAmount) < 1 ? 4 : 2);
+    return `${currency} ${finalAmount.toLocaleString(undefined, { 
+      minimumFractionDigits: precision, 
+      maximumFractionDigits: precision 
+    })}`;
   };
 
   return (

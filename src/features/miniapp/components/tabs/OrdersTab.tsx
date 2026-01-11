@@ -17,7 +17,7 @@ interface OrdersTabProps {
   services: any[];
   setSelectedService: (service: any) => void;
   setOrderFormData: (data: any) => void;
-  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
+  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   OrdersSkeleton: React.ComponentType;
   handleTabChange: (tab: string) => void;

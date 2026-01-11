@@ -52,7 +52,7 @@ interface NewOrderTabProps {
   canPlaceOrder: boolean;
   isOrdering: boolean;
   user: any;
-  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
+  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   favorites: number[];
   toggleFavorite: (id: number) => void;
@@ -542,10 +542,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
     // Apply promo discount
     if (appliedPromo) {
-      if (appliedPromo.discount_type === 'percent') {
-        total = total * (1 - (appliedPromo.value / 100));
+      if (appliedPromo.type === 'percent') {
+        total = total * (1 - (appliedPromo.discount_value / 100));
       } else {
-        total = Math.max(0, total - appliedPromo.value);
+        total = Math.max(0, total - appliedPromo.discount_value);
       }
     }
 
@@ -1036,9 +1036,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[7px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
                       Balance: {(() => {
-                        const price = getPrice(user?.balance || 0, 'USD');
-                        return formatPrice(price.amount, price.currency, true);
-                      })()}
+                            const price = getPrice(user?.balance || 0, 'USD', false);
+                            return formatPrice(price.amount, price.currency, true);
+                          })()}
                     </span>
                   </div>
                 </div>
@@ -1046,15 +1046,15 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   <div className="flex items-baseline justify-end gap-1.5">
                     <span className={`text-xl font-black block tracking-tight ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                       {(() => {
-                        const price = getPrice(calculatedCost, 'USD');
+                        const price = getPrice(calculatedCost, 'USD', true);
                         return formatPrice(price.amount, price.currency);
                       })()}
                     </span>
                     {appliedPromo && (
                       <span className="text-[9px] font-black text-green-500 line-through opacity-50">
                         {(() => {
-                          const basePrice = calculatedCost / (appliedPromo.discount_type === 'percent' ? (1 - (appliedPromo.value / 100)) : 1);
-                          const price = getPrice(basePrice, 'USD');
+                          const basePrice = calculatedCost / (appliedPromo.type === 'percent' ? (1 - (appliedPromo.discount_value / 100)) : 1);
+                          const price = getPrice(basePrice, 'USD', true);
                           return formatPrice(price.amount, price.currency);
                         })()}
                       </span>
@@ -1068,7 +1068,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             ? (orderFormData.details?.comments?.split('\n').filter((c: any) => c.trim()).length || 1)
                             : (orderFormData.quantity || 1)
                         );
-                        const price = getPrice(unitCostUSD, 'USD');
+                        const price = getPrice(unitCostUSD, 'USD', true);
                         return formatPrice(price.amount, price.currency);
                       })()} / unit
                     </span>

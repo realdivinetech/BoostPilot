@@ -131,11 +131,15 @@ export interface Gateway {
 }
 
 export interface Promo {
+  id: string;
   code: string;
-  discount_type: 'percent' | 'fixed';
-  value: number;
-  ends_at: string;
-  active: boolean;
+  type: 'percent' | 'fixed';
+  discount_value: number;
+  expires_at: string | null;
+  is_active: boolean;
+  min_order_amount?: number;
+  max_uses?: number;
+  per_user_limit?: number;
 }
 
 export type TabType = 'home' | 'services' | 'new_order' | 'orders' | 'support' | 'account' | 'refills' | 'add_funds';

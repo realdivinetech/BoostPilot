@@ -45,26 +45,28 @@ export const getPlatformIcon = (name: string) => {
 };
 
 export const formatPrice = (amount: number, currency: string, isBalance: boolean = false) => {
-  if (isBalance) {
-    return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  }
-  
-  // For service prices and charges
   if (amount === 0) return `${currency} 0.00`;
   
-  if (amount < 0.01) {
-    // For very small numbers, show up to 8 decimal places
-    const formatted = amount.toLocaleString(undefined, {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 8,
-    });
-    // Remove trailing zeros but keep at least 2 decimal places
-    // This regex correctly handles cases like 0.000100 -> 0.0001
-    return `${currency} ${formatted.replace(/(\.[0-9]*[1-9])0+$/, '$1').replace(/\.0+$/, '.00')}`;
+  // Use precision based on amount size to satisfy the requirement:
+  // "order charge can have 0.00000 or more according to the original amount"
+  let precision = 2;
+  const absAmount = Math.abs(amount);
+  
+  if (absAmount < 0.01) {
+    precision = 6;
+  } else if (absAmount < 1.0) {
+    precision = 4;
   }
   
-  // For normal numbers, just 2 decimal places
-  return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  // If it's specifically requested as balance display and not tiny, stick to 2
+  if (isBalance && absAmount >= 0.01) {
+    precision = 2;
+  }
+
+  return `${currency} ${amount.toLocaleString(undefined, { 
+    minimumFractionDigits: precision, 
+    maximumFractionDigits: precision 
+  })}`;
 };
 
 export const formatDateTimeUTC1 = (dateString: string | Date) => {

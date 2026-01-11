@@ -42,8 +42,8 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     usd_balance = float(user_data.get('balance', 0))
     user_currency = user_data.get('currency', 'USD')
     
-    # Convert balance for display
-    balance, currency = get_price(usd_balance, user_currency)
+    # Convert balance for display - Exclude spread for balance consistency
+    balance, currency = get_price(usd_balance, user_currency, include_spread=False)
     
     # Fetch Last 3 Transactions
     tx_res = supabase.table("transactions") \
@@ -56,8 +56,8 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     tx_lines = []
     for tx in (tx_res.data or []):
         tx_usd = float(tx.get('amount', 0))
-        # Convert to current user preferred currency for consistency
-        tx_val, tx_curr = get_price(tx_usd, user_currency)
+        # Convert to current user preferred currency for consistency - Exclude spread for balance consistency
+        tx_val, tx_curr = get_price(tx_usd, user_currency, include_spread=False)
         emoji = '🟢' if tx.get('type') == 'add_fund' else '🔴'
         tx_lines.append(f"{emoji} {tx.get('type', 'unknown')}: {tx_curr} {tx_val:.2f} ({tx.get('status', 'pending')})")
 

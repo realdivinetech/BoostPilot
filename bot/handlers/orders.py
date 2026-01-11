@@ -38,48 +38,74 @@ def get_effective_markup(service):
         
     return 0.0
 
+def format_price(amount: float, currency: str) -> str:
+    """
+    Formats price with precision based on the user request (up to 6 decimal places).
+    """
+    if amount == 0:
+        return f"{currency} 0.00"
+    
+    # If it's a very small amount, show more precision
+    if abs(amount) < 0.01:
+        return f"{currency} {amount:.6f}"
+    elif abs(amount) < 1.0:
+        return f"{currency} {amount:.4f}"
+    else:
+        # For larger amounts, 2 decimal places is usually enough, 
+        # but let's use 4 to be safe if it's not a whole number
+        if amount == int(amount):
+            return f"{currency} {amount:.2f}"
+        return f"{currency} {amount:.4f}"
+
 async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /services command. Lists platforms from the database.
     """
-    if not update.effective_user:
+    user = update.effective_user
+    if not user:
+        logger.warning("services_list called without effective_user")
         return
 
-    res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", ascending=True).execute()
-    platforms = res.data or []
-    
-    # Get count of services for each platform
-    svc_counts = supabase.table("services").select("platform_id").eq("is_active", True).execute()
-    counts = {}
-    for svc in (svc_counts.data or []):
-        if not isinstance(svc, dict):
-            continue
-        pid = svc.get('platform_id')
-        if pid:
-            counts[pid] = counts.get(pid, 0) + 1
+    try:
+        res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", ascending=True).execute()
+        platforms = res.data or []
+        
+        # Get count of services for each platform
+        svc_counts = supabase.table("services").select("platform_id").eq("is_active", True).execute()
+        counts = {}
+        for svc in (svc_counts.data or []):
+            if not isinstance(svc, dict):
+                continue
+            pid = svc.get('platform_id')
+            if pid:
+                counts[pid] = counts.get(pid, 0) + 1
 
-    keyboard = []
-    row = []
-    for plat in platforms:
-        if not isinstance(plat, dict):
-            continue
-        count = counts.get(plat.get('id'), 0)
-        label = f"📂 {plat.get('name', 'Unknown')} ({count})"
-        row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat.get('id')}"))
-        if len(row) == 2:
+        keyboard = []
+        row = []
+        for plat in platforms:
+            if not isinstance(plat, dict):
+                continue
+            count = counts.get(plat.get('id'), 0)
+            label = f"📂 {plat.get('name', 'Unknown')} ({count})"
+            row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat.get('id')}"))
+            if len(row) == 2:
+                keyboard.append(row)
+                row = []
+        if row:
             keyboard.append(row)
-            row = []
-    if row:
-        keyboard.append(row)
-    keyboard.append([InlineKeyboardButton("🔎 Search Services", callback_data="svc_search")])
-    keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
-    reply_markup = InlineKeyboardMarkup(keyboard)
-    text = "🛍 **Select a Platform:**"
-    
-    if update.callback_query:
-        await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    elif update.message:
-        await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+        keyboard.append([InlineKeyboardButton("🔎 Search Services", callback_data="svc_search")])
+        keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
+        reply_markup = InlineKeyboardMarkup(keyboard)
+        text = "🛍 **Select a Platform:**"
+        
+        if update.callback_query:
+            await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+        elif update.message:
+            await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    except Exception as e:
+        logger.error(f"Error in services_list: {e}")
+        if update.message:
+            await update.message.reply_text("❌ Error fetching services. Please try again later.")
 
 async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
@@ -194,7 +220,8 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         
         svc_name = service.get('name', 'Unknown')
         svc_id = service.get('id')
-        label = f"{svc_name} - {price_curr} {price_val:.2f}/1k"
+        price_str = format_price(price_val, price_curr)
+        label = f"{svc_name} - {price_str}/1k"
         keyboard.append([
             InlineKeyboardButton(label, callback_data=f"svc_{svc_id}"),
             InlineKeyboardButton("⭐", callback_data=f"fav_{svc_id}")
@@ -278,7 +305,8 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         cat_data = svc.get('categories')
         cat_name = cat_data.get('name', 'General') if isinstance(cat_data, dict) else 'General'
         
-        label = f"{svc.get('name', 'Unknown')} • {plat_name}/{cat_name} • {price_curr} {price_val:.2f}/1k"
+        price_str = format_price(price_val, price_curr)
+        label = f"{svc.get('name', 'Unknown')} • {plat_name}/{cat_name} • {price_str}/1k"
         keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc.get('id')}")])
     keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -314,7 +342,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Fetch last 5 orders
     orders_res = supabase.table("orders") \
-        .select("id, service_id, link, quantity, status, charge, currency, created_at, services(name)") \
+        .select("id, service_id, link, quantity, status, charge, charge_usd, currency, created_at, services(name)") \
         .eq("user_id", user_db_id) \
         .order("created_at", ascending=False) \
         .limit(5) \
@@ -356,12 +384,13 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # Truncate service name for list view
             display_name = (service_name[:30] + '..') if len(service_name) > 30 else service_name
             
-            # Convert charge to user currency
-            charge_val, display_curr = get_price(float(order['charge'] or 0), user_currency)
+            # Convert charge to user currency using charge_usd for consistency
+            charge_val, display_curr = get_price(float(order.get('charge_usd') or order.get('charge') or 0), user_currency, include_spread=True)
             
+            charge_str = format_price(charge_val, display_curr)
             order_list_text += (
                 f"{status_emoji} **{display_name}**\n"
-                f"└ ID: `{str(order['id'])[:8]}` • {display_curr} {charge_val:.2f}\n\n"
+                f"└ ID: `{str(order['id'])[:8]}` • {charge_str}\n\n"
             )
 
         keyboard = [
@@ -428,13 +457,14 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cost_usd = (effective_rate_usd / 1000.0) * qty
     cost_val, cost_curr = get_price(cost_usd, user_currency)
     
+    cost_str = format_price(cost_val, cost_curr)
     text = (
         f"📝 **Reorder Summary**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {order['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n\n"
+        f"💲 Est. Cost: **{cost_str}**\n\n"
         f"❓ **Confirm Order?**"
     )
     keyboard = [
@@ -475,9 +505,10 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Convert to user currency
     price_val, price_curr = get_price(effective_rate_usd, user_currency)
     
+    price_str = format_price(price_val, price_curr)
     text = (
         f"✅ **Selected Service:**\n{service['name']}\n\n"
-        f"💰 **Price:** {price_curr} {price_val:.4f} per 1000\n"
+        f"💰 **Price:** {price_str} per 1000\n"
         f"📉 **Min:** {service['min_qty']} | 📈 **Max:** {service['max_qty']}\n\n"
         f"{('🛈 ' + service['eta_hint']) if service.get('eta_hint') else ''}\n"
         f"{('📝 ' + service['description']) if service.get('description') else ''}\n"
@@ -540,13 +571,14 @@ async def enter_quantity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cost_usd = (effective_rate_usd / 1000.0) * qty
     cost_val, cost_curr = get_price(cost_usd, user_currency)
     
+    cost_str = format_price(cost_val, cost_curr)
     text = (
         f"📝 **Order Summary**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"🛒 **Service:** {service['name']}\n"
         f"🔗 **Link:** `{context.user_data['link']}`\n"
         f"🔢 **Quantity:** {qty:,}\n"
-        f"💰 **Est. Cost:** {cost_curr} {cost_val:.2f}\n"
+        f"💰 **Est. Cost:** {cost_str}\n"
         + (f"🎁 **Promo:** `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"❓ **Confirm this order?**"
@@ -589,13 +621,15 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_currency = context.user_data.get('currency', 'USD')
     cost_usd = (effective_rate_usd / 1000.0) * qty
     cost_val, cost_curr = get_price(cost_usd, user_currency)
+    
+    cost_str = format_price(cost_val, cost_curr)
     text = (
         f"📝 **Order Summary**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {context.user_data['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n"
+        f"💲 Est. Cost: **{cost_str}**\n"
         + (f"🎁 Promo: `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
         f"\n❓ **Confirm Order?**"
     )
@@ -624,16 +658,31 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Optional: Basic validation here or just let the edge function handle it
     # For better UX, let's at least check if it exists and is active
-    promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("active", True).execute()
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).isoformat()
     
-    if not promo_res.data:
+    promo_res = supabase.table("promos").select("*")\
+        .eq("code", promo_code)\
+        .eq("is_active", True)\
+        .execute()
+    
+    # Filter by expiration in Python to be safe with timezone/logic
+    valid_promos = []
+    if promo_res.data:
+        for p in promo_res.data:
+            expires = p.get('expires_at')
+            if not expires or expires >= now:
+                valid_promos.append(p)
+    
+    if not valid_promos:
         await update.message.reply_text(
-            "❌ **Invalid or inactive promo code.**\nTry again or skip:",
+            "❌ **Invalid, expired, or inactive promo code.**\nTry again or skip:",
             reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Skip", callback_data="back_to_summary")]]),
             parse_mode='Markdown'
         )
         return ENTER_PROMO
     
+    promo = valid_promos[0]
     context.user_data['promo_code'] = promo_code
     
     # Recalculate summary
@@ -650,21 +699,22 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Apply discount for display purposes
     promo = promo_res.data[0]
     discount_amount = 0
-    if promo['discount_type'] == 'percent':
-        discount_amount = cost_usd * (promo['value'] / 100)
-    elif promo['discount_type'] == 'fixed':
-        discount_amount = min(cost_usd, promo['value'])
+    if promo['type'] == 'percent':
+        discount_amount = cost_usd * (promo['discount_value'] / 100)
+    elif promo['type'] == 'fixed':
+        discount_amount = min(cost_usd, promo['discount_value'])
     
     final_cost_usd = cost_usd - discount_amount
     cost_val, cost_curr = get_price(final_cost_usd, user_currency)
     
+    cost_str = format_price(cost_val, cost_curr)
     text = (
         f"✅ **Promo Applied: {promo_code}**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {context.user_data['link']}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Final Cost: **{cost_curr} {cost_val:.4f}**\n\n"
+        f"💲 Final Cost: **{cost_str}**\n\n"
         f"❓ **Confirm Order?**"
     )
     
@@ -700,21 +750,30 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Check if promo was already applied
     promo_code = user_data.get('promo_code')
     if promo_code:
-        promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("active", True).execute()
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc).isoformat()
+        promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("is_active", True).execute()
         if promo_res.data:
             promo = promo_res.data[0]
-            discount = (cost_usd * (promo['value'] / 100)) if promo['discount_type'] == 'percent' else min(cost_usd, promo['value'])
-            cost_usd -= discount
+            expires = promo.get('expires_at')
+            if not expires or expires >= now:
+                discount = (cost_usd * (promo['discount_value'] / 100)) if promo['type'] == 'percent' else min(cost_usd, promo['discount_value'])
+                cost_usd -= discount
+            else:
+                # Promo expired, clear it
+                user_data['promo_code'] = None
+                promo_code = None
 
     cost_val, cost_curr = get_price(cost_usd, user_currency)
     
+    cost_str = format_price(cost_val, cost_curr)
     text = (
         f"📝 **Order Summary**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
         f"🔗 Link: {user_data.get('link', 'N/A')}\n"
         f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_curr} {cost_val:.4f}**\n"
+        f"💲 Est. Cost: **{cost_str}**\n"
         + (f"🎁 Promo: `{promo_code}`\n" if promo_code else "") +
         f"\n❓ **Confirm Order?**"
     )
@@ -798,7 +857,8 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             friendly_msg = "❌ **Order Failed**\n\n"
             if error_code == 'INSUFFICIENT_BALANCE':
-                friendly_msg += f"💰 **Insufficient Balance**\nYour balance is too low for this order.\n\nRequired: {resp_data.get('required', 'N/A')} NGN\nYour Balance: {resp_data.get('current', 'N/A')} NGN"
+                currency = resp_data.get('currency', 'USD')
+                friendly_msg += f"💰 **Insufficient Balance**\nYour balance is too low for this order.\n\nRequired: {resp_data.get('required', 'N/A')} {currency}\nYour Balance: {resp_data.get('current', 'N/A')} {currency}"
             elif error_code == 'INVALID_QUANTITY':
                 friendly_msg += f"🔢 **Invalid Quantity**\n{error_msg}"
             elif error_code == 'SERVICE_NOT_FOUND':
@@ -905,7 +965,8 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 price_usd = base_price * (1 + (markup / 100))
                 # Convert to user currency
                 price_val, price_curr = get_price(price_usd, user_currency)
-                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']} - {price_curr} {price_val:.2f}/1k", callback_data=f"svc_{svc['id']}")])
+                price_str = format_price(price_val, price_curr)
+                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']} - {price_str}/1k", callback_data=f"svc_{svc['id']}")])
         keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
     
     reply_markup = InlineKeyboardMarkup(keyboard)

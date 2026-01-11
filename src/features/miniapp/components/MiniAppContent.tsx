@@ -1063,10 +1063,10 @@ export default function MiniAppContent() {
 
       // Apply promo discount to estimate if present
       if (appliedPromo) {
-        if (appliedPromo.discount_type === 'percent') {
-          estimatedCostUSD = estimatedCostUSD * (1 - (appliedPromo.value / 100));
-        } else if (appliedPromo.discount_type === 'fixed') {
-          estimatedCostUSD = Math.max(0, estimatedCostUSD - appliedPromo.value);
+        if (appliedPromo.type === 'percent') {
+          estimatedCostUSD = estimatedCostUSD * (1 - (appliedPromo.discount_value / 100));
+        } else if (appliedPromo.type === 'fixed') {
+          estimatedCostUSD = Math.max(0, estimatedCostUSD - appliedPromo.discount_value);
         }
       }
       
@@ -1411,7 +1411,7 @@ export default function MiniAppContent() {
     }
   };
 
-  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD') => {
+  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD', includeSpread: boolean = false) => {
     if (!user) return { amount, currency: fromCurrency };
     const targetCurrency = user.currency || 'USD';
     
@@ -1438,7 +1438,8 @@ export default function MiniAppContent() {
     const targetRate = rates.find((r: any) => r && r.target_currency === targetCurrency);
     if (!targetRate) return { amount: amountInUSD, currency: 'USD' };
     
-    const converted = amountInUSD * (targetRate.rate || 1) * (1 + ((targetRate.spread_pct || 0) / 100));
+    const spreadMultiplier = includeSpread ? (1 + ((targetRate.spread_pct || 0) / 100)) : 1;
+    const converted = amountInUSD * (targetRate.rate || 1) * spreadMultiplier;
     return { amount: converted, currency: targetCurrency };
   }, [user, fxRates]);
 
@@ -1983,7 +1984,7 @@ export default function MiniAppContent() {
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground truncate leading-none">
                 {(() => {
-                  const price = getPrice(user?.balance || 0, 'USD');
+                  const price = getPrice(user?.balance || 0, 'USD', false);
                   return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>
@@ -2070,7 +2071,7 @@ export default function MiniAppContent() {
                   <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 block mb-2">Current Balance</span>
                   <div className={`text-2xl sm:text-3xl font-black break-all ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                     {(() => {
-                      const price = getPrice(user?.balance || 0, 'USD');
+                      const price = getPrice(user?.balance || 0, 'USD', false);
                       return formatPrice(price.amount, price.currency, true);
                     })()}
                   </div>

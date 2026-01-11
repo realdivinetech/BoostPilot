@@ -31,7 +31,7 @@ interface ServicesTabProps {
   toggleFavorite: (id: number) => void;
   setSelectedService: (service: any) => void;
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
-  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
+  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
   canSeeProviders: boolean;
   ServicesSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
   handleTabChange: (tab: string) => void;
@@ -141,7 +141,9 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   : 'bg-white border-gray-100 text-gray-500 shadow-sm'
             }`}
           >
-            <span className="text-xs">{getPlatformIcon(platform.name)}</span>
+            <div className="w-4 h-4 flex items-center justify-center text-xs">
+              {platform.icon || getPlatformIcon(platform.name)}
+            </div>
             <span>{platform.name}</span>
           </button>
             ))}
@@ -258,7 +260,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                 <div className="text-right flex flex-col items-end">
                   <div className={`text-[11px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                     {(() => {
-                      const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
+                      const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD', true);
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </div>

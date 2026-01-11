@@ -40,7 +40,7 @@ interface AccountTabProps {
   isUpdatingCurrency: boolean;
   handleAddFunds: () => void;
   handleTabChange: (tab: string) => void;
-  getPrice: (amount: number, currency?: string) => { amount: number; currency: string };
+  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   AccountSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
   paymentAmount: number;
@@ -120,7 +120,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <p className={`text-[9px] font-black uppercase tracking-[0.3em] mb-2 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Current Balance</p>
             <div className="text-3xl font-black text-foreground">
               {(() => {
-                const price = getPrice(user?.balance || 0, 'USD');
+                const price = getPrice(user?.balance || 0, 'USD', false);
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
@@ -268,7 +268,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
                     }`}>
                       {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}{(() => {
-                        const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD');
+                        const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD', false);
                         return formatPrice(price.amount, price.currency, true);
                       })()}
                     </span>
@@ -369,7 +369,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="space-y-1">
             <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
-                const price = getPrice(user?.balance || 0, 'USD');
+                const price = getPrice(user?.balance || 0, 'USD', false);
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
@@ -393,7 +393,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="space-y-1">
             <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
-                const price = getPrice(user?.spent_balance || 0, 'USD');
+                const price = getPrice(user?.spent_balance || 0, 'USD', false);
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>

@@ -106,6 +106,22 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- Check Column Precision Helper
+CREATE OR REPLACE FUNCTION public.check_column_precision(p_table_name TEXT, p_column_name TEXT)
+RETURNS TABLE (data_type TEXT, numeric_precision INTEGER, numeric_scale INTEGER) AS $$
+BEGIN
+    RETURN QUERY
+    SELECT 
+        c.data_type::TEXT, 
+        c.numeric_precision::INTEGER, 
+        c.numeric_scale::INTEGER
+    FROM information_schema.columns c
+    WHERE c.table_schema = 'public'
+      AND c.table_name = p_table_name
+      AND c.column_name = p_column_name;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- Sync Order Status with Atomic Refund
 DROP FUNCTION IF EXISTS public.sync_order_status(UUID, public.order_status, INTEGER, INTEGER, NUMERIC, TEXT);
 DROP FUNCTION IF EXISTS public.sync_order_status(UUID, public.order_status, INTEGER, INTEGER, NUMERIC, TEXT, NUMERIC);
@@ -114,7 +130,7 @@ CREATE OR REPLACE FUNCTION public.sync_order_status(
     p_new_status public.order_status,
     p_remains INTEGER,
     p_start_count INTEGER,
-    p_refund_amount NUMERIC,     -- Amount in user currency for manual hint, otherwise calculated from charge_usd
+    p_refund_amount NUMERIC,
     p_refund_reason TEXT,
     p_cost NUMERIC DEFAULT NULL
 )
@@ -124,15 +140,8 @@ DECLARE
     v_user_id UUID;
     v_service_id INTEGER;
     v_currency TEXT;
-    v_charge_usd NUMERIC;
-    v_charge_local NUMERIC;
-    v_quantity INTEGER;
-    v_refund_usd NUMERIC := 0;
-    v_refund_local NUMERIC := 0;
 BEGIN
-    -- Get order details including charge_usd
-    SELECT status, user_id, service_id, currency, charge, charge_usd, quantity 
-    INTO v_old_status, v_user_id, v_service_id, v_currency, v_charge_local, v_charge_usd, v_quantity
+    SELECT status, user_id, service_id, currency INTO v_old_status, v_user_id, v_service_id, v_currency
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -141,7 +150,6 @@ BEGIN
         RAISE EXCEPTION 'Order % not found', p_order_id;
     END IF;
 
-    -- Update order status
     UPDATE public.orders
     SET 
         status = p_new_status,
@@ -154,43 +162,17 @@ BEGIN
         last_sync_at = NOW()
     WHERE id = p_order_id;
 
-    -- Handle refund if status is failed/cancelled/partial
-    IF p_new_status IN ('cancelled', 'refunded', 'failed') OR (p_new_status = 'partial' AND p_remains > 0) OR p_refund_amount > 0 THEN
-        
-        -- Calculate refund proportions if partial, else full refund
-        IF p_new_status = 'partial' AND p_remains > 0 AND v_quantity > 0 THEN
-            v_refund_usd := (v_charge_usd * p_remains) / v_quantity;
-            v_refund_local := (v_charge_local * p_remains) / v_quantity;
-        ELSIF p_refund_amount > 0 AND v_charge_local > 0 THEN
-            -- Manual refund amount provided in local currency, calculate USD proportion
-            v_refund_local := p_refund_amount;
-            v_refund_usd := (v_charge_usd * p_refund_amount) / v_charge_local;
-        ELSE
-            -- Full refund
-            v_refund_usd := v_charge_usd;
-            v_refund_local := v_charge_local;
-        END IF;
+    IF p_refund_amount > 0 THEN
+        UPDATE public.users
+        SET balance = balance + p_refund_amount
+        WHERE id = v_user_id;
 
-        -- Apply refund to user balance (Always in USD)
-        IF v_refund_usd > 0 THEN
-            UPDATE public.users
-            SET balance = balance + v_refund_usd
-            WHERE id = v_user_id;
-
-            -- Record transaction in user currency for their history
-            INSERT INTO public.transactions (
-                user_id, type, amount, currency, status, reference, metadata
-            ) VALUES (
-                v_user_id, 'refund', v_refund_local, COALESCE(v_currency, 'USD'), 'success', 'REF-' || p_order_id,
-                jsonb_build_object(
-                    'order_id', p_order_id, 
-                    'reason', p_refund_reason, 
-                    'automatic', true,
-                    'refund_usd', v_refund_usd,
-                    'remains', p_remains
-                )
-            );
-        END IF;
+        INSERT INTO public.transactions (
+            user_id, type, amount, currency, status, reference, metadata
+        ) VALUES (
+            v_user_id, 'refund', p_refund_amount, COALESCE(v_currency, 'USD'), 'success', 'REF-' || p_order_id,
+            jsonb_build_object('order_id', p_order_id, 'reason', p_refund_reason, 'automatic', true)
+        );
     END IF;
 
     IF p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN
@@ -264,11 +246,13 @@ BEGIN
         status,
         cost,
         charge,
+        charge_usd,      -- Store the USD amount deducted
         currency,
         promo_code,
         discount_amount,
         drip,
         details,
+        remaining,       -- Restore remaining field
         refill_expiry
     ) VALUES (
         p_user_id,
@@ -278,13 +262,39 @@ BEGIN
         'pending',
         p_cost,
         p_charge,
+        p_charge_usd,
         COALESCE(p_currency, v_user_currency, 'USD'),
         p_promo_code,
         p_discount_amount,
         p_drip,
         p_details,
+        p_quantity,      -- Initial remaining is the full quantity
         CASE WHEN v_has_refill AND v_refill_days > 0 THEN NOW() + (v_refill_days || ' days')::INTERVAL ELSE NULL END
     ) RETURNING id INTO v_order_id;
+
+    -- 5. Create Transaction Record (Restored)
+    INSERT INTO public.transactions (
+        user_id,
+        type,
+        amount,
+        currency,
+        reference,
+        status,
+        metadata
+    ) VALUES (
+        p_user_id,
+        'order_charge',
+        -p_charge, -- Negative amount for deduction in user currency
+        COALESCE(p_currency, v_user_currency, 'USD'),
+        v_order_id::TEXT,
+        'success',
+        jsonb_build_object(
+            'order_id', v_order_id,
+            'service_id', p_service_id,
+            'quantity', p_quantity,
+            'charge_usd', p_charge_usd
+        )
+    );
 
     RETURN v_order_id;
 END;
@@ -365,141 +375,35 @@ DROP FUNCTION IF EXISTS public.update_user_loyalty_and_stats() CASCADE;
 CREATE OR REPLACE FUNCTION public.update_user_loyalty_and_stats()
 RETURNS TRIGGER AS $$
 DECLARE
-    v_cost_usd NUMERIC;
-    v_total_spent_usd NUMERIC;
+    v_total_spent_usd NUMERIC(15, 6);
+    v_order_count INTEGER;
     v_new_tier public.user_loyalty_tier;
-    v_refund_usd NUMERIC := 0;
-    v_currency TEXT;
-    v_referred_by UUID;
+    v_current_tier public.user_loyalty_tier;
 BEGIN
-    v_currency := COALESCE(NEW.currency, 'USD');
+    -- Calculate total spent in USD using the pre-calculated charge_usd from orders
+    SELECT COALESCE(SUM(charge_usd), 0), COUNT(*)
+    INTO v_total_spent_usd, v_order_count
+    FROM public.orders
+    WHERE user_id = NEW.user_id AND status NOT IN ('cancelled', 'failed', 'refunded');
 
-    -- 1. Calculate USD equivalent of what the user was charged
-    IF v_currency = 'USD' THEN
-        v_cost_usd := NEW.charge;
-    ELSE
-        -- NEW.charge is in user currency, convert back to USD using the rate
-        SELECT (NEW.charge / NULLIF(rate, 0)) INTO v_cost_usd 
-        FROM public.fx_rates 
-        WHERE target_currency = v_currency 
-        LIMIT 1;
-    END IF;
-    
-    -- Ensure we have a valid cost
-    v_cost_usd := COALESCE(v_cost_usd, 0);
+    -- Get current tier
+    SELECT loyalty_tier INTO v_current_tier FROM public.users WHERE id = NEW.user_id;
 
-    -- 2. Handle INSERT (New Order)
-    IF (TG_OP = 'INSERT') THEN
-        UPDATE public.users
-        SET 
-            spent_balance = spent_balance + v_cost_usd,
-            total_spent_usd = total_spent_usd + v_cost_usd
-        WHERE id = NEW.user_id
-        RETURNING total_spent_usd, referred_by INTO v_total_spent_usd, v_referred_by;
-        
-        -- Referral Bonus Logic (Awarded on Order Placement/Charge)
-        IF v_referred_by IS NOT NULL AND v_cost_usd > 0 THEN
-            DECLARE
-                v_bonus_type TEXT;
-                v_bonus_value NUMERIC;
-                v_referral_config JSONB;
-            BEGIN
-                -- 1. Try to get user-specific referral config
-                SELECT bonus_type, bonus_value INTO v_bonus_type, v_bonus_value
-                FROM public.referrals 
-                WHERE owner_user_id = v_referred_by AND active = true 
-                LIMIT 1;
+    -- Determine new tier based on USD spent
+    v_new_tier := CASE 
+        WHEN v_total_spent_usd >= 500 THEN 'gold'::public.user_loyalty_tier
+        WHEN v_total_spent_usd >= 100 THEN 'silver'::public.user_loyalty_tier
+        ELSE 'bronze'::public.user_loyalty_tier
+    END;
 
-                -- 2. Fallback to global config if not found
-                IF v_bonus_type IS NULL THEN
-                    SELECT value INTO v_referral_config FROM public.settings WHERE key = 'referral_config';
-                    IF v_referral_config IS NOT NULL THEN
-                        v_bonus_type := v_referral_config->>'bonus_type';
-                        v_bonus_value := (v_referral_config->>'bonus_value')::NUMERIC;
-                    END IF;
-                END IF;
-
-                IF v_bonus_value > 0 THEN
-                    DECLARE
-                        v_bonus_amount_usd NUMERIC;
-                        v_min_order NUMERIC := 0;
-                    BEGIN
-                        -- Check minimum order requirement
-                        IF v_referral_config IS NOT NULL AND v_referral_config ? 'min_order_for_bonus' THEN
-                            v_min_order := (v_referral_config->>'min_order_for_bonus')::NUMERIC;
-                        END IF;
-
-                        IF v_cost_usd >= v_min_order THEN
-                            IF v_bonus_type = 'percentage' THEN
-                                v_bonus_amount_usd := (v_bonus_value / 100) * v_cost_usd;
-                            ELSE
-                                -- For fixed bonus, we only award it once (on first order)
-                                IF (v_total_spent_usd - v_cost_usd) <= 0 THEN
-                                    v_bonus_amount_usd := v_bonus_value;
-                                ELSE
-                                    v_bonus_amount_usd := 0;
-                                END IF;
-                            END IF;
-
-                            IF v_bonus_amount_usd > 0 THEN
-                                -- Award Bonus
-                                PERFORM public.increment_balance(v_referred_by, v_bonus_amount_usd);
-
-                                -- Log Transaction
-                                INSERT INTO public.transactions (user_id, type, amount, currency, status, reference, metadata)
-                                VALUES (
-                                    v_referred_by, 
-                                    'reward', 
-                                    v_bonus_amount_usd, 
-                                    'USD', 
-                                    'success', 
-                                    'REF-' || NEW.user_id || '-' || NEW.id,
-                                    jsonb_build_object('reason', 'Referral Commission', 'referee_id', NEW.user_id, 'order_id', NEW.id)
-                                );
-                            END IF;
-                        END IF;
-                    END;
-                END IF;
-            END;
-        END IF;
-    
-    -- 3. Handle UPDATE (Status Change)
-    ELSIF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status) THEN
-        -- If status moves to a terminal "unspent" state, subtract from totals
-        IF NEW.status IN ('cancelled', 'failed', 'refunded') THEN
-            -- Calculate the USD equivalent of the refund
-            SELECT SUM(
-                CASE 
-                    WHEN t.currency = 'USD' THEN t.amount
-                    ELSE (t.amount / NULLIF((SELECT rate FROM public.fx_rates f WHERE f.target_currency = t.currency LIMIT 1), 0))
-                END
-            ) INTO v_refund_usd
-            FROM public.transactions t
-            WHERE t.metadata->>'order_id' = NEW.id::text AND t.type = 'refund';
-            
-            v_refund_usd := COALESCE(v_refund_usd, 0);
-
-            UPDATE public.users
-            SET 
-                spent_balance = GREATEST(0, spent_balance - v_refund_usd),
-                total_spent_usd = GREATEST(0, total_spent_usd - v_refund_usd)
-            WHERE id = NEW.user_id
-            RETURNING total_spent_usd INTO v_total_spent_usd;
-        END IF;
-    END IF;
-
-    -- 4. Determine and Update Tier
-    IF v_total_spent_usd IS NOT NULL THEN
-        IF v_total_spent_usd >= 500 THEN
-            v_new_tier := 'gold';
-        ELSIF v_total_spent_usd >= 100 THEN
-            v_new_tier := 'silver';
-        ELSE
-            v_new_tier := 'bronze';
-        END IF;
-
-        UPDATE public.users SET loyalty_tier = v_new_tier WHERE id = NEW.user_id AND loyalty_tier <> v_new_tier;
-    END IF;
+    -- Update user stats and tier
+    UPDATE public.users
+    SET 
+        total_spent_usd = v_total_spent_usd,
+        order_count = v_order_count,
+        loyalty_tier = v_new_tier,
+        updated_at = NOW()
+    WHERE id = NEW.user_id;
 
     RETURN NEW;
 END;
@@ -576,6 +480,8 @@ CREATE TABLE public.platforms (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
     icon TEXT,
+    markup_pct NUMERIC(5, 2) DEFAULT 0.00,
+    is_active BOOLEAN DEFAULT TRUE,
     sort_order INTEGER DEFAULT 0,
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -586,6 +492,8 @@ CREATE TABLE public.categories (
     name TEXT NOT NULL,
     platform_id INTEGER REFERENCES public.platforms(id) ON DELETE CASCADE,
     icon TEXT,
+    markup_pct NUMERIC(5, 2) DEFAULT 0.00,
+    is_active BOOLEAN DEFAULT TRUE,
     sort_order INTEGER DEFAULT 0,
     default_sort TEXT DEFAULT 'id',
     created_at TIMESTAMPTZ DEFAULT NOW()
@@ -598,10 +506,11 @@ CREATE TABLE public.providers (
     api_url TEXT NOT NULL,
     api_key TEXT,
     status TEXT DEFAULT 'active',
+    markup_pct NUMERIC(5, 2) DEFAULT 0.00,
     latency_ms INTEGER DEFAULT 0,
     error_rate NUMERIC(5, 2) DEFAULT 0.00,
     metadata JSONB DEFAULT '{}'::jsonb,
-    balance NUMERIC(15, 2) DEFAULT 0.00,
+    balance NUMERIC(15, 6) DEFAULT 0.00,
     balance_currency TEXT DEFAULT 'USD',
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
@@ -611,16 +520,20 @@ CREATE TABLE public.providers (
 CREATE TABLE public.services (
     id SERIAL PRIMARY KEY,
     name TEXT NOT NULL,
-    category_id INTEGER REFERENCES public.categories(id) ON DELETE CASCADE,
+    category TEXT,
+    category_id INTEGER REFERENCES public.categories(id) ON DELETE SET NULL,
+    platform_id INTEGER REFERENCES public.platforms(id) ON DELETE SET NULL,
+    icon TEXT,
     rate_per_1000_base NUMERIC(15, 4) NOT NULL,
     min_qty INTEGER NOT NULL DEFAULT 10,
     max_qty INTEGER NOT NULL DEFAULT 10000,
-    provider_id INTEGER REFERENCES public.providers(id) ON DELETE SET NULL,
+    provider_id INTEGER REFERENCES public.providers(id) ON DELETE CASCADE,
     provider_service_id TEXT NOT NULL,
     markup_pct NUMERIC(5, 2) DEFAULT 0.00,
     tier_discounts JSONB DEFAULT '{}'::jsonb,
     currency_overrides JSONB DEFAULT '{}'::jsonb,
     eta_hint TEXT,
+    delivery_time TEXT,
     is_active BOOLEAN DEFAULT TRUE,
     description TEXT,
     type TEXT DEFAULT 'Default',
@@ -649,7 +562,7 @@ CREATE TABLE public.users (
     email TEXT,
     email_verified BOOLEAN DEFAULT FALSE,
     currency TEXT DEFAULT 'USD',
-    balance NUMERIC(15, 2) DEFAULT 0.00 CHECK (balance >= 0),
+    balance NUMERIC(15, 6) DEFAULT 0.00 CHECK (balance >= 0),
     loyalty_tier public.user_loyalty_tier DEFAULT 'bronze',
     referral_code TEXT UNIQUE,
     referred_by UUID REFERENCES public.users(id),
@@ -659,9 +572,11 @@ CREATE TABLE public.users (
     first_name TEXT,
     last_name TEXT,
     last_seen TIMESTAMPTZ,
-    spent_balance NUMERIC(15, 2) DEFAULT 0.00,
+    spent_balance NUMERIC(15, 6) DEFAULT 0.00,
     photo_url TEXT,
-    total_spent_usd NUMERIC(15, 2) DEFAULT 0.00,
+    total_spent_usd NUMERIC(15, 6) DEFAULT 0.00,
+    order_count INTEGER DEFAULT 0,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -670,7 +585,7 @@ CREATE TABLE public.transactions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID REFERENCES public.users(id) NOT NULL,
     type public.transaction_type NOT NULL,
-    amount NUMERIC(15, 2) NOT NULL,
+    amount NUMERIC(15, 6) NOT NULL,
     currency TEXT NOT NULL,
     reference TEXT,
     status public.transaction_status DEFAULT 'pending',
@@ -731,6 +646,7 @@ CREATE TABLE public.promos (
     discount_value NUMERIC(15, 6) NOT NULL,
     min_order_amount NUMERIC(15, 6) DEFAULT 0.00,
     max_uses INTEGER,
+    per_user_limit INTEGER DEFAULT 1,
     current_uses INTEGER DEFAULT 0,
     is_active BOOLEAN DEFAULT TRUE,
     expires_at TIMESTAMPTZ,
@@ -780,6 +696,7 @@ CREATE TABLE public.fx_rates (
     source_currency TEXT DEFAULT 'USD',
     target_currency TEXT UNIQUE NOT NULL,
     rate NUMERIC(15, 6) NOT NULL,
+    spread_pct NUMERIC(5, 2) DEFAULT 0.00,
     is_manual BOOLEAN DEFAULT FALSE,
     last_updated TIMESTAMPTZ DEFAULT NOW()
 );
@@ -917,7 +834,7 @@ CREATE TRIGGER update_orders_updated_at
     EXECUTE FUNCTION public.update_updated_at_column();
 
 CREATE TRIGGER trigger_update_user_loyalty_and_stats
-    AFTER UPDATE OF status ON public.orders
+    AFTER INSERT OR UPDATE OF status ON public.orders
     FOR EACH ROW
     EXECUTE FUNCTION public.update_user_loyalty_and_stats();
 
@@ -966,9 +883,9 @@ CREATE POLICY "Users can view own data" ON public.users FOR SELECT USING (auth.u
 CREATE POLICY "Admins can manage users" ON public.users FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Platforms & Categories Policies
-CREATE POLICY "Public can view platforms" ON public.platforms FOR SELECT USING (true);
+CREATE POLICY "Public can view platforms" ON public.platforms FOR SELECT USING (is_active = true);
 CREATE POLICY "Admins can manage platforms" ON public.platforms FOR ALL TO authenticated USING (public.check_is_admin());
-CREATE POLICY "Public can view categories" ON public.categories FOR SELECT USING (true);
+CREATE POLICY "Public can view categories" ON public.categories FOR SELECT USING (is_active = true);
 CREATE POLICY "Admins can manage categories" ON public.categories FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Services Policies

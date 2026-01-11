@@ -24,7 +24,7 @@ def _get_fx_rate(target_currency: str):
             
     return _fx_cache.get(target_currency)
 
-def get_price(usd_amount: float, target_currency: str):
+def get_price(usd_amount: float, target_currency: str, include_spread: bool = True):
     """
     Converts USD amount to target currency using fx_rates table.
     """
@@ -37,14 +37,14 @@ def get_price(usd_amount: float, target_currency: str):
         
     try:
         rate = rate_data['rate']
-        spread_pct = rate_data.get('spread_pct', 0.0)
+        spread_pct = rate_data.get('spread_pct', 0.0) if include_spread else 0.0
         
         converted = usd_amount * rate * (1 + (spread_pct / 100))
         return converted, target_currency
     except Exception:
         return usd_amount, 'USD'
 
-def convert_to_usd(amount: float, from_currency: str):
+def convert_to_usd(amount: float, from_currency: str, include_spread: bool = True):
     """
     Converts amount from from_currency to USD using fx_rates table.
     """
@@ -57,7 +57,7 @@ def convert_to_usd(amount: float, from_currency: str):
         
     try:
         rate = rate_data['rate']
-        spread_pct = rate_data.get('spread_pct', 0.0)
+        spread_pct = rate_data.get('spread_pct', 0.0) if include_spread else 0.0
 
         # Source -> USD (Rate is USD -> Target, so divide)
         return amount / (rate * (1 + (spread_pct / 100)))

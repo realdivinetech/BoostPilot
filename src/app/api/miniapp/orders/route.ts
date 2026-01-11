@@ -99,13 +99,11 @@ export async function POST(req: NextRequest) {
         // has the response body in the error object or context
         if (httpError.context && typeof httpError.context.json === 'function') {
           const body = await httpError.context.json();
-          errorMessage = body.error || errorMessage;
-          errorCode = body.code || errorCode;
+          return NextResponse.json(body, { status: status });
         } else if (error.message) {
           // Sometimes the message itself is the JSON string
           const parsed = JSON.parse(error.message);
-          errorMessage = parsed.error || errorMessage;
-          errorCode = parsed.code || errorCode;
+          return NextResponse.json(parsed, { status: status });
         }
       } catch (e) {
         // Not JSON or failed to parse, use existing errorMessage
