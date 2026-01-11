@@ -720,7 +720,24 @@ export default function MiniAppContent() {
           const data = await res.json();
           if (url.includes('/services')) {
             console.log('MiniApp: fetched services:', data.length);
-            setServices(data);
+            setServices(prev => {
+              const svcMap = new Map(prev.map(s => [s.id, s]));
+              data.forEach((s: Service) => {
+                if (!svcMap.has(s.id)) {
+                  svcMap.set(s.id, s);
+                } else {
+                  // Merge but prioritize existing health data if new data is missing it
+                  const existing = svcMap.get(s.id)!;
+                  svcMap.set(s.id, { 
+                    ...existing, 
+                    ...s,
+                    health_status: s.health_status || existing.health_status,
+                    health_metrics: s.health_metrics || existing.health_metrics
+                  });
+                }
+              });
+              return Array.from(svcMap.values());
+            });
           }
           if (url.includes('/favorites')) setFavorites(data);
           if (url.includes('/orders')) {
