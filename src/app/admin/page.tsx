@@ -90,7 +90,7 @@ export default async function Home() {
   const { data: charges, error: chargesError } = await supabase
     .from('orders')
     .select('charge_usd, created_at')
-    .not('status', 'in', '("cancelled","failed","refunded")')
+    .not('status', 'in', '("cancelled","canceled","failed","refunded")')
     .limit(5000);
 
   let finalCharges = charges;
@@ -98,7 +98,7 @@ export default async function Home() {
     const { data: adminCharges } = await createAdminClient()
       .from('orders')
       .select('charge_usd, created_at')
-      .not('status', 'in', '("cancelled","failed","refunded")')
+      .not('status', 'in', '("cancelled","canceled","failed","refunded")')
       .limit(5000);
     finalCharges = adminCharges;
   }

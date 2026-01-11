@@ -14,8 +14,8 @@ type ApplyPromoRequest = {
 type ApplyPromoResponse =
   | {
       success: true
-      discount_type: "percent" | "fixed"
-      value: number
+      type: "percent" | "fixed"
+      discount_value: number
       message?: string
     }
   | {
@@ -73,7 +73,7 @@ serve(async (req) => {
       return jsonError("PROMO_INVALID", "Invalid promo code")
     }
 
-    if (!promo.active) {
+    if (!promo.is_active) {
       return jsonError("PROMO_INACTIVE", "Promo is not active")
     }
 
@@ -81,7 +81,7 @@ serve(async (req) => {
     if (promo.starts_at && new Date(promo.starts_at) > now) {
       return jsonError("PROMO_INACTIVE", "Promo not started")
     }
-    if (promo.ends_at && new Date(promo.ends_at) < now) {
+    if (promo.expires_at && new Date(promo.expires_at) < now) {
       return jsonError("PROMO_INACTIVE", "Promo ended")
     }
 
@@ -118,12 +118,12 @@ serve(async (req) => {
 
     const resp: ApplyPromoResponse = {
       success: true,
-      discount_type: promo.discount_type,
-      value: Number(promo.value),
+      type: promo.type,
+      discount_value: Number(promo.discount_value),
       message:
-        promo.discount_type === "percent"
-          ? `Applied: ${promo.value}% off`
-          : `Applied: $${promo.value} reward`,
+        promo.type === "percent"
+          ? `Applied: ${promo.discount_value}% off`
+          : `Applied: $${promo.discount_value} reward`,
     }
 
     return new Response(JSON.stringify(resp), {

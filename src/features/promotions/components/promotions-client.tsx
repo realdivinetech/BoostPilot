@@ -14,13 +14,13 @@ import { ClientPortal } from '@/components/ui/client-portal';
 
 interface Promo {
   code: string;
-  discount_type: 'percent' | 'fixed';
-  value: number;
+  type: 'percent' | 'fixed';
+  discount_value: number;
   max_uses: number | null;
   per_user_limit: number;
   starts_at: string | null;
-  ends_at: string | null;
-  active: boolean;
+  expires_at: string | null;
+  is_active: boolean;
   created_at: string;
 }
 
@@ -33,13 +33,13 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
   const [currentPromo, setCurrentPromo] = useState<Promo | null>(null);
   const [formData, setFormData] = useState<Partial<Promo>>({
     code: '',
-    discount_type: 'percent',
-    value: 0,
+    type: 'percent',
+    discount_value: 0,
     max_uses: null,
     per_user_limit: 1,
     starts_at: null,
-    ends_at: null,
-    active: true
+    expires_at: null,
+    is_active: true
   });
   const [loading, setLoading] = useState(false);
   const router = useRouter();
@@ -48,13 +48,13 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
     setCurrentPromo(null);
     setFormData({
       code: '',
-      discount_type: 'percent',
-      value: 0,
+      type: 'percent',
+      discount_value: 0,
       max_uses: null,
       per_user_limit: 1,
       starts_at: null,
-      ends_at: null,
-      active: true
+      expires_at: null,
+      is_active: true
     });
     setIsModalOpen(true);
   };
@@ -139,23 +139,23 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                     <TableCell className="py-3 font-mono font-bold text-blue-500/80 uppercase text-[13px]">{p.code}</TableCell>
                     <TableCell className="py-3">
                       <Badge variant="outline" className="uppercase text-[10px] font-black px-2 py-0.5 h-5">
-                        {p.discount_type}
+                        {p.type}
                       </Badge>
                     </TableCell>
                     <TableCell className="py-3 font-black text-[13px]">
-                      {p.discount_type === 'percent' ? `${p.value}%` : `₦${p.value}`}
+                      {p.type === 'percent' ? `${p.discount_value}%` : `₦${p.discount_value}`}
                     </TableCell>
                     <TableCell className="py-3 hidden sm:table-cell font-bold text-muted-foreground/60 text-[12px]">{p.max_uses ?? '∞'}</TableCell>
                     <TableCell className="py-3 hidden md:table-cell font-bold text-muted-foreground/60 text-[12px]">{p.per_user_limit ?? 1}</TableCell>
                     <TableCell className="py-3">
-                      <Badge variant={p.active ? 'default' : 'secondary'} className="uppercase text-[10px] font-black px-2 py-0.5 h-5">
-                        {p.active ? 'Active' : 'Inactive'}
+                      <Badge variant={p.is_active ? 'default' : 'secondary'} className="uppercase text-[10px] font-black px-2 py-0.5 h-5">
+                        {p.is_active ? 'Active' : 'Inactive'}
                       </Badge>
                     </TableCell>
                     <TableCell className="py-3 text-[11px] font-black text-muted-foreground/50 uppercase tracking-widest">
                       {(p.starts_at && new Date(p.starts_at).toLocaleDateString()) || 'NOW'} 
                       <span className="mx-1">→</span> 
-                      {(p.ends_at && new Date(p.ends_at).toLocaleDateString()) || 'FOREVER'}
+                      {(p.expires_at && new Date(p.expires_at).toLocaleDateString()) || 'FOREVER'}
                     </TableCell>
                     <TableCell className="py-3 text-right">
                       <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
@@ -213,8 +213,8 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                   <Label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Discount Type</Label>
                   <div className="relative">
                     <select
-                      value={formData.discount_type}
-                      onChange={(e) => setFormData(prev => ({ ...prev, discount_type: e.target.value as any }))}
+                      value={formData.type}
+                      onChange={(e) => setFormData(prev => ({ ...prev, type: e.target.value as any }))}
                       className="w-full h-11 bg-muted/40 border border-white/10 rounded-xl px-4 text-[13px] font-medium focus:ring-2 focus:ring-blue-500/50 outline-none appearance-none"
                     >
                       <option value="percent">Percentage (%)</option>
@@ -230,8 +230,8 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                   <Input
                     type="number"
                     step="0.01"
-                    value={formData.value ?? ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, value: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 }))}
+                    value={formData.discount_value ?? ''}
+                    onChange={(e) => setFormData(prev => ({ ...prev, discount_value: e.target.value === '' ? 0 : parseFloat(e.target.value) || 0 }))}
                     required
                     className="h-11 bg-muted/40 border border-white/10 rounded-xl px-4 text-[13px] font-mono"
                   />
@@ -259,11 +259,11 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Ends At</Label>
+                  <Label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Expires At</Label>
                   <Input
                     type="date"
-                    value={formData.ends_at ? new Date(formData.ends_at).toISOString().split('T')[0] : ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, ends_at: e.target.value || null }))}
+                    value={formData.expires_at ? new Date(formData.expires_at).toISOString().split('T')[0] : ''}
+                    onChange={(e) => setFormData(prev => ({ ...prev, expires_at: e.target.value || null }))}
                     className="h-11 bg-muted/40 border border-white/10 rounded-xl px-4 text-[13px] font-mono"
                   />
                 </div>
@@ -273,8 +273,8 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                 <input
                   type="checkbox"
                   id="active"
-                  checked={formData.active}
-                  onChange={(e) => setFormData(prev => ({ ...prev, active: e.target.checked }))}
+                  checked={formData.is_active}
+                  onChange={(e) => setFormData(prev => ({ ...prev, is_active: e.target.checked }))}
                   className="w-4 h-4 rounded border-white/20 bg-muted/50 text-blue-500 focus:ring-offset-0 focus:ring-2 focus:ring-blue-500/50"
                 />
                 <Label htmlFor="active" className="text-[11px] font-black uppercase tracking-widest cursor-pointer">Active Promotion</Label>
