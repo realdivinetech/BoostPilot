@@ -12,7 +12,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   const pathname = usePathname();
-  const isMiniApp = pathname?.startsWith('/miniapp') || pathname?.startsWith('/access-denied');
+  const isMiniApp = pathname?.startsWith('/miniapp') || pathname?.startsWith('/access-denied') || pathname?.startsWith('/miniapp/open-in-telegram');
 
   return (
     <html lang="en">

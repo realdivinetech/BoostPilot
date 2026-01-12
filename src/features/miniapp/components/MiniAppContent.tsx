@@ -618,8 +618,8 @@ export default function MiniAppContent() {
       console.log('MiniApp: init response status:', res.status);
       
       if (res.status === 401) {
-        console.warn('MiniApp: Unauthorized access, redirecting to access-denied');
-        router.push('/access-denied');
+        console.warn('MiniApp: Unauthorized access, redirecting to open-in-telegram');
+        router.push('/miniapp/open-in-telegram');
         return;
       }
 
@@ -865,8 +865,8 @@ export default function MiniAppContent() {
       try {
         const WebApp = await getWebApp();
         if (!WebApp || !WebApp.initData) {
-          console.warn('MiniApp: No WebApp or initData found, redirecting to access-denied');
-          router.push('/access-denied');
+          console.warn('MiniApp: No WebApp or initData found, redirecting to open-in-telegram');
+          router.push('/miniapp/open-in-telegram');
           return;
         }
 
@@ -897,7 +897,7 @@ export default function MiniAppContent() {
         fetchData();
       } catch (err) {
         console.error('Error initializing WebApp:', err);
-        router.push('/access-denied');
+        router.push('/miniapp/open-in-telegram');
       }
     };
 
