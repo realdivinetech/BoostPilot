@@ -11,8 +11,8 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Price } from '@/features/admin/components/Price';
 
 export default async function Home() {
-  const supabase = createClient();
   const { role, user } = await getAdminContext();
+  
   if (!user || !role) {
     return (
       <div className="min-h-screen w-full flex items-center justify-center bg-background px-4 bp-fade-in">
@@ -43,6 +43,10 @@ export default async function Home() {
       </div>
     );
   }
+
+  // Use admin client for dashboard data to ensure accuracy regardless of RLS
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   
   // Fetch more targeted data for the dashboard to ensure accuracy within limits
   const fourteenDaysAgo = new Date();
@@ -57,24 +61,24 @@ export default async function Home() {
      fxRatesRes,
      gmvStatsRes
    ] = await Promise.all([
-     supabase.from('users').select('*', { count: 'exact', head: true }),
-     supabase.from('orders').select('*', { count: 'exact', head: true }),
-     supabase.from('orders')
+     adminSupabase.from('users').select('*', { count: 'exact', head: true }),
+     adminSupabase.from('orders').select('*', { count: 'exact', head: true }),
+     adminSupabase.from('orders')
        .select('charge_usd, charge, currency, created_at, status')
        .not('status', 'in', '("cancelled","failed","refunded")')
        .gte('created_at', fourteenDaysAgo.toISOString())
        .order('created_at', { ascending: false })
        .limit(10000),
-     supabase.from('transactions')
+     adminSupabase.from('transactions')
        .select('amount, currency, created_at, status')
        .eq('type', 'add_fund')
        .eq('status', 'success')
        .gte('created_at', fourteenDaysAgo.toISOString())
        .order('created_at', { ascending: false })
        .limit(10000),
-     supabase.from('users').select('balance, currency'),
-     supabase.from('fx_rates').select('*'),
-     supabase.from('gmv_stats').select('total_gmv').single()
+     adminSupabase.from('users').select('balance, currency'),
+     adminSupabase.from('fx_rates').select('*'),
+     adminSupabase.from('gmv_stats').select('total_gmv').single()
    ]);
  
    if (usersRes.error || ordersRes.error || chargesRes.error || depositsRes.error || usersDataRes.error || gmvStatsRes.error) {

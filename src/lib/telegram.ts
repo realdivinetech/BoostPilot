@@ -74,12 +74,21 @@ export function getTelegramUser(req: NextRequest): any | null {
   const initData = req.headers.get('x-telegram-init-data') || '';
   const botToken = process.env.BOT_TOKEN;
   
-  console.log('MiniApp Auth: Header present?', !!initData);
-  console.log('MiniApp Auth: BOT_TOKEN present?', !!botToken);
-  console.log('MiniApp Auth: NODE_ENV:', process.env.NODE_ENV);
+  if (!initData) {
+    console.warn('MiniApp Auth: x-telegram-init-data header is missing');
+  }
+  
+  if (!botToken) {
+    console.error('MiniApp Auth: BOT_TOKEN is missing from environment');
+  }
 
   const user = verifyTelegramInitData(initData, botToken || '');
-  console.log('MiniApp Auth: User result?', !!user);
+  
+  if (!user) {
+    console.warn('MiniApp Auth: verifyTelegramInitData failed');
+  } else {
+    console.log('MiniApp Auth: Verified user:', user.id, user.username);
+  }
   
   return user;
 }

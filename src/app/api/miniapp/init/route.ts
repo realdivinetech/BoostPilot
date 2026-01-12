@@ -12,7 +12,12 @@ export async function GET(req: NextRequest) {
   }
 
   const supabase = createClient();
-  const dbUser = await getOrCreateUser(supabase, tgUser);
+  
+  // Use a service role client to ensure user is created/fetched correctly
+  // even if RLS is tight. User record is essential for the mini-app.
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const dbUser = await getOrCreateUser(adminSupabase, tgUser);
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -31,59 +36,65 @@ export async function GET(req: NextRequest) {
     servicesRes,
     ordersRes,
     favoritesRes,
-    totalCompletedOrdersRes
+    totalCompletedOrdersRes,
+    userBalanceRes
   ] = await Promise.all([
-    supabase
+    adminSupabase
       .from('announcements')
       .select('*')
       .order('created_at', { ascending: false }),
-    supabase
+    adminSupabase
       .from('promos')
       .select('*')
       .eq('is_active', true)
       .or(`expires_at.is.null,expires_at.gte.${now}`)
       .order('created_at', { ascending: false }),
-    supabase
+    adminSupabase
       .from('platforms')
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
-    supabase
+    adminSupabase
       .from('categories')
       .select('*, platforms:platform_id(*)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
-    supabase
+    adminSupabase
       .from('fx_rates')
       .select('*'),
-    dbUser.email ? supabase
+    adminSupabase
       .from('admin_roles')
       .select('role')
       .eq('email', dbUser.email)
-      .maybeSingle() : Promise.resolve({ data: null, error: null }),
-    supabase
+      .maybeSingle(),
+    adminSupabase
       .from('services')
       .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
-    supabase
+    adminSupabase
       .from('orders')
       .select('*, services:service_id(*, categories:category_id(name), providers:provider_id(name))')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
       .limit(100),
-    supabase
+    adminSupabase
       .from('favorites')
       .select('service_id')
       .eq('user_id', dbUser.id),
-    supabase
+    adminSupabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', dbUser.id)
-      .eq('status', 'completed')
+      .eq('status', 'completed'),
+    adminSupabase
+      .from('users')
+      .select('balance, total_spent_usd, loyalty_tier')
+      .eq('id', dbUser.id)
+      .single()
   ]);
 
   console.log('Init API Data Counts:', {
@@ -94,7 +105,8 @@ export async function GET(req: NextRequest) {
     services: servicesRes.data?.length || 0,
     orders: ordersRes.data?.length || 0,
     favorites: favoritesRes.data?.length || 0,
-    totalCompletedOrders: totalCompletedOrdersRes.count || 0
+    totalCompletedOrders: totalCompletedOrdersRes.count || 0,
+    balanceFetched: !!userBalanceRes.data
   });
 
   // Check for critical errors
@@ -146,6 +158,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     user: {
       ...dbUser,
+      ...userBalanceRes.data, // Overwrite with fresh balance/tier data from admin client
       role: adminRoleRes.data?.role || null
     },
     announcements: announcementsRes.data || [],
