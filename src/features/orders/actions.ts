@@ -1,19 +1,19 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { sendTelegramMessage } from '@/lib/telegram';
 
 export async function updateOrderStatus(id: string, status: string) {
   try {
-    const { role } = await getAdminContext();
+    const { user: adminUser, role } = await getAdminContext();
     if (!canAccess(role, 'orders')) throw new Error('Unauthorized');
 
-    const supabase = createClient();
+    const admin = createAdminClient();
     
     // Get order and user details first
-    const { data: order, error: orderError } = await supabase
+    const { data: order, error: orderError } = await admin
       .from('orders')
       .select('id, status, user_id, service_id, quantity, charge, remaining, start_count, services(name)')
       .eq('id', id)
@@ -35,7 +35,7 @@ export async function updateOrderStatus(id: string, status: string) {
       }
     }
 
-    const { error: rpcError } = await supabase.rpc('sync_order_status', {
+    const { error: rpcError } = await admin.rpc('sync_order_status', {
       p_order_id: id,
       p_new_status: status,
       p_remains: order.remaining,
@@ -49,9 +49,9 @@ export async function updateOrderStatus(id: string, status: string) {
 
     // Log the change for auditing is now handled by the RPC or can be kept here for admin tracking
     // The RPC doesn't currently log to order_audit_logs, so we keep this part
-    await supabase.from('order_audit_logs').insert({
+    await admin.from('order_audit_logs').insert({
       order_id: id,
-      admin_id: (await supabase.auth.getUser()).data.user?.id,
+      admin_id: adminUser?.id,
       old_status: order.status,
       new_status: status,
       reason: 'Manual status override via admin dashboard'

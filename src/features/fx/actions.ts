@@ -1,6 +1,5 @@
 'use server'
 
-import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
@@ -101,7 +100,7 @@ export async function refreshFXRates(isCron = false) {
 
 export async function getLastFXAutoRefresh() {
   try {
-    const supabase = createClient();
+    const supabase = createAdminClient();
     const { data, error } = await supabase
       .from('settings')
       .select('value')
@@ -122,7 +121,7 @@ export async function updateFXRate(targetCurrency: string, rate: number, spreadP
       return { success: false, error: 'Unauthorized' };
     }
 
-    const supabase = createClient();
+    const supabase = createAdminClient();
     const { error } = await supabase
       .from('fx_rates')
       .update({ 

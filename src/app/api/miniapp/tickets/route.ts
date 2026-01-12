@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 import { NextRequest, NextResponse } from 'next/server';

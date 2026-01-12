@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { sendTelegramMessage } from '@/lib/telegram';
@@ -9,10 +9,10 @@ export async function replyToTicket(ticketId: string, message: string) {
   const { role } = await getAdminContext();
   if (!canAccess(role, 'tickets')) throw new Error('Unauthorized');
 
-  const supabase = createClient();
+  const admin = createAdminClient();
   
   // Get ticket and user details
-  const { data: ticket, error: ticketError } = await supabase
+  const { data: ticket, error: ticketError } = await admin
     .from('tickets')
     .select('id, user_id, subject')
     .eq('id', ticketId)
@@ -21,7 +21,7 @@ export async function replyToTicket(ticketId: string, message: string) {
   if (ticketError || !ticket) throw new Error('Ticket not found');
 
   // Add message
-  const { error: msgError } = await supabase.from('ticket_messages').insert({
+  const { error: msgError } = await admin.from('ticket_messages').insert({
     ticket_id: ticketId,
     sender: 'admin',
     message
@@ -29,7 +29,7 @@ export async function replyToTicket(ticketId: string, message: string) {
   if (msgError) throw msgError;
 
   // Update ticket status to pending (waiting for user)
-  const { error: ticketError2 } = await supabase
+  const { error: ticketError2 } = await admin
     .from('tickets')
     .update({ status: 'pending' })
     .eq('id', ticketId);
@@ -37,7 +37,7 @@ export async function replyToTicket(ticketId: string, message: string) {
 
   // Send notification to user
   try {
-    const { data: user } = await supabase
+    const { data: user } = await admin
       .from('users')
       .select('telegram_id')
       .eq('id', ticket.user_id)
@@ -64,8 +64,8 @@ export async function updateTicketStatus(id: string, status: string) {
     const { role } = await getAdminContext();
     if (!canAccess(role, 'tickets')) throw new Error('Unauthorized');
 
-    const supabase = createClient();
-    const { error } = await supabase.from('tickets').update({ status }).eq('id', id);
+    const admin = createAdminClient();
+    const { error } = await admin.from('tickets').update({ status }).eq('id', id);
     if (error) throw error;
 
     revalidatePath(`/admin/tickets/${id}`);

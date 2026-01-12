@@ -16,8 +16,8 @@ export async function addRole(formData: FormData) {
   if (!email || !role) {
     throw new Error('Missing email or role')
   }
-  const supabase = createClient()
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from('admin_roles')
     .upsert({ email, role }, { onConflict: 'email' })
   if (error) {
@@ -25,7 +25,6 @@ export async function addRole(formData: FormData) {
   }
 
   if (password) {
-    const admin = createAdminClient()
     const { error: createErr } = await admin.auth.admin.createUser({
       email,
       password,
@@ -47,8 +46,8 @@ export async function removeRole(formData: FormData) {
   if (!email) {
     throw new Error('Missing email')
   }
-  const supabase = createClient()
-  const { error } = await supabase
+  const admin = createAdminClient()
+  const { error } = await admin
     .from('admin_roles')
     .delete()
     .eq('email', email)

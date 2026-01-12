@@ -1,19 +1,19 @@
 'use server';
 
 import crypto from 'node:crypto';
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { revalidatePath } from 'next/cache';
 
 export async function updateGatewaysConfig(config: any) {
-  const supabase = createClient();
   const { user, role } = await getAdminContext();
 
   if (!user || !canAccess(role, 'gateways')) {
     throw new Error('Unauthorized');
   }
 
-  const { error } = await supabase
+  const admin = createAdminClient();
+  const { error } = await admin
     .from('settings')
     .upsert({ 
       key: 'gateways', 
@@ -32,14 +32,14 @@ export async function updateGatewaysConfig(config: any) {
 }
 
 export async function updateReferralConfig(config: any) {
-  const supabase = createClient();
   const { user, role } = await getAdminContext();
 
   if (!user || !canAccess(role, 'fx')) { // Using 'fx' permission for referral config as well
     throw new Error('Unauthorized');
   }
 
-  const { error } = await supabase
+  const admin = createAdminClient();
+  const { error } = await admin
     .from('settings')
     .upsert({ 
       key: 'referral_config', 
@@ -58,15 +58,15 @@ export async function updateReferralConfig(config: any) {
 }
 
 export async function checkDepositStatus(transactionId: string) {
-  const supabase = createClient();
   const { user, role } = await getAdminContext();
 
   if (!user || !canAccess(role, 'deposits')) {
     throw new Error('Unauthorized');
   }
 
+  const admin = createAdminClient();
   // Fetch transaction
-  const { data: tx, error: txError } = await supabase
+  const { data: tx, error: txError } = await admin
     .from('transactions')
     .select('*')
     .eq('id', transactionId)

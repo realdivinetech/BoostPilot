@@ -1,7 +1,7 @@
 import { getAdminContext } from "@/lib/auth";
 import AdminLayout from "@/features/admin/components/AdminLayout";
 import { CurrencyProvider } from "@/features/admin/context/CurrencyContext";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { AdminErrorBoundary } from "@/features/admin/components/AdminErrorBoundary";
 
 export default async function AdminRootLayout({
@@ -10,9 +10,9 @@ export default async function AdminRootLayout({
   children: React.ReactNode;
 }>) {
   const { role } = await getAdminContext();
-  const supabase = createClient();
+  const admin = createAdminClient();
   
-  const { data: fxRates } = await supabase
+  const { data: fxRates } = await admin
     .from('fx_rates')
     .select('target_currency, rate')
     .order('target_currency');
