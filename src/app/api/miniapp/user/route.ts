@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +10,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
-  const dbUser = await getOrCreateUser(supabase, user);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const dbUser = await getOrCreateUser(adminSupabase, user);
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found and could not be created' }, { status: 404 });
@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   // Check if user has an admin role
   let role = null;
   if (dbUser.email) {
-    const { data: adminData } = await supabase
+    const { data: adminData } = await adminSupabase
       .from('admin_roles')
       .select('role')
       .eq('email', dbUser.email)

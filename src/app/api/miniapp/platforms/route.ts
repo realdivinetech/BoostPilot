@@ -11,12 +11,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   
   // Ensure user exists (for tracking/consistency)
-  await getOrCreateUser(supabase, telegramUser);
+  await getOrCreateUser(adminSupabase, telegramUser);
 
-  const { data: platforms, error } = await supabase
+  const { data: platforms, error } = await adminSupabase
     .from('platforms')
     .select('*')
     .eq('is_active', true)

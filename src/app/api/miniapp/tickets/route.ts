@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 import { NextRequest, NextResponse } from 'next/server';
@@ -11,14 +10,15 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, telegramUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const user = await getOrCreateUser(adminSupabase, telegramUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  const { data: tickets, error } = await supabase
+  const { data: tickets, error } = await adminSupabase
     .from('tickets')
     .select('*, ticket_messages(*)')
     .eq('user_id', user.id)
@@ -44,15 +44,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Subject and message are required' }, { status: 400 });
   }
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, telegramUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const user = await getOrCreateUser(adminSupabase, telegramUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
   // Create ticket
-  const { data: ticket, error: ticketError } = await supabase
+  const { data: ticket, error: ticketError } = await adminSupabase
     .from('tickets')
     .insert({
       user_id: user.id,
@@ -68,7 +69,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Create first message
-  const { error: msgError } = await supabase
+  const { error: msgError } = await adminSupabase
     .from('ticket_messages')
     .insert({
       ticket_id: ticket.id,

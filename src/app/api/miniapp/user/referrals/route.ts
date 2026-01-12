@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +10,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
-  const dbUser = await getOrCreateUser(supabase, user);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const dbUser = await getOrCreateUser(adminSupabase, user);
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -20,13 +20,13 @@ export async function GET(req: NextRequest) {
 
   try {
     // 1. Get referral statistics
-    const { count: refCount } = await supabase
+    const { count: refCount } = await adminSupabase
       .from('users')
       .select('id', { count: 'exact', head: true })
       .eq('referred_by', dbUser.id);
 
     // Get total earnings from referrals
-    const { data: transactions } = await supabase
+    const { data: transactions } = await adminSupabase
       .from('transactions')
       .select('amount')
       .eq('user_id', dbUser.id)
@@ -43,13 +43,13 @@ export async function GET(req: NextRequest) {
     // 3. Get leaderboard (top 5 referrers)
     // This is a bit complex in Supabase without a view. Let's do a simple query.
     // We'll count referrals per user.
-    const { data: leaderboardData, error: leaderboardError } = await supabase
+    const { data: leaderboardData, error: leaderboardError } = await adminSupabase
       .rpc('get_referral_leaderboard', { limit_count: 5 });
 
     let leaderboard = leaderboardData || [];
 
     // 4. Get global referral config
-    const { data: setting } = await supabase
+    const { data: setting } = await adminSupabase
       .from('settings')
       .select('value')
       .eq('key', 'referral_config')

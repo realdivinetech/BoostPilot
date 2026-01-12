@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -11,16 +10,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
-  const dbUser = await getOrCreateUser(supabase, user);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const dbUser = await getOrCreateUser(adminSupabase, user);
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  const { data: orders, error } = await supabase
+  const { data: orders, error } = await adminSupabase
     .from('orders')
-    .select('*, services:services(*, categories:categories(name), providers:providers(name))')
+    .select('*, services:service_id(*, categories:category_id(name), providers:provider_id(name))')
     .eq('user_id', dbUser.id)
     .order('created_at', { ascending: false })
     .limit(100);
@@ -41,8 +41,9 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const { serviceId, link, quantity, promo_code, runs, interval, details } = body;
 
-  const supabase = createClient();
-  const dbUser = await getOrCreateUser(supabase, user);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const dbUser = await getOrCreateUser(adminSupabase, user);
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -75,7 +76,7 @@ export async function POST(req: NextRequest) {
 
   console.log('[Order API] Invoking place_order with:', payload);
 
-  const { data, error } = await supabase.functions.invoke('place_order', {
+  const { data, error } = await adminSupabase.functions.invoke('place_order', {
     body: payload,
     headers: {
       'x-bot-key': botInternalKey
