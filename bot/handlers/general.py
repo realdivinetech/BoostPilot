@@ -34,7 +34,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Get referral stats
     ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).maybe_single().execute()
-    ref_stats = ref_res.data or {}
+    ref_stats = ref_res.data if ref_res and ref_res.data else {}
     
     # Get total referral earnings
     earn_res = supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success").execute()
@@ -178,6 +178,10 @@ async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     Shows currency selection menu.
     """
     query = update.callback_query
+    if not query:
+        return
+    await query.answer()
+    
     currencies = ['USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR']
     
     keyboard = []
@@ -190,7 +194,8 @@ async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     text = "💱 **Select Your Preferred Currency**\n\nAll prices across the bot and mini-app will be shown in your chosen currency."
     
-    await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode='Markdown')
+    if query.message:
+        await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode='Markdown')
 
 @handler_error_wrapper
 async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -198,8 +203,13 @@ async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TY
     Updates user currency.
     """
     query = update.callback_query
+    if not query or not query.data:
+        return
     currency = query.data.replace("set_currency_", "")
-    user_id = update.effective_user.id
+    user = update.effective_user
+    if not user:
+        return
+    user_id = user.id
     
     supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
     

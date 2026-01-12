@@ -58,7 +58,7 @@ async def forward_to_boost(request: Request):
 # TELEGRAM LAUNCHER BOT
 # -----------------------------
 # Use variables imported from config
-LAUNCHER_BOT_TOKEN = BOT_TOKEN
+LAUNCHER_BOT_TOKEN = BOT_TOKEN or ""
 notify_bot = Bot(token=LAUNCHER_BOT_TOKEN)
 
 # Detect base directory for relative bot paths
@@ -93,6 +93,8 @@ def find_bot(name: str):
 
 async def stream_logs(name: str, process: asyncio.subprocess.Process):
     try:
+        if not process.stdout:
+            return
         while True:
             line = await process.stdout.readline()
             if not line:
@@ -211,44 +213,71 @@ def is_admin_user(user_id: int) -> bool:
     return user_id in ADMIN_IDS
 
 async def cmd_startbot(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin_user(update.effective_user.id):
-        return await update.message.reply_text("❌ Admin only.")
+    user = update.effective_user
+    if not user or not is_admin_user(user.id):
+        if update.message:
+            await update.message.reply_text("❌ Admin only.")
+        return
     if not context.args:
-        return await update.message.reply_text("Usage: /startbot <name>")
+        if update.message:
+            await update.message.reply_text("Usage: /startbot <name>")
+        return
     name = context.args[0].upper()
     msg = await start_named_bot(name)
-    await update.message.reply_text(msg)
+    if update.message:
+        await update.message.reply_text(msg)
 
 async def cmd_stopbot(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin_user(update.effective_user.id):
-        return await update.message.reply_text("❌ Admin only.")
+    user = update.effective_user
+    if not user or not is_admin_user(user.id):
+        if update.message:
+            await update.message.reply_text("❌ Admin only.")
+        return
     if not context.args:
-        return await update.message.reply_text("Usage: /stopbot <name>")
+        if update.message:
+            await update.message.reply_text("Usage: /stopbot <name>")
+        return
     name = context.args[0].upper()
     msg = await stop_named_bot(name)
-    await update.message.reply_text(msg)
+    if update.message:
+        await update.message.reply_text(msg)
 
 async def cmd_restartbot(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin_user(update.effective_user.id):
-        return await update.message.reply_text("❌ Admin only.")
+    user = update.effective_user
+    if not user or not is_admin_user(user.id):
+        if update.message:
+            await update.message.reply_text("❌ Admin only.")
+        return
     if not context.args:
-        return await update.message.reply_text("Usage: /restartbot <name>")
+        if update.message:
+            await update.message.reply_text("Usage: /restartbot <name>")
+        return
     name = context.args[0].upper()
     msg = await restart_named_bot(name)
-    await update.message.reply_text(msg)
+    if update.message:
+        await update.message.reply_text(msg)
 
 async def cmd_statusbot(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin_user(update.effective_user.id):
-        return await update.message.reply_text("❌ Admin only.")
+    user = update.effective_user
+    if not user or not is_admin_user(user.id):
+        if update.message:
+            await update.message.reply_text("❌ Admin only.")
+        return
     if context.args:
         name = context.args[0].upper()
         info = find_bot(name)
         if not info:
-            return await update.message.reply_text(f"❌ Bot '{name}' not found.")
+            if update.message:
+                await update.message.reply_text(f"❌ Bot '{name}' not found.")
+            return
         proc = RUNNING.get(info["name"])
         if proc and proc.returncode is None:
-            return await update.message.reply_text(f"✅ {info['name']} running (pid {proc.pid}).")
-        return await update.message.reply_text(f"🛑 {info['name']} not running.")
+            if update.message:
+                await update.message.reply_text(f"✅ {info['name']} running (pid {proc.pid}).")
+            return
+        if update.message:
+            await update.message.reply_text(f"🛑 {info['name']} not running.")
+        return
 
     lines = []
     for b in BOTS:
@@ -257,13 +286,18 @@ async def cmd_statusbot(update: Update, context: ContextTypes.DEFAULT_TYPE):
             lines.append(f"{b['name']}: running (pid {proc.pid})")
         else:
             lines.append(f"{b['name']}: stopped")
-    await update.message.reply_text("\n".join(lines))
+    if update.message:
+        await update.message.reply_text("\n".join(lines))
 
 async def cmd_listbots(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not is_admin_user(update.effective_user.id):
-        return await update.message.reply_text("❌ Admin only.")
+    user = update.effective_user
+    if not user or not is_admin_user(user.id):
+        if update.message:
+            await update.message.reply_text("❌ Admin only.")
+        return
     names = ", ".join(b["name"] for b in BOTS)
-    await update.message.reply_text(f"Bots: {names}")
+    if update.message:
+        await update.message.reply_text(f"Bots: {names}")
 
 def build_launcher():
     app = (
@@ -298,7 +332,8 @@ async def main():
     asyncio.create_task(server.serve())
     await launcher.initialize()
     await launcher.start()
-    await launcher.updater.start_polling()
+    if launcher.updater:
+        await launcher.updater.start_polling()
 
     # Auto-start BOOST bot
     print("[Launcher] Auto-starting BOOST bot...")
@@ -312,7 +347,8 @@ async def main():
         except Exception:
             pass
         try:
-            await launcher.updater.stop()
+            if launcher.updater:
+                await launcher.updater.stop()
         except Exception:
             pass
         try:

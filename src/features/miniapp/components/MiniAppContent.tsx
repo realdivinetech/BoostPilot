@@ -616,6 +616,13 @@ export default function MiniAppContent() {
 
       const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { headers });
       console.log('MiniApp: init response status:', res.status);
+      
+      if (res.status === 401) {
+        console.warn('MiniApp: Unauthorized access, redirecting to access-denied');
+        router.push('/access-denied');
+        return;
+      }
+
       if (res.ok) {
         const data = await res.json();
         console.log('MiniApp: init data raw response:', {
@@ -699,7 +706,7 @@ export default function MiniAppContent() {
         setIsInitialLoading(false);
       }
     }
-  }, [getWebApp]);
+  }, [getWebApp, router]);
 
   const lastFetchedRef = useRef<Record<string, number>>({});
 
@@ -857,7 +864,11 @@ export default function MiniAppContent() {
     const initWebApp = async () => {
       try {
         const WebApp = await getWebApp();
-        if (!WebApp) return;
+        if (!WebApp || !WebApp.initData) {
+          console.warn('MiniApp: No WebApp or initData found, redirecting to access-denied');
+          router.push('/access-denied');
+          return;
+        }
 
         WebApp.ready();
         WebApp.expand();
@@ -886,37 +897,7 @@ export default function MiniAppContent() {
         fetchData();
       } catch (err) {
         console.error('Error initializing WebApp:', err);
-        if (process.env.NODE_ENV !== 'development') {
-          router.push('/access-denied');
-        } else {
-          // Fetch initial orders
-          const supabaseClient = createClient();
-          const { data: initialOrdersData, error: ordersError } = await supabaseClient
-            .from('orders')
-            .select('*, services:services(*, categories:categories(name), providers:providers(name))')
-            .eq('user_id', user?.id)
-            .order('created_at', { ascending: false })
-            .limit(100);
-
-          if (!ordersError && initialOrdersData) {
-            setOrders(prev => {
-              const orderMap = new Map(prev.map(o => [o.id, o]));
-              initialOrdersData.forEach((o: Order) => {
-                if (!orderMap.has(o.id)) {
-                  orderMap.set(o.id, o);
-                } else {
-                  // Merge if existing (keep real-time updates if they are newer/more detailed)
-                  orderMap.set(o.id, { ...o, ...orderMap.get(o.id) });
-                }
-              });
-              return Array.from(orderMap.values())
-                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-            });
-          }
-
-          setLoading(false);
-          setIsInitialLoading(false);
-        }
+        router.push('/access-denied');
       }
     };
 

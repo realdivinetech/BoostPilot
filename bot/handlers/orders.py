@@ -359,12 +359,14 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         keyboard = [[InlineKeyboardButton("� Browse Services", callback_data="menu_services")]]
         keyboard.append([InlineKeyboardButton("� Back to Menu", callback_data="menu_start")])
         reply_markup = InlineKeyboardMarkup(keyboard)
-        if query: await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-        else: await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+        if query: 
+            await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+        elif update.message: 
+            await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     else:
         # Get user currency for display conversion
-        user_res_curr = supabase.table("users").select("currency").eq("id", user_db_id).single().execute()
-        user_currency = user_res_curr.data.get('currency', 'USD') if (user_res_curr.data and isinstance(user_res_curr.data, dict)) else 'USD'
+        user_res_curr = supabase.table("users").select("currency").eq("id", user_db_id).maybe_single().execute()
+        user_currency = (user_res_curr.data or {}).get('currency', 'USD') if user_res_curr and user_res_curr.data else 'USD'
 
         order_list_text = header
         for order in orders_res.data:
@@ -403,22 +405,33 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
         if query:
             await query.edit_message_text(order_list_text, reply_markup=reply_markup, parse_mode='Markdown')
-        else:
+        elif update.message:
             await update.message.reply_text(order_list_text, reply_markup=reply_markup, parse_mode='Markdown')
 
 async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
+    
+    if not query.data:
+        return
+        
     service_id = int(query.data.split("_")[1])
     user = update.effective_user
-    user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
-    user_id = user_res.data['id'] if user_res.data else None
-    if not user_id:
-        await query.edit_message_text("Please /start first.")
+    if not user:
         return
+        
+    user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+    user_id = user_res.data['id'] if user_res and user_res.data else None
+    if not user_id:
+        if query.message:
+            await query.edit_message_text("Please /start first.")
+        return
+        
     exists = supabase.table("favorites").select("id").eq("user_id", user_id).eq("service_id", service_id).execute()
     try:
-        if exists.data:
+        if exists and exists.data:
             supabase.table("favorites").delete().eq("user_id", user_id).eq("service_id", service_id).execute()
             await query.answer("Removed from favorites", show_alert=False)
         else:
@@ -429,26 +442,48 @@ async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
+    
+    if not query.data:
+        return ConversationHandler.END
+        
     order_id = query.data.split("_")[1]
     # Fetch order
-    res = supabase.table("orders").select("*").eq("id", order_id).single().execute()
-    order = res.data
+    res = supabase.table("orders").select("*").eq("id", order_id).maybe_single().execute()
+    order = res.data if res else None
     if not order:
-        await query.edit_message_text("Order not found.")
+        if query.message:
+            await query.edit_message_text("Order not found.")
         return ConversationHandler.END
+        
+    user_data = context.user_data
+    if user_data is None:
+        return ConversationHandler.END
+        
     # Prefill context
-    context.user_data['service_id'] = order['service_id']
-    context.user_data['link'] = order['link']
-    context.user_data['quantity'] = order['quantity']
+    user_data['service_id'] = order['service_id']
+    user_data['link'] = order['link']
+    user_data['quantity'] = order['quantity']
+    
     # Fetch service with hierarchy
-    sres = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", order['service_id']).single().execute()
-    service = sres.data
-    context.user_data['service'] = service
+    sres = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", order['service_id']).maybe_single().execute()
+    service = sres.data if sres else None
+    if not service:
+        if query.message:
+            await query.edit_message_text("Service not found.")
+        return ConversationHandler.END
+        
+    user_data['service'] = service
     # Compute pricing summary
-    user_tg = update.effective_user.id
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).single().execute()
-    user_currency = (user_res.data or {}).get('currency', 'USD')
+    user = update.effective_user
+    if not user:
+        return ConversationHandler.END
+        
+    user_tg = user.id
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single().execute()
+    user_currency = (user_res.data or {}).get('currency', 'USD') if user_res and user_res.data else 'USD'
     
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
@@ -473,7 +508,8 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    if query.message:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
 # --- Order Wizard ---
@@ -483,21 +519,38 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     Triggered when a service is selected (svc_ID).
     """
     query = update.callback_query
+    if not query:
+        return ConversationHandler.END
     await query.answer()
     
+    if not query.data:
+        return ConversationHandler.END
+        
     service_id = query.data.split("_")[1]
-    context.user_data['service_id'] = service_id
+    user_data = context.user_data
+    if user_data is None:
+        return ConversationHandler.END
+        
+    user_data['service_id'] = service_id
     
     # Fetch service details with hierarchy
-    res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).single().execute()
-    service = res.data
-    user_data = context.user_data if context.user_data is not None else {}
+    res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).maybe_single().execute()
+    service = res.data if res else None
+    if not service:
+        if query.message:
+            await query.edit_message_text("❌ Service not found.")
+        return ConversationHandler.END
+        
     user_data['service'] = service
     # Fetch user currency and fx rate
-    user_tg = update.effective_user.id
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).single().execute()
-    user_currency = (user_res.data or {}).get('currency', 'USD')
-    context.user_data['currency'] = user_currency
+    user = update.effective_user
+    if not user:
+        return ConversationHandler.END
+        
+    user_tg = user.id
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single().execute()
+    user_currency = (user_res.data or {}).get('currency', 'USD') if user_res and user_res.data else 'USD'
+    user_data['currency'] = user_currency
     
     # Compute display rate per 1000 considering markup
     base_rate = float(service.get('rate_per_1000_base', 0))
@@ -520,7 +573,8 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     keyboard = [[InlineKeyboardButton("🔙 Cancel", callback_data="cancel_order")]]
     reply_markup = InlineKeyboardMarkup(keyboard)
     
-    await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    if query.message:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return ENTER_LINK
 
 async def order_link_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -532,11 +586,18 @@ async def order_link_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("❌ Invalid link. Please try again.")
         return ENTER_LINK
         
-    context.user_data['link'] = link
+    user_data = context.user_data
+    if user_data is None:
+        return ConversationHandler.END
+        
+    user_data['link'] = link
     
-    service = context.user_data['service']
+    service = user_data.get('service')
+    if not service:
+        return ConversationHandler.END
+        
     # Initialize quantity with min
-    context.user_data['quantity'] = int(service['min_qty'])
+    user_data['quantity'] = int(service['min_qty'])
     text = (
         f"🔗 Link saved.\n\n"
         f"🔢 **Select Quantity** (Min: {service['min_qty']} • Max: {service['max_qty']})\n"
@@ -559,20 +620,26 @@ async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYP
         await update.message.reply_text("❌ Please enter a valid number.")
         return ENTER_QUANTITY
         
+    user_data = context.user_data
+    if user_data is None:
+        return ConversationHandler.END
+        
     qty = int(qty_text)
-    service = context.user_data['service']
+    service = user_data.get('service')
+    if not service:
+        return ConversationHandler.END
     
     if qty < service['min_qty'] or qty > service['max_qty']:
         await update.message.reply_text(f"❌ Quantity must be between {service['min_qty']} and {service['max_qty']}. Try again.")
         return ENTER_QUANTITY
         
-    context.user_data['quantity'] = qty
+    user_data['quantity'] = qty
     
     # Calculate Price using markup and user currency fx
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
-    user_currency = context.user_data.get('currency', 'USD')
+    user_currency = user_data.get('currency', 'USD')
     
     cost_usd = (effective_rate_usd / 1000.0) * qty
     cost_val, cost_curr = get_price(cost_usd, user_currency)
@@ -582,17 +649,17 @@ async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYP
         f"📝 **Order Summary**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"🛒 **Service:** {service['name']}\n"
-        f"🔗 **Link:** `{context.user_data['link']}`\n"
+        f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
         f"🔢 **Quantity:** {qty:,}\n"
         f"💰 **Est. Cost:** {cost_str}\n"
-        + (f"🎁 **Promo:** `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
+        + (f"🎁 **Promo:** `{user_data.get('promo_code')}`\n" if user_data.get('promo_code') else "") +
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"❓ **Confirm this order?**"
     )
     
     keyboard = [
         [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
-        [InlineKeyboardButton("🎁 " + ("Change" if context.user_data.get("promo_code") else "Apply") + " Promo Code", callback_data="order_promo")],
+        [InlineKeyboardButton("🎁 " + ("Change" if user_data.get("promo_code") else "Apply") + " Promo Code", callback_data="order_promo")],
         [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -602,11 +669,25 @@ async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYP
 
 async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
-    service = context.user_data['service']
+    
+    user_data = context.user_data
+    if user_data is None:
+        return ConversationHandler.END
+        
+    service = user_data.get('service')
+    if not service:
+        return ConversationHandler.END
+        
     min_q = int(service['min_qty'])
     max_q = int(service['max_qty'])
-    qty = int(context.user_data.get('quantity', min_q))
+    qty = int(user_data.get('quantity', min_q))
+    
+    if not query.data:
+        return
+        
     action = query.data.split("_")[1]
     if action == "minus":
         qty = max(min_q, int(qty * 0.9))
@@ -617,14 +698,16 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif action == "max":
         qty = max_q
     elif action == "custom":
-        await query.edit_message_text(f"✏️ Enter a quantity between {min_q} and {max_q}:")
+        if query.message:
+            await query.edit_message_text(f"✏️ Enter a quantity between {min_q} and {max_q}:")
         return ENTER_QUANTITY
-    context.user_data['quantity'] = qty
+        
+    user_data['quantity'] = qty
     # Compute cost and show summary with confirm/cancel
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
-    user_currency = context.user_data.get('currency', 'USD')
+    user_currency = user_data.get('currency', 'USD')
     cost_usd = (effective_rate_usd / 1000.0) * qty
     cost_val, cost_curr = get_price(cost_usd, user_currency)
     
@@ -633,30 +716,34 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"📝 **Order Summary**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {context.user_data['link']}\n"
+        f"🔗 Link: {user_data.get('link', 'N/A')}\n"
         f"🔢 Quantity: {qty}\n"
         f"💲 Est. Cost: **{cost_str}**\n"
-        + (f"🎁 Promo: `{context.user_data.get('promo_code')}`\n" if context.user_data.get('promo_code') else "") +
+        + (f"🎁 Promo: `{user_data.get('promo_code')}`\n" if user_data.get('promo_code') else "") +
         f"\n❓ **Confirm Order?**"
     )
     keyboard = [
         [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
-        [InlineKeyboardButton("🎁 " + ("Change" if context.user_data.get("promo_code") else "Apply") + " Promo Code", callback_data="order_promo")],
+        [InlineKeyboardButton("🎁 " + ("Change" if user_data.get("promo_code") else "Apply") + " Promo Code", callback_data="order_promo")],
         [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    if query.message:
+        await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
 async def order_promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
+    if not query:
+        return
     await query.answer()
-    await query.edit_message_text(
-        "🎁 **Apply Promo Code**\n\n"
-        "Enter your promo code below:",
-        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="back_to_summary")]]),
-        parse_mode='Markdown'
-    )
+    if query.message:
+        await query.edit_message_text(
+            "🎁 **Apply Promo Code**\n\n"
+            "Enter your promo code below:",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Back", callback_data="back_to_summary")]]),
+            parse_mode='Markdown'
+        )
     return ENTER_PROMO
 
 async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -664,6 +751,10 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ENTER_PROMO
     promo_code = update.message.text.strip().upper()
     
+    user_data = context.user_data
+    if user_data is None:
+        return ConversationHandler.END
+        
     # Optional: Basic validation here or just let the edge function handle it
     # For better UX, let's at least check if it exists and is active
     from datetime import datetime, timezone
@@ -676,7 +767,7 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Filter by expiration in Python to be safe with timezone/logic
     valid_promos = []
-    if promo_res.data:
+    if promo_res and promo_res.data:
         for p in promo_res.data:
             expires = p.get('expires_at')
             if not expires or expires >= now:
@@ -692,21 +783,23 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ENTER_PROMO
     
     promo = valid_promos[0]
-    context.user_data['promo_code'] = promo_code
+    user_data['promo_code'] = promo_code
     
     # Recalculate summary
-    service = context.user_data['service']
-    qty = context.user_data['quantity']
-    user_currency = context.user_data.get('currency', 'USD')
+    service = user_data.get('service')
+    qty = user_data.get('quantity', 0)
+    user_currency = user_data.get('currency', 'USD')
     
+    if not service:
+        return ConversationHandler.END
+        
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
     effective_rate_usd = base_rate * (1.0 + (markup_pct / 100.0))
     
-    cost_usd = (effective_rate_usd / 1000.0) * qty
+    cost_usd = (effective_rate_usd / 1000.0) * float(qty)
     
     # Apply discount for display purposes
-    promo = promo_res.data[0]
     discount_amount = 0
     if promo['type'] == 'percent':
         discount_amount = cost_usd * (promo['discount_value'] / 100)
@@ -721,7 +814,7 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"✅ **Promo Applied: {promo_code}**\n"
         f"------------------------\n"
         f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {context.user_data['link']}\n"
+        f"🔗 Link: {user_data.get('link', 'N/A')}\n"
         f"🔢 Quantity: {qty}\n"
         f"💲 Final Cost: **{cost_str}**\n\n"
         f"❓ **Confirm Order?**"
@@ -733,7 +826,8 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         [InlineKeyboardButton("❌ Cancel", callback_data="cancel_order")]
     ]
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    if update.message:
+        await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
 async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -813,13 +907,16 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
     user_id_tg = user.id
     # Get UUID
-    user_res = supabase.table("users").select("id").eq("telegram_id", user_id_tg).single().execute()
-    if not user_res.data:
+    user_res = supabase.table("users").select("id").eq("telegram_id", user_id_tg).maybe_single().execute()
+    if not user_res or not user_res.data:
         await query.edit_message_text("❌ Error: User profile not found.")
         return ConversationHandler.END
     user_uuid = user_res.data['id']
     
-    user_data = context.user_data if context.user_data is not None else {}
+    user_data = context.user_data
+    if user_data is None:
+        return ConversationHandler.END
+        
     payload = {
         "user_id": user_uuid,
         "service_id": user_data.get('service_id'),
@@ -828,13 +925,11 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "promo_code": user_data.get('promo_code')
     }
     
-    await query.edit_message_text("⏳ **Placing order...**", parse_mode='Markdown')
+    if query.message:
+        await query.edit_message_text("⏳ **Placing order...**", parse_mode='Markdown')
     
     try:
         # Invoke Edge Function with bot key
-        # In supabase-py v2.x, invoke takes invoke_options or parameters depending on the specific functions-py version
-        # Based on Pyright error "No parameter named body", it likely expects invoke_options as a dict or just parameters in a different way.
-        # Let's use the most common pattern for supabase-py v2
         response = supabase.functions.invoke(
             "place_order",
             invoke_options={
@@ -842,25 +937,44 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "headers": {"x-bot-key": BOT_INTERNAL_KEY or ""}
             }
         )
-        resp_data = response.data if response and hasattr(response, 'data') else response
+        
+        # Safe extraction of response data
+        resp_data = {}
+        if response:
+            # supabase-py functions.invoke returns a response object with 'data' attribute or similar
+            # If it's a dict already, use it. If it has a .data attribute, use that.
+            if isinstance(response, dict):
+                resp_data = response
+            elif hasattr(response, 'data'):
+                resp_data = getattr(response, 'data')
+            else:
+                resp_data = response
+
         if isinstance(resp_data, (bytes, str)):
             try:
+                import json
                 resp_data = json.loads(resp_data)
             except Exception:
-                resp_data = {}
+                pass
 
-        if resp_data.get('success'):
-            order = resp_data['order']
-            await query.edit_message_text(
+        if isinstance(resp_data, dict) and resp_data.get('success'):
+            order = resp_data.get('order', {})
+            msg = (
                 f"✅ **Order Placed Successfully!**\n\n"
-                f"🆔 **Order ID:** `{order['id']}`\n"
-                f"📈 **Status:** `{order['status'].capitalize()}`\n\n"
-                "You can track your order in the **My Orders** section.",
-                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
-                parse_mode='Markdown'
+                f"🆔 **Order ID:** `{order.get('id', 'N/A')}`\n"
+                f"📈 **Status:** `{str(order.get('status', 'pending')).capitalize()}`\n\n"
+                "You can track your order in the **My Orders** section."
             )
+            if query.message:
+                await query.edit_message_text(
+                    msg,
+                    reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
+                    parse_mode='Markdown'
+                )
             return ConversationHandler.END
         else:
+            if not isinstance(resp_data, dict):
+                resp_data = {}
             error_msg = resp_data.get('error', 'Unknown error occurred.')
             error_code = resp_data.get('code', 'UNKNOWN_ERROR')
             
@@ -885,16 +999,18 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 [InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]
             ]
             
-            await query.edit_message_text(
-                friendly_msg,
-                reply_markup=InlineKeyboardMarkup(keyboard),
-                parse_mode='Markdown'
-            )
+            if query.message:
+                await query.edit_message_text(
+                    friendly_msg,
+                    reply_markup=InlineKeyboardMarkup(keyboard),
+                    parse_mode='Markdown'
+                )
             return CONFIRM_ORDER
         
     except Exception as e:
         logger.error(f"Order failed: {e}")
-        await query.edit_message_text(f"❌ **Error placing order:**\n{str(e)}", parse_mode='Markdown')
+        if query.message:
+            await query.edit_message_text(f"❌ **Error placing order:**\n{str(e)}", parse_mode='Markdown')
 
     return ConversationHandler.END
 
@@ -946,28 +1062,35 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
     
-    user_tg = update.effective_user.id
-    user_res = supabase.table("users").select("id").eq("telegram_id", user_tg).single().execute()
-    user_id = user_res.data['id'] if user_res.data else None
+    user = update.effective_user
+    if not user:
+        return
+        
+    user_tg = user.id
+    user_res = supabase.table("users").select("id").eq("telegram_id", user_tg).maybe_single().execute()
+    user_id = user_res.data['id'] if user_res and user_res.data else None
     if not user_id:
-        await query.edit_message_text("Please /start first.")
+        if query and query.message:
+            await query.edit_message_text("Please /start first.")
+        elif update.message:
+            await update.message.reply_text("Please /start first.")
         return
         
     # Fetch favorites joined with services and related markup data
     res = supabase.table("favorites").select("service_id, services(*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*))").eq("user_id", user_id).execute()
     
     # Get user currency for price display
-    user_res_curr = supabase.table("users").select("currency").eq("telegram_id", user_tg).single().execute()
-    user_currency = user_res_curr.data.get('currency', 'USD') if user_res_curr.data else 'USD'
+    user_res_curr = supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single().execute()
+    user_currency = user_res_curr.data.get('currency', 'USD') if user_res_curr and user_res_curr.data else 'USD'
 
-    if not res.data:
+    if not res or not res.data:
         text = "⭐ **Your Favorites**\n\nYou haven't added any services to your favorites yet."
         keyboard = [[InlineKeyboardButton("🛍 Browse Services", callback_data="menu_services")],
                     [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]]
     else:
         text = "⭐ **Your Favorites**\n\nSelect a service to order:"
         keyboard = []
-        for fav in res.data:
+        for fav in (res.data or []):
             svc = fav.get('services')
             if svc:
                 base_price = float(svc.get('rate_per_1000_base', 0))
@@ -981,7 +1104,7 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     reply_markup = InlineKeyboardMarkup(keyboard)
     
-    if query:
+    if query and query.message:
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    else:
+    elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
