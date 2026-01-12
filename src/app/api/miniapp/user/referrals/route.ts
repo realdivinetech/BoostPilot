@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -12,6 +13,9 @@ export async function GET(req: NextRequest) {
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
+  const supabase = createClient();
+  
+  // Always use admin client for user lookup/creation
   const dbUser = await getOrCreateUser(adminSupabase, user);
 
   if (!dbUser) {
@@ -19,14 +23,14 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // 1. Get referral statistics
-    const { count: refCount } = await adminSupabase
+    // 1. Get referral statistics - using standard client (respecting RLS)
+    const { count: refCount } = await supabase
       .from('users')
       .select('id', { count: 'exact', head: true })
       .eq('referred_by', dbUser.id);
 
-    // Get total earnings from referrals
-    const { data: transactions } = await adminSupabase
+    // Get total earnings from referrals - using standard client (respecting RLS)
+    const { data: transactions } = await supabase
       .from('transactions')
       .select('amount')
       .eq('user_id', dbUser.id)
@@ -40,16 +44,14 @@ export async function GET(req: NextRequest) {
     const botUsername = process.env.BOT_USERNAME || 'boost_pilotbot';
     const referralLink = `https://t.me/${botUsername}?start=${dbUser.referral_code}`;
 
-    // 3. Get leaderboard (top 5 referrers)
-    // This is a bit complex in Supabase without a view. Let's do a simple query.
-    // We'll count referrals per user.
+    // 3. Get leaderboard (top 5 referrers) - using admin client because this spans all users
     const { data: leaderboardData, error: leaderboardError } = await adminSupabase
       .rpc('get_referral_leaderboard', { limit_count: 5 });
 
     let leaderboard = leaderboardData || [];
 
-    // 4. Get global referral config
-    const { data: setting } = await adminSupabase
+    // 4. Get global referral config - using standard client (respecting RLS)
+    const { data: setting } = await supabase
       .from('settings')
       .select('value')
       .eq('key', 'referral_config')

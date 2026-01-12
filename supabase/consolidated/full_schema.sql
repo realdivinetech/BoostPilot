@@ -65,7 +65,7 @@ RETURNS boolean AS $$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM public.admin_roles
-        WHERE email = auth.jwt() ->> 'email'
+        WHERE LOWER(email) = LOWER(auth.jwt() ->> 'email')
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
@@ -76,7 +76,7 @@ RETURNS boolean AS $$
 BEGIN
     RETURN EXISTS (
         SELECT 1 FROM public.admin_roles
-        WHERE email = auth.jwt() ->> 'email'
+        WHERE LOWER(email) = LOWER(auth.jwt() ->> 'email')
         AND role = 'owner'
     );
 END;
@@ -914,7 +914,7 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 -- Admin Roles Policies (Non-recursive)
-CREATE POLICY "admin_roles_select" ON public.admin_roles FOR SELECT TO authenticated USING (true);
+CREATE POLICY "admin_roles_select" ON public.admin_roles FOR SELECT TO authenticated USING (LOWER(email) = LOWER(auth.jwt() ->> 'email') OR public.check_is_admin());
 CREATE POLICY "admin_roles_insert" ON public.admin_roles FOR INSERT TO authenticated WITH CHECK (public.check_is_owner());
 CREATE POLICY "admin_roles_update" ON public.admin_roles FOR UPDATE TO authenticated USING (public.check_is_owner()) WITH CHECK (public.check_is_owner());
 CREATE POLICY "admin_roles_delete" ON public.admin_roles FOR DELETE TO authenticated USING (public.check_is_owner());
@@ -924,13 +924,13 @@ CREATE POLICY "Users can view own data" ON public.users FOR SELECT USING (auth.u
 CREATE POLICY "Admins can manage users" ON public.users FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Platforms & Categories Policies
-CREATE POLICY "Public can view platforms" ON public.platforms FOR SELECT USING (is_active = true);
+CREATE POLICY "Public can view platforms" ON public.platforms FOR SELECT TO anon, authenticated USING (is_active = true);
 CREATE POLICY "Admins can manage platforms" ON public.platforms FOR ALL TO authenticated USING (public.check_is_admin());
-CREATE POLICY "Public can view categories" ON public.categories FOR SELECT USING (is_active = true);
+CREATE POLICY "Public can view categories" ON public.categories FOR SELECT TO anon, authenticated USING (is_active = true);
 CREATE POLICY "Admins can manage categories" ON public.categories FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Services Policies
-CREATE POLICY "Public can view active services" ON public.services FOR SELECT USING (is_active = true);
+CREATE POLICY "Public can view active services" ON public.services FOR SELECT TO anon, authenticated USING (is_active = true);
 CREATE POLICY "Admins can manage services" ON public.services FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Orders Policies

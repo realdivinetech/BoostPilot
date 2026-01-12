@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -14,6 +15,7 @@ export async function GET(req: NextRequest) {
   // even if RLS is tight. User record is essential for the mini-app.
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
+  const supabase = createClient();
   const dbUser = await getOrCreateUser(adminSupabase, tgUser);
 
   if (!dbUser) {
@@ -23,70 +25,73 @@ export async function GET(req: NextRequest) {
   // Fetch all initial data in parallel on the server
   const now = new Date().toISOString();
   
+  // Queries that can use the standard client (respecting RLS)
   const [
     announcementsRes,
     promosRes,
     platformsRes,
     categoriesRes,
     fxRes,
-    adminRoleRes,
     servicesRes,
     ordersRes,
     favoritesRes,
-    totalCompletedOrdersRes,
-    userBalanceRes
+    totalCompletedOrdersRes
   ] = await Promise.all([
-    adminSupabase
+    supabase
       .from('announcements')
       .select('*')
       .order('created_at', { ascending: false }),
-    adminSupabase
+    supabase
       .from('promos')
       .select('*')
       .eq('is_active', true)
       .or(`expires_at.is.null,expires_at.gte.${now}`)
       .order('created_at', { ascending: false }),
-    adminSupabase
+    supabase
       .from('platforms')
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
-    adminSupabase
+    supabase
       .from('categories')
       .select('*, platforms:platform_id(*)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
-    adminSupabase
+    supabase
       .from('fx_rates')
       .select('*'),
-    adminSupabase
-      .from('admin_roles')
-      .select('role')
-      .eq('email', dbUser.email)
-      .maybeSingle(),
-    adminSupabase
+    supabase
       .from('services')
       .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
-    adminSupabase
+    supabase
       .from('orders')
       .select('*, services:service_id(*, categories:category_id(name), providers:provider_id(name))')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
       .limit(100),
-    adminSupabase
+    supabase
       .from('favorites')
       .select('service_id')
       .eq('user_id', dbUser.id),
-    adminSupabase
+    supabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', dbUser.id)
-      .eq('status', 'completed'),
+      .eq('status', 'completed')
+  ]);
+
+  // Sensitive or specific queries that still need admin client
+  const [adminRoleRes, userBalanceRes] = await Promise.all([
+    adminSupabase
+      .from('admin_roles')
+      .select('role')
+      .eq('email', dbUser.email)
+      .maybeSingle(),
     adminSupabase
       .from('users')
       .select('balance, total_spent_usd, loyalty_tier')
