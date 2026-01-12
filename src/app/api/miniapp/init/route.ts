@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -15,7 +14,6 @@ export async function GET(req: NextRequest) {
   // even if RLS is tight. User record is essential for the mini-app.
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const supabase = createClient();
   const dbUser = await getOrCreateUser(adminSupabase, tgUser);
 
   if (!dbUser) {
@@ -25,7 +23,7 @@ export async function GET(req: NextRequest) {
   // Fetch all initial data in parallel on the server
   const now = new Date().toISOString();
   
-  // Queries that can use the standard client (respecting RLS)
+  // All queries use admin client because mini-app users don't have Supabase session
   const [
     announcementsRes,
     promosRes,
@@ -37,48 +35,48 @@ export async function GET(req: NextRequest) {
     favoritesRes,
     totalCompletedOrdersRes
   ] = await Promise.all([
-    supabase
+    adminSupabase
       .from('announcements')
       .select('*')
       .order('created_at', { ascending: false }),
-    supabase
+    adminSupabase
       .from('promos')
       .select('*')
       .eq('is_active', true)
       .or(`expires_at.is.null,expires_at.gte.${now}`)
       .order('created_at', { ascending: false }),
-    supabase
+    adminSupabase
       .from('platforms')
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
-    supabase
+    adminSupabase
       .from('categories')
       .select('*, platforms:platform_id(*)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('name', { ascending: true }),
-    supabase
+    adminSupabase
       .from('fx_rates')
       .select('*'),
-    supabase
+    adminSupabase
       .from('services')
       .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
-    supabase
+    adminSupabase
       .from('orders')
       .select('*, services:service_id(*, categories:category_id(name), providers:provider_id(name))')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
       .limit(100),
-    supabase
+    adminSupabase
       .from('favorites')
       .select('service_id')
       .eq('user_id', dbUser.id),
-    supabase
+    adminSupabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', dbUser.id)

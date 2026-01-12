@@ -21,15 +21,16 @@ export async function POST(
     return NextResponse.json({ error: 'Message is required' }, { status: 400 });
   }
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, telegramUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const user = await getOrCreateUser(adminSupabase, telegramUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  // Verify ticket ownership
-  const { data: ticket, error: ticketError } = await supabase
+  // Verify ticket ownership using admin client
+  const { data: ticket, error: ticketError } = await adminSupabase
     .from('tickets')
     .select('id, status')
     .eq('id', params.id)
@@ -40,8 +41,8 @@ export async function POST(
     return NextResponse.json({ error: 'Ticket not found' }, { status: 404 });
   }
 
-  // Add message
-  const { data: msg, error: msgError } = await supabase
+  // Add message using admin client
+  const { data: msg, error: msgError } = await adminSupabase
     .from('ticket_messages')
     .insert({
       ticket_id: ticket.id,
@@ -55,14 +56,14 @@ export async function POST(
     return NextResponse.json({ error: msgError.message }, { status: 500 });
   }
 
-  // Update ticket status if it was closed
+  // Update ticket status if it was closed using admin client
   if (ticket.status === 'closed') {
-    await supabase
+    await adminSupabase
       .from('tickets')
       .update({ status: 'open', updated_at: new Date().toISOString() })
       .eq('id', ticket.id);
   } else {
-    await supabase
+    await adminSupabase
       .from('tickets')
       .update({ updated_at: new Date().toISOString() })
       .eq('id', ticket.id);

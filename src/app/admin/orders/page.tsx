@@ -1,11 +1,11 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import OrdersClient from '@/features/orders/components/orders-client';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OrdersPage() {
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'orders')) {
     return (
@@ -16,7 +16,7 @@ export default async function OrdersPage() {
     );
   }
   
-  let { data: orders, error: ordersError } = await supabase
+  let { data: orders, error: ordersError } = await adminSupabase
     .from('orders')
     .select('*, users(username, currency, telegram_id), services(name, providers(name))')
     .order('created_at', { ascending: false });
@@ -26,7 +26,7 @@ export default async function OrdersPage() {
     orders = [];
   }
 
-  let { data: fxRates, error: fxError } = await supabase
+  let { data: fxRates, error: fxError } = await adminSupabase
     .from('fx_rates')
     .select('target_currency, rate');
 

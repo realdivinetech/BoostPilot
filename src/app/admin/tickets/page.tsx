@@ -1,5 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
 import { Badge } from "@/components/ui/badge"
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +18,7 @@ import Link from 'next/link';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 
 export default async function TicketsPage() {
-  const supabase = createClient();
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'tickets')) {
     return (
@@ -29,7 +29,7 @@ export default async function TicketsPage() {
     );
   }
   // Fetch tickets with username and message count
-  let { data: tickets, error } = await supabase
+  let { data: tickets, error } = await adminSupabase
     .from('tickets')
     .select('*, users(username, telegram_id), ticket_messages(count)')
     .order('created_at', { ascending: false });

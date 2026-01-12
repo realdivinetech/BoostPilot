@@ -11,15 +11,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   
-  // Ensure user exists (for tracking/consistency)
-  // Note: We use the standard client here, but if the user doesn't exist, 
-  // the insert might still fail if RLS for 'users' doesn't allow anon insert.
-  // In that case, we should use adminSupabase for getOrCreateUser.
-  await getOrCreateUser(supabase, telegramUser);
+  // Always use admin client for user lookup/creation
+  await getOrCreateUser(adminSupabase, telegramUser);
 
-  const { data: platforms, error } = await supabase
+  const { data: platforms, error } = await adminSupabase
     .from('platforms')
     .select('*')
     .eq('is_active', true)

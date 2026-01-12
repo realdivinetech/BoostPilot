@@ -13,7 +13,6 @@ export async function GET(req: NextRequest) {
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const supabase = createClient();
   
   // Always use admin client for user lookup/creation
   const user = await getOrCreateUser(adminSupabase, telegramUser);
@@ -22,8 +21,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  // Use standard client for tickets (respecting RLS)
-  const { data: tickets, error } = await supabase
+  // Use admin client for tickets (bypassing RLS)
+  const { data: tickets, error } = await adminSupabase
     .from('tickets')
     .select('*, ticket_messages(*)')
     .eq('user_id', user.id)
@@ -51,15 +50,14 @@ export async function POST(req: NextRequest) {
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const supabase = createClient();
   const user = await getOrCreateUser(adminSupabase, telegramUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  // Create ticket using standard client
-  const { data: ticket, error: ticketError } = await supabase
+  // Create ticket using admin client
+  const { data: ticket, error: ticketError } = await adminSupabase
     .from('tickets')
     .insert({
       user_id: user.id,
@@ -74,8 +72,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: ticketError.message }, { status: 500 });
   }
 
-  // Create first message using standard client
-  const { error: msgError } = await supabase
+  // Create first message using admin client
+  const { error: msgError } = await adminSupabase
     .from('ticket_messages')
     .insert({
       ticket_id: ticket.id,

@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { orderStatus } from '@/lib/providers/adapters'
 import { requireAdminAuth } from '@/lib/api/auth'
@@ -8,7 +7,6 @@ export async function GET(req: Request, { params }: { params: { id: string, orde
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
   
-  const supabase = createClient()
   const admin = createAdminClient()
   const pid = Number(params.id)
   

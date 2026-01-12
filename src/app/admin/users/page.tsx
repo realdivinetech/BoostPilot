@@ -1,5 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,7 +7,7 @@ import UsersClient from '@/features/users/components/users-client';
 
 export default async function UsersPage() {
   console.log('[UsersPage] Rendering UsersPage');
-  const supabase = createClient();
+  const adminSupabase = createAdminClient();
   let user, role;
   try {
     const context = await getAdminContext();
@@ -33,9 +33,9 @@ export default async function UsersPage() {
   let users = [], fxRates = [], referralStats = [];
   try {
     const [usersRes, fxRes, statsRes] = await Promise.all([
-      supabase.from('users').select('*').order('created_at', { ascending: false }),
-      supabase.from('fx_rates').select('*'),
-      supabase.from('user_referral_stats').select('*')
+      adminSupabase.from('users').select('*').order('created_at', { ascending: false }),
+      adminSupabase.from('fx_rates').select('*'),
+      adminSupabase.from('user_referral_stats').select('*')
     ]);
 
     if (usersRes.error || !usersRes.data || usersRes.data.length === 0) {

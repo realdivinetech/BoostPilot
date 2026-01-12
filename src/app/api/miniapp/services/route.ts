@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -10,14 +11,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  console.log('MiniApp: Authorized user:', telegramUser.username || telegramUser.id);
-
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
   
-  // Ensure user exists (for tracking/consistency)
+  // Ensure user exists using admin client
   await getOrCreateUser(adminSupabase, telegramUser);
 
+  // Fetch services using admin client (bypassing RLS for catalog)
   const { data: services, error } = await adminSupabase
     .from('services')
     .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')

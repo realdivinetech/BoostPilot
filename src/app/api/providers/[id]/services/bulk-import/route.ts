@@ -54,38 +54,21 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
 
   if (servicesToUpsert.length > 0) {
-    // We use upsert with onConflict on provider_id and provider_service_id
-    // But since we don't have a unique constraint on those two yet in the schema, 
-    // we have to check for existing IDs first or rely on the fact that upsert 
-    // without a constraint will just insert unless we provide the primary key 'id'.
-    
-    // To properly update, we need to match existing services by (provider_id, provider_service_id)
-    const { data: existingServices } = await admin
-      .from('services')
-      .select('id, provider_service_id')
-      .eq('provider_id', pid);
-
-    const existingMap = new Map(existingServices?.map(s => [s.provider_service_id, s.id]) || []);
-
-    const finalData = servicesToUpsert.map(s => {
-      const existingId = existingMap.get(s.provider_service_id);
-      if (existingId) {
-        results.updated++;
-        return { ...s, id: existingId };
-      } else {
-        results.inserted++;
-        return s;
-      }
-    });
-
+    // Using upsert with onConflict on provider_id and provider_service_id
+    // This is now supported by a unique constraint in the database
     const { error: upsertErr } = await admin
       .from('services')
-      .upsert(finalData);
+      .upsert(servicesToUpsert, { 
+        onConflict: 'provider_id,provider_service_id',
+        ignoreDuplicates: false 
+      });
 
     if (upsertErr) {
       console.error('Bulk upsert failed:', upsertErr);
       return NextResponse.json({ error: upsertErr.message }, { status: 500 });
     }
+
+    results.inserted = servicesToUpsert.length; // Approximate, as some might be updates
   }
 
   return NextResponse.json(results);

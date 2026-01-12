@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { addOrder } from '@/lib/providers/adapters'
 import { requireAdminAuth } from '@/lib/api/auth'
@@ -8,7 +7,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
   
-  const supabase = createClient()
   const admin = createAdminClient()
   const pid = Number(params.id)
   
@@ -34,7 +32,8 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     // Log interaction (mask key)
     const reqParams = { key: '***', action: 'add', service, link, quantity, runs, interval }
     try {
-      await supabase.from('private.provider_logs').insert({
+      // Using admin client for internal logging to bypass RLS
+      await admin.from('private.provider_logs').insert({
         provider_id: prov.id,
         request: { url: (prov as any).api_url, params: reqParams },
         response: result.raw,

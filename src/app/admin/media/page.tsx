@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { redirect } from 'next/navigation';
 import MediaClient from '@/features/media/components/media-client';
@@ -12,9 +11,10 @@ export default async function MediaPage() {
     redirect('/login');
   }
 
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   
-  const { data: media, error } = await supabase
+  const { data: media, error } = await adminSupabase
     .from('media_library')
     .select('*')
     .order('created_at', { ascending: false });

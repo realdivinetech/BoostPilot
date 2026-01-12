@@ -1,6 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
@@ -11,8 +11,8 @@ export async function createPromotion(data: any) {
       throw new Error('Unauthorized');
     }
 
-    const supabase = createClient();
-    const { error } = await supabase
+    const admin = createAdminClient();
+    const { error } = await admin
       .from('promos')
       .insert([data]);
 
@@ -34,8 +34,8 @@ export async function updatePromotion(code: string, data: any) {
       throw new Error('Unauthorized');
     }
 
-    const supabase = createClient();
-    const { error } = await supabase
+    const admin = createAdminClient();
+    const { error } = await admin
       .from('promos')
       .update(data)
       .eq('code', code);
@@ -58,8 +58,8 @@ export async function deletePromotion(code: string) {
       throw new Error('Unauthorized');
     }
 
-    const supabase = createClient();
-    const { error } = await supabase
+    const admin = createAdminClient();
+    const { error } = await admin
       .from('promos')
       .delete()
       .eq('code', code);

@@ -1,5 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
-
 export const dynamic = 'force-dynamic';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,7 +7,8 @@ import FXRefreshButton from '@/features/fx/components/FXRefreshButton';
 import FXEditRow from '@/features/fx/components/FXEditRow';
 
 export default async function FXPage() {
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'fx')) {
     return (
@@ -20,7 +19,7 @@ export default async function FXPage() {
     );
   }
 
-  let { data: rates, error } = await supabase
+  let { data: rates, error } = await adminSupabase
     .from('fx_rates')
     .select('*')
     .order('target_currency', { ascending: true });

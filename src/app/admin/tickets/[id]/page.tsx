@@ -1,5 +1,5 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,14 +8,14 @@ import TicketDetail from '@/features/tickets/components/TicketDetail';
 
 export default async function TicketPage({ params }: { params: { id: string } }) {
   try {
-    const supabase = createClient();
+    const adminSupabase = createAdminClient();
     const { role, user } = await getAdminContext();
 
     if (!user || !canAccess(role, 'tickets')) {
       redirect('/login');
     }
 
-    let { data: ticket, error } = await supabase
+    let { data: ticket, error } = await adminSupabase
       .from('tickets')
       .select('*, users(username, telegram_id), ticket_messages(*)')
       .eq('id', params.id)

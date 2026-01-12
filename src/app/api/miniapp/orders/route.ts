@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -12,12 +13,15 @@ export async function GET(req: NextRequest) {
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
+  
+  // Always use admin client for user lookup/creation
   const dbUser = await getOrCreateUser(adminSupabase, user);
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
+  // Use admin client for orders (bypassing RLS since miniapp users don't have Supabase session)
   const { data: orders, error } = await adminSupabase
     .from('orders')
     .select('*, services:service_id(*, categories:category_id(name), providers:provider_id(name))')

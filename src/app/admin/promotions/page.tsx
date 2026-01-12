@@ -1,11 +1,11 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 import PromotionsClient from '@/features/promotions/components/promotions-client';
 
 export default async function PromotionsPage() {
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'promotions')) {
     return (
@@ -16,7 +16,7 @@ export default async function PromotionsPage() {
     );
   }
 
-  let { data: promos, error } = await supabase
+  let { data: promos, error } = await adminSupabase
     .from('promos')
     .select('*')
     .order('created_at', { ascending: false });

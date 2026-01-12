@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
 import crypto from 'crypto';
 
 export const dynamic = 'force-dynamic';
@@ -23,10 +22,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Transaction ID is required' }, { status: 400 });
     }
 
-    const supabase = createClient();
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const adminSupabase = createAdminClient();
     
-    // 1. Get the transaction
-    const { data: transaction, error: txError } = await supabase
+    // 1. Get the transaction using admin client
+    const { data: transaction, error: txError } = await adminSupabase
       .from('transactions')
       .select('*, users(*)')
       .eq('id', transactionId)
@@ -104,12 +104,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 4. Update transaction and balance if successful
+    // 4. Update transaction and balance if successful using admin client
     if (finalStatus === 'success' && transaction.status === 'pending') {
       const amountUSD = parseFloat(result.result?.payment_amount_usd || result.payment_amount_usd || transaction.amount);
       
-      // Update transaction
-      await supabase.from('transactions').update({
+      // Update transaction using admin client
+      await adminSupabase.from('transactions').update({
         status: 'success',
         amount: amountUSD,
         metadata: {
@@ -121,8 +121,8 @@ export async function POST(req: NextRequest) {
         }
       }).eq('id', transaction.id);
 
-      // Increment balance
-      await supabase.rpc('increment_balance', { 
+      // Increment balance using admin client
+      await adminSupabase.rpc('increment_balance', { 
         p_user_id: transaction.user_id, 
         p_amount: amountUSD 
       });
@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
         message: 'Payment confirmed! Balance updated.'
       });
     } else if (finalStatus === 'failed') {
-      await supabase.from('transactions').update({
+      await adminSupabase.from('transactions').update({
         status: 'failed',
         metadata: {
           ...transaction.metadata,

@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -13,7 +12,6 @@ export async function GET(req: NextRequest) {
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const supabase = createClient();
   
   // Always use admin client for user lookup/creation
   const dbUser = await getOrCreateUser(adminSupabase, user);

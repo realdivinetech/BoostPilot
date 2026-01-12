@@ -1,12 +1,12 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
 import ServicesClient from '@/features/services/components/services-client';
 
 export default async function ServicesPage() {
-  const supabase = createClient();
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'services')) {
     return (
@@ -17,22 +17,22 @@ export default async function ServicesPage() {
     );
   }
 
-  let { data: services, error: servicesError } = await supabase.from('services').select('*').order('id', { ascending: true });
+  let { data: services, error: servicesError } = await adminSupabase.from('services').select('*').order('id', { ascending: true });
   if (servicesError || !services || services.length === 0) {
     services = [];
   }
 
-  let { data: providers, error: providersError } = await supabase.from('providers').select('id, name, markup_pct').order('name', { ascending: true });
+  let { data: providers, error: providersError } = await adminSupabase.from('providers').select('id, name, markup_pct').order('name', { ascending: true });
   if (providersError || !providers || providers.length === 0) {
     providers = [];
   }
 
-  let { data: platforms, error: platformsError } = await supabase.from('platforms').select('*').order('name', { ascending: true });
+  let { data: platforms, error: platformsError } = await adminSupabase.from('platforms').select('*').order('name', { ascending: true });
   if (platformsError || !platforms || platforms.length === 0) {
     platforms = [];
   }
 
-  let { data: categories, error: categoriesError } = await supabase.from('categories').select('*').order('name', { ascending: true });
+  let { data: categories, error: categoriesError } = await adminSupabase.from('categories').select('*').order('name', { ascending: true });
   if (categoriesError || !categories || categories.length === 0) {
     categories = [];
   }

@@ -9,12 +9,13 @@ export async function GET(req: NextRequest) {
   const tgUser = getTelegramUser(req);
   if (!tgUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, tgUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const user = await getOrCreateUser(adminSupabase, tgUser);
 
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
-  const { data: favorites, error } = await supabase
+  const { data: favorites, error } = await adminSupabase
     .from('favorites')
     .select('service_id')
     .eq('user_id', user.id);
@@ -31,20 +32,21 @@ export async function POST(req: NextRequest) {
   const { serviceId, action } = await req.json();
   if (!serviceId) return NextResponse.json({ error: 'Missing serviceId' }, { status: 400 });
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, tgUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const user = await getOrCreateUser(adminSupabase, tgUser);
 
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
   if (action === 'add') {
-    const { error } = await supabase
+    const { error } = await adminSupabase
       .from('favorites')
       .upsert({ user_id: user.id, service_id: serviceId }, { onConflict: 'user_id,service_id' });
     
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ success: true });
   } else if (action === 'remove') {
-    const { error } = await supabase
+    const { error } = await adminSupabase
       .from('favorites')
       .delete()
       .eq('user_id', user.id)

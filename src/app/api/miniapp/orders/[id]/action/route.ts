@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -17,15 +16,16 @@ export async function POST(
   const { action } = await req.json();
   const orderId = params.id;
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, telegramUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const user = await getOrCreateUser(adminSupabase, telegramUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  // Verify order ownership
-  const { data: order } = await supabase
+  // Verify order ownership using admin client (bypassing RLS)
+  const { data: order } = await adminSupabase
     .from('orders')
     .select('*, services(*)')
     .eq('id', orderId)
@@ -37,7 +37,7 @@ export async function POST(
   }
 
   // Trigger Edge Function for Provider API Call
-  const { data, error } = await supabase.functions.invoke('provider_action', {
+  const { data, error } = await adminSupabase.functions.invoke('provider_action', {
     body: {
       order_id: orderId,
       action: action, // 'cancel' or 'refill'

@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import ReferralSettingsClient from '@/features/admin/components/referral-settings-client';
@@ -7,7 +6,8 @@ import { getReferralLeaderboard } from '@/features/admin/actions';
 export const dynamic = 'force-dynamic';
 
 export default async function ReferralsPage() {
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
 
   if (!user || !canAccess(role, 'fx')) {
@@ -19,7 +19,7 @@ export default async function ReferralsPage() {
     );
   }
 
-  let { data: setting, error } = await supabase
+  let { data: setting, error } = await adminSupabase
     .from('settings')
     .select('*')
     .eq('key', 'referral_config')

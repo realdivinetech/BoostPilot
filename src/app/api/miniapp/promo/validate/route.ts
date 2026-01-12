@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -18,15 +17,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Promo code is required' }, { status: 400 });
   }
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, telegramUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const user = await getOrCreateUser(adminSupabase, telegramUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  // Fetch promo
-  const { data: promo, error: promoError } = await supabase
+  // Fetch promo using admin client (bypassing RLS)
+  const { data: promo, error: promoError } = await adminSupabase
     .from('promos')
     .select('*')
     .eq('code', code.toUpperCase())
@@ -43,11 +43,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Promo code expired' }, { status: 400 });
   }
 
-  // Check global limit
+  // Check global limit using admin client
   if (promo.max_uses) {
     const [{ count: countUsages }, { count: countOrders }] = await Promise.all([
-      supabase.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code),
-      supabase.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code)
+      adminSupabase.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code),
+      adminSupabase.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code)
     ]);
 
     const totalCount = (countUsages || 0) + (countOrders || 0);
@@ -57,10 +57,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Check per user limit
+  // Check per user limit using admin client
   const [{ count: userCountUsages }, { count: userCountOrders }] = await Promise.all([
-    supabase.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code).eq('user_id', user.id),
-    supabase.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code).eq('user_id', user.id)
+    adminSupabase.from('promo_usages').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code).eq('user_id', user.id),
+    adminSupabase.from('orders').select('id', { count: 'exact', head: true }).eq('promo_code', promo.code).eq('user_id', user.id)
   ]);
 
   const totalUserCount = (userCountUsages || 0) + (userCountOrders || 0);

@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import DepositsClient from '@/features/admin/components/deposits-client';
@@ -6,7 +5,8 @@ import DepositsClient from '@/features/admin/components/deposits-client';
 export const dynamic = 'force-dynamic';
 
 export default async function DepositsPage() {
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'deposits')) {
     return (
@@ -17,8 +17,8 @@ export default async function DepositsPage() {
     );
   }
 
-  // Fetch all transactions (RLS policy allows admin access)
-  const { data: txs, error } = await supabase
+  // Fetch all transactions (Using admin client to bypass RLS)
+  const { data: txs, error } = await adminSupabase
     .from('transactions')
     .select(`
       id, 

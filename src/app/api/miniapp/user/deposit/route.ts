@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser, sendTelegramMessage } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +10,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
-  const dbUser = await getOrCreateUser(supabase, tgUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const dbUser = await getOrCreateUser(adminSupabase, tgUser);
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -20,11 +20,11 @@ export async function POST(req: NextRequest) {
 
   const currency = dbUser.currency || 'USD';
   
-  // Fetch exchange rate if not USD
+  // Fetch exchange rate if not USD using admin client (bypassing RLS)
   let rate = 1;
   let spreadPct = 0;
   if (currency !== 'USD') {
-    const { data: fx } = await supabase
+    const { data: fx } = await adminSupabase
       .from('fx_rates')
       .select('rate, spread_pct')
       .eq('target_currency', currency)

@@ -13,7 +13,6 @@ export async function GET(req: NextRequest) {
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const supabase = createClient();
   
   // Always use admin client for user lookup/creation
   const dbUser = await getOrCreateUser(adminSupabase, user);
@@ -23,14 +22,14 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    // 1. Get referral statistics - using standard client (respecting RLS)
-    const { count: refCount } = await supabase
+    // 1. Get referral statistics - using admin client (bypassing RLS)
+    const { count: refCount } = await adminSupabase
       .from('users')
       .select('id', { count: 'exact', head: true })
       .eq('referred_by', dbUser.id);
 
-    // Get total earnings from referrals - using standard client (respecting RLS)
-    const { data: transactions } = await supabase
+    // Get total earnings from referrals - using admin client (bypassing RLS)
+    const { data: transactions } = await adminSupabase
       .from('transactions')
       .select('amount')
       .eq('user_id', dbUser.id)
@@ -50,8 +49,8 @@ export async function GET(req: NextRequest) {
 
     let leaderboard = leaderboardData || [];
 
-    // 4. Get global referral config - using standard client (respecting RLS)
-    const { data: setting } = await supabase
+    // 4. Get global referral config - using admin client (bypassing RLS)
+    const { data: setting } = await adminSupabase
       .from('settings')
       .select('value')
       .eq('key', 'referral_config')

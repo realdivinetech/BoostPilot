@@ -11,12 +11,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   
-  // Ensure user exists (for tracking/consistency)
-  await getOrCreateUser(supabase, telegramUser);
+  // Ensure user exists using admin client
+  await getOrCreateUser(adminSupabase, telegramUser);
 
-  const { data: fxRates, error } = await supabase
+  const { data: fxRates, error } = await adminSupabase
     .from('fx_rates')
     .select('target_currency, rate, spread_pct');
 

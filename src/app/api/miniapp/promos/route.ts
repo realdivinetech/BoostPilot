@@ -11,14 +11,17 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const supabase = createClient();
-  const user = await getOrCreateUser(supabase, tgUser);
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  
+  // Always use admin client for user lookup/creation
+  const user = await getOrCreateUser(adminSupabase, tgUser);
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
-  const { data: promos, error } = await supabase
+  const { data: promos, error } = await adminSupabase
     .from('promos')
     .select('*')
     .eq('is_active', true)

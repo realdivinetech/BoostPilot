@@ -1,5 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
-
 export const dynamic = 'force-dynamic';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -9,7 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Bell } from 'lucide-react';
 
 export default async function NotificationsPage() {
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'notifications')) {
     return (
@@ -20,7 +19,7 @@ export default async function NotificationsPage() {
     );
   }
 
-  const { data: notifications } = await supabase
+  const { data: notifications } = await adminSupabase
     .from('notifications')
     .select('*')
     .order('created_at', { ascending: false })

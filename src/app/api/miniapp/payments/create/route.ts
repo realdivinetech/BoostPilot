@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 import crypto from 'crypto';
 
@@ -29,15 +28,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid gateway' }, { status: 400 });
     }
 
-    const supabase = createClient();
-    const dbUser = await getOrCreateUser(supabase, tgUser);
+    const { createAdminClient } = await import('@/lib/supabase/admin');
+    const adminSupabase = createAdminClient();
+    
+    // Always use admin client for user lookup/creation
+    const dbUser = await getOrCreateUser(adminSupabase, tgUser);
 
     if (!dbUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Check if gateway is enabled
-    const { data: settings } = await supabase
+    // Check if gateway is enabled - using admin client (bypassing RLS)
+    const { data: settings } = await adminSupabase
       .from('settings')
       .select('value')
       .eq('key', 'gateways')
@@ -95,8 +97,8 @@ export async function POST(req: NextRequest) {
     const invoiceId = result.result?.merchant_payment_uuid || result.merchant_payment_uuid || result.uuid || result.invoice_id;
     const paymentUrl = result.result?.payment_url || result.result?.url || result.url || result.payment_url;
 
-    // Save Transaction
-    const { error: txError } = await supabase.from('transactions').insert({
+    // Save Transaction using admin client to bypass RLS
+    const { error: txError } = await adminSupabase.from('transactions').insert({
       user_id: dbUser.id,
       type: 'add_fund',
       amount: parseFloat(amtStr),

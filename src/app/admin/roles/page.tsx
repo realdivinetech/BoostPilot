@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server'
 import { getAdminContext } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic';
@@ -22,8 +21,9 @@ export default async function RolesPage() {
     )
   }
 
-  const supabase = createClient()
-  let { data: roles, error } = await supabase
+  const { createAdminClient } = await import('@/lib/supabase/admin')
+  const adminSupabase = createAdminClient()
+  let { data: roles, error } = await adminSupabase
     .from('admin_roles')
     .select('email, role, created_at')
     .order('created_at', { ascending: false })

@@ -1,4 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +8,8 @@ import AnnouncementsClient from '@/features/announcements/components/announcemen
 
 export default async function AnnouncementsPage() {
   console.log('[AnnouncementsPage] Rendering AnnouncementsPage');
-  const supabase = createClient();
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
   let user, role;
   
   try {
@@ -38,7 +38,7 @@ export default async function AnnouncementsPage() {
   console.log('[AnnouncementsPage] Fetching announcements');
   let announcements = [];
   try {
-    const { data, error } = await supabase
+    const { data, error } = await adminSupabase
       .from('announcements')
       .select('*')
       .order('created_at', { ascending: false });

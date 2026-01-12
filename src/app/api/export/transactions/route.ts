@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
 import { requireAdminAuth } from '@/lib/api/auth';
 
 export async function GET(req: Request) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
-  const supabase = createClient();
-  const { data } = await supabase
+  const { createAdminClient } = await import('@/lib/supabase/admin');
+  const adminSupabase = createAdminClient();
+  const { data } = await adminSupabase
     .from('transactions')
     .select('id, user_id, type, amount, currency, reference, status, created_at')
     .order('created_at', { ascending: false })
