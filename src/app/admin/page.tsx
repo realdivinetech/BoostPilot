@@ -1,5 +1,3 @@
-import { createClient } from '@/lib/supabase/server';
-
 export const dynamic = 'force-dynamic';
 
 import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon, Coins } from 'lucide-react';
@@ -171,7 +169,7 @@ export default async function Home() {
   const gmvSeries = seriesByDay(finalCharges || [], 14, true);
   const depositSeries = seriesByDay(finalDeposits || [], 14, false);
 
-  let { data: recentOrders, error: recentOrdersError } = await supabase
+  let { data: recentOrders, error: recentOrdersError } = await adminSupabase
     .from('orders')
     .select('id, status, charge, currency, created_at, services(name), users(username, telegram_id)')
     .order('created_at', { ascending: false })
@@ -181,7 +179,7 @@ export default async function Home() {
     console.error('[Admin] Recent orders query failed:', recentOrdersError.message);
   }
 
-  let { data: recentTx, error: recentTxError } = await supabase
+  let { data: recentTx, error: recentTxError } = await adminSupabase
     .from('transactions')
     .select('type, amount, currency, status, created_at')
     .order('created_at', { ascending: false })
@@ -191,7 +189,7 @@ export default async function Home() {
     console.error('[Admin] Recent transactions query failed:', recentTxError.message);
   }
 
-  let { data: providers, error: providersError } = await supabase
+  let { data: providers, error: providersError } = await adminSupabase
     .from('providers')
     .select('name, status, latency_ms, error_rate')
     .order('name', { ascending: true })
@@ -201,7 +199,7 @@ export default async function Home() {
     console.error('[Admin] Providers query failed:', providersError.message);
   }
 
-  let { data: openTickets, error: ticketsError } = await supabase
+  let { data: openTickets, error: ticketsError } = await adminSupabase
     .from('tickets')
     .select('id, subject, status, created_at, users(username, telegram_id)')
     .eq('status', 'open')
