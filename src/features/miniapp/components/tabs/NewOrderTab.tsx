@@ -848,6 +848,26 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         </div>
                       )}
                     </div>
+                    
+                    {/* Refill & Cancel Indicators */}
+                    {selectedService && (selectedService.has_refill || selectedService.has_cancel) && (
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        {selectedService.has_refill && (
+                          <div className={`px-1 py-0.5 rounded-md border text-[5px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'
+                          }`}>
+                            Refill Available
+                          </div>
+                        )}
+                        {selectedService.has_cancel && (
+                          <div className={`px-1 py-0.5 rounded-md border text-[5px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-100 text-purple-600'
+                          }`}>
+                            Cancel Available
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {selectedService && (
                       <span className="text-[9px] font-black text-blue-500 block">
                         {(() => {
@@ -901,6 +921,14 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                               </div>
                             )}
                           </div>
+
+                          {/* Refill & Cancel Icons for List */}
+                          {(service.has_refill || service.has_cancel) && (
+                            <div className="flex items-center gap-1 opacity-40">
+                              {service.has_refill && <div className="text-[5px] font-black uppercase tracking-widest border border-current rounded px-0.5">R</div>}
+                              {service.has_cancel && <div className="text-[5px] font-black uppercase tracking-widest border border-current rounded px-0.5">C</div>}
+                            </div>
+                          )}
                           <span className="text-[8px] font-black text-blue-500/80">
                             {(() => {
                               const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');

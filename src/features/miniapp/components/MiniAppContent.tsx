@@ -593,6 +593,79 @@ export default function MiniAppContent() {
       )
       .subscribe();
 
+    // Tickets real-time updates
+    const ticketsChannel = supabase
+      .channel(`user-tickets-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'tickets',
+          filter: `user_id=eq.${user.id}`
+        },
+        (payload) => {
+          console.log('MiniApp: Ticket update received:', payload.eventType, payload.new);
+          if (payload.eventType === 'INSERT') {
+            setTickets(prev => [payload.new, ...prev]);
+            triggerHaptic('light');
+          } else if (payload.eventType === 'UPDATE') {
+            setTickets(prev => prev.map(t => t.id === payload.new.id ? { ...t, ...payload.new } : t));
+            if (selectedTicket?.id === payload.new.id) {
+              setSelectedTicket((prev: any) => prev ? { ...prev, ...payload.new } : null);
+            }
+          } else if (payload.eventType === 'DELETE') {
+            setTickets(prev => prev.filter(t => t.id !== payload.old.id));
+          }
+        }
+      )
+      .subscribe();
+
+    // Ticket messages (replies from admin)
+    const messagesChannel = supabase
+      .channel(`user-ticket-messages-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'ticket_messages'
+        },
+        async (payload) => {
+          const newMessage = payload.new as any;
+          // Check if this message belongs to any of the user's tickets
+          // We use the tickets ref or state to verify
+          setTickets(prev => {
+            const belongsToUser = prev.some(t => t.id === newMessage.ticket_id);
+            if (belongsToUser) {
+              console.log('MiniApp: Real-time ticket message received:', newMessage);
+              
+              // If we are currently viewing this ticket, add the message
+              if (selectedTicket?.id === newMessage.ticket_id) {
+                setSelectedTicket((prevTicket: any) => {
+                  if (!prevTicket) return null;
+                  const messageExists = prevTicket.ticket_messages?.some((m: any) => m.id === newMessage.id);
+                  if (messageExists) return prevTicket;
+                  return {
+                    ...prevTicket,
+                    ticket_messages: [...(prevTicket.ticket_messages || []), newMessage]
+                  };
+                });
+              }
+
+              if (newMessage.sender === 'admin') {
+                triggerHaptic('success');
+              }
+
+              // Update the ticket status in the list
+              return prev.map(t => t.id === newMessage.ticket_id ? { ...t, status: newMessage.sender === 'admin' ? 'answered' : t.status, updated_at: newMessage.created_at } : t);
+            }
+            return prev;
+          });
+        }
+      )
+      .subscribe();
+
     return () => {
       console.log('MiniApp: Unsubscribing from real-time updates');
       supabase.removeChannel(ordersChannel);
@@ -602,8 +675,22 @@ export default function MiniAppContent() {
       supabase.removeChannel(categoriesChannel);
       supabase.removeChannel(userChannel);
       supabase.removeChannel(transactionsChannel);
+      supabase.removeChannel(ticketsChannel);
+      supabase.removeChannel(messagesChannel);
     };
-  }, [user?.id, triggerHaptic]);
+  }, [user?.id, triggerHaptic, selectedTicket]);
+
+  // Polling fallback - refresh data every 60 seconds as a safety net
+  useEffect(() => {
+    if (!user?.id) return;
+
+    const interval = setInterval(() => {
+      console.log('MiniApp: Running polling refresh...');
+      fetchData(true);
+    }, 60000);
+
+    return () => clearInterval(interval);
+  }, [user?.id, fetchData]);
 
   const fetchInitialData = useCallback(async (silent = false) => {
     try {

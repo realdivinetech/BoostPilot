@@ -273,6 +273,26 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                          service.health_status === 'Poor' ? 'DOWN' : 'STABLE'}
                       </span>
                     </div>
+
+                    {/* Refill & Cancel Badges */}
+                    {(service.has_refill || service.has_cancel) && (
+                      <div className="flex items-center gap-1">
+                        {service.has_refill && (
+                          <div className={`px-1.5 py-0.5 rounded-full border text-[6px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'
+                          }`}>
+                            REFILL
+                          </div>
+                        )}
+                        {service.has_cancel && (
+                          <div className={`px-1.5 py-0.5 rounded-full border text-[6px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-100 text-purple-600'
+                          }`}>
+                            CANCEL
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <h3 className={`text-[10px] font-black uppercase leading-tight tracking-tight line-clamp-2 ${
                     theme === 'dark' ? 'text-white/90 group-hover:text-white' : 'text-gray-900'
