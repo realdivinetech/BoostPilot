@@ -13,9 +13,9 @@ type CurrencyContextType = {
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
-export function CurrencyProvider({ children }: { children: React.ReactNode }) {
+export function CurrencyProvider({ children, initialFxRates = [] }: { children: React.ReactNode, initialFxRates?: any[] }) {
   const [currency, setCurrencyState] = useState('USD');
-  const [fxRates, setFxRates] = useState<any[]>([]);
+  const [fxRates, setFxRates] = useState<any[]>(initialFxRates);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
@@ -23,8 +23,11 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
     if (saved) {
       setCurrencyState(saved);
     }
+    if (initialFxRates && initialFxRates.length > 0) {
+      setFxRates(initialFxRates);
+    }
     setIsReady(true);
-  }, []);
+  }, [initialFxRates]);
 
   const setCurrency = (curr: string) => {
     setCurrencyState(curr);

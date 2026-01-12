@@ -15,7 +15,7 @@ export async function updateOrderStatus(id: string, status: string) {
     // Get order and user details first
     const { data: order, error: orderError } = await supabase
       .from('orders')
-      .select('id, status, user_id, service_id, quantity, services(name)')
+      .select('id, status, user_id, service_id, quantity, charge, remaining, start_count, services(name)')
       .eq('id', id)
       .single();
 
@@ -24,57 +24,31 @@ export async function updateOrderStatus(id: string, status: string) {
     // Only update if status changed
     if (order.status === status) return { success: true, message: 'Status already up to date' };
 
-    // Update order status and set manual override flag
-    const { error } = await supabase
-      .from('orders')
-      .update({ 
-        status, 
-        is_manual_override: true 
-      })
-      .eq('id', id);
-
-    if (error) throw error;
-
-    // Handle Refund if failed, cancelled, or partial
+    // Use atomic RPC for status update and refund
+    let refundAmount = 0;
     if (['failed', 'cancelled', 'refunded', 'partial'].includes(status)) {
-      const { data: orderDetails } = await supabase
-        .from('orders')
-        .select('charge, quantity, delivered, remaining, currency')
-        .eq('id', id)
-        .single();
-
-      if (orderDetails) {
-        let refundAmount = orderDetails.charge;
-        
-        if (status === 'partial' && orderDetails.remaining !== undefined && orderDetails.quantity > 0) {
-          const unitPrice = Number(orderDetails.charge) / orderDetails.quantity;
-          refundAmount = Math.floor(orderDetails.remaining * unitPrice * 100) / 100;
-        }
-
-        if (refundAmount > 0) {
-          await supabase.rpc('increment_balance', { 
-            p_user_id: order.user_id, 
-            p_amount: refundAmount 
-          });
-          
-          await supabase.from('transactions').insert({
-            user_id: order.user_id,
-            type: 'refund',
-            amount: refundAmount,
-            currency: orderDetails.currency,
-            status: 'success',
-            metadata: { 
-              order_id: order.id, 
-              reason: `Manual Status Override: ${status}`,
-              original_charge: orderDetails.charge,
-              quantity: orderDetails.quantity
-            }
-          });
-        }
+      if (status === 'partial' && order.remaining !== undefined && order.quantity > 0) {
+        const unitPrice = Number(order.charge || 0) / order.quantity;
+        refundAmount = Math.floor(order.remaining * unitPrice * 100) / 100;
+      } else {
+        refundAmount = Number(order.charge || 0);
       }
     }
 
-    // Log the change for auditing
+    const { error: rpcError } = await supabase.rpc('sync_order_status', {
+      p_order_id: id,
+      p_new_status: status,
+      p_remains: order.remaining,
+      p_start_count: order.start_count,
+      p_refund_amount: refundAmount,
+      p_refund_reason: `Manual Status Override: ${status}`,
+      p_is_manual_override: true
+    });
+
+    if (rpcError) throw rpcError;
+
+    // Log the change for auditing is now handled by the RPC or can be kept here for admin tracking
+    // The RPC doesn't currently log to order_audit_logs, so we keep this part
     await supabase.from('order_audit_logs').insert({
       order_id: id,
       admin_id: (await supabase.auth.getUser()).data.user?.id,

@@ -132,7 +132,8 @@ CREATE OR REPLACE FUNCTION public.sync_order_status(
     p_start_count INTEGER,
     p_refund_amount NUMERIC,
     p_refund_reason TEXT,
-    p_cost NUMERIC DEFAULT NULL
+    p_cost NUMERIC DEFAULT NULL,
+    p_is_manual_override BOOLEAN DEFAULT FALSE
 )
 RETURNS VOID AS $$
 DECLARE
@@ -140,8 +141,11 @@ DECLARE
     v_user_id UUID;
     v_service_id INTEGER;
     v_currency TEXT;
+    v_charge NUMERIC;
+    v_charge_usd NUMERIC;
 BEGIN
-    SELECT status, user_id, service_id, currency INTO v_old_status, v_user_id, v_service_id, v_currency
+    SELECT status, user_id, service_id, currency, charge, charge_usd 
+    INTO v_old_status, v_user_id, v_service_id, v_currency, v_charge, v_charge_usd
     FROM public.orders
     WHERE id = p_order_id
     FOR UPDATE;
@@ -158,6 +162,14 @@ BEGIN
         cost = COALESCE(p_cost, cost),
         delivered = CASE WHEN p_remains IS NOT NULL THEN quantity - p_remains ELSE delivered END,
         completed_at = CASE WHEN p_new_status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed') THEN NOW() ELSE completed_at END,
+        is_manual_override = CASE WHEN p_is_manual_override THEN TRUE ELSE is_manual_override END,
+        -- Update charges if refund occurs to keep GMV accurate
+        charge = CASE WHEN p_refund_amount > 0 THEN v_charge - p_refund_amount ELSE charge END,
+        charge_usd = CASE 
+            WHEN p_refund_amount > 0 AND v_charge > 0 
+            THEN v_charge_usd * ((v_charge - p_refund_amount) / v_charge)
+            ELSE charge_usd 
+        END,
         updated_at = NOW(),
         last_sync_at = NOW()
     WHERE id = p_order_id;
@@ -181,7 +193,13 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Sync Refill Status
+-- GMV Statistics View
+CREATE OR REPLACE VIEW public.gmv_stats AS
+SELECT 
+    COALESCE(SUM(charge_usd), 0) as total_gmv,
+    COUNT(*) as total_orders
+FROM public.orders
+WHERE status NOT IN ('cancelled', 'failed', 'refunded');
 CREATE OR REPLACE FUNCTION public.sync_refill_status(
     p_order_id UUID,
     p_new_refill_status TEXT

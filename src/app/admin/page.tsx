@@ -44,49 +44,62 @@ export default async function Home() {
     );
   }
   
-  const [usersRes, ordersRes, totalBalanceRes] = await Promise.all([
-    supabase.from('users').select('id', { count: 'exact', head: true }),
-    supabase.from('orders').select('id', { count: 'exact', head: true }),
-    supabase.from('users').select('balance'),
-  ]);
-  
-  if (usersRes.error || ordersRes.error || totalBalanceRes.error) {
-    console.error('[Admin] Database query failed:', {
-      usersError: usersRes.error?.message,
-      ordersError: ordersRes.error?.message,
-      balanceError: totalBalanceRes.error?.message,
-    });
-    throw new Error('Failed to fetch dashboard data');
-  }
-  
-  let usersCount = usersRes.count ?? 0;
-  let ordersCount = ordersRes.count ?? 0;
-  let totalUsersBalance = (totalBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
+  // Fetch more targeted data for the dashboard to ensure accuracy within limits
+  const fourteenDaysAgo = new Date();
+  fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
 
-  const { data: fxRates } = await supabase.from('fx_rates').select('*');
-
-  const { data: deposits, error: depositsError } = await supabase
-    .from('transactions')
-    .select('amount, currency, created_at')
-    .eq('type', 'add_fund')
-    .eq('status', 'success')
-    .limit(5000);
-  
-  if (depositsError) {
-    console.error('[Admin] Deposits query failed:', depositsError.message);
-  }
-  let finalDeposits = deposits || [];
-  
-  const { data: charges, error: chargesError } = await supabase
-    .from('orders')
-    .select('charge_usd, charge, currency, created_at')
-    .not('status', 'in', '("cancelled","canceled","failed","refunded")')
-    .limit(5000);
-
-  if (chargesError) {
-    console.error('[Admin] Charges query failed:', chargesError.message);
-  }
-  let finalCharges = charges || [];
+  const [
+     usersRes,
+     ordersRes,
+     chargesRes,
+     depositsRes,
+     usersDataRes,
+     fxRatesRes,
+     gmvStatsRes
+   ] = await Promise.all([
+     supabase.from('users').select('*', { count: 'exact', head: true }),
+     supabase.from('orders').select('*', { count: 'exact', head: true }),
+     supabase.from('orders')
+       .select('charge_usd, charge, currency, created_at, status')
+       .not('status', 'in', '("cancelled","failed","refunded")')
+       .gte('created_at', fourteenDaysAgo.toISOString())
+       .order('created_at', { ascending: false })
+       .limit(10000),
+     supabase.from('transactions')
+       .select('amount, currency, created_at, status')
+       .eq('type', 'add_fund')
+       .eq('status', 'success')
+       .gte('created_at', fourteenDaysAgo.toISOString())
+       .order('created_at', { ascending: false })
+       .limit(10000),
+     supabase.from('users').select('balance, currency'),
+     supabase.from('fx_rates').select('*'),
+     supabase.from('gmv_stats').select('total_gmv').single()
+   ]);
+ 
+   if (usersRes.error || ordersRes.error || chargesRes.error || depositsRes.error || usersDataRes.error || gmvStatsRes.error) {
+     console.error('[Admin] Database query failed:', {
+       usersError: usersRes.error?.message,
+       ordersError: ordersRes.error?.message,
+       chargesError: chargesRes.error?.message,
+       depositsError: depositsRes.error?.message,
+       usersDataError: usersDataRes.error?.message,
+       gmvStatsError: gmvStatsRes.error?.message
+     });
+   }
+ 
+   let usersCount = usersRes.count ?? 0;
+   let ordersCount = ordersRes.count ?? 0;
+   let totalUsersBalance = (usersDataRes.data || []).reduce((sum, u) => {
+     const balance = Number(u.balance || 0);
+     if (u.currency === 'USD' || !u.currency) return sum + balance;
+     const rate = (fxRatesRes.data || []).find((r: any) => r.target_currency === u.currency)?.rate || 1;
+     return sum + (balance / rate);
+   }, 0);
+   let fxRates = fxRatesRes.data || [];
+   let finalDeposits = depositsRes.data || [];
+   let finalCharges = chargesRes.data || [];
+   let totalGmv = Number(gmvStatsRes.data?.total_gmv || 0);
 
   const gmv = (finalCharges || []).reduce((sum, t) => {
     const chargeUsd = (t as any).charge_usd;
@@ -236,7 +249,7 @@ export default async function Home() {
             <DollarSign className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="text-3xl md:text-4xl font-black mt-2">
-            <Price amount={gmv} />
+            <Price amount={totalGmv} />
           </div>
           <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
             <Sparkline values={gmvSeries} />

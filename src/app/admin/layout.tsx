@@ -18,7 +18,7 @@ export default async function AdminRootLayout({
     .order('target_currency');
 
   return (
-    <CurrencyProvider>
+    <CurrencyProvider initialFxRates={fxRates || []}>
       <AdminLayout role={role || ''} fxRates={fxRates || []}>
         <AdminErrorBoundary>
           {children}

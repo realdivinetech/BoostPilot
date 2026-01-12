@@ -158,11 +158,12 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                 <option value="all">All Statuses</option>
                 <option value="pending">Pending</option>
                 <option value="processing">Processing</option>
-                <option value="inprogress">In Progress</option>
+                <option value="in_progress">In Progress</option>
                 <option value="completed">Completed</option>
                 <option value="partial">Partial</option>
-                <option value="canceled">Canceled</option>
-                <option value="error">Error</option>
+                <option value="cancelled">Cancelled</option>
+                <option value="failed">Failed</option>
+                <option value="refilling">Refilling</option>
               </select>
             <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
               <ChevronDown size={16} />
