@@ -402,5 +402,5 @@ def get_ticket_handler():
             CommandHandler("cancel", ticket_cancel)
         ],
         allow_reentry=True,
-        per_message=False
+        per_message=True
     )
