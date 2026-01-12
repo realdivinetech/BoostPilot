@@ -307,6 +307,246 @@ export default function MiniAppContent() {
     } catch (e) {}
   }, [getWebApp]);
 
+  const lastFetchedRef = useRef<Record<string, number>>({});
+
+  const fetchInitialData = useCallback(async (silent = false) => {
+    try {
+      console.log('MiniApp: fetchInitialData started');
+      if (!silent) setLoading(true);
+      const WebApp = await getWebApp();
+      const initData = WebApp?.initData || '';
+      const headers = { 'x-telegram-init-data': initData };
+      const timestamp = Date.now();
+
+      const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { headers });
+      console.log('MiniApp: init response status:', res.status);
+      
+      if (res.status === 401) {
+        console.warn('MiniApp: Unauthorized access, redirecting to open-in-telegram');
+        router.push('/miniapp/open-in-telegram');
+        return;
+      }
+
+      if (res.ok) {
+        const data = await res.json();
+        console.log('MiniApp: init data raw response:', {
+          hasPlatforms: !!data.platforms,
+          hasCategories: !!data.categories,
+          hasServices: !!data.services,
+          platformsCount: data.platforms?.length,
+          categoriesCount: data.categories?.length,
+          servicesCount: data.services?.length,
+          firstService: data.services?.[0] ? {
+            id: data.services[0].id,
+            name: data.services[0].name,
+            platform_id: data.services[0].platform_id,
+            category_id: data.services[0].category_id
+          } : 'none'
+        });
+        console.log('MiniApp: Initial data received:', {
+          user: !!data.user,
+          platforms: data.platforms?.length,
+          categories: data.categories?.length,
+          services: data.services?.length,
+          orders: data.orders?.length,
+          favorites: data.favorites?.length
+        });
+        
+        if (data.services && data.services.length > 0) {
+          const s = data.services[0];
+          console.log('MiniApp: First service joins:', {
+            id: s.id,
+            hasPlatforms: !!s.platforms,
+            hasCategories: !!s.categories,
+            platformName: s.platforms?.name,
+            categoryName: s.categories?.name
+          });
+        }
+
+        setUser(data.user);
+        setAnnouncements(data.announcements);
+        setPromos(data.promos);
+        setDbPlatforms(data.platforms || []);
+        setDbCategories(data.categories || []);
+        setFxRates(data.fxRates);
+        setServices(data.services || []);
+        
+        // Merge orders to avoid losing real-time updates that might have arrived during fetch
+        const initialOrders = data.orders || [];
+        setOrders(prev => {
+          const orderMap = new Map(prev.map(o => [o.id, o]));
+          initialOrders.forEach((o: Order) => {
+            if (!orderMap.has(o.id)) {
+              orderMap.set(o.id, o);
+            } else {
+              // Merge if existing (keep real-time updates if they are newer/more detailed)
+              orderMap.set(o.id, { ...o, ...orderMap.get(o.id) });
+            }
+          });
+          return Array.from(orderMap.values())
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        });
+
+        // Mark tabs as fresh to avoid immediate redundant fetches
+        const nowFetch = Date.now();
+        lastFetchedRef.current['home'] = nowFetch;
+        lastFetchedRef.current['services'] = nowFetch;
+        lastFetchedRef.current['orders'] = nowFetch;
+        
+        setTotalCompletedOrders(data.totalCompletedOrders || 0);
+        setFavorites(data.favorites || []);
+
+        console.log('MiniApp: Data state updated:', {
+          platforms: (data.platforms || []).map((p: any) => ({ id: p.id, name: p.name })),
+          categories: (data.categories || []).slice(0, 3).map((c: any) => ({ id: c.id, name: c.name, platform_id: c.platform_id })),
+          servicesCount: (data.services || []).length
+        });
+      }
+    } catch (error) {
+      console.error('Failed to fetch initial data:', error);
+    } finally {
+      if (!silent) {
+        setLoading(false);
+        setIsInitialLoading(false);
+      }
+    }
+  }, [getWebApp, router]);
+
+  const fetchTabSpecificData = useCallback(async (tab: string, silent = false) => {
+    // Avoid redundant fetches within 30 seconds
+    const now = Date.now();
+    if (lastFetchedRef.current[tab] && now - lastFetchedRef.current[tab] < 30000 && silent) {
+      console.log(`MiniApp: skipping redundant fetch for ${tab}`);
+      return;
+    }
+    lastFetchedRef.current[tab] = now;
+
+    try {
+      const WebApp = await getWebApp();
+      const initData = WebApp?.initData || '';
+      const headers = { 'x-telegram-init-data': initData };
+      const timestamp = Date.now();
+
+      if (!silent) {
+        setLoadingStates(prev => ({
+          ...prev,
+          [tab === 'services' ? 'services' : 
+           tab === 'orders' ? 'orders' : 
+           tab === 'support' ? 'tickets' : 
+           tab === 'account' ? 'referrals' : tab]: true
+        }));
+      }
+
+      const endpoints: Record<string, string[]> = {
+        home: ['/api/miniapp/orders', '/api/miniapp/services', '/api/miniapp/user/referrals'],
+        services: ['/api/miniapp/services', '/api/miniapp/user/favorites'],
+        orders: ['/api/miniapp/orders', '/api/miniapp/payments/transactions'],
+        support: ['/api/miniapp/tickets'],
+        account: ['/api/miniapp/user/referrals', '/api/miniapp/payments/gateways', '/api/miniapp/payments/transactions']
+      };
+
+      const currentEndpoints = endpoints[tab] || [];
+      if (currentEndpoints.length === 0) return;
+
+      const responses = await Promise.all(
+        currentEndpoints.map(url => fetch(`${url}?t=${timestamp}`, { headers }))
+      );
+
+      for (let i = 0; i < responses.length; i++) {
+        const res = responses[i];
+        const url = currentEndpoints[i];
+        console.log(`MiniApp: tab ${tab} response ${url} status:`, res.status);
+        if (res.ok) {
+          const data = await res.json();
+          if (url.includes('/services')) {
+            console.log('MiniApp: fetched services:', data.length);
+            setServices(prev => {
+              const svcMap = new Map(prev.map(s => [s.id, s]));
+              data.forEach((s: Service) => {
+                if (!svcMap.has(s.id)) {
+                  svcMap.set(s.id, s);
+                } else {
+                  // Merge but prioritize existing health data if new data is missing it
+                  const existing = svcMap.get(s.id)!;
+                  svcMap.set(s.id, { 
+                    ...existing, 
+                    ...s,
+                    health_status: s.health_status || existing.health_status,
+                    health_metrics: s.health_metrics || existing.health_metrics
+                  });
+                }
+              });
+              return Array.from(svcMap.values());
+            });
+          }
+          if (url.includes('/favorites')) setFavorites(data);
+          if (url.includes('/orders')) {
+            setOrders(prev => {
+              // Create a map of existing orders for quick lookup
+              const orderMap = new Map(prev.map(o => [o.id, o]));
+              
+              // Add/Update orders from new data
+              data.forEach((o: Order) => {
+                orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o });
+              });
+
+              // Convert back to array and sort by created_at DESC
+              return Array.from(orderMap.values())
+                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+            });
+          }
+          if (url.includes('/tickets')) setTickets(data);
+          if (url.includes('/referrals')) {
+            setReferralStats(data.stats);
+            setReferralLink(data.link);
+            setReferralLeaderboard(data.leaderboard);
+            setReferralConfig(data.config);
+          }
+          if (url.includes('/gateways')) setGateways(data);
+          if (url.includes('/transactions')) setTransactions(data);
+        }
+      }
+    } catch (error) {
+      console.error(`Failed to fetch ${tab} data:`, error);
+    } finally {
+      setLoadingStates(prev => ({
+        ...prev,
+        [tab === 'services' ? 'services' : 
+         tab === 'orders' ? 'orders' : 
+         tab === 'support' ? 'tickets' : 
+         tab === 'account' ? 'referrals' : tab]: false
+      }));
+    }
+  }, [getWebApp]);
+
+  const fetchData = useCallback(async (silent = false) => {
+    console.log('MiniApp: fetchData called, activeTab:', activeTab);
+    
+    try {
+      if (!silent) setLoading(true);
+      
+      // Core data (Platforms, Categories, User, Promos, Announcements, Services, Orders, Favorites)
+      // are all fetched in a single optimized request now.
+      console.log('MiniApp: Fetching core data...');
+      await fetchInitialData(true);
+
+      // If the current tab requires additional data (e.g. support or account), fetch that too
+      if (activeTab === 'support' || activeTab === 'account') {
+        await fetchTabSpecificData(activeTab, true);
+      }
+
+      console.log('MiniApp: Data fetch completed');
+
+    } catch (error) {
+      console.error('Error during fetchData:', error);
+    } finally {
+      if (!silent) {
+        setLoading(false);
+        setIsInitialLoading(false);
+      }
+    }
+  }, [fetchInitialData, fetchTabSpecificData, activeTab]);
+
   // Real-time subscription for orders, announcements, services, platforms and categories
   useEffect(() => {
     if (!user?.id) return;
@@ -691,246 +931,6 @@ export default function MiniAppContent() {
 
     return () => clearInterval(interval);
   }, [user?.id, fetchData]);
-
-  const fetchInitialData = useCallback(async (silent = false) => {
-    try {
-      console.log('MiniApp: fetchInitialData started');
-      if (!silent) setLoading(true);
-      const WebApp = await getWebApp();
-      const initData = WebApp?.initData || '';
-      const headers = { 'x-telegram-init-data': initData };
-      const timestamp = Date.now();
-
-      const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { headers });
-      console.log('MiniApp: init response status:', res.status);
-      
-      if (res.status === 401) {
-        console.warn('MiniApp: Unauthorized access, redirecting to open-in-telegram');
-        router.push('/miniapp/open-in-telegram');
-        return;
-      }
-
-      if (res.ok) {
-        const data = await res.json();
-        console.log('MiniApp: init data raw response:', {
-          hasPlatforms: !!data.platforms,
-          hasCategories: !!data.categories,
-          hasServices: !!data.services,
-          platformsCount: data.platforms?.length,
-          categoriesCount: data.categories?.length,
-          servicesCount: data.services?.length,
-          firstService: data.services?.[0] ? {
-            id: data.services[0].id,
-            name: data.services[0].name,
-            platform_id: data.services[0].platform_id,
-            category_id: data.services[0].category_id
-          } : 'none'
-        });
-        console.log('MiniApp: Initial data received:', {
-          user: !!data.user,
-          platforms: data.platforms?.length,
-          categories: data.categories?.length,
-          services: data.services?.length,
-          orders: data.orders?.length,
-          favorites: data.favorites?.length
-        });
-        
-        if (data.services && data.services.length > 0) {
-          const s = data.services[0];
-          console.log('MiniApp: First service joins:', {
-            id: s.id,
-            hasPlatforms: !!s.platforms,
-            hasCategories: !!s.categories,
-            platformName: s.platforms?.name,
-            categoryName: s.categories?.name
-          });
-        }
-
-        setUser(data.user);
-        setAnnouncements(data.announcements);
-        setPromos(data.promos);
-        setDbPlatforms(data.platforms || []);
-        setDbCategories(data.categories || []);
-        setFxRates(data.fxRates);
-        setServices(data.services || []);
-        
-        // Merge orders to avoid losing real-time updates that might have arrived during fetch
-        const initialOrders = data.orders || [];
-        setOrders(prev => {
-          const orderMap = new Map(prev.map(o => [o.id, o]));
-          initialOrders.forEach((o: Order) => {
-            if (!orderMap.has(o.id)) {
-              orderMap.set(o.id, o);
-            } else {
-              // Merge if existing (keep real-time updates if they are newer/more detailed)
-              orderMap.set(o.id, { ...o, ...orderMap.get(o.id) });
-            }
-          });
-          return Array.from(orderMap.values())
-            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-        });
-
-        // Mark tabs as fresh to avoid immediate redundant fetches
-        const nowFetch = Date.now();
-        lastFetchedRef.current['home'] = nowFetch;
-        lastFetchedRef.current['services'] = nowFetch;
-        lastFetchedRef.current['orders'] = nowFetch;
-        
-        setTotalCompletedOrders(data.totalCompletedOrders || 0);
-        setFavorites(data.favorites || []);
-
-        console.log('MiniApp: Data state updated:', {
-          platforms: (data.platforms || []).map((p: any) => ({ id: p.id, name: p.name })),
-          categories: (data.categories || []).slice(0, 3).map((c: any) => ({ id: c.id, name: c.name, platform_id: c.platform_id })),
-          servicesCount: (data.services || []).length
-        });
-      }
-    } catch (error) {
-      console.error('Failed to fetch initial data:', error);
-    } finally {
-      if (!silent) {
-        setLoading(false);
-        setIsInitialLoading(false);
-      }
-    }
-  }, [getWebApp, router]);
-
-  const lastFetchedRef = useRef<Record<string, number>>({});
-
-  const fetchTabSpecificData = useCallback(async (tab: string, silent = false) => {
-    // Avoid redundant fetches within 30 seconds
-    const now = Date.now();
-    if (lastFetchedRef.current[tab] && now - lastFetchedRef.current[tab] < 30000 && silent) {
-      console.log(`MiniApp: skipping redundant fetch for ${tab}`);
-      return;
-    }
-    lastFetchedRef.current[tab] = now;
-
-    try {
-      const WebApp = await getWebApp();
-      const initData = WebApp?.initData || '';
-      const headers = { 'x-telegram-init-data': initData };
-      const timestamp = Date.now();
-
-      if (!silent) {
-        setLoadingStates(prev => ({
-          ...prev,
-          [tab === 'services' ? 'services' : 
-           tab === 'orders' ? 'orders' : 
-           tab === 'support' ? 'tickets' : 
-           tab === 'account' ? 'referrals' : tab]: true
-        }));
-      }
-
-      const endpoints: Record<string, string[]> = {
-        home: ['/api/miniapp/orders', '/api/miniapp/services', '/api/miniapp/user/referrals'],
-        services: ['/api/miniapp/services', '/api/miniapp/user/favorites'],
-        orders: ['/api/miniapp/orders', '/api/miniapp/payments/transactions'],
-        support: ['/api/miniapp/tickets'],
-        account: ['/api/miniapp/user/referrals', '/api/miniapp/payments/gateways', '/api/miniapp/payments/transactions']
-      };
-
-      const currentEndpoints = endpoints[tab] || [];
-      if (currentEndpoints.length === 0) return;
-
-      const responses = await Promise.all(
-        currentEndpoints.map(url => fetch(`${url}?t=${timestamp}`, { headers }))
-      );
-
-      for (let i = 0; i < responses.length; i++) {
-        const res = responses[i];
-        const url = currentEndpoints[i];
-        console.log(`MiniApp: tab ${tab} response ${url} status:`, res.status);
-        if (res.ok) {
-          const data = await res.json();
-          if (url.includes('/services')) {
-            console.log('MiniApp: fetched services:', data.length);
-            setServices(prev => {
-              const svcMap = new Map(prev.map(s => [s.id, s]));
-              data.forEach((s: Service) => {
-                if (!svcMap.has(s.id)) {
-                  svcMap.set(s.id, s);
-                } else {
-                  // Merge but prioritize existing health data if new data is missing it
-                  const existing = svcMap.get(s.id)!;
-                  svcMap.set(s.id, { 
-                    ...existing, 
-                    ...s,
-                    health_status: s.health_status || existing.health_status,
-                    health_metrics: s.health_metrics || existing.health_metrics
-                  });
-                }
-              });
-              return Array.from(svcMap.values());
-            });
-          }
-          if (url.includes('/favorites')) setFavorites(data);
-          if (url.includes('/orders')) {
-            setOrders(prev => {
-              // Create a map of existing orders for quick lookup
-              const orderMap = new Map(prev.map(o => [o.id, o]));
-              
-              // Add/Update orders from new data
-              data.forEach((o: Order) => {
-                orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o });
-              });
-
-              // Convert back to array and sort by created_at DESC
-              return Array.from(orderMap.values())
-                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-            });
-          }
-          if (url.includes('/tickets')) setTickets(data);
-          if (url.includes('/referrals')) {
-            setReferralStats(data.stats);
-            setReferralLink(data.link);
-            setReferralLeaderboard(data.leaderboard);
-            setReferralConfig(data.config);
-          }
-          if (url.includes('/gateways')) setGateways(data);
-          if (url.includes('/transactions')) setTransactions(data);
-        }
-      }
-    } catch (error) {
-      console.error(`Failed to fetch ${tab} data:`, error);
-    } finally {
-      setLoadingStates(prev => ({
-        ...prev,
-        [tab === 'services' ? 'services' : 
-         tab === 'orders' ? 'orders' : 
-         tab === 'support' ? 'tickets' : 
-         tab === 'account' ? 'referrals' : tab]: false
-      }));
-    }
-  }, [getWebApp]);
-
-  const fetchData = useCallback(async (silent = false) => {
-    console.log('MiniApp: fetchData called, activeTab:', activeTab);
-    
-    try {
-      if (!silent) setLoading(true);
-      
-      // Core data (Platforms, Categories, User, Promos, Announcements, Services, Orders, Favorites)
-      // are all fetched in a single optimized request now.
-      console.log('MiniApp: Fetching core data...');
-      await fetchInitialData(true);
-
-      // If the current tab requires additional data (e.g. support or account), fetch that too
-      if (activeTab === 'support' || activeTab === 'account') {
-        await fetchTabSpecificData(activeTab, true);
-      }
-
-      console.log('MiniApp: Data fetch completed');
-
-    } catch (error) {
-      console.error('Error during fetchData:', error);
-    } finally {
-      if (!silent) {
-        setLoading(false);
-        setIsInitialLoading(false);
-      }
-    }
-  }, [fetchInitialData, fetchTabSpecificData, activeTab]);
 
   const handleTabChange = useCallback((tab: string, pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {
