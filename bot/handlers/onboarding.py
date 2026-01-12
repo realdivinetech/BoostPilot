@@ -1,7 +1,7 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase
-from error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply
 import logging
 from datetime import datetime, timezone
 from config import WEB_APP_URL

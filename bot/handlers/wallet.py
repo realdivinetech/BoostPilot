@@ -4,7 +4,7 @@ from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, Call
 from database import supabase, get_price
 from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
-from error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply
 import uuid
 
 logger = logging.getLogger(__name__)

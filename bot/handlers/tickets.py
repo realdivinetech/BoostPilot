@@ -2,7 +2,7 @@ import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CallbackQueryHandler, MessageHandler, filters, CommandHandler
 from database import supabase
-from error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply
 from config import ADMIN_TELEGRAM_ID
 
 logger = logging.getLogger(__name__)
