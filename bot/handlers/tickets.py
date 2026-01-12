@@ -401,5 +401,6 @@ def get_ticket_handler():
             CallbackQueryHandler(ticket_cancel, pattern="^ticket_cancel$"),
             CommandHandler("cancel", ticket_cancel)
         ],
-        allow_reentry=True
+        allow_reentry=True,
+        per_message=False
     )

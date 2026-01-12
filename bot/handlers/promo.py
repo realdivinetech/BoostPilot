@@ -260,5 +260,6 @@ promo_conv_handler = ConversationHandler(
         CallbackQueryHandler(promo_cancel, pattern="^promo_cancel$"),
         CommandHandler("cancel", promo_cancel)
     ],
-    allow_reentry=True
+    allow_reentry=True,
+    per_message=False
 )

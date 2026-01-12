@@ -1045,13 +1045,15 @@ order_conv_handler = ConversationHandler(
     fallbacks=[
         CommandHandler("cancel", cancel_conv_order),
         CallbackQueryHandler(cancel_conv_order, pattern="^cancel_order$")
-    ]
+    ],
+    per_message=False
 )
 
 search_conv_handler = ConversationHandler(
     entry_points=[CallbackQueryHandler(search_prompt, pattern="^svc_search$")],
     states={SEARCH_QUERY: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_input)]},
-    fallbacks=[CallbackQueryHandler(services_list, pattern="^menu_services$")]
+    fallbacks=[CallbackQueryHandler(services_list, pattern="^menu_services$")],
+    per_message=False
 )
 
 async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):

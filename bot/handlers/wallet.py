@@ -309,5 +309,6 @@ wallet_conv_handler = ConversationHandler(
     fallbacks=[
         CommandHandler("cancel", cancel_payment),
         CallbackQueryHandler(cancel_payment, pattern="^cancel_payment$")
-    ]
+    ],
+    per_message=False
 )
