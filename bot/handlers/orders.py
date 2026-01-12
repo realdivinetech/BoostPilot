@@ -3,7 +3,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, get_price
 from config import BOT_INTERNAL_KEY
-from error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply, get_user_id
 import json
 
 logger = logging.getLogger(__name__)
@@ -68,7 +68,7 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     try:
-        res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", ascending=True).execute()
+        res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", desc=False).execute()
         platforms = res.data or []
         
         # Get count of services for each platform
@@ -130,7 +130,7 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
         platform_name = plat_res.data.get('name', 'Unknown')
     
     # Get categories for this platform
-    res = supabase.table("categories").select("id, name").eq("platform_id", platform_id).eq("is_active", True).order("sort_order", ascending=True).execute()
+    res = supabase.table("categories").select("id, name").eq("platform_id", platform_id).eq("is_active", True).order("sort_order", desc=False).execute()
     categories = res.data or []
     
     # Get count of services for each category
@@ -246,8 +246,8 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return SEARCH_QUERY
         
     user = update.effective_user
-    if not user or not update.message or not update.message.text:
-        return ConversationHandler.END
+    if not user:
+        return SEARCH_QUERY
 
     q = update.message.text.strip()
     if len(q) < 2:
@@ -345,7 +345,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     orders_res = supabase.table("orders") \
         .select("id, service_id, link, quantity, status, charge, charge_usd, currency, created_at, services(name)") \
         .eq("user_id", user_db_id) \
-        .order("created_at", ascending=False) \
+        .order("created_at", desc=True) \
         .limit(5) \
         .execute()
         
@@ -522,7 +522,9 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return ENTER_LINK
 
-async def enter_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def order_link_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return ENTER_LINK
     link = update.message.text
     # Basic validation
     if len(link) < 4:
@@ -548,7 +550,9 @@ async def enter_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=reply_markup)
     return ENTER_QUANTITY
 
-async def enter_quantity(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return ENTER_QUANTITY
     qty_text = update.message.text
     if not qty_text.isdigit():
         await update.message.reply_text("❌ Please enter a valid number.")
@@ -655,6 +659,8 @@ async def order_promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return ENTER_PROMO
 
 async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not update.message or not update.message.text:
+        return ENTER_PROMO
     promo_code = update.message.text.strip().upper()
     
     # Optional: Basic validation here or just let the edge function handle it
@@ -676,11 +682,12 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 valid_promos.append(p)
     
     if not valid_promos:
-        await update.message.reply_text(
-            "❌ **Invalid, expired, or inactive promo code.**\nTry again or skip:",
-            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Skip", callback_data="back_to_summary")]]),
-            parse_mode='Markdown'
-        )
+        if update.message:
+            await update.message.reply_text(
+                "❌ **Invalid, expired, or inactive promo code.**\nTry again or skip:",
+                reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Skip", callback_data="back_to_summary")]]),
+                parse_mode='Markdown'
+            )
         return ENTER_PROMO
     
     promo = valid_promos[0]
@@ -834,7 +841,7 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 "headers": {"x-bot-key": BOT_INTERNAL_KEY or ""}
             }
         )
-        resp_data = response.data if hasattr(response, 'data') else response
+        resp_data = response.data if response and hasattr(response, 'data') else response
         if isinstance(resp_data, (bytes, str)):
             try:
                 resp_data = json.loads(resp_data)
@@ -895,16 +902,17 @@ async def cancel_conv_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.callback_query:
         await update.callback_query.answer()
         await update.callback_query.edit_message_text("❌ Order cancelled.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]))
-    else:
+    elif update.message:
         await update.message.reply_text("❌ Order cancelled.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]))
+    return ConversationHandler.END
     return ConversationHandler.END
 
 order_conv_handler = ConversationHandler(
     entry_points=[CallbackQueryHandler(start_order, pattern="^svc_"), CallbackQueryHandler(reorder_order, pattern="^reorder_")],
     states={
-        ENTER_LINK: [MessageHandler(filters.TEXT & ~filters.COMMAND, enter_link)],
+        ENTER_LINK: [MessageHandler(filters.TEXT & ~filters.COMMAND, order_link_input)],
         ENTER_QUANTITY: [
-            MessageHandler(filters.TEXT & ~filters.COMMAND, enter_quantity),
+            MessageHandler(filters.TEXT & ~filters.COMMAND, order_quantity_input),
             CallbackQueryHandler(qty_adjust, pattern="^qty_"),
         ],
         ENTER_PROMO: [

@@ -1,4 +1,4 @@
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase
 from error_handler import handler_error_wrapper, safe_reply
@@ -83,8 +83,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             # For returning users, update tier based on spend
-            user_data_list = existing_user_res.data or []
-            user_rec = user_data_list[0] if user_data_list and isinstance(user_data_list[0], dict) else {}
+            user_data_list = existing_user_res.data
+            user_rec = user_data_list[0] if user_data_list and len(user_data_list) > 0 else {}
             total_spent = float(user_rec.get('total_spent_usd') or 0)
             
             if total_spent >= 500:
@@ -112,7 +112,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
 
         keyboard = [
-            [InlineKeyboardButton("📂 Open Mini App", web_app={"url": f"{WEB_APP_URL}"})],
+            [InlineKeyboardButton("📂 Open Mini App", web_app=WebAppInfo(url=f"{WEB_APP_URL}"))],
             [
                 InlineKeyboardButton("👤 Profile", callback_data="menu_profile"),
                 InlineKeyboardButton("💰 Add Funds", callback_data="menu_add_funds")

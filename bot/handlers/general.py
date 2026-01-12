@@ -1,4 +1,4 @@
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase, get_price
 from error_handler import handler_error_wrapper, safe_reply
@@ -33,7 +33,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_currency = user_data.get('currency', 'USD')
     
     # Get referral stats
-    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).maybeSingle().execute()
+    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).maybe_single().execute()
     ref_stats = ref_res.data or {}
     
     # Get total referral earnings
@@ -92,7 +92,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     bot_username = context.bot.username if context.bot else "BoostPilotBot"
     
     keyboard = [
-        [InlineKeyboardButton("📂 Open Mini App", web_app={"url": f"https://{bot_username}.t.me"})],
+        [InlineKeyboardButton("📂 Open Mini App", web_app=WebAppInfo(url=f"https://{bot_username}.t.me"))],
         [InlineKeyboardButton("🎫 Support Center", callback_data="ticket_menu")],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
     ]

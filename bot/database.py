@@ -2,7 +2,7 @@ from supabase import create_client, Client
 from config import SUPABASE_URL, SUPABASE_KEY
 import time
 
-supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
+supabase: Client = create_client(str(SUPABASE_URL or ""), str(SUPABASE_KEY or ""))
 
 # Simple cache for FX rates to avoid excessive DB calls
 _fx_cache = {}

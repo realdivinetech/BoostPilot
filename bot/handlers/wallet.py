@@ -208,7 +208,7 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
         return ConversationHandler.END
 
     # Get user currency
-    user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).maybeSingle().execute()
+    user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).maybe_single().execute()
     if not user_res.data:
         text = "Please start the bot first."
         if query: await query.edit_message_text(text)

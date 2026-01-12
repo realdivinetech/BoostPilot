@@ -1,6 +1,7 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase
+from postgrest.types import CountMethod
 from error_handler import handler_error_wrapper, safe_reply
 import logging
 
@@ -91,7 +92,7 @@ async def process_promo_redemption(user, code: str):
 
         # 2. Check Global Max Uses
         if promo.get('max_uses'):
-            usage_count_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_id", promo['id']).execute()
+            usage_count_res = supabase.table("promo_usages").select("id", count=CountMethod.exact).eq("promo_id", promo['id']).execute()
             count = getattr(usage_count_res, 'count', 0)
             if count is not None and count >= promo['max_uses']:
                 return "❌ **This promo code has reached its maximum usage limit.**"
@@ -104,7 +105,7 @@ async def process_promo_redemption(user, code: str):
         
         user_db_id = user_res.data['id']
         
-        user_usage_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_id", promo['id']).eq("user_id", user_db_id).execute()
+        user_usage_res = supabase.table("promo_usages").select("id", count=CountMethod.exact).eq("promo_id", promo['id']).eq("user_id", user_db_id).execute()
         user_count = getattr(user_usage_res, 'count', 0)
         limit = promo.get('per_user_limit', 1)
         if user_count is not None and user_count >= limit:
@@ -237,10 +238,11 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
             
     except Exception as e:
         logger.error(f"Error in referral_dashboard: {e}")
-        if update.callback_query and update.callback_query.message:
-            await update.callback_query.message.reply_text("Error loading referral data.")
+        error_msg = "Error loading referral data."
+        if update.callback_query:
+            await update.callback_query.answer(error_msg, show_alert=True)
         elif update.message:
-            await update.message.reply_text("Error loading referral data.")
+            await update.message.reply_text(error_msg)
 
 async def referral_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Alias for referral dashboard command."""
