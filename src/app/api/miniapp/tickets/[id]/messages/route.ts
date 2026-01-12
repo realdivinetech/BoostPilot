@@ -1,4 +1,4 @@
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,7 +21,7 @@ export async function POST(
     return NextResponse.json({ error: 'Message is required' }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const supabase = createClient();
   const user = await getOrCreateUser(supabase, telegramUser);
 
   if (!user) {

@@ -78,9 +78,6 @@ serve(async (req) => {
     }
 
     const now = new Date()
-    if (promo.starts_at && new Date(promo.starts_at) > now) {
-      return jsonError("PROMO_INACTIVE", "Promo not started")
-    }
     if (promo.expires_at && new Date(promo.expires_at) < now) {
       return jsonError("PROMO_INACTIVE", "Promo ended")
     }

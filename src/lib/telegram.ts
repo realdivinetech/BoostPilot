@@ -8,26 +8,15 @@ import CryptoJS from 'crypto-js';
  * @returns The parsed user data if valid, otherwise null.
  */
 export function verifyTelegramInitData(initData: string, botToken: string): any | null {
-  // Allow bypass in development if explicitly configured or if initData is missing/debug
-  if (process.env.NODE_ENV === 'development') {
-    if (!initData || initData === 'debug' || !botToken) {
-      console.log('MiniApp: Using debug user in development (bypass)');
-      return {
-        id: 12345678,
-        first_name: 'Debug',
-        last_name: 'User',
-        username: 'debug_user',
-        language_code: 'en'
-      };
-    }
-  }
-
   if (!botToken) {
     console.error('MiniApp: BOT_TOKEN is missing');
     return null;
   }
 
-  if (!initData) return null;
+  if (!initData) {
+    console.warn('MiniApp: initData is missing - authentication required');
+    return null;
+  }
 
   try {
     const urlParams = new URLSearchParams(initData);

@@ -4,6 +4,7 @@ from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, Call
 from database import supabase, get_price
 from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
+from error_handler import handler_error_wrapper, safe_reply
 import uuid
 
 logger = logging.getLogger(__name__)
@@ -14,6 +15,7 @@ heleket = HeleketGateway(HELEKET_API_KEY or "", HELEKET_MERCHANT_ID or HELEKET_S
 # Stages for custom amount conversation
 ENTER_AMOUNT = 1
 
+@handler_error_wrapper
 async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /balance command handler.
@@ -206,7 +208,7 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
         return ConversationHandler.END
 
     # Get user currency
-    user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).single().execute()
+    user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).maybeSingle().execute()
     if not user_res.data:
         text = "Please start the bot first."
         if query: await query.edit_message_text(text)

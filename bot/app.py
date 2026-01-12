@@ -8,7 +8,7 @@ from telegram import Bot, Update
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
 from dotenv import dotenv_values
 from fastapi import FastAPI, Request
-from config import BOT_TOKEN, ADMIN_IDS, BOOST_BOT_PORT
+from app_config import BOT_TOKEN, ADMIN_IDS, BOOST_BOT_PORT
 import uvicorn
 import httpx
 

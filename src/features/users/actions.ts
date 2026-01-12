@@ -85,6 +85,7 @@ export async function updateUser(id: string, data: any) {
     }
 
     revalidatePath('/admin/users');
+    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error(`[AdminAction] updateUser failed:`, error);
@@ -105,6 +106,7 @@ export async function toggleBlockUser(id: string, isBlocked: boolean) {
     }
 
     revalidatePath('/admin/users');
+    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] toggleBlockUser failed:', error);

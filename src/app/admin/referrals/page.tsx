@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import ReferralSettingsClient from '@/features/admin/components/referral-settings-client';
@@ -24,15 +23,10 @@ export default async function ReferralsPage() {
     .from('settings')
     .select('*')
     .eq('key', 'referral_config')
-    .single();
+    .maybeSingle();
 
-  if ((error || !setting) && role === 'owner') {
-    const { data: adminSetting } = await createAdminClient()
-      .from('settings')
-      .select('*')
-      .eq('key', 'referral_config')
-      .single();
-    setting = adminSetting;
+  if (error) {
+    console.error('Error fetching referral config:', error);
   }
 
   const defaultConfig = {

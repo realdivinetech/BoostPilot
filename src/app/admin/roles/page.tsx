@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { getAdminContext } from '@/lib/auth'
 
 export const dynamic = 'force-dynamic';
@@ -31,18 +30,7 @@ export default async function RolesPage() {
 
   if (error) {
     console.error('Database error fetching admin roles:', error)
-    if (role === 'owner') {
-      const { data: adminRoles, error: adminError } = await createAdminClient()
-        .from('admin_roles')
-        .select('email, role, created_at')
-        .order('created_at', { ascending: false })
-      
-      if (adminError) {
-        console.error('Admin client also failed to fetch roles:', adminError)
-      } else {
-        roles = adminRoles
-      }
-    }
+    roles = []
   }
 
   return (

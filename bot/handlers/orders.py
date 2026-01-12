@@ -3,6 +3,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, get_price
 from config import BOT_INTERNAL_KEY
+from error_handler import handler_error_wrapper, safe_reply
 import json
 
 logger = logging.getLogger(__name__)

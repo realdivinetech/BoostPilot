@@ -20,9 +20,24 @@ else:
 
 PORT = int(os.getenv("PORT", "8080"))
 
+# VALIDATION: Ensure all required environment variables are set
 if not TELEGRAM_TOKEN:
     raise ValueError("TELEGRAM_TOKEN is not set")
 if not SUPABASE_URL:
     raise ValueError("SUPABASE_URL is not set")
 if not SUPABASE_KEY:
     raise ValueError("SUPABASE_KEY is not set")
+if not BOT_INTERNAL_KEY:
+    raise ValueError("BOT_INTERNAL_KEY is not set (required for Edge Function authentication)")
+if not BOT_INTERNAL_KEY or len(BOT_INTERNAL_KEY) < 32:
+    raise ValueError("BOT_INTERNAL_KEY must be at least 32 characters (use a strong random key)")
+
+# WEBHOOK validation - warn if not set
+if not WEBHOOK_URL:
+    import warnings
+    warnings.warn(
+        "WEBHOOK_URL is not set. Bot will use polling mode (less efficient). "
+        "For production, set WEBHOOK_URL to enable webhook mode.",
+        UserWarning
+    )
+

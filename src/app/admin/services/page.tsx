@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -19,27 +18,23 @@ export default async function ServicesPage() {
   }
 
   let { data: services, error: servicesError } = await supabase.from('services').select('*').order('id', { ascending: true });
-  if ((servicesError || !services || services.length === 0) && role === 'owner') {
-    const { data: adminServices } = await createAdminClient().from('services').select('*').order('id', { ascending: true });
-    services = adminServices;
+  if (servicesError || !services || services.length === 0) {
+    services = [];
   }
 
   let { data: providers, error: providersError } = await supabase.from('providers').select('id, name, markup_pct').order('name', { ascending: true });
-  if ((providersError || !providers || providers.length === 0) && role === 'owner') {
-    const { data: adminProviders } = await createAdminClient().from('providers').select('id, name, markup_pct').order('name', { ascending: true });
-    providers = adminProviders;
+  if (providersError || !providers || providers.length === 0) {
+    providers = [];
   }
 
   let { data: platforms, error: platformsError } = await supabase.from('platforms').select('*').order('name', { ascending: true });
-  if ((platformsError || !platforms || platforms.length === 0) && role === 'owner') {
-    const { data: adminPlatforms } = await createAdminClient().from('platforms').select('*').order('name', { ascending: true });
-    platforms = adminPlatforms;
+  if (platformsError || !platforms || platforms.length === 0) {
+    platforms = [];
   }
 
   let { data: categories, error: categoriesError } = await supabase.from('categories').select('*').order('name', { ascending: true });
-  if ((categoriesError || !categories || categories.length === 0) && role === 'owner') {
-    const { data: adminCategories } = await createAdminClient().from('categories').select('*').order('name', { ascending: true });
-    categories = adminCategories;
+  if (categoriesError || !categories || categories.length === 0) {
+    categories = [];
   }
 
   return (

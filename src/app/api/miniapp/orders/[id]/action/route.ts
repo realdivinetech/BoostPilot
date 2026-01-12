@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +17,7 @@ export async function POST(
   const { action } = await req.json();
   const orderId = params.id;
 
-  const supabase = createAdminClient();
+  const supabase = createClient();
   const user = await getOrCreateUser(supabase, telegramUser);
 
   if (!user) {

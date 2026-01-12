@@ -1,9 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
-
-import { getAdminContext, canAccess } from '@/lib/auth';
 import PromotionsClient from '@/features/promotions/components/promotions-client';
 
 export default async function PromotionsPage() {
@@ -23,12 +21,9 @@ export default async function PromotionsPage() {
     .select('*')
     .order('created_at', { ascending: false });
 
-  if ((error || !promos || promos.length === 0) && role === 'owner') {
-    const { data: adminPromos } = await createAdminClient()
-      .from('promos')
-      .select('*')
-      .order('created_at', { ascending: false });
-    promos = adminPromos;
+  if (error || !promos || promos.length === 0) {
+    if (error) console.error('Error fetching promotions:', error);
+    promos = [];
   }
 
   return (

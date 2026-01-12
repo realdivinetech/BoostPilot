@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const tgUser = getTelegramUser(req);
   if (!tgUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const supabase = createAdminClient();
+  const supabase = createClient();
   const user = await getOrCreateUser(supabase, tgUser);
 
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   const { serviceId, action } = await req.json();
   if (!serviceId) return NextResponse.json({ error: 'Missing serviceId' }, { status: 400 });
 
-  const supabase = createAdminClient();
+  const supabase = createClient();
   const user = await getOrCreateUser(supabase, tgUser);
 
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });

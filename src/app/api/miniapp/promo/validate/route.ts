@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Promo code is required' }, { status: 400 });
   }
 
-  const supabase = createAdminClient();
+  const supabase = createClient();
   const user = await getOrCreateUser(supabase, telegramUser);
 
   if (!user) {
@@ -39,9 +39,6 @@ export async function POST(req: NextRequest) {
 
   // Check dates
   const now = new Date();
-  if (promo.starts_at && new Date(promo.starts_at) > now) {
-    return NextResponse.json({ error: 'Promo code not yet active' }, { status: 400 });
-  }
   if (promo.expires_at && new Date(promo.expires_at) < now) {
     return NextResponse.json({ error: 'Promo code expired' }, { status: 400 });
   }

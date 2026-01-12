@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import OrdersClient from '@/features/orders/components/orders-client';
 
@@ -22,32 +21,18 @@ export default async function OrdersPage() {
     .select('*, users(username, currency, telegram_id), services(name, providers(name))')
     .order('created_at', { ascending: false });
 
-  if ((ordersError || !orders || orders.length === 0) && role === 'owner') {
-    if (ordersError) console.error('Database error fetching orders with relationships:', ordersError);
-    
-    const adminClient = createAdminClient();
-    const { data: adminOrders, error: adminError } = await adminClient
-      .from('orders')
-      .select('*, users(username, currency, telegram_id), services(name, providers(name))')
-      .order('created_at', { ascending: false });
-    
-    if (!adminError) {
-      orders = adminOrders;
-      ordersError = null;
-    } else {
-      console.error('Admin client also failed to fetch orders:', adminError);
-    }
+  if (ordersError || !orders || orders.length === 0) {
+    if (ordersError) console.error('Database error fetching orders:', ordersError);
+    orders = [];
   }
 
   let { data: fxRates, error: fxError } = await supabase
     .from('fx_rates')
     .select('target_currency, rate');
 
-  if ((fxError || !fxRates || fxRates.length === 0) && role === 'owner') {
-    const { data: adminFx } = await createAdminClient()
-      .from('fx_rates')
-      .select('target_currency, rate');
-    fxRates = adminFx;
+  if (fxError || !fxRates || fxRates.length === 0) {
+    if (fxError) console.error('Error fetching FX rates:', fxError);
+    fxRates = [];
   }
 
   return <OrdersClient initialOrders={orders || []} fxRates={fxRates || []} role={role} />;

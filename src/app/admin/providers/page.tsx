@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -17,8 +16,7 @@ export default async function ProvidersPage() {
     );
   }
   
-  const admin = createAdminClient();
-  const { data: providers, error } = await admin
+  const { data: providers, error } = await createClient()
     .from('providers')
     .select('*')
     .order('created_at', { ascending: false });

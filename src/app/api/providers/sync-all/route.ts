@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { syncProviderServices } from '@/lib/providers/sync'
 import { requireAdminAuth } from '@/lib/api/auth'
+import { revalidatePath } from 'next/cache'
 
 export async function POST(req: Request) {
   const auth = await requireAdminAuth(req)
@@ -26,6 +27,9 @@ export async function POST(req: Request) {
       console.error(`Failed to sync provider ${providers[index].name}:`, result.reason)
     }
   })
+
+  // Revalidate Miniapp cache
+  revalidatePath('/api/miniapp/init');
 
   return NextResponse.json({ 
     updated: totalUpdated, 

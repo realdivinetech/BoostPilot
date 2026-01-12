@@ -13,16 +13,29 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { ClientPortal } from '@/components/ui/client-portal';
 
 interface Promo {
+  id: string;
   code: string;
   type: 'percent' | 'fixed';
   discount_value: number;
+  min_order_amount: number;
   max_uses: number | null;
   per_user_limit: number;
-  starts_at: string | null;
-  expires_at: string | null;
+  current_uses: number;
   is_active: boolean;
+  expires_at: string | null;
   created_at: string;
 }
+
+const INITIAL_FORM = {
+  code: '',
+  type: 'fixed' as const,
+  discount_value: 0,
+  min_order_amount: 0,
+  max_uses: null as number | null,
+  per_user_limit: 1,
+  is_active: true,
+  expires_at: '',
+};
 
 interface PromotionsClientProps {
   initialPromos: Promo[];
@@ -37,7 +50,6 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
     discount_value: 0,
     max_uses: null,
     per_user_limit: 1,
-    starts_at: null,
     expires_at: null,
     is_active: true
   });
@@ -52,7 +64,6 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
       discount_value: 0,
       max_uses: null,
       per_user_limit: 1,
-      starts_at: null,
       expires_at: null,
       is_active: true
     });
@@ -153,8 +164,7 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                       </Badge>
                     </TableCell>
                     <TableCell className="py-3 text-[11px] font-black text-muted-foreground/50 uppercase tracking-widest">
-                      {(p.starts_at && new Date(p.starts_at).toLocaleDateString()) || 'NOW'} 
-                      <span className="mx-1">→</span> 
+                      NOW <span className="mx-1">→</span> 
                       {(p.expires_at && new Date(p.expires_at).toLocaleDateString()) || 'FOREVER'}
                     </TableCell>
                     <TableCell className="py-3 text-right">
@@ -250,19 +260,10 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Starts At</Label>
-                  <Input
-                    type="date"
-                    value={formData.starts_at ? new Date(formData.starts_at).toISOString().split('T')[0] : ''}
-                    onChange={(e) => setFormData(prev => ({ ...prev, starts_at: e.target.value || null }))}
-                    className="h-11 bg-muted/40 border border-white/10 rounded-xl px-4 text-[13px] font-mono"
-                  />
-                </div>
-                <div className="space-y-1.5">
                   <Label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Expires At</Label>
                   <Input
-                    type="date"
-                    value={formData.expires_at ? new Date(formData.expires_at).toISOString().split('T')[0] : ''}
+                    type="datetime-local"
+                    value={formData.expires_at ? new Date(formData.expires_at).toISOString().slice(0, 16) : ''}
                     onChange={(e) => setFormData(prev => ({ ...prev, expires_at: e.target.value || null }))}
                     className="h-11 bg-muted/40 border border-white/10 rounded-xl px-4 text-[13px] font-mono"
                   />

@@ -1,12 +1,14 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from database import supabase
+from error_handler import handler_error_wrapper, safe_reply
 import logging
 from datetime import datetime, timezone
 from config import WEB_APP_URL
 
 logger = logging.getLogger(__name__)
 
+@handler_error_wrapper
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /start command handler.
@@ -138,4 +140,4 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if update.callback_query:
             await update.callback_query.answer(error_msg, show_alert=True)
         elif update.message:
-            await update.message.reply_text(error_msg)"}]}
+            await update.message.reply_text(error_msg)

@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import DepositsClient from '@/features/admin/components/deposits-client';
@@ -18,9 +17,8 @@ export default async function DepositsPage() {
     );
   }
 
-  // Use admin client for fetching to ensure full visibility of all user transactions
-  const adminClient = createAdminClient();
-  const { data: txs, error } = await adminClient
+  // Fetch all transactions (RLS policy allows admin access)
+  const { data: txs, error } = await supabase
     .from('transactions')
     .select(`
       id, 

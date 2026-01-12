@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { importProviderServices } from '@/lib/providers/sync';
 import { getAdminContext, canAccess } from '@/lib/auth';
+import { revalidatePath } from 'next/cache';
 
 export async function POST(req: NextRequest) {
   try {
@@ -25,6 +26,9 @@ export async function POST(req: NextRequest) {
     const importedCount = await importProviderServices(providerId, serviceIds, autoCreateCategories);
 
     console.log(`[ImportAPI] Background import completed. Imported ${importedCount} services.`);
+
+    // Revalidate Miniapp cache
+    revalidatePath('/api/miniapp/init');
 
     return NextResponse.json({ 
       success: true, 

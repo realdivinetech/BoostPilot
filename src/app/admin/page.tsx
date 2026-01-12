@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,21 +50,18 @@ export default async function Home() {
     supabase.from('users').select('balance'),
   ]);
   
-  let usersCount = usersRes.count;
-  let ordersCount = ordersRes.count;
-  let totalUsersBalance = (totalBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
-
-  if ((usersRes.error || !usersRes.count) && role === 'owner') {
-    const adminClient = createAdminClient();
-    const [adminUsersRes, adminOrdersRes, adminBalanceRes] = await Promise.all([
-      adminClient.from('users').select('id', { count: 'exact', head: true }),
-      adminClient.from('orders').select('id', { count: 'exact', head: true }),
-      adminClient.from('users').select('balance'),
-    ]);
-    usersCount = adminUsersRes.count;
-    ordersCount = adminOrdersRes.count;
-    totalUsersBalance = (adminBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
+  if (usersRes.error || ordersRes.error || totalBalanceRes.error) {
+    console.error('[Admin] Database query failed:', {
+      usersError: usersRes.error?.message,
+      ordersError: ordersRes.error?.message,
+      balanceError: totalBalanceRes.error?.message,
+    });
+    throw new Error('Failed to fetch dashboard data');
   }
+  
+  let usersCount = usersRes.count ?? 0;
+  let ordersCount = ordersRes.count ?? 0;
+  let totalUsersBalance = (totalBalanceRes.data || []).reduce((sum, u) => sum + Number(u.balance || 0), 0);
 
   const { data: fxRates } = await supabase.from('fx_rates').select('*');
 
@@ -76,34 +72,35 @@ export default async function Home() {
     .eq('status', 'success')
     .limit(5000);
   
-  let finalDeposits = deposits;
-  if ((depositsError || !deposits || deposits.length === 0) && role === 'owner') {
-    const { data: adminDeposits } = await createAdminClient()
-      .from('transactions')
-      .select('amount, currency, created_at')
-      .eq('type', 'add_fund')
-      .eq('status', 'success')
-      .limit(5000);
-    finalDeposits = adminDeposits;
+  if (depositsError) {
+    console.error('[Admin] Deposits query failed:', depositsError.message);
   }
+  let finalDeposits = deposits || [];
   
   const { data: charges, error: chargesError } = await supabase
     .from('orders')
-    .select('charge_usd, created_at')
+    .select('charge_usd, charge, currency, created_at')
     .not('status', 'in', '("cancelled","canceled","failed","refunded")')
     .limit(5000);
 
-  let finalCharges = charges;
-  if ((chargesError || !charges || charges.length === 0) && role === 'owner') {
-    const { data: adminCharges } = await createAdminClient()
-      .from('orders')
-      .select('charge_usd, created_at')
-      .not('status', 'in', '("cancelled","canceled","failed","refunded")')
-      .limit(5000);
-    finalCharges = adminCharges;
+  if (chargesError) {
+    console.error('[Admin] Charges query failed:', chargesError.message);
   }
+  let finalCharges = charges || [];
 
-  const gmv = (finalCharges || []).reduce((sum, t) => sum + Number((t as any).charge_usd || 0), 0);
+  const gmv = (finalCharges || []).reduce((sum, t) => {
+    const chargeUsd = (t as any).charge_usd;
+    if (chargeUsd !== undefined && chargeUsd !== null && Number(chargeUsd) !== 0) {
+      return sum + Number(chargeUsd || 0);
+    }
+    // Fallback: use local charge + fxRates to convert to USD
+    const localCharge = Number((t as any).charge || 0);
+    const currency = (t as any).currency || 'USD';
+    if (!localCharge) return sum;
+    if (currency === 'USD') return sum + localCharge;
+    const rate = (fxRates || []).find((r: any) => r.target_currency === currency)?.rate || 1;
+    return sum + (localCharge / rate);
+  }, 0);
   
   const totalDeposits = (finalDeposits || []).reduce((sum, tx) => {
     const amount = Number(tx.amount || 0);
@@ -132,7 +129,16 @@ export default async function Home() {
       const total = (items || []).reduce((sum, it) => {
         const ts = new Date(it.created_at);
         if (ts >= day && ts < next) {
-          if (isOrders) return sum + Number(it.charge_usd || 0);
+          if (isOrders) {
+            const chargeUsd = it.charge_usd;
+            if (chargeUsd !== undefined && chargeUsd !== null && Number(chargeUsd) !== 0) return sum + Number(chargeUsd || 0);
+            const localCharge = Number(it.charge || 0);
+            const currency = it.currency || 'USD';
+            if (!localCharge) return sum;
+            if (currency === 'USD') return sum + localCharge;
+            const rate = (fxRates || []).find((r: any) => r.target_currency === currency)?.rate || 1;
+            return sum + (localCharge / rate);
+          }
           
           const amount = Number(it.amount || 0);
           if (it.currency === 'USD' || !it.currency) return sum + amount;
@@ -154,13 +160,8 @@ export default async function Home() {
     .order('created_at', { ascending: false })
     .limit(8);
 
-  if (recentOrdersError && role === 'owner') {
-    const { data: adminOrders } = await createAdminClient()
-      .from('orders')
-      .select('id, status, charge, currency, created_at, services(name), users(username, telegram_id)')
-      .order('created_at', { ascending: false })
-      .limit(8);
-    recentOrders = adminOrders;
+  if (recentOrdersError) {
+    console.error('[Admin] Recent orders query failed:', recentOrdersError.message);
   }
 
   let { data: recentTx, error: recentTxError } = await supabase
@@ -169,13 +170,8 @@ export default async function Home() {
     .order('created_at', { ascending: false })
     .limit(6);
 
-  if (recentTxError && role === 'owner') {
-    const { data: adminTx } = await createAdminClient()
-      .from('transactions')
-      .select('type, amount, currency, status, created_at')
-      .order('created_at', { ascending: false })
-      .limit(6);
-    recentTx = adminTx;
+  if (recentTxError) {
+    console.error('[Admin] Recent transactions query failed:', recentTxError.message);
   }
 
   let { data: providers, error: providersError } = await supabase
@@ -184,13 +180,8 @@ export default async function Home() {
     .order('name', { ascending: true })
     .limit(6);
 
-  if (providersError && role === 'owner') {
-    const { data: adminProviders } = await createAdminClient()
-      .from('providers')
-      .select('name, status, latency_ms, error_rate')
-      .order('name', { ascending: true })
-      .limit(6);
-    providers = adminProviders;
+  if (providersError) {
+    console.error('[Admin] Providers query failed:', providersError.message);
   }
 
   let { data: openTickets, error: ticketsError } = await supabase
@@ -200,14 +191,8 @@ export default async function Home() {
     .order('created_at', { ascending: false })
     .limit(5);
 
-  if (ticketsError && role === 'owner') {
-    const { data: adminTickets } = await createAdminClient()
-      .from('tickets')
-      .select('id, subject, status, created_at, users(username, telegram_id)')
-      .eq('status', 'open')
-      .order('created_at', { ascending: false })
-      .limit(5);
-    openTickets = adminTickets;
+  if (ticketsError) {
+    console.error('[Admin] Tickets query failed:', ticketsError.message);
   }
 
   return (

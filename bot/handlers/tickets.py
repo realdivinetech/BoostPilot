@@ -2,6 +2,7 @@ import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CallbackQueryHandler, MessageHandler, filters, CommandHandler
 from database import supabase
+from error_handler import handler_error_wrapper, safe_reply
 from config import ADMIN_TELEGRAM_ID
 
 logger = logging.getLogger(__name__)
@@ -143,7 +144,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # New Ticket Flow
     subject = user_data.get('ticket_subject', 'No Subject')
     try:
-        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
+        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybeSingle().execute()
         if not user_res.data:
             await update.message.reply_text("❌ Error: Profile not found. Please /start again.")
             return ConversationHandler.END
@@ -224,7 +225,7 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     try:
-        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
+        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybeSingle().execute()
         if not user_res.data:
             return
         
@@ -295,7 +296,7 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_data['view_ticket_id'] = ticket_id
     
     # Fetch ticket and messages
-    ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).single().execute()
+    ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).maybeSingle().execute()
     if not ticket_res.data:
         msg = "❌ Ticket not found."
         if query: await query.edit_message_text(msg)

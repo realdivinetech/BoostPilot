@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -46,19 +45,7 @@ export default async function AnnouncementsPage() {
 
     if (error || !data || data.length === 0) {
       if (error) console.error('[AnnouncementsPage] Announcements fetch error:', error);
-      if (role === 'owner') {
-        console.log('[AnnouncementsPage] Attempting owner-level bypass for announcements');
-        const { data: adminAnnouncements, error: adminError } = await createAdminClient()
-          .from('announcements')
-          .select('*')
-          .order('created_at', { ascending: false });
-        
-        if (adminError) {
-          console.error('[AnnouncementsPage] Admin bypass failed:', adminError);
-        } else {
-          announcements = adminAnnouncements;
-        }
-      }
+      announcements = [];
     } else {
       announcements = data;
     }

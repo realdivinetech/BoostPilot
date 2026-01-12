@@ -1,9 +1,11 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes
 from database import supabase, get_price
+from error_handler import handler_error_wrapper, safe_reply
 import time
 from datetime import datetime
 
+@handler_error_wrapper
 async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /profile command handler.
@@ -31,7 +33,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_currency = user_data.get('currency', 'USD')
     
     # Get referral stats
-    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).single().execute()
+    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).maybeSingle().execute()
     ref_stats = ref_res.data or {}
     
     # Get total referral earnings
@@ -70,6 +72,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         "🚀 **BoostPilot Help Center**\n"
@@ -100,6 +103,7 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Routes menu_ callbacks.
@@ -168,6 +172,7 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     elif data.startswith("set_currency_"):
         await set_currency_callback(update, context)
 
+@handler_error_wrapper
 async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Shows currency selection menu.
@@ -187,6 +192,7 @@ async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     await query.edit_message_text(text, reply_markup=InlineKeyboardMarkup(keyboard), parse_mode='Markdown')
 
+@handler_error_wrapper
 async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Updates user currency.

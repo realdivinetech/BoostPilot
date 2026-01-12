@@ -40,6 +40,16 @@ serve(async (req: Request) => {
     const signature = payload.sign || req.headers.get('sign') || req.headers.get('x-heleket-signature') || ''
     const apiKey = Deno.env.get('HELEKET_API_KEY') ?? ''
     
+    if (!signature) {
+      console.error('[Webhook] Missing signature in request');
+      throw new Error('Missing signature');
+    }
+    
+    if (!apiKey) {
+      console.error('[Webhook] HELEKET_API_KEY not configured');
+      return new Response(JSON.stringify({ error: 'Server configuration error' }), { status: 500, headers: corsHeaders });
+    }
+    
     // Heleket signature algorithm from docs:
     // 1. Remove 'sign' from payload
     // 2. JSON encode (compact, no spaces, escaped slashes)
@@ -49,26 +59,36 @@ serve(async (req: Request) => {
     const payloadToSign = { ...payload };
     delete payloadToSign.sign;
 
-    // IMPORTANT: Heleket docs mention escaping slashes in JS to match PHP's json_encode behavior.
-    // PHP's json_encode escapes slashes by default: / becomes \/
+    // IMPORTANT: Heleket uses escaped slashes: / becomes \/
     const compactJson = JSON.stringify(payloadToSign).replace(/\//g, '\\/');
-    
     const b64Text = base64Encode(new TextEncoder().encode(compactJson));
-    
-    let expectedSign = await md5(b64Text + apiKey);
+    const expectedSign = await md5(b64Text + apiKey);
 
+    // CRITICAL: Do NOT accept any fallback - only exact match
     if (signature.toLowerCase() !== expectedSign.toLowerCase()) {
-      console.error(`Signature mismatch. Received: ${signature}, Expected: ${expectedSign}`);
-      // Fallback: Check without slash escaping just in case
-      const fallbackJson = JSON.stringify(payloadToSign);
-      const fallbackB64 = base64Encode(new TextEncoder().encode(fallbackJson));
-      const fallbackSign = await md5(fallbackB64 + apiKey);
+      console.error('[Webhook] Signature verification failed!', {
+        reference: payload.order_id || payload.reference || payload.uuid,
+        received: signature.slice(0, 8) + '...',
+        expected: expectedSign.slice(0, 8) + '...',
+        payload: compactJson.slice(0, 100) + '...'
+      });
       
-      if (signature.toLowerCase() !== fallbackSign.toLowerCase()) {
-         throw new Error('Invalid signature');
-      }
-      console.log('Signature matched via fallback (no slash escaping)');
+      // Log the full details for debugging (securely)
+      console.error('[Webhook] Full signature mismatch details:', {
+        receivedSignature: signature,
+        expectedSignature: expectedSign,
+        base64Payload: b64Text,
+        compactJson: compactJson
+      });
+      
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Invalid signature',
+        code: 'SIGNATURE_MISMATCH'
+      }), { status: 403, headers: corsHeaders });
     }
+
+    console.log('[Webhook] Signature verified successfully for order:', payload.order_id || payload.reference);
 
     const reference = payload.order_id || payload.reference || payload.uuid;
     const heleketStatus = payload.status;

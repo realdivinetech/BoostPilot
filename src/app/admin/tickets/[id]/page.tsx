@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -20,19 +19,10 @@ export default async function TicketPage({ params }: { params: { id: string } })
       .from('tickets')
       .select('*, users(username, telegram_id), ticket_messages(*)')
       .eq('id', params.id)
-      .single();
-
-    if (error && role && role !== 'viewer') {
-      const { data: adminTicket } = await createAdminClient()
-        .from('tickets')
-        .select('*, users(username, telegram_id), ticket_messages(*)')
-        .eq('id', params.id)
-        .single();
-      ticket = adminTicket;
-    }
+      .maybeSingle();
 
     if (!ticket) {
-      console.error('Ticket fetch error:', error);
+      if (error) console.error('Ticket fetch error:', error);
       notFound();
     }
 

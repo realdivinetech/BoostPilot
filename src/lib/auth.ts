@@ -1,6 +1,6 @@
 import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { AdminRole } from './auth-shared'
+import { getAdminRole } from './auth-db'
 
 export * from './auth-shared'
 
@@ -13,23 +13,8 @@ export async function getAdminContext() {
       return { user: null, email: null, role: null }
     }
 
-    let role: AdminRole | null = null
-    let email = user.email || null
-    
-    if (email) {
-      const adminClient = createAdminClient()
-      const { data, error: roleError } = await adminClient
-        .from('admin_roles')
-        .select('role')
-        .eq('email', email.toLowerCase())
-        .maybeSingle()
-      
-      if (roleError) {
-        console.error('[Auth] Error fetching admin role:', roleError)
-      } else {
-        role = (data?.role as AdminRole) || null
-      }
-    }
+    const email = user.email || null
+    const role = email ? await getAdminRole(email) : null
     
     return { user, email, role }
   } catch (error) {

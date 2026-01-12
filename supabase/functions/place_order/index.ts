@@ -31,14 +31,6 @@ serve(async (req) => {
     const botKeyHeader = req.headers.get('x-bot-key') || req.headers.get('X-Bot-Key') || ''
     const token = authHeader.toLowerCase().startsWith('bearer ') ? authHeader.slice(7) : ''
     const botInternalKey = Deno.env.get('BOT_INTERNAL_KEY') || ''
-    const usingBotKey = botKeyHeader !== '' && botInternalKey !== '' && botKeyHeader === botInternalKey
-
-    console.log('[Edge Function] Auth check:', { 
-      usingBotKey, 
-      hasToken: !!token, 
-      hasBotKeyHeader: !!botKeyHeader,
-      botInternalKeySet: botInternalKey !== ''
-    });
 
     const body = await req.json();
     console.log("[Edge Function] Incoming Request Body:", JSON.stringify(body));
@@ -55,44 +47,108 @@ serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
     }
 
-    // 0. Check Idempotency
+    // 0. Check Idempotency - must use maybeSingle() not single()
     if (idempotencyKey) {
-      const { data: existingKey } = await supabaseClient
-        .from('idempotency_keys')
-        .select('*')
-        .eq('key', idempotencyKey)
-        .single()
-      
-      if (existingKey) {
-        return new Response(JSON.stringify(existingKey.response_body), { 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-          status: existingKey.status_code || 200
-        })
+      try {
+        const { data: existingRecord, error: lookupError } = await supabaseClient
+          .from('idempotency_keys')
+          .select('response_body, status_code')
+          .eq('key', idempotencyKey)
+          .maybeSingle();
+        
+        if (lookupError && lookupError.code !== 'PGRST116') { // Not "no rows"
+          console.error('[Edge Function] Idempotency lookup error:', lookupError);
+        }
+        
+        if (existingRecord) {
+          console.log('[Edge Function] Returning cached response for idempotency key:', idempotencyKey);
+          return new Response(JSON.stringify(existingRecord.response_body), { 
+            headers: { ...corsHeaders, 'Content-Type': 'application/json', 'x-idempotent-replay': 'true' },
+            status: existingRecord.status_code || 200
+          });
+        }
+      } catch (error) {
+        console.error('[Edge Function] Idempotency check failed:', error);
+        // Don't block request - continue processing
       }
     }
 
-    if (!usingBotKey && !token) {
-      console.error('[Edge Function] Unauthorized - No valid token or bot key');
-      let errorReason = 'Unauthorized';
-      if (botKeyHeader && !botInternalKey) errorReason = 'Server configuration error (BOT_INTERNAL_KEY missing in Supabase)';
-      else if (botKeyHeader && botKeyHeader !== botInternalKey) errorReason = 'Invalid bot key';
+    // AUTHENTICATION: Bot key OR Bearer token (but not both)
+    let authenticatedUserId: string | null = null;
 
-      return new Response(JSON.stringify({ 
-        success: false, 
-        error: errorReason, 
-        code: 'UNAUTHORIZED' 
-      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 })
-    }
-
-    if (!usingBotKey) {
-      const { data: authUser, error: authErr } = await supabaseClient.auth.getUser(token as any)
-      if (authErr || !authUser?.user?.id || String(authUser.user.id) !== String(user_id)) {
+    if (botKeyHeader) {
+      // Bot authentication path
+      if (!botInternalKey) {
+        console.error('[Edge Function] BOT_INTERNAL_KEY not configured');
         return new Response(JSON.stringify({ 
           success: false, 
-          error: 'Forbidden', 
-          code: 'FORBIDDEN' 
-        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 })
+          error: 'Server configuration error',
+          code: 'CONFIG_ERROR'
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 });
       }
+      
+      if (botKeyHeader !== botInternalKey) {
+        console.error('[Edge Function] Invalid bot key provided');
+        return new Response(JSON.stringify({ 
+          success: false, 
+          error: 'Invalid bot key',
+          code: 'INVALID_BOT_KEY' 
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 });
+      }
+      
+      // Bot key is valid
+      authenticatedUserId = user_id;
+      if (!authenticatedUserId) {
+        return new Response(JSON.stringify({ 
+          success: false, 
+          error: 'user_id required for bot requests',
+          code: 'MISSING_USER_ID'
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 });
+      }
+      
+      console.log('[Edge Function] Authenticated as bot for user:', authenticatedUserId);
+    } else if (token) {
+      // Bearer token authentication path
+      try {
+        const { data, error: authErr } = await supabaseClient.auth.getUser(token as any);
+        if (authErr || !data?.user?.id) {
+          console.error('[Edge Function] Token validation failed:', authErr?.message);
+          return new Response(JSON.stringify({ 
+            success: false, 
+            error: 'Invalid or expired token',
+            code: 'INVALID_TOKEN'
+          }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 });
+        }
+        
+        authenticatedUserId = data.user.id;
+        
+        // Verify user isn't placing order for someone else
+        if (String(authenticatedUserId) !== String(user_id)) {
+          console.error('[Edge Function] User attempting to place order for different user');
+          return new Response(JSON.stringify({ 
+            success: false, 
+            error: 'Cannot place order for another user',
+            code: 'FORBIDDEN'
+          }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 403 });
+        }
+        
+        console.log('[Edge Function] Authenticated via token for user:', authenticatedUserId);
+      } catch (authError) {
+        console.error('[Edge Function] Auth validation error:', authError);
+        return new Response(JSON.stringify({ 
+          success: false, 
+          error: 'Authentication failed',
+          code: 'AUTH_ERROR'
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 500 });
+      }
+    } else {
+      // No authentication provided
+      console.error('[Edge Function] No authentication provided');
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Missing authentication (bot key or bearer token)',
+        code: 'UNAUTHORIZED' 
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 401 });
     }
 
     // 1. Fetch Service Details with Provider Info
@@ -112,7 +168,19 @@ serve(async (req) => {
         details: serviceError?.message
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 404 })
     }
-    console.log('[Edge Function] Service found');
+
+    // 1a. Validate Service, Category, and Platform Status
+    if (!service.is_active) {
+        return new Response(JSON.stringify({ success: false, error: 'Service is currently unavailable', code: 'SERVICE_INACTIVE' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
+    }
+    if (service.categories && !service.categories.is_active) {
+        return new Response(JSON.stringify({ success: false, error: 'Category is currently unavailable', code: 'CATEGORY_INACTIVE' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
+    }
+    if (service.platforms && !service.platforms.is_active) {
+        return new Response(JSON.stringify({ success: false, error: 'Platform is currently unavailable', code: 'PLATFORM_INACTIVE' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
+    }
+
+    console.log('[Edge Function] Service validated');
 
     // 1b. Validate Required Fields
     if (service.required_fields && Array.isArray(service.required_fields)) {
@@ -336,7 +404,7 @@ serve(async (req) => {
 
             if (!apiUrl || !apiKey) {
                 console.error('[Edge Function] Provider API credentials missing:', { providerId: provider.id });
-                throw new Error('Provider API URL or Key missing');
+                throw new Error('Provider API configuration error (URL or Key missing)');
             }
 
             const payload = new URLSearchParams();
@@ -350,7 +418,7 @@ serve(async (req) => {
 
             if (details && typeof details === 'object') {
                 for (const [key, value] of Object.entries(details)) {
-                    if (value !== undefined && value !== null) {
+                    if (value !== undefined && value !== null && !['link', 'quantity', 'runs', 'interval'].includes(key)) {
                         payload.append(key, value.toString());
                     }
                 }
@@ -358,31 +426,43 @@ serve(async (req) => {
 
             console.log('[Edge Function] Sending request to provider:', apiUrl);
             
-            let res = await fetch(apiUrl, {
-                method: 'POST',
-                body: payload,
-            });
+            let res;
+            try {
+                res = await fetch(apiUrl, {
+                    method: 'POST',
+                    body: payload,
+                    headers: {
+                        'User-Agent': 'BoostPilot/1.0',
+                    },
+                    signal: AbortSignal.timeout(30000) // 30s timeout
+                });
+            } catch (fetchErr: any) {
+                console.error('[Edge Function] Fetch failed:', fetchErr);
+                throw new Error(`Connection to provider failed: ${fetchErr.message}`);
+            }
 
             let responseText = await res.text();
             console.log(`[Edge Function] Provider Response (${res.status}):`, responseText);
 
             // Fallback: Try /add endpoint if first attempt fails or returns 404/405
-            if (res.status === 404 || res.status === 405 || responseText.includes('action_not_found')) {
+            if (res.status === 404 || res.status === 405 || responseText.toLowerCase().includes('action_not_found') || responseText.toLowerCase().includes('not found')) {
                 try {
                     const u = new URL(apiUrl);
                     if (!u.pathname.endsWith('/add')) {
                         u.pathname += u.pathname.endsWith('/') ? 'add' : '/add';
-                    }
-                    console.log(`Trying fallback URL: ${u.toString()}`);
-                    const fallbackRes = await fetch(u.toString(), {
-                        method: 'POST',
-                        body: payload,
-                    });
-                    const fallbackText = await fallbackRes.text();
-                    if (fallbackRes.ok) {
-                        res = fallbackRes;
-                        responseText = fallbackText;
-                        console.log(`Fallback Success (${res.status}):`, responseText);
+                        console.log(`Trying fallback URL: ${u.toString()}`);
+                        const fallbackRes = await fetch(u.toString(), {
+                            method: 'POST',
+                            body: payload,
+                            headers: { 'User-Agent': 'BoostPilot/1.0' },
+                            signal: AbortSignal.timeout(15000)
+                        });
+                        const fallbackText = await fallbackRes.text();
+                        if (fallbackRes.ok && !fallbackText.toLowerCase().includes('error')) {
+                            res = fallbackRes;
+                            responseText = fallbackText;
+                            console.log(`Fallback Success (${res.status}):`, responseText);
+                        }
                     }
                 } catch (fallbackErr) {
                     console.error("Fallback attempt failed:", fallbackErr);
@@ -393,7 +473,12 @@ serve(async (req) => {
                 providerResponse = JSON.parse(responseText);
             } catch (parseErr) {
                 console.error("Failed to parse provider response as JSON:", responseText);
-                throw new Error(`Provider returned invalid JSON (Status ${res.status})`);
+                // Some providers return just the ID or an error string
+                if (responseText && responseText.length < 50 && /^\d+$/.test(responseText.trim())) {
+                    providerResponse = { order: responseText.trim() };
+                } else {
+                    throw new Error(`Provider returned invalid response format (Status ${res.status})`);
+                }
             }
             
             const loggedParams = Object.fromEntries(payload)
@@ -406,25 +491,36 @@ serve(async (req) => {
                 orderStatus = 'processing';
             } else if (providerResponse.error) {
                  throw new Error(providerResponse.error);
+            } else if (providerResponse.errors && Array.isArray(providerResponse.errors)) {
+                 throw new Error(providerResponse.errors.join(', '));
             } else {
-                 throw new Error('Unknown provider response format');
+                 console.error('[Edge Function] Unknown provider response format:', providerResponse);
+                 throw new Error('Provider returned an unknown response format');
             }
 
             // Update order with provider info
-            await supabaseClient.from('orders').update({
+            const { error: updateError } = await supabaseClient.from('orders').update({
                 provider_order_id: providerOrderId,
                 status: orderStatus,
                 updated_at: new Date().toISOString()
             }).eq('id', orderId);
 
+            if (updateError) {
+                console.error('[Edge Function] Failed to update order with provider info:', updateError);
+            }
+
             // Log provider response
-            await supabaseClient.from('private.provider_logs').insert({
-                provider_id: provider.id,
-                order_id: orderId,
-                request: { url: apiUrl, params: loggedParams },
-                response: providerResponse,
-                status_code: res.status
-            });
+            try {
+                await supabaseClient.from('private.provider_logs').insert({
+                    provider_id: provider.id,
+                    order_id: orderId,
+                    request: { url: apiUrl, params: loggedParams },
+                    response: providerResponse,
+                    status_code: res.status
+                });
+            } catch (logErr) {
+                console.error('[Edge Function] Failed to log provider activity:', logErr);
+            }
 
             // Log Promo Usage if applied
             if (discountAmountUSD > 0 && promo_code) {

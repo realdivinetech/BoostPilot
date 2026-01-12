@@ -1,6 +1,7 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase
+from error_handler import handler_error_wrapper, safe_reply
 import logging
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,19 @@ async def process_promo_redemption(user, code: str):
         if not promo.get('is_active'):
             return "❌ **This promo code is no longer active.**"
             
+        # Check Expiry
+        from datetime import datetime, timezone
+        expires_at = promo.get('expires_at')
+        if expires_at:
+            # Parse ISO format string from Supabase
+            try:
+                # Remove 'Z' or '+00:00' if present for parsing, then treat as UTC
+                expiry_dt = datetime.fromisoformat(expires_at.replace('Z', '+00:00'))
+                if datetime.now(timezone.utc) > expiry_dt:
+                    return "❌ **This promo code has expired.**"
+            except Exception as e:
+                logger.error(f"Error parsing promo expiry: {e}")
+
         # 2. Check Global Max Uses
         if promo.get('max_uses'):
             usage_count_res = supabase.table("promo_usages").select("id", count="exact").eq("promo_id", promo['id']).execute()

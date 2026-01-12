@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,12 +25,9 @@ export default async function FXPage() {
     .select('*')
     .order('target_currency', { ascending: true });
 
-  if ((error || !rates || rates.length === 0) && role === 'owner') {
-    const { data: adminRates } = await createAdminClient()
-      .from('fx_rates')
-      .select('*')
-      .order('target_currency', { ascending: true });
-    rates = adminRates;
+  if (error || !rates || rates.length === 0) {
+    if (error) console.error('Error fetching FX rates:', error);
+    rates = [];
   }
 
   return (

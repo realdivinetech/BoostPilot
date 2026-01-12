@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
@@ -41,24 +40,14 @@ export default async function UsersPage() {
 
     if (usersRes.error || !usersRes.data || usersRes.data.length === 0) {
       if (usersRes.error) console.error('[UsersPage] Users fetch error:', usersRes.error);
-      if (role === 'owner') {
-        console.log('[UsersPage] Attempting owner-level bypass for users');
-        const { data: adminUsers, error: adminError } = await createAdminClient()
-          .from('users')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (adminError) console.error('[UsersPage] Admin bypass failed:', adminError);
-        else users = adminUsers;
-      }
+      throw new Error('Failed to load users');
     } else {
       users = usersRes.data;
     }
 
     if (!statsRes.data || statsRes.data.length === 0) {
-      if (role === 'owner') {
-        const { data: adminStats } = await createAdminClient().from('user_referral_stats').select('*');
-        if (adminStats) referralStats = adminStats;
-      }
+      console.log('[UsersPage] No referral stats found');
+      referralStats = [];
     } else {
       referralStats = statsRes.data;
     }
@@ -76,11 +65,7 @@ export default async function UsersPage() {
 
     if (fxRes.error || !fxRes.data || fxRes.data.length === 0) {
       if (fxRes.error) console.error('[UsersPage] FX rates fetch error:', fxRes.error);
-      if (role === 'owner') {
-        console.log('[UsersPage] Attempting owner-level bypass for FX');
-        const { data: adminFx } = await createAdminClient().from('fx_rates').select('*');
-        fxRates = adminFx;
-      }
+      throw new Error('Failed to load FX rates');
     } else {
       fxRates = fxRes.data;
     }

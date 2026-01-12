@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createAdminClient } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
 
   console.log('MiniApp: Authorized user:', telegramUser.username || telegramUser.id);
 
-  const supabase = createAdminClient();
+  const supabase = createClient();
   
   // Ensure user exists (for tracking/consistency)
   await getOrCreateUser(supabase, telegramUser);

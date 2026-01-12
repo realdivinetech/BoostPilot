@@ -143,6 +143,7 @@ export async function deleteService(id: number) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
+    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] deleteService failed:', error);

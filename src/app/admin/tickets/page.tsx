@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server';
-import { createAdminClient } from '@/lib/supabase/admin';
 import { Badge } from "@/components/ui/badge"
 
 export const dynamic = 'force-dynamic';
@@ -35,12 +34,9 @@ export default async function TicketsPage() {
     .select('*, users(username, telegram_id), ticket_messages(count)')
     .order('created_at', { ascending: false });
 
-  if (error && role && role !== 'viewer') {
-    const { data: adminTickets } = await createAdminClient()
-      .from('tickets')
-      .select('*, users(username, telegram_id), ticket_messages(count)')
-      .order('created_at', { ascending: false });
-    tickets = adminTickets;
+  if (error || !tickets || tickets.length === 0) {
+    if (error) console.error('Error fetching tickets:', error);
+    tickets = [];
   }
 
   return (
