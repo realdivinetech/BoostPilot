@@ -491,7 +491,8 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Fetch service details with hierarchy
     res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).single().execute()
     service = res.data
-    context.user_data['service'] = service
+    user_data = context.user_data if context.user_data is not None else {}
+    user_data['service'] = service
     # Fetch user currency and fx rate
     user_tg = update.effective_user.id
     user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).single().execute()

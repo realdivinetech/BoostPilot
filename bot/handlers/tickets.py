@@ -145,7 +145,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     subject = user_data.get('ticket_subject', 'No Subject')
     try:
         user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
-        if not user_res.data:
+        if not user_res or not user_res.data:
             await update.message.reply_text("❌ Error: Profile not found. Please /start again.")
             return ConversationHandler.END
             
@@ -225,8 +225,8 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     try:
-        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybeSingle().execute()
-        if not user_res.data:
+        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+        if not user_res or not user_res.data:
             return
         
         user_uuid = user_res.data['id']
@@ -297,22 +297,22 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Fetch ticket and messages
     ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).maybe_single().execute()
-    if not ticket_res.data:
+    if not ticket_res or not ticket_res.data:
         msg = "❌ Ticket not found."
         if query: await query.edit_message_text(msg)
         elif update.message: await update.message.reply_text(msg)
         return
+
+    ticket = ticket_res.data
+    messages = sorted(ticket.get('ticket_messages', []) or [], key=lambda x: x.get('created_at', ''))
     
-    t = ticket_res.data
-    messages = sorted(t.get('ticket_messages', []) or [], key=lambda x: x.get('created_at', ''))
-    
-    status_emoji = "🟢" if t.get('status') == 'open' else "🔴" if t.get('status') == 'closed' else "🟡"
+    status_emoji = "🟢" if ticket.get('status') == 'open' else "🔴" if ticket.get('status') == 'closed' else "🟡"
     text = (
         f"🎫 **Ticket Detail**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"**Subject:** {t.get('subject', 'No Subject')}\n"
-        f"**Status:** {status_emoji} {str(t.get('status', 'unknown')).upper()}\n"
-        f"**ID:** `{str(t.get('id'))[:8]}`\n\n"
+        f"**Subject:** {ticket.get('subject', 'No Subject')}\n"
+        f"**Status:** {status_emoji} {str(ticket.get('status', 'unknown')).upper()}\n"
+        f"**ID:** `{str(ticket.get('id'))[:8]}`\n\n"
         f"💬 **Conversation:**\n"
     )
     
@@ -331,13 +331,13 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text += "━━━━━━━━━━━━━━━━━━━━━━"
         
     keyboard = [
-        [InlineKeyboardButton("💬 Reply", callback_data=f"ticket_reply_{t.get('id')}")],
+        [InlineKeyboardButton("💬 Reply", callback_data=f"ticket_reply_{ticket.get('id')}")],
         [InlineKeyboardButton("🔙 Back to List", callback_data="ticket_list")]
     ]
     
     # Allow closing if open
-    if t.get('status') != 'closed':
-        keyboard.insert(1, [InlineKeyboardButton("🔒 Close Ticket", callback_data=f"ticket_close_{t.get('id')}")])
+    if ticket.get('status') != 'closed':
+        keyboard.insert(1, [InlineKeyboardButton("🔒 Close Ticket", callback_data=f"ticket_close_{ticket.get('id')}")])
         
     reply_markup = InlineKeyboardMarkup(keyboard)
     

@@ -197,8 +197,8 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
         return ConversationHandler.END
     
     # Check if gateway is enabled
-    settings_res = supabase.table("settings").select("value").eq("key", "gateways").single().execute()
-    gateways_config = settings_res.data.get('value', {}) if (settings_res.data and isinstance(settings_res.data, dict)) else {}
+    settings_res = supabase.table("settings").select("value").eq("key", "gateways").maybe_single().execute()
+    gateways_config = settings_res.data.get('value', {}) if (settings_res and settings_res.data and isinstance(settings_res.data, dict)) else {}
     if not gateways_config.get('heleket', {}).get('enabled', True):
         text = "❌ Payment gateway is currently disabled. Please try again later."
         if query:
@@ -209,7 +209,7 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
 
     # Get user currency
     user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).maybe_single().execute()
-    if not user_res.data:
+    if not user_res or not user_res.data:
         text = "Please start the bot first."
         if query: await query.edit_message_text(text)
         elif update.message: await update.message.reply_text(text)
