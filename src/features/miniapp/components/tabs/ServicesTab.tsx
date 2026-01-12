@@ -142,17 +142,21 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   : 'bg-white border-gray-100 text-gray-500 shadow-sm'
             }`}
           >
-            <div className="w-4 h-4 flex items-center justify-center text-xs">
-              {platform.icon || getPlatformIcon(platform.name)}
-            </div>
+            <ServiceIcon 
+               icon={platform.icon || getPlatformIcon(platform.name)} 
+               name={platform.name}
+               size="xs"
+               theme="transparent"
+               version={platform.updated_at || platform.created_at}
+             />
             <span>{platform.name}</span>
           </button>
             ))}
         </div>
       </div>
 
-      {/* Category Dropdown - Sleek */}
-      <div className="relative">
+      {/* Category Dropdown - Modernized */}
+      <div className="relative group">
         <Select
           value={selectedCategory || "all"}
           onValueChange={(val) => {
@@ -161,22 +165,31 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
           }}
         >
           <SelectTrigger className={cn(
-            "h-14",
-            theme === 'dark' ? 'bg-white/5 border-white/10 text-white/80' : 'bg-white border-gray-200 text-blue-600 shadow-sm'
+            "h-14 transition-all duration-300 rounded-2xl",
+            theme === 'dark' 
+              ? 'bg-white/5 border-white/5 text-white/80 hover:bg-white/[0.08] hover:border-white/10' 
+              : 'bg-white border-gray-100 text-gray-900 shadow-sm hover:border-blue-500/30'
           )}>
             <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center">
-                <Plus className="w-4 h-4 text-blue-500" />
+              <div className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'
+              }`}>
+                <Plus className="w-4 h-4" />
               </div>
-              <span className={`font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
-                <SelectValue placeholder="ALL CATEGORIES" />
-              </span>
+              <div className="flex flex-col items-start gap-0.5">
+                <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Category</span>
+                <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[180px]">
+                  <SelectValue placeholder="ALL CATEGORIES" />
+                </span>
+              </div>
             </div>
           </SelectTrigger>
-          <SelectContent className={`${
-            theme === 'dark' ? 'bg-[#0f0f0f] border-white/10' : 'bg-white border-gray-200'
+          <SelectContent className={`rounded-2xl border-white/5 shadow-2xl p-1 ${
+            theme === 'dark' ? 'bg-[#111]' : 'bg-white'
           }`}>
-            <SelectItem value="all" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>ALL CATEGORIES</SelectItem>
+            <SelectItem value="all" className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
+              <span className="text-[9px] font-black uppercase tracking-widest">ALL CATEGORIES</span>
+            </SelectItem>
             {(() => {
               const filteredCats = [...(dbCategories || [])].filter(cat => 
                 (cat.is_active !== false) && 
@@ -185,7 +198,9 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               return filteredCats
                 .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                 .map(cat => (
-                  <SelectItem key={cat.id} value={cat.id.toString()} className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{cat.name}</SelectItem>
+                  <SelectItem key={cat.id} value={cat.id.toString()} className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
+                    <span className="text-[9px] font-black uppercase tracking-widest">{cat.name}</span>
+                  </SelectItem>
                 ));
             })()}
           </SelectContent>

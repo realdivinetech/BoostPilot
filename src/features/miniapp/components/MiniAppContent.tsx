@@ -2020,28 +2020,49 @@ export default function MiniAppContent() {
         {renderTab()}
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-xl border-t border-border">
-        <div className="max-w-md mx-auto px-4 h-20 flex items-center justify-between">
+      <nav className={`fixed bottom-0 left-0 right-0 z-50 transition-all duration-500 border-t ${
+        theme === 'dark' 
+          ? 'bg-[#050505]/80 border-white/5 backdrop-blur-2xl' 
+          : 'bg-white/90 border-gray-100 backdrop-blur-xl'
+      }`}>
+        <div className="max-w-md mx-auto px-6 h-20 flex items-center justify-between">
           {[
             { id: 'home', icon: Home, label: 'Home' },
             { id: 'services', icon: Search, label: 'Services' },
             { id: 'new-order', icon: PlusCircle, label: 'Order' },
             { id: 'orders', icon: ClipboardList, label: 'History' },
             { id: 'account', icon: UserIcon, label: 'Profile' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => handleTabChange(tab.id)}
-              className={`flex flex-col items-center gap-1.5 transition-all flex-1 ${
-                activeTab === tab.id 
-                  ? 'text-primary scale-110' 
-                  : 'text-muted-foreground/40'
-              }`}
-            >
-              <tab.icon className={`w-5 h-5 ${activeTab === tab.id ? 'stroke-[2.5px]' : 'stroke-[2px]'}`} />
-              <span className={`text-[9px] font-black uppercase tracking-widest ${activeTab === tab.id ? 'opacity-100' : 'opacity-60'}`}>{tab.label}</span>
-            </button>
-          ))}
+          ].map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                onClick={() => {
+                  handleTabChange(tab.id);
+                  triggerHaptic('light');
+                }}
+                className={`relative flex flex-col items-center gap-1 transition-all duration-300 group flex-1`}
+              >
+                <div className={`flex items-center justify-center w-10 h-10 rounded-2xl transition-all duration-300 ${
+                  isActive 
+                    ? 'bg-blue-600/10 text-blue-600' 
+                    : theme === 'dark' ? 'text-white/20 group-hover:text-white/40' : 'text-gray-400 group-hover:text-gray-600'
+                }`}>
+                  <tab.icon className={`w-5 h-5 transition-all duration-300 ${isActive ? 'scale-110' : 'scale-100'}`} />
+                </div>
+                <span className={`text-[8px] font-black uppercase tracking-[0.15em] transition-all duration-300 ${
+                  isActive 
+                    ? 'text-blue-600 opacity-100' 
+                    : theme === 'dark' ? 'text-white/20 opacity-60' : 'text-gray-400 opacity-60'
+                }`}>
+                  {tab.label}
+                </span>
+                {isActive && (
+                  <div className="absolute -top-4 w-1 h-1 bg-blue-600 rounded-full shadow-[0_0_8px_rgba(37,99,235,0.8)]" />
+                )}
+              </button>
+            );
+          })}
         </div>
       </nav>
 

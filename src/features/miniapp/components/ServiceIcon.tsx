@@ -6,7 +6,7 @@ interface ServiceIconProps {
   name?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
-  theme?: 'dark' | 'light';
+  theme?: 'dark' | 'light' | 'transparent';
   version?: string | number;
 }
 
@@ -54,6 +54,7 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({
   };
 
   const containerClasses = `flex-shrink-0 flex items-center justify-center transition-all duration-300 ${sizeClasses[size]} ${roundedClasses[size]} ${
+    theme === 'transparent' ? 'bg-transparent' : 
     theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
   } ${className}`;
 

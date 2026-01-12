@@ -629,7 +629,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 icon={platform.icon || getPlatformIcon(platform.name)} 
                 name={platform.name}
                 size="xs"
-                theme={selectedPlatformId === platform.id ? 'light' : theme}
+                theme="transparent"
                 version={platform.updated_at || platform.created_at}
               />
               <span className="truncate">{platform.name}</span>
@@ -720,15 +720,18 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         )}
       </div>
 
-      {/* Selectors Section - Compact Dropdowns */}
-      <div className="grid grid-cols-1 gap-2.5">
+      {/* Selectors Section - Modernized Dropdowns */}
+      <div className="grid grid-cols-1 gap-3">
         {/* Category Selector */}
-        <div className="space-y-1.5">
-          <label className={`text-[9px] font-black uppercase tracking-[0.2em] px-1 ${
-            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-          }`}>CHOOSE CATEGORY</label>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 px-1">
+            <div className={`w-1 h-3 rounded-full ${theme === 'dark' ? 'bg-blue-500' : 'bg-blue-600'}`} />
+            <label className={`text-[9px] font-black uppercase tracking-[0.2em] ${
+              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+            }`}>CHOOSE CATEGORY</label>
+          </div>
 
-          <div className="relative">
+          <div className="relative group">
             <Select
               value={selectedCategory || "all"}
               onValueChange={(val) => {
@@ -737,27 +740,35 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 triggerHaptic('selection');
               }}
             >
-              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border transition-all ${
+              <SelectTrigger className={cn(
+                "h-14 transition-all duration-300 rounded-2xl",
                 theme === 'dark' 
-                  ? 'bg-white/5 border-white/10 text-white/80' 
-                  : 'bg-white border-gray-200 text-gray-700 shadow-sm'
-              }`}>
-                <div className="flex items-center gap-2">
-                  <div className="p-1.5 rounded-lg bg-blue-500/10">
-                    <Plus className="w-3 h-3 text-blue-500" />
-                  </div>
-                  <span className={`text-[10px] font-black uppercase tracking-widest truncate max-w-[200px] ${
-                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  ? 'bg-white/5 border-white/5 text-white/80 hover:bg-white/[0.08] hover:border-white/10' 
+                  : 'bg-white border-gray-100 text-gray-900 shadow-sm hover:border-blue-500/30'
+              )}>
+                <div className="flex items-center gap-3">
+                  <div className={`w-8 h-8 rounded-xl flex items-center justify-center transition-colors ${
+                    theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'
                   }`}>
-                    <SelectValue placeholder="ALL CATEGORIES" />
-                  </span>
+                    <Plus className="w-4 h-4" />
+                  </div>
+                  <div className="flex flex-col items-start gap-0.5">
+                    <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Category</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[200px]">
+                      <SelectValue placeholder="ALL CATEGORIES" />
+                    </span>
+                  </div>
                 </div>
               </SelectTrigger>
-              <SelectContent className={`${
-                theme === 'dark' ? 'bg-[#0f0f0f] border-white/10' : 'bg-white border-gray-200'
+              <SelectContent className={`rounded-2xl border-white/5 shadow-2xl p-1 ${
+                theme === 'dark' ? 'bg-[#111]' : 'bg-white'
               }`}>
-                <SelectItem value="all" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>ALL CATEGORIES</SelectItem>
-                <SelectItem value="Favorites" className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>⭐ FAVORITES</SelectItem>
+                <SelectItem value="all" className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
+                  <span className="text-[9px] font-black uppercase tracking-widest">ALL CATEGORIES</span>
+                </SelectItem>
+                <SelectItem value="Favorites" className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
+                  <span className="text-[9px] font-black uppercase tracking-widest">⭐ FAVORITES</span>
+                </SelectItem>
                 {(() => {
                   const filteredCats = (dbCategories || []).filter(cat => 
                     (cat.is_active !== false) && 
@@ -766,7 +777,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   return filteredCats
                     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                     .map(cat => (
-                      <SelectItem key={cat.id} value={cat.id.toString()} className={`text-[10px] font-black uppercase ${theme === 'dark' ? 'text-white/80' : 'text-gray-700'}`}>{cat.name}</SelectItem>
+                      <SelectItem key={cat.id} value={cat.id.toString()} className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
+                        <span className="text-[9px] font-black uppercase tracking-widest">{cat.name}</span>
+                      </SelectItem>
                     ));
                 })()}
               </SelectContent>
@@ -775,12 +788,15 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         </div>
 
         {/* Service Selector */}
-        <div className="space-y-1.5">
-          <label className={`text-[9px] font-black uppercase tracking-[0.2em] px-1 ${
-            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-          }`}>CHOOSE SERVICE</label>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 px-1">
+            <div className={`w-1 h-3 rounded-full ${theme === 'dark' ? 'bg-blue-500' : 'bg-blue-600'}`} />
+            <label className={`text-[9px] font-black uppercase tracking-[0.2em] ${
+              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+            }`}>CHOOSE SERVICE</label>
+          </div>
 
-          <div className="relative">
+          <div className="relative group">
             <Select
               value={selectedService?.id?.toString() || ""}
               onValueChange={(val) => {
@@ -791,28 +807,30 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 }
               }}
             >
-              <SelectTrigger className={`w-full flex items-center justify-between px-4 py-3 rounded-xl border transition-all min-h-[4rem] h-auto [&>span]:line-clamp-none ${
+              <SelectTrigger className={cn(
+                "h-auto min-h-[4.5rem] transition-all duration-300 rounded-2xl py-3",
                 theme === 'dark' 
-                  ? 'bg-white/5 border-white/10 text-white/80' 
-                  : 'bg-white border-gray-200 text-gray-700 shadow-sm'
-              }`}>
-                <div className="flex items-center gap-3 flex-1 min-w-0 py-1">
-                  <div className="flex-shrink-0">
+                  ? 'bg-white/5 border-white/5 text-white/80 hover:bg-white/[0.08] hover:border-white/10' 
+                  : 'bg-white border-gray-100 text-gray-900 shadow-sm hover:border-blue-500/30'
+              )}>
+                <div className="flex items-center gap-3 w-full">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors flex-shrink-0 ${
+                    theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'
+                  }`}>
                     <ServiceIcon 
                       icon={selectedService ? (selectedService.icon || getServiceIcon(selectedService)) : '✨'} 
                       name={selectedService?.name}
                       size="sm"
-                      theme={theme}
+                      theme="transparent"
                       version={selectedService?.updated_at || selectedService?.created_at}
                     />
                   </div>
-                  <div className="flex-1 min-w-0 text-left">
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <div className={`text-[10px] font-black uppercase tracking-tight leading-snug break-words truncate ${
-                        theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>
+                  <div className="flex-1 min-w-0 text-left flex flex-col gap-0.5">
+                    <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Service</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-black uppercase tracking-widest truncate">
                         {selectedService ? selectedService.name : "SELECT SERVICE"}
-                      </div>
+                      </span>
                       {selectedService?.health_status && (
                         <div className="flex items-center gap-1 flex-shrink-0">
                           <span className={`w-1 h-1 rounded-full ${
@@ -834,20 +852,18 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       <span className="text-[9px] font-black text-blue-500 block">
                         {(() => {
                           const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD');
-                          return formatPrice(price.amount, price.currency);
+                          return `${formatPrice(price.amount, price.currency)} / 1K`;
                         })()}
                       </span>
                     )}
                   </div>
                 </div>
               </SelectTrigger>
-              <SelectContent className={`max-h-[400px] w-[var(--radix-select-trigger-width)] z-[100] border shadow-2xl ${
-                theme === 'dark' ? 'bg-[#0f0f0f] border-white/10' : 'bg-white border-gray-200'
+              <SelectContent className={`rounded-2xl border-white/5 shadow-2xl p-1 max-h-[400px] w-[var(--radix-select-trigger-width)] ${
+                theme === 'dark' ? 'bg-[#111]' : 'bg-white'
               }`}>
                 {(() => {
-                  // sortedServices is already filtered by platform and category in MiniAppContent
                   const filtered = sortedServices;
-
                   if (filtered.length === 0) {
                     return <div className={`p-4 text-center text-[10px] font-black uppercase tracking-widest ${
                       theme === 'dark' ? 'text-white/20' : 'text-gray-300'
@@ -859,50 +875,36 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       key={service.id} 
                       value={service.id.toString()}
                       textValue={service.name}
-                      className={`py-3 px-4 cursor-pointer border-b last:border-0 outline-none ${
-                        theme === 'dark' 
-                          ? 'border-white/5 focus:bg-white/10 data-[state=checked]:bg-white/10 text-white/80 focus:text-white' 
-                          : 'border-gray-50 focus:bg-gray-50 data-[state=checked]:bg-gray-50 text-gray-700 focus:text-gray-900'
-                      }`}
+                      className="rounded-xl py-3 focus:bg-blue-600 focus:text-white"
                     >
-                      <div className="flex items-center gap-3 w-full pr-2">
+                      <div className="flex items-center gap-3 w-full">
                         <div className="flex-shrink-0">
                           <ServiceIcon 
                             icon={service.icon || getServiceIcon(service)} 
                             name={service.name}
                             size="sm"
-                            theme={theme}
+                            theme="transparent"
                             version={service.updated_at || service.created_at}
                           />
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                           <div className="flex items-center gap-2">
-                            <span className={`text-[10px] font-black uppercase tracking-tight leading-snug break-words whitespace-normal ${
-                              theme === 'dark' ? 'text-white' : 'text-gray-900'
-                            }`}>
-                              {service.name}
-                            </span>
+                            <span className="text-[9px] font-black uppercase tracking-widest truncate">{service.name}</span>
                             {service.health_status && (
                               <div className="flex items-center gap-1 flex-shrink-0">
                                 <span className={`w-1 h-1 rounded-full ${
-                                  service.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                                  service.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
-                                  'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                                  service.health_status === 'Good' ? 'bg-green-500' :
+                                  service.health_status === 'Fair' ? 'bg-amber-500' :
+                                  'bg-red-500'
                                 }`} />
-                                <span className={`text-[6px] font-black uppercase tracking-widest ${
-                                  service.health_status === 'Good' ? 'text-green-500' :
-                                  service.health_status === 'Fair' ? 'text-amber-500' :
-                                  'text-red-500'
-                                } opacity-80`}>
-                                  {service.health_status}
-                                </span>
+                                <span className="text-[6px] font-black uppercase opacity-60">{service.health_status}</span>
                               </div>
                             )}
                           </div>
-                          <span className="text-[9px] font-black text-blue-500">
+                          <span className="text-[8px] font-black text-blue-500/80">
                             {(() => {
                               const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
-                              return formatPrice(price.amount, price.currency);
+                              return `${formatPrice(price.amount, price.currency)} / 1K`;
                             })()}
                           </span>
                         </div>

@@ -404,35 +404,6 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         </div>
       </div>
 
-      {/* Currency Selector */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between px-1">
-          <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Display Currency</h3>
-          {isUpdatingCurrency && (
-            <div className="h-3 w-3 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-          )}
-        </div>
-        <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar -mx-4 px-4">
-          {allowedCurrencies.map(curr => (
-            <button
-              key={curr}
-              onClick={() => {
-                handleCurrencyChange(curr);
-                triggerHaptic('selection');
-              }}
-              disabled={isUpdatingCurrency}
-              className={`flex-shrink-0 px-6 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all border ${
-                user?.currency === curr 
-                  ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
-                  : `bg-card border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-accent`
-              } ${isUpdatingCurrency ? 'opacity-50' : ''}`}
-            >
-              {curr}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/* Profile Details */}
       <div className="p-6 rounded-xl border bg-card border-border shadow-sm">
         <h3 className={`text-[10px] font-black uppercase tracking-[0.3em] mb-4 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Profile Information</h3>
