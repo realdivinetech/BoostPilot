@@ -560,6 +560,12 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Convert to user currency
     price_val, price_curr = get_price(effective_rate_usd, user_currency)
     
+    # Get custom field labels/descriptions
+    field_labels = service.get('field_labels') or {}
+    field_descriptions = service.get('field_descriptions') or {}
+    link_label = field_labels.get('link', 'Link')
+    link_desc = field_descriptions.get('link', '')
+
     price_str = format_price(price_val, price_curr)
     text = (
         f"✅ **Selected Service:**\n{service['name']}\n\n"
@@ -567,7 +573,8 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"📉 **Min:** {service['min_qty']} | 📈 **Max:** {service['max_qty']}\n\n"
         f"{('🛈 ' + service['eta_hint']) if service.get('eta_hint') else ''}\n"
         f"{('📝 ' + service['description']) if service.get('description') else ''}\n"
-        f"🔗 **Please enter the Link for this order:**"
+        f"{('ℹ️ ' + link_desc + '\n') if link_desc else ''}"
+        f"🔗 **Please enter the {link_label} for this order:**"
     )
     
     keyboard = [[InlineKeyboardButton("🔙 Cancel", callback_data="cancel_order")]]
@@ -580,26 +587,39 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def order_link_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return ENTER_LINK
-    link = update.message.text
-    # Basic validation
-    if len(link) < 4:
-        await update.message.reply_text("❌ Invalid link. Please try again.")
-        return ENTER_LINK
-        
+    link = update.message.text.strip()
+    
     user_data = context.user_data
     if user_data is None:
         return ConversationHandler.END
         
-    user_data['link'] = link
-    
     service = user_data.get('service')
     if not service:
         return ConversationHandler.END
+
+    # Advanced validation
+    field_labels = service.get('field_labels') or {}
+    link_label = field_labels.get('link', 'Link').lower()
+    
+    is_username_field = any(x in link_label for x in ['username', 'user', 'id', 'handle', '@'])
+    
+    if is_username_field:
+        # For usernames, just ensure it's not too short and doesn't have spaces
+        if len(link) < 2 or ' ' in link:
+            await update.message.reply_text(f"❌ Invalid {field_labels.get('link', 'Link')}. Please enter a valid username/handle.")
+            return ENTER_LINK
+    else:
+        # For links, check for common patterns
+        if len(link) < 4 or ('.' not in link and '/' not in link):
+            await update.message.reply_text(f"❌ Invalid {field_labels.get('link', 'Link')}. Please enter a valid URL.")
+            return ENTER_LINK
         
+    user_data['link'] = link
+    
     # Initialize quantity with min
     user_data['quantity'] = int(service['min_qty'])
     text = (
-        f"🔗 Link saved.\n\n"
+        f"✅ {field_labels.get('link', 'Link')} saved.\n\n"
         f"🔢 **Select Quantity** (Min: {service['min_qty']} • Max: {service['max_qty']})\n"
         f"Use quick buttons or enter a number."
     )
@@ -932,10 +952,7 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Invoke Edge Function with bot key
         response = supabase.functions.invoke(
             "place_order",
-            invoke_options={
-                "body": payload,
-                "headers": {"x-bot-key": BOT_INTERNAL_KEY or ""}
-            }
+            invoke_options={"body": payload, "headers": {"x-bot-key": BOT_INTERNAL_KEY or ""}}
         )
         
         # Safe extraction of response data

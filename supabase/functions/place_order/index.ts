@@ -348,38 +348,44 @@ serve(async (req) => {
     console.log('[Edge Function] Creating order atomically...');
     const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
         p_user_id: user_id,
-        p_service_id: service_id,
-        p_quantity: totalQuantity,
+        p_service_id: Number(service_id),
+        p_quantity: Math.floor(totalQuantity),
         p_charge: finalChargeRounded,
         p_charge_usd: finalCostUSDRounded,
         p_cost: baseCostUSDRounded,
         p_currency: user.currency || 'USD',
-        p_link: link,
-        p_details: details,
+        p_link: link || details?.username || '',
+        p_details: details || {},
         p_promo_code: discountAmountUSDRounded > 0 ? promo_code : null,
         p_discount_amount: discountAmountUSDRounded,
-        p_drip: runs ? { runs, interval, quantity_per_run: quantity } : null
+        p_drip: runs ? { runs: Number(runs), interval: Number(interval), quantity_per_run: Number(quantity) } : null
     });
 
     if (createError) {
         console.error('[Edge Function] RPC Error during order creation:', createError);
+        console.error('[Edge Function] RPC Error Code:', (createError as any).code);
+        console.error('[Edge Function] RPC Error Message:', createError.message);
+        console.error('[Edge Function] RPC Error Hint:', (createError as any).hint);
+        console.error('[Edge Function] RPC Error Details:', (createError as any).details);
+        
+        const errMsg = createError.message || '';
+        const isInsufficient = errMsg.includes('INSUFFICIENT_BALANCE') || (createError as any).code === 'P0001';
         
         // Calculate current balance in user currency for friendly error message
         let currentBalanceUser = user.balance;
-        if (user.currency !== 'USD') {
-            currentBalanceUser = user.balance * exchangeRate; // Use raw rate for balance display
-        }
+        // The balance is already in user currency based on the schema and list_users output
         const currentBalanceRounded = Math.round(currentBalanceUser * 100) / 100;
         const finalChargeUserRounded = Math.round(finalCharge * 100) / 100;
 
         return new Response(JSON.stringify({ 
             success: false, 
-            error: createError.message === 'INSUFFICIENT_BALANCE' ? 'Insufficient balance' : 'Failed to create order', 
-            code: createError.message === 'INSUFFICIENT_BALANCE' ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED',
+            error: isInsufficient ? 'Insufficient balance' : `Failed to create order: ${errMsg}`, 
+            code: isInsufficient ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED',
             required: finalChargeUserRounded,
             current: currentBalanceRounded,
-            currency: user.currency || 'USD'
-        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 });
+            currency: user.currency || 'USD',
+            details: createError
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: isInsufficient ? 402 : 400 });
     }
     console.log('[Edge Function] Order created successfully:', orderId);
 
@@ -407,11 +413,13 @@ serve(async (req) => {
                 throw new Error('Provider API configuration error (URL or Key missing)');
             }
 
+            const effectiveLink = link || details?.username || '';
+            
             const payload = new URLSearchParams();
             payload.append('key', apiKey);
             payload.append('action', 'add');
             payload.append('service', service.provider_service_id);
-            if (link) payload.append('link', link);
+            if (effectiveLink) payload.append('link', effectiveLink);
             payload.append('quantity', quantity.toString());
             if (runs) payload.append('runs', runs.toString());
             if (interval) payload.append('interval', interval.toString());
