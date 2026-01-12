@@ -253,9 +253,8 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
             keyboard = []
             for t in (tickets_res.data or []):
                 status_emoji = "🟢" if t.get('status') == 'open' else "🔴" if t.get('status') == 'closed' else "🟡"
-                # Subject truncation for cleaner list
                 subject = str(t.get('subject', 'No Subject'))
-                display_subject = (subject[:25] + '..') if len(subject) > 25 else subject
+                display_subject = subject
                 label = f"{status_emoji} {display_subject} ({str(t.get('status', 'unknown')).upper()})"
                 keyboard.append([InlineKeyboardButton(label, callback_data=f"ticket_view_{t.get('id')}")])
             

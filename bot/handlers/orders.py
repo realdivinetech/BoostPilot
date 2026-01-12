@@ -222,11 +222,8 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         svc_name = service.get('name', 'Unknown')
         svc_id = service.get('id')
         price_str = format_price(price_val, price_curr)
-        label = f"{svc_name} - {price_str}/1k"
-        keyboard.append([
-            InlineKeyboardButton(label, callback_data=f"svc_{svc_id}"),
-            InlineKeyboardButton("⭐", callback_data=f"fav_{svc_id}")
-        ])
+        label = f"[{price_str}] {svc_name}"
+        keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc_id}")])
         
     keyboard.append([InlineKeyboardButton("🔙 Back to Categories", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -307,7 +304,7 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         cat_name = cat_data.get('name', 'General') if isinstance(cat_data, dict) else 'General'
         
         price_str = format_price(price_val, price_curr)
-        label = f"{svc.get('name', 'Unknown')} • {plat_name}/{cat_name} • {price_str}/1k"
+        label = f"[{price_str}] {svc.get('name', 'Unknown')}"
         keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc.get('id')}")])
     keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
@@ -384,8 +381,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             }.get(status, "🔵")
             
             service_name = order.get('services', {}).get('name', 'Unknown Service')
-            # Truncate service name for list view
-            display_name = (service_name[:30] + '..') if len(service_name) > 30 else service_name
+            display_name = service_name
             
             # Convert charge to user currency using charge_usd for consistency
             charge_val, display_curr = get_price(float(order.get('charge_usd') or order.get('charge') or 0), user_currency, include_spread=True)
@@ -577,7 +573,10 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"🔗 **Please enter the {link_label} for this order:**"
     )
     
-    keyboard = [[InlineKeyboardButton("🔙 Cancel", callback_data="cancel_order")]]
+    keyboard = [
+        [InlineKeyboardButton("⭐ Add to Favorites", callback_data=f"fav_{service_id}")],
+        [InlineKeyboardButton("🔙 Cancel", callback_data="cancel_order")]
+    ]
     reply_markup = InlineKeyboardMarkup(keyboard)
     
     if query.message:
@@ -1118,7 +1117,7 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 # Convert to user currency
                 price_val, price_curr = get_price(price_usd, user_currency)
                 price_str = format_price(price_val, price_curr)
-                keyboard.append([InlineKeyboardButton(f"⭐ {svc['name']} - {price_str}/1k", callback_data=f"svc_{svc['id']}")])
+                keyboard.append([InlineKeyboardButton(f"⭐ [{price_str}] {svc['name']}", callback_data=f"svc_{svc['id']}")])
         keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
     
     reply_markup = InlineKeyboardMarkup(keyboard)
