@@ -166,7 +166,7 @@ export async function checkDepositStatus(transactionId: string) {
     const amountUSD = parseFloat(result.payment_amount_usd || result.amount || tx.amount);
     
     // Increment balance
-    const { error: rpcError } = await supabase.rpc('increment_balance', {
+    const { error: rpcError } = await admin.rpc('increment_balance', {
       p_user_id: tx.user_id,
       p_amount: amountUSD
     });
@@ -174,7 +174,7 @@ export async function checkDepositStatus(transactionId: string) {
     if (rpcError) throw new Error(`Credit error: ${rpcError.message}`);
 
     // Update transaction
-    const { error: updateError } = await supabase
+    const { error: updateError } = await admin
       .from('transactions')
       .update({
         status: 'success',
@@ -196,7 +196,7 @@ export async function checkDepositStatus(transactionId: string) {
     revalidatePath('/admin/deposits');
     return { success: true, message: 'Payment confirmed and user credited', status: 'success' };
   } else if (isFailed) {
-    await supabase
+    await admin
       .from('transactions')
       .update({
         status: 'failed',
@@ -218,14 +218,14 @@ export async function checkDepositStatus(transactionId: string) {
 }
 
 export async function getReferralLeaderboard(limit = 10) {
-  const supabase = createClient();
+  const admin = createAdminClient();
   const { user, role } = await getAdminContext();
 
   if (!user || !canAccess(role, 'fx')) {
     throw new Error('Unauthorized');
   }
 
-  const { data, error } = await supabase.rpc('get_referral_leaderboard', { 
+  const { data, error } = await admin.rpc('get_referral_leaderboard', { 
     limit_count: limit 
   });
 
