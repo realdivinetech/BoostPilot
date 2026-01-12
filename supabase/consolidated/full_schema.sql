@@ -23,7 +23,7 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
-    CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'completed', 'partial', 'refunded', 'failed', 'cancelled', 'refilling', 'in_progress', 'awaiting', 'canceled');
+    CREATE TYPE public.order_status AS ENUM ('pending', 'processing', 'completed', 'partial', 'refunded', 'failed', 'cancelled', 'refilling', 'in_progress', 'awaiting');
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 DO $$ BEGIN
@@ -193,6 +193,8 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+COMMENT ON FUNCTION public.sync_order_status IS 'Atomic update for order status, counts, and refunds. Automatically adjusts charge_usd for GMV accuracy.';
+
 -- GMV Statistics View
 CREATE OR REPLACE VIEW public.gmv_stats AS
 SELECT 
@@ -200,6 +202,9 @@ SELECT
     COUNT(*) as total_orders
 FROM public.orders
 WHERE status NOT IN ('cancelled', 'failed', 'refunded');
+
+COMMENT ON VIEW public.gmv_stats IS 'Real-time GMV statistics based on non-cancelled/failed/refunded orders.';
+
 CREATE OR REPLACE FUNCTION public.sync_refill_status(
     p_order_id UUID,
     p_new_refill_status TEXT
