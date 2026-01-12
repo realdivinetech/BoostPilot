@@ -27,10 +27,20 @@ if not SUPABASE_URL:
     raise ValueError("SUPABASE_URL is not set")
 if not SUPABASE_KEY:
     raise ValueError("SUPABASE_KEY is not set")
+# BOT_INTERNAL_KEY validation - warn if not set or too short
 if not BOT_INTERNAL_KEY:
-    raise ValueError("BOT_INTERNAL_KEY is not set (required for Edge Function authentication)")
-if not BOT_INTERNAL_KEY or len(BOT_INTERNAL_KEY) < 32:
-    raise ValueError("BOT_INTERNAL_KEY must be at least 32 characters (use a strong random key)")
+    import warnings
+    warnings.warn(
+        "BOT_INTERNAL_KEY is not set. Order placement via Edge Functions will fail. "
+        "Set BOT_INTERNAL_KEY in your environment.",
+        UserWarning
+    )
+elif len(BOT_INTERNAL_KEY) < 32:
+    import warnings
+    warnings.warn(
+        "BOT_INTERNAL_KEY is shorter than 32 characters. This is insecure for production.",
+        UserWarning
+    )
 
 # WEBHOOK validation - warn if not set
 if not WEBHOOK_URL:

@@ -134,6 +134,10 @@ async def start_named_bot(name: str):
 
     env.update(bot_env)
 
+    # Ensure BOOST bot runs on the correct port if it's the BOOST bot
+    if name == "BOOST":
+        env["PORT"] = str(BOOST_BOT_PORT)
+
     bot_token = env.get("BOT_TOKEN")
     if not bot_token:
         await notify_admin(f"❌ Bot {info['name']} missing BOT_TOKEN in its .env.")
