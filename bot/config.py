@@ -1,5 +1,14 @@
 import os
+import warnings
 from dotenv import load_dotenv
+
+# Silence PTB User Warnings about per_message=False/True configuration
+# These warnings are triggered when ConversationHandler is instantiated in handlers
+try:
+    from telegram.warnings import PTBUserWarning
+    warnings.filterwarnings("ignore", category=PTBUserWarning)
+except ImportError:
+    pass
 
 load_dotenv()
 

@@ -261,5 +261,5 @@ promo_conv_handler = ConversationHandler(
         CommandHandler("cancel", promo_cancel)
     ],
     allow_reentry=True,
-    per_message=True
+    per_message=False
 )

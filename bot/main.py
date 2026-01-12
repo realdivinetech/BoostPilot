@@ -2,7 +2,6 @@ import logging
 import uvicorn
 import warnings
 import datetime
-from telegram.warnings import PTBUserWarning
 from fastapi import FastAPI, Request, Response
 from telegram import Update
 from telegram.ext import (
@@ -32,9 +31,6 @@ logging.basicConfig(
     level=logging.INFO
 )
 logger = logging.getLogger(__name__)
-
-# Silence PTB User Warnings about per_message=False
-warnings.filterwarnings("ignore", category=PTBUserWarning)
 
 # Global application instance
 ptb_application: Optional[Application] = None
