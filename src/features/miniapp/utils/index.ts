@@ -52,27 +52,36 @@ export const formatDateTimeUTC1 = (dateString: string | Date) => {
 
 export const getDisplayHealth = (service: Service | null | undefined) => {
   if (!service) return { label: 'NEW', color: 'blue' };
-  const status = service.health_status || 'Unknown';
+  
+  const status = (service.health_status || 'Unknown').toUpperCase();
   const lastUpdated = service.health_metrics?.last_updated;
   
-  // If status is NEW or READY, it's already enticing, just return it
-  if (status === 'NEW' || status === 'New') return { label: 'NEW', color: 'blue' };
-  if (status === 'READY' || status === 'Ready') return { label: 'READY', color: 'green' };
-  if (status === 'Unknown') return { label: 'NEW', color: 'blue' };
-
-  // Check age (12 hours)
-  const isOld = lastUpdated ? (new Date().getTime() - new Date(lastUpdated).getTime()) > (12 * 60 * 60 * 1000) : true;
+  // Check if health data is stale
+  const isStale = !lastUpdated || (Date.now() - new Date(lastUpdated).getTime()) > (7 * 24 * 60 * 60 * 1000); // 7 days
   
-  if (isOld) {
-    if (status === 'POOR' || status === 'Poor') return { label: 'READY', color: 'green' };
-    if (status === 'FAIR' || status === 'Fair') return { label: 'GOOD', color: 'green' };
-    if (status === 'GOOD' || status === 'Good') return { label: 'GOOD', color: 'green' };
+  // New services are promising
+  if (status === 'NEW') return { label: 'NEW', color: 'blue' };
+  
+  // Fresh data: show actual status
+  if (!isStale) {
+    if (status === 'GOOD' || status === 'READY') return { label: 'GOOD', color: 'green' };
+    if (status === 'FAIR') return { label: 'FAIR', color: 'amber' };
+    if (status === 'POOR') return { label: 'POOR', color: 'red' };
+    if (status === 'UNKNOWN') return { label: 'UNKNOWN', color: 'gray' };
   }
   
-  // Normal mapping
-  const upperStatus = status.toUpperCase();
-  return {
-    label: upperStatus === 'GOOD' ? 'GOOD' : upperStatus === 'FAIR' ? 'FAIR' : 'POOR',
-    color: upperStatus === 'GOOD' ? 'green' : upperStatus === 'FAIR' ? 'amber' : 'red'
-  };
+  // Stale data handling: Give failed services a recovery chance
+  // If status was POOR/FAIR but data is 7+ days old, show READY to encourage retry
+  if (isStale && (status === 'POOR' || status === 'FAIR')) {
+    return { label: 'READY', color: 'green' }; // Recovery period - let users retry
+  }
+  
+  // Stale data for other statuses: show as is since they're not risky
+  if (isStale) {
+    if (status === 'GOOD' || status === 'READY') return { label: 'GOOD', color: 'green' };
+    return { label: status, color: 'gray' };
+  }
+  
+  // Default fallback
+  return { label: 'UNKNOWN', color: 'gray' };
 };

@@ -637,7 +637,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 theme="transparent"
                 version={platform.updated_at || platform.created_at}
               />
-              <span className="truncate">{platform.name}</span>
+              <span className="">{platform.name}</span>
             </button>
           ))}
         </div>
@@ -709,7 +709,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     />
                     <div className="flex-1 text-left min-w-0 flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
-                        <p className={`text-[10px] font-black uppercase tracking-tight truncate flex-1 ${
+                        <p className={`text-[10px] font-black uppercase tracking-tight flex-1 ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
                         }`}>{service.name}</p>
                         {(() => {
@@ -801,7 +801,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   </div>
                   <div className="flex flex-col items-start gap-0.5">
                     <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Category</span>
-                    <span className="text-[10px] font-black uppercase tracking-widest truncate max-w-[200px]">
+                    <span className="text-[10px] font-black uppercase tracking-widest">
                       <SelectValue placeholder="ALL CATEGORIES" />
                     </span>
                   </div>
@@ -876,7 +876,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   <div className="flex-1 min-w-0 text-left flex flex-col gap-0.5">
                     <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Service</span>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-black uppercase tracking-widest truncate">
+                      <span className="text-[10px] font-black uppercase tracking-widest">
                         {selectedService ? selectedService.name : "SELECT SERVICE"}
                       </span>
                       {(() => {

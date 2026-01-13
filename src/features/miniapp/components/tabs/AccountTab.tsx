@@ -174,7 +174,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 }`}>
                   {ann.title}
                 </h3>
-                <p className={`text-[10px] leading-relaxed line-clamp-3 ${
+                <p className={`text-[10px] leading-relaxed ${
                   theme === 'dark' ? 'text-white/60' : 'text-gray-500'
                 }`}>
                   {ann.content}
@@ -486,7 +486,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <h2 className="text-2xl font-black text-foreground truncate leading-tight mb-2">
+          <h2 className="text-2xl font-black text-foreground leading-tight mb-2">
             {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
           </h2>
           <div className="flex justify-center sm:justify-start">
@@ -651,7 +651,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               <div className={`flex items-center gap-2 p-4 rounded-2xl border transition-all ${
                 theme === 'dark' ? 'bg-black/40 border-white/5 hover:border-white/10' : 'bg-white border-gray-100 shadow-inner'
               }`}>
-                <span className={`text-[10px] font-bold truncate flex-1 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
+                <span className={`text-[10px] font-bold flex-1 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                   {referralLink || 'Generating link...'}
                 </span>
                 <button 

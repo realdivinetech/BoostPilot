@@ -197,7 +197,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               </div>
               <div className="flex flex-col items-start gap-0.5">
                 <span className={`text-[9px] font-black uppercase tracking-[0.2em] opacity-40`}>Category</span>
-                <span className="text-[11px] font-black uppercase tracking-widest truncate max-w-[180px]">
+                <span className="text-[11px] font-black uppercase tracking-widest">
                   <SelectValue placeholder="ALL CATEGORIES" />
                 </span>
               </div>

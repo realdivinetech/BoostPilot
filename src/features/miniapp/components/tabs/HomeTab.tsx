@@ -195,7 +195,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     {order.status || 'unknown'}
                   </Badge>
                 </div>
-                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-0.5 flex items-center gap-1.5`}>
+                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase mb-0.5 flex items-center gap-1.5`}>
                   {order.services?.name || 'Unknown Service'}
                   {(() => {
                     const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
@@ -209,7 +209,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     );
                   })()}
                 </h4>
-                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} font-bold truncate mb-3`}>{order.link || 'No link'}</p>
+                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} font-bold mb-3`}>{order.link || 'No link'}</p>
                 <div className={`flex items-center justify-between pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
                   <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/80' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
                   <span className="text-[10px] font-black text-blue-400">{(() => {
@@ -333,7 +333,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
                   }`}>{ann.title || 'No Title'}</h3>
                 </div>
-                <p className={`text-[10px] leading-relaxed line-clamp-2 ${
+                <p className={`text-[10px] leading-relaxed ${
                   theme === 'dark' ? 'text-white/80' : 'text-gray-500'
                 }`}>{ann.content || 'No Content'}</p>
               </div>

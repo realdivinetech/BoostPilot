@@ -9,10 +9,29 @@ export async function updateGatewaysConfig(config: any) {
   const { user, role } = await getAdminContext();
 
   if (!user || !canAccess(role, 'gateways')) {
+    console.error(`[AUDIT] Unauthorized gateway config update attempt by ${user?.email || 'unknown'}`);
     throw new Error('Unauthorized');
   }
 
   const admin = createAdminClient();
+  
+  // Log the change for audit trail
+  const auditLog = {
+    admin_email: user.email,
+    action: 'update_gateways_config',
+    changes: JSON.stringify(config),
+    timestamp: new Date().toISOString(),
+    ip_address: null // Can be captured from request headers if needed
+  };
+  
+  // Insert audit log (non-blocking, continue if fails)
+  admin
+    .from('audit_logs')
+    .insert(auditLog)
+    .then(({ error }) => {
+      if (error) console.error('Failed to log gateway config change:', error);
+    });
+  
   const { error } = await admin
     .from('settings')
     .upsert({ 
@@ -26,6 +45,8 @@ export async function updateGatewaysConfig(config: any) {
     throw new Error(error.message);
   }
 
+  console.log(`[AUDIT] Gateway config updated by ${user.email}`);
+  
   revalidatePath('/admin/gateways');
   revalidatePath('/api/miniapp/payments/gateways');
   return { success: true };

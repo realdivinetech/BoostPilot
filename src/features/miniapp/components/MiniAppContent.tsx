@@ -238,6 +238,7 @@ export default function MiniAppContent() {
   const [historyView, setHistoryView] = useState<'orders' | 'transactions'>('orders');
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'in_progress' | 'completed' | 'partial' | 'canceled' | 'refills'>('all');
   const [navHistory, setNavHistory] = useState<string[]>([]);
+  const [orderActionsInProgress, setOrderActionsInProgress] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (selectedServiceId && services.length > 0) {
@@ -474,53 +475,73 @@ export default function MiniAppContent() {
         const url = currentEndpoints[i];
         console.log(`MiniApp: tab ${tab} response ${url} status:`, res.status);
         if (res.ok) {
-          const data = await res.json();
-          if (url.includes('/services')) {
-            console.log('MiniApp: fetched services:', data.length);
-            setServices(prev => {
-              const svcMap = new Map(prev.map(s => [s.id, s]));
-              data.forEach((s: Service) => {
-                if (!svcMap.has(s.id)) {
-                  svcMap.set(s.id, s);
-                } else {
-                  // Merge but prioritize existing health data if new data is missing it
-                  const existing = svcMap.get(s.id)!;
-                  svcMap.set(s.id, { 
-                    ...existing, 
-                    ...s,
-                    health_status: s.health_status || existing.health_status,
-                    health_metrics: s.health_metrics || existing.health_metrics
-                  });
-                }
+          try {
+            const data = await res.json();
+            if (url.includes('/services')) {
+              console.log('MiniApp: fetched services:', data.length);
+              setServices(prev => {
+                const svcMap = new Map(prev.map(s => [s.id, s]));
+                data.forEach((s: Service) => {
+                  if (!svcMap.has(s.id)) {
+                    svcMap.set(s.id, s);
+                  } else {
+                    // Merge carefully: preserve existing data but apply new updates
+                    const existing = svcMap.get(s.id)!;
+                    const merged = {
+                      ...existing,
+                      ...s,
+                      // Explicitly preserve critical fields that might come back undefined
+                      markup_pct: s.markup_pct !== undefined ? s.markup_pct : existing.markup_pct,
+                      has_refill: s.has_refill !== undefined ? s.has_refill : existing.has_refill,
+                      has_cancel: s.has_cancel !== undefined ? s.has_cancel : existing.has_cancel,
+                      has_drip: s.has_drip !== undefined ? s.has_drip : existing.has_drip,
+                      min_qty: s.min_qty !== undefined ? s.min_qty : existing.min_qty,
+                      max_qty: s.max_qty !== undefined ? s.max_qty : existing.max_qty,
+                      rate_per_1000_base: s.rate_per_1000_base !== undefined ? s.rate_per_1000_base : existing.rate_per_1000_base,
+                      // Preserve health data if new doesn't have it
+                      health_status: s.health_status || existing.health_status,
+                      health_metrics: s.health_metrics || existing.health_metrics
+                    };
+                    svcMap.set(s.id, merged);
+                  }
+                });
+                return Array.from(svcMap.values());
               });
-              return Array.from(svcMap.values());
-            });
-          }
-          if (url.includes('/favorites')) setFavorites(data);
-          if (url.includes('/orders')) {
-            setOrders(prev => {
-              // Create a map of existing orders for quick lookup
-              const orderMap = new Map(prev.map(o => [o.id, o]));
-              
-              // Add/Update orders from new data
-              data.forEach((o: Order) => {
-                orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o });
-              });
+            }
+            if (url.includes('/favorites')) setFavorites(data);
+            if (url.includes('/orders')) {
+              setOrders(prev => {
+                // Create a map of existing orders for quick lookup
+                const orderMap = new Map(prev.map(o => [o.id, o]));
+                
+                // Add/Update orders from new data
+                data.forEach((o: Order) => {
+                  orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o });
+                });
 
-              // Convert back to array and sort by created_at DESC
-              return Array.from(orderMap.values())
-                .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-            });
+                // Convert back to array and sort by created_at DESC
+                return Array.from(orderMap.values())
+                  .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+              });
+            }
+            if (url.includes('/tickets')) setTickets(data);
+            if (url.includes('/referrals')) {
+              setReferralStats(data.stats);
+              setReferralLink(data.link);
+              setReferralLeaderboard(data.leaderboard);
+              setReferralConfig(data.config);
+            }
+            if (url.includes('/gateways')) setGateways(data);
+            if (url.includes('/transactions')) setTransactions(data);
+          } catch (parseError) {
+            console.error(`MiniApp: Failed to parse response from ${url}:`, parseError);
           }
-          if (url.includes('/tickets')) setTickets(data);
-          if (url.includes('/referrals')) {
-            setReferralStats(data.stats);
-            setReferralLink(data.link);
-            setReferralLeaderboard(data.leaderboard);
-            setReferralConfig(data.config);
+        } else {
+          console.error(`MiniApp: API error from ${url} (${res.status}):`, res.statusText);
+          // Only show user-facing error if not silent (don't flood on background refreshes)
+          if (!silent) {
+            setValidationError(`Failed to load data. Please check your connection and try again.`);
           }
-          if (url.includes('/gateways')) setGateways(data);
-          if (url.includes('/transactions')) setTransactions(data);
         }
       }
     } catch (error) {
@@ -1178,20 +1199,39 @@ export default function MiniAppContent() {
     setIsValidatingPromo(true);
     try {
       const WebApp = await getWebApp();
-      const res = await fetch('/api/miniapp/promo/validate', {
-        method: 'POST',
-        headers: { 
-          'Content-Type': 'application/json',
-          'x-telegram-init-data': WebApp?.initData || ''
-        },
-        body: JSON.stringify({ code })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setAppliedPromo(data.promo);
-        triggerHaptic('success');
-      } else {
-        alert(data.error || 'Invalid promo code');
+      
+      // Create an AbortController for timeout
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000); // 5 second timeout
+      
+      try {
+        const res = await fetch('/api/miniapp/promo/validate', {
+          method: 'POST',
+          headers: { 
+            'Content-Type': 'application/json',
+            'x-telegram-init-data': WebApp?.initData || ''
+          },
+          body: JSON.stringify({ code }),
+          signal: controller.signal
+        });
+        
+        clearTimeout(timeoutId);
+        
+        const data = await res.json();
+        if (res.ok) {
+          setAppliedPromo(data.promo);
+          triggerHaptic('success');
+        } else {
+          alert(data.error || 'Invalid promo code');
+          triggerHaptic('error');
+        }
+      } catch (error: any) {
+        clearTimeout(timeoutId);
+        if (error.name === 'AbortError') {
+          alert('Promo validation took too long. Please try again.');
+        } else {
+          alert('Failed to validate promo');
+        }
         triggerHaptic('error');
       }
     } catch (error) {
@@ -1332,7 +1372,13 @@ export default function MiniAppContent() {
     setIsUpdatingCurrency(true);
     try {
       const WebApp = await getWebApp();
-      const res = await fetch('/api/miniapp/user/currency', {
+      
+      // Make all updates atomically - fetch FX rates first, then update everything together
+      const fxRes = await fetch('/api/miniapp/init?t=' + Date.now(), {
+        headers: { 'x-telegram-init-data': WebApp?.initData || '' }
+      });
+      
+      const currencyRes = await fetch('/api/miniapp/user/currency', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -1341,21 +1387,27 @@ export default function MiniAppContent() {
         body: JSON.stringify({ currency })
       });
 
-      const data = await res.json();
-      if (res.ok && data.success) {
+      const currencyData = await currencyRes.json();
+      if (currencyRes.ok && currencyData.success) {
+        // Get fresh FX rates before updating state to prevent price flicker
+        if (fxRes.ok) {
+          const fxData = await fxRes.json();
+          // Update all state at once - atomic update prevents rendering mid-conversion
+          setFxRates(fxData.fxRates || []);
+        }
+        
         triggerHaptic('success');
-        // Update user state immediately with the full updated user object from server
-        if (data.user) {
-          setUser(data.user);
+        // Update user state with full object from server
+        if (currencyData.user) {
+          setUser(currencyData.user);
         } else {
           setUser(prev => prev ? { ...prev, currency } : null);
         }
         
-        // Refresh other data but avoid unnecessary full reload if possible
-        // We wait a bit before fetchData to ensure DB consistency for other related queries
+        // Full data refresh after atomic updates are complete
         setTimeout(() => {
           fetchData();
-        }, 500);
+        }, 300);
       } else {
         triggerHaptic('error');
       }
@@ -1373,9 +1425,19 @@ export default function MiniAppContent() {
   }, [user, handleCurrencyChange, isUpdatingCurrency]);
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
+    // Check if action already in progress
+    if (orderActionsInProgress.has(orderId)) return;
+    
     try {
       const WebApp = await getWebApp();
       triggerHaptic('medium');
+      
+      // Mark as in progress
+      setOrderActionsInProgress(prev => {
+        const next = new Set(prev);
+        next.add(orderId);
+        return next;
+      });
       
       const response = await fetch(`/api/miniapp/orders/${orderId}/action`, {
         method: 'POST',
@@ -1389,7 +1451,7 @@ export default function MiniAppContent() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Action failed');
 
-      // Update local state
+      // Only update local state after successful API response
       setOrders(prev => prev.map(o => 
         o.id === orderId ? { 
           ...o, 
@@ -1398,18 +1460,27 @@ export default function MiniAppContent() {
         } : o
       ));
       
+      triggerHaptic('success');
       if (WebApp && WebApp.showAlert) {
         WebApp.showAlert(result.message || `Order ${action} request submitted!`);
       } else {
         alert(result.message || `Order ${action} request submitted!`);
       }
     } catch (err: any) {
+      triggerHaptic('error');
       const WebApp = await getWebApp();
       if (WebApp && WebApp.showAlert) {
         WebApp.showAlert(err.message);
       } else {
         alert(err.message);
       }
+    } finally {
+      // Mark as no longer in progress
+      setOrderActionsInProgress(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(orderId);
+        return newSet;
+      });
     }
   };
 
@@ -2138,7 +2209,7 @@ export default function MiniAppContent() {
               className="flex items-center gap-2 px-3 py-2 min-h-[38px] max-w-[140px] sm:max-w-[180px] rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm group/balance overflow-hidden"
             >
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
-              <span className="text-[10px] font-black text-foreground truncate leading-none">
+              <span className="text-[10px] font-black text-foreground leading-none">
                 {(() => {
                   const price = getPrice(user?.balance || 0, 'USD', false);
                   return formatPrice(price.amount, price.currency, true);
@@ -2365,7 +2436,7 @@ export default function MiniAppContent() {
                   <span className={`text-[10px] font-black uppercase tracking-widest shrink-0 ${
                     theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                   }`}>Service</span>
-                  <span className={`text-[10px] font-black uppercase truncate text-right ${
+                  <span className={`text-[10px] font-black uppercase text-right ${
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
                   }`}>{lastOrder?.service}</span>
                 </div>

@@ -932,6 +932,17 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query.data == "cancel_order":
         await query.edit_message_text("❌ Order cancelled.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]))
         return ConversationHandler.END
+    
+    # Validate BOT_INTERNAL_KEY configuration before proceeding
+    if not BOT_INTERNAL_KEY or len(BOT_INTERNAL_KEY) < 32:
+        logger.error("BOT_INTERNAL_KEY is not configured properly for order placement")
+        await query.edit_message_text(
+            "❌ **System Error**\n\nOrder placement is temporarily unavailable. "
+            "Please contact support. (Error: SYSTEM_CONFIGURATION)",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
+            parse_mode='Markdown'
+        )
+        return ConversationHandler.END
         
     # Call Place Order (Edge Function)
     user = update.effective_user
@@ -1041,8 +1052,15 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     except Exception as e:
         logger.error(f"Order failed: {e}")
+        # Clear conversation state on error to prevent user being stuck
+        context.user_data.clear()
         if query.message:
-            await query.edit_message_text(f"❌ **Error placing order:**\n{str(e)}", parse_mode='Markdown')
+            keyboard = [[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]
+            await query.edit_message_text(
+                f"❌ **Error placing order:**\n{str(e)}\n\nReturning to main menu...",
+                reply_markup=InlineKeyboardMarkup(keyboard),
+                parse_mode='Markdown'
+            )
 
     return ConversationHandler.END
 

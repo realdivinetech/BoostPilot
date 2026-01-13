@@ -265,7 +265,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="text-[10px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-0.5 opacity-80 block"
+                          className="text-[10px] text-blue-500 font-bold hover:underline break-all mt-0.5 opacity-80 block"
                         >
                           {order.link}
                         </a>
@@ -482,7 +482,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`text-xs font-black uppercase tracking-tight block line-clamp-1 ${
+                          <span className={`text-xs font-black uppercase tracking-tight block ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
                           }`}>
                             {(() => {
@@ -524,7 +524,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                             </button>
                           )}
                         </div>
-                        <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60 block truncate`}>
+                        <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60 block`}>
                           {formatDateTimeUTC1(tx.created_at)}
                         </span>
                       </div>

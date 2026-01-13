@@ -125,7 +125,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                       {ticket.status}
                     </Badge>
                   </div>
-                  <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors line-clamp-1 ${
+                  <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                     theme === 'dark' ? 'text-white' : 'text-gray-900'
                   }`}>{ticket.subject}</h3>
                 </div>
