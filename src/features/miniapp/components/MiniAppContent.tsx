@@ -278,6 +278,7 @@ export default function MiniAppContent() {
 
   // Use a ref to access latest orders in real-time subscription without resubscribing
   const ordersRef = useRef<Order[]>([]);
+  const orderInProgressRef = useRef(false);
   useEffect(() => {
     ordersRef.current = orders;
   }, [orders]);
@@ -1243,13 +1244,15 @@ export default function MiniAppContent() {
 
   const handlePlaceOrder = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!selectedService) return;
+    if (!selectedService || orderInProgressRef.current) return;
 
+    orderInProgressRef.current = true;
     setIsOrdering(true);
     setValidationError(null);
 
     try {
       const WebApp = await getWebApp();
+      const idempotencyKey = `${user?.id || 'anon'}-${Date.now()}-${Math.random().toString(36).substring(7)}`;
       
       // Calculate pre-order estimate (including promo)
       const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
@@ -1295,7 +1298,8 @@ export default function MiniAppContent() {
           promo_code: appliedPromo?.code || orderFormData.promo_code,
           runs: orderFormData.runs > 0 ? orderFormData.runs : undefined,
           interval: orderFormData.interval > 0 ? orderFormData.interval : undefined,
-          details: orderFormData.details
+          details: orderFormData.details,
+          idempotencyKey
         })
       });
 
@@ -1348,6 +1352,7 @@ export default function MiniAppContent() {
       setValidationError('Error placing order. Please check your connection.');
     } finally {
       setIsOrdering(false);
+      orderInProgressRef.current = false;
     }
   };
 
@@ -1679,7 +1684,14 @@ export default function MiniAppContent() {
     if (targetCurrency === 'USD') return { amount: amountInUSD, currency: 'USD' };
     
     const targetRate = rates.find((r: any) => r && r.target_currency === targetCurrency);
-    if (!targetRate) return { amount: amountInUSD, currency: 'USD' };
+    if (!targetRate) {
+      // If we can't find a rate for the target currency, and it's not USD, 
+      // we return a very high amount to prevent accidental orders if this is used for balance check
+      return { 
+        amount: targetCurrency === 'USD' ? amountInUSD : amountInUSD * 999999, 
+        currency: targetCurrency 
+      };
+    }
     
     const spreadMultiplier = includeSpread ? (1 + ((targetRate.spread_pct || 0) / 100)) : 1;
     const converted = amountInUSD * (targetRate.rate || 1) * spreadMultiplier;

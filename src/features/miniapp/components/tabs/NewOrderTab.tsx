@@ -116,7 +116,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   };
 
   const isLinkValid = (link: string, label: string = '') => {
-    if (!link) return true; // Don't show error if empty
+    if (!link) return false;
     
     const lowerLabel = label.toLowerCase();
     // If the label explicitly asks for a username, handle, or ID, just ensure it's not empty
