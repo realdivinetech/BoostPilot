@@ -154,19 +154,19 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             }`}>
               {linkError ? <AlertCircle className="w-2 h-2" /> : <Search className="w-2 h-2" />}
             </div>
-            <label className={`text-[8px] font-black uppercase tracking-widest transition-colors ${
+            <label className={`text-[10px] font-black uppercase tracking-widest transition-colors ${
               linkError
                 ? 'text-red-500'
                 : (theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600')
             }`}>{fieldLabel}</label>
           </div>
           {linkError ? (
-            <span className="text-[7px] font-black text-red-500 uppercase tracking-widest animate-pulse">
+            <span className="text-[9px] font-black text-red-500 uppercase tracking-widest animate-pulse">
               Invalid {fieldLabel.includes('Username') ? 'Username' : 'Link'} Format
             </span>
           ) : (
             selectedService.field_descriptions?.link && (
-              <span className="text-[7px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
+              <span className="text-[9px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions.link}</span>
             )
           )}
         </div>
@@ -176,7 +176,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             placeholder="https://..."
             value={orderFormData.link}
             onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, link: e.target.value }))}
-            className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
+            className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border ${
               linkError
                 ? (theme === 'dark' ? 'bg-red-500/5 border-red-500/50 text-white focus:border-red-500' : 'bg-red-50 border-red-200 text-red-900 focus:border-red-500')
                 : (theme === 'dark' 

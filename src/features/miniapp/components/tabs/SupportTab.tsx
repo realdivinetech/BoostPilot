@@ -419,18 +419,6 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                     <Bell className="w-3 h-3" />
                     <span className="text-[8px] font-black uppercase tracking-[0.2em]">Bot notifications enabled</span>
                   </div>
-                  <button 
-                    type="button"
-                    onClick={() => {
-                      triggerHaptic('medium');
-                      window.open('https://t.me/BoostPilotBot', '_blank');
-                    }}
-                    className={`text-[8px] font-black uppercase tracking-widest flex items-center gap-1.5 transition-colors ${
-                      theme === 'dark' ? 'text-white/20 hover:text-white/40' : 'text-gray-400 hover:text-blue-600'
-                    }`}
-                  >
-                    Support Bot <ExternalLink className="w-2.5 h-2.5" />
-                  </button>
                 </div>
               </form>
             </div>
