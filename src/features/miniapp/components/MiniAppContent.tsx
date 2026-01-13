@@ -289,6 +289,8 @@ export default function MiniAppContent() {
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+    // Clear validation error when switching tabs
+    setValidationError(null);
   }, [activeTab]);
 
   const getWebApp = useCallback(async () => {

@@ -62,25 +62,16 @@ export const getDisplayHealth = (service: Service | null | undefined) => {
   // New services are promising
   if (status === 'NEW') return { label: 'NEW', color: 'blue' };
   
-  // Fresh data: show actual status
-  if (!isStale) {
-    if (status === 'GOOD' || status === 'READY') return { label: 'GOOD', color: 'green' };
-    if (status === 'FAIR') return { label: 'FAIR', color: 'amber' };
-    if (status === 'POOR') return { label: 'POOR', color: 'red' };
-    if (status === 'UNKNOWN') return { label: 'UNKNOWN', color: 'gray' };
-  }
-  
-  // Stale data handling: Give failed services a recovery chance
-  // If status was POOR/FAIR but data is 7+ days old, show READY to encourage retry
-  if (isStale && (status === 'POOR' || status === 'FAIR')) {
-    return { label: 'READY', color: 'green' }; // Recovery period - let users retry
-  }
-  
-  // Stale data for other statuses: show as is since they're not risky
+  // Stale data handling: show as stale regardless of status - data is too old to be reliable
   if (isStale) {
-    if (status === 'GOOD' || status === 'READY') return { label: 'GOOD', color: 'green' };
-    return { label: status, color: 'gray' };
+    return { label: 'STALE', color: 'gray' }; // Data is outdated, cannot determine current status
   }
+  
+  // Fresh data: show actual status
+  if (status === 'GOOD' || status === 'READY') return { label: 'GOOD', color: 'green' };
+  if (status === 'FAIR') return { label: 'FAIR', color: 'amber' };
+  if (status === 'POOR') return { label: 'POOR', color: 'red' };
+  if (status === 'UNKNOWN') return { label: 'UNKNOWN', color: 'gray' };
   
   // Default fallback
   return { label: 'UNKNOWN', color: 'gray' };
