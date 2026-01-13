@@ -2160,7 +2160,7 @@ export default function MiniAppContent() {
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground truncate leading-none">
                 {(() => {
-                  const price = getPrice(user?.balance || 0, user?.currency || 'USD', false);
+                  const price = getPrice(user?.balance || 0, 'USD', false);
                   return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>
@@ -2268,7 +2268,7 @@ export default function MiniAppContent() {
                   <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 block mb-2">Current Balance</span>
                   <div className={`text-2xl sm:text-3xl font-black break-all ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                     {(() => {
-                      const price = getPrice(user?.balance || 0, user?.currency || 'USD', false);
+                      const price = getPrice(user?.balance || 0, 'USD', false);
                       return formatPrice(price.amount, price.currency, true);
                     })()}
                   </div>
