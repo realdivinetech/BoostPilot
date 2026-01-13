@@ -1157,8 +1157,25 @@ export default function MiniAppContent() {
       
       // Calculate pre-order estimate (including promo)
       const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
-      const totalQty = orderFormData.runs > 0 ? orderFormData.quantity * orderFormData.runs : orderFormData.quantity;
-      let estimatedCostUSD = (rate / 1000) * totalQty;
+      const qty = (selectedService.type || '').toLowerCase().includes('comments') 
+        ? (orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim()).length || 0)
+        : (orderFormData.quantity || 0);
+      const baseCostUSD = (rate / 1000) * qty;
+      let estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
+
+      // Check balance on frontend before calling API
+      const userBalance = user?.balance || 0;
+      const userCurrency = user?.currency || 'USD';
+      const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
+
+      if (userBalance < costInUserCurrency) {
+        const price = getPrice(estimatedCostUSD, 'USD', true);
+        const formattedCost = formatPrice(price.amount, price.currency);
+        const formattedBalance = formatPrice(userBalance, userCurrency);
+        setValidationError(`Insufficient balance. Cost: ${formattedCost}, Balance: ${formattedBalance}`);
+        triggerHaptic('error');
+        return;
+      }
 
       // Apply promo discount to estimate if present
       if (appliedPromo) {
@@ -1820,14 +1837,28 @@ export default function MiniAppContent() {
   }, []);
 
   const canPlaceOrder = useMemo(() => {
+     if (!selectedService || !user) return false;
+
      const fieldLabel = selectedService?.field_labels?.link || 'Target Link';
-     return !!(
-       selectedService && 
+     const hasRequiredFields = !!(
        orderFormData.link && 
        isLinkValid(orderFormData.link, fieldLabel) &&
-       (orderFormData.quantity || selectedService.type === 'custom_comments')
+       (orderFormData.quantity || (selectedService.type || '').toLowerCase().includes('comments'))
      );
-   }, [selectedService, orderFormData, isLinkValid]);
+
+     if (!hasRequiredFields) return false;
+
+     // Balance check
+     const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
+     const qty = (selectedService.type || '').toLowerCase().includes('comments') 
+       ? (orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim()).length || 0)
+       : (orderFormData.quantity || 0);
+     const baseCostUSD = (rate / 1000) * qty;
+     const estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
+     
+     const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
+     return user.balance >= costInUserCurrency;
+   }, [selectedService, orderFormData, isLinkValid, user, getPrice]);
 
   const canSeeProviders = useMemo(() => {
     if (!user || !user.role) return false;
@@ -2083,7 +2114,7 @@ export default function MiniAppContent() {
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground truncate leading-none">
                 {(() => {
-                  const price = getPrice(user?.balance || 0, 'USD', false);
+                  const price = getPrice(user?.balance || 0, user?.currency || 'USD', false);
                   return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>
@@ -2191,7 +2222,7 @@ export default function MiniAppContent() {
                   <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 block mb-2">Current Balance</span>
                   <div className={`text-2xl sm:text-3xl font-black break-all ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                     {(() => {
-                      const price = getPrice(user?.balance || 0, 'USD', false);
+                      const price = getPrice(user?.balance || 0, user?.currency || 'USD', false);
                       return formatPrice(price.amount, price.currency, true);
                     })()}
                   </div>

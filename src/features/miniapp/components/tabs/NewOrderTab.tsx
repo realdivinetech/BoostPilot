@@ -553,6 +553,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     return total;
   })();
 
+  const costInUserCurrency = getPrice(calculatedCost, 'USD', true).amount;
+  const hasEnoughBalance = (user?.balance || 0) >= costInUserCurrency;
+
   if (loading) {
     return <ServicesSkeleton theme={theme} />;
   }
@@ -1079,7 +1082,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[7px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
                       Balance: {(() => {
-                            const price = getPrice(user?.balance || 0, 'USD', false);
+                            const price = getPrice(user?.balance || 0, user?.currency || 'USD', false);
                             return formatPrice(price.amount, price.currency, true);
                           })()}
                     </span>
@@ -1127,6 +1130,17 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 }`}>
                   <AlertCircle className="w-3 h-3 shrink-0" />
                   <span className="text-[8px] font-black uppercase tracking-widest leading-tight">{validationError}</span>
+                </div>
+              )}
+
+              {!hasEnoughBalance && calculatedCost > 0 && (
+                <div className={`flex items-center gap-2 px-3 py-2 rounded-lg animate-in fade-in slide-in-from-top-1 duration-300 border ${
+                  theme === 'dark' ? 'bg-amber-500/10 border-amber-500/20 text-amber-400' : 'bg-amber-50 border-amber-100 text-amber-600'
+                }`}>
+                  <AlertCircle className="w-3 h-3 shrink-0" />
+                  <span className="text-[8px] font-black uppercase tracking-widest leading-tight">
+                    Insufficient Balance. Need {formatPrice(costInUserCurrency, user?.currency || 'USD')}
+                  </span>
                 </div>
               )}
 

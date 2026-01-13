@@ -159,6 +159,7 @@ export async function GET(req: NextRequest) {
     user: {
       ...dbUser,
       ...userBalanceRes.data, // Overwrite with fresh balance/tier data from admin client
+      spent_balance: userBalanceRes.data?.total_spent_usd || 0,
       role: adminRoleRes.data?.role || null
     },
     announcements: announcementsRes.data || [],
