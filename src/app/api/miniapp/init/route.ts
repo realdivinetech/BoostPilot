@@ -106,7 +106,8 @@ export async function GET(req: NextRequest) {
     orders: ordersRes.data?.length || 0,
     favorites: favoritesRes.data?.length || 0,
     totalCompletedOrders: totalCompletedOrdersRes.count || 0,
-    balanceFetched: !!userBalanceRes.data
+    balanceFetched: !!userBalanceRes.data,
+    userStats: userBalanceRes.data
   });
 
   // Check for critical errors

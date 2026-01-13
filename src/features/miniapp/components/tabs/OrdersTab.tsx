@@ -173,10 +173,10 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   }`}
                 >
                   <div className="flex justify-between items-start mb-3">
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <span className={`text-[11px] font-black uppercase tracking-widest ${
-                          theme === 'dark' ? 'text-white/60' : 'text-gray-400'
+                    <div className="flex-1 min-w-0 pr-4">
+                      <div className="flex flex-wrap items-center gap-2 mb-2">
+                        <span className={`text-[10px] font-black uppercase tracking-widest ${
+                          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                         }`}>#{String(order.id || '').slice(0, 8)}</span>
                         <Badge className={`
                           uppercase text-[11px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1
@@ -211,8 +211,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         {order.link}
                       </a>
                     </div>
-                    <div className="text-right">
-                      <span className={`text-sm font-black ${
+                    <div className="flex-shrink-0 text-right min-w-[80px]">
+                      <span className={`text-sm font-black whitespace-nowrap ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>{(() => {
                         const price = getPrice(order.charge || 0, order.currency || 'USD');

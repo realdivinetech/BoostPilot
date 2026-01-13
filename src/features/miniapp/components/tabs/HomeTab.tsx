@@ -20,6 +20,7 @@ interface HomeTabProps {
   getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   HomeSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
+  setShowAnnouncements?: (show: boolean) => void;
 }
 
 export const HomeTab: React.FC<HomeTabProps> = ({
@@ -37,7 +38,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   setOrderFormData,
   getPrice,
   triggerHaptic,
-  HomeSkeleton
+  HomeSkeleton,
+  setShowAnnouncements
 }) => {
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
   const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
@@ -276,14 +278,19 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               <Bell className="w-3 h-3" /> Latest Updates
             </h2>
             <button 
-              onClick={() => {
-                triggerHaptic('light');
-                handleTabChange('account');
-              }}
-              className="text-[10px] font-black text-blue-400 uppercase tracking-widest"
-            >
-              View All
-            </button>
+                  onClick={() => {
+                    triggerHaptic('light');
+                    if (setShowAnnouncements) {
+                      handleTabChange('account');
+                      setShowAnnouncements(true);
+                    } else {
+                      handleTabChange('account');
+                    }
+                  }}
+                  className="text-[10px] font-black text-blue-400 uppercase tracking-widest"
+                >
+                  View All
+                </button>
           </div>
           <div className="grid gap-3">
             {announcements.filter(ann => ann && ann.is_active !== false).slice(0, 3).map(ann => (

@@ -273,6 +273,7 @@ export default function MiniAppContent() {
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const [showAddFundsForm, setShowAddFundsForm] = useState(false);
   const [showBalanceMenu, setShowBalanceMenu] = useState(false);
+  const [showAnnouncements, setShowAnnouncements] = useState(false);
 
   // Use a ref to access latest orders in real-time subscription without resubscribing
   const ordersRef = useRef<Order[]>([]);
@@ -1946,6 +1947,7 @@ export default function MiniAppContent() {
             getPrice={getPrice}
             triggerHaptic={triggerHaptic}
             HomeSkeleton={HomeSkeleton}
+            setShowAnnouncements={setShowAnnouncements}
           />
         );
       case 'services':
@@ -2073,6 +2075,8 @@ export default function MiniAppContent() {
             transactions={transactions}
             setHistoryView={setHistoryView}
             announcements={announcements}
+            showAnnouncements={showAnnouncements}
+            setShowAnnouncements={setShowAnnouncements}
           />
         );
       case 'support':
@@ -2104,6 +2108,30 @@ export default function MiniAppContent() {
 
   return (
     <div className={`min-h-screen bg-background text-foreground pb-24 transition-colors duration-500 ease-in-out ${theme === 'dark' ? 'dark' : ''}`}>
+      {/* Emergency Debug Overlay */}
+      {services.length > 0 && filteredServices.length === 0 && !loading && (
+        <div className="fixed top-20 left-4 right-4 z-[9999] p-4 bg-red-600/90 backdrop-blur-md border border-white/20 rounded-2xl text-[10px] font-mono text-white space-y-1 shadow-2xl pointer-events-none">
+          <p className="font-black text-xs mb-1">⚠️ DEBUG: FILTER ISSUE</p>
+          <p>Total Services: {services.length}</p>
+          <p>Platform: {selectedPlatformId || 'ALL'}</p>
+          <p>Category: {selectedCategory || 'ALL'}</p>
+          <p>Search: {searchQuery || 'NONE'}</p>
+          <p>Sample Platform ID: {services[0]?.platform_id || services[0]?.platforms?.id || 'NULL'}</p>
+          <p>Sample Category ID: {services[0]?.category_id || services[0]?.categories?.id || 'NULL'}</p>
+          <p>Sample Active: {String(services[0]?.is_active)}</p>
+          <button 
+            onClick={() => {
+              setSelectedPlatformId(null);
+              setSelectedCategory(null);
+              setSearchQuery('');
+            }}
+            className="mt-2 w-full py-1 bg-white text-red-600 rounded-lg font-black pointer-events-auto"
+          >
+            RESET ALL FILTERS
+          </button>
+        </div>
+      )}
+
       <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-500 ease-in-out">
         <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">

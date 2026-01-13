@@ -58,6 +58,8 @@ interface AccountTabProps {
   transactions: any[];
   setHistoryView: (view: 'orders' | 'transactions') => void;
   announcements?: any[];
+  showAnnouncements?: boolean;
+  setShowAnnouncements?: (show: boolean) => void;
 }
 
 export const AccountTab: React.FC<AccountTabProps> = ({
@@ -93,9 +95,14 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   setShowBalanceMenu,
   transactions,
   setHistoryView,
-  announcements = []
+  announcements = [],
+  showAnnouncements: showAnnouncementsProp = false,
+  setShowAnnouncements: setShowAnnouncementsProp
 }) => {
-  const [showAnnouncements, setShowAnnouncements] = React.useState(false);
+  const [showAnnouncementsLocal, setShowAnnouncementsLocal] = React.useState(false);
+  const showAnnouncements = setShowAnnouncementsProp ? showAnnouncementsProp : showAnnouncementsLocal;
+  const setShowAnnouncements = setShowAnnouncementsProp ? setShowAnnouncementsProp : setShowAnnouncementsLocal;
+  
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
   const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
 
