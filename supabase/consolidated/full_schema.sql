@@ -973,8 +973,8 @@ CREATE TRIGGER update_services_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION public.update_updated_at_column();
 
-CREATE TRIGGER trigger_update_user_loyalty_and_stats
-    AFTER INSERT OR UPDATE OF status ON public.orders
+CREATE TRIGGER on_order_change_update_stats
+    AFTER INSERT OR UPDATE OF status, charge_usd ON public.orders
     FOR EACH ROW
     EXECUTE FUNCTION public.update_user_loyalty_and_stats();
 
