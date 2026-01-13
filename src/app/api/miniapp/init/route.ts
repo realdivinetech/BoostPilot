@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
     servicesRes,
     ordersRes,
     favoritesRes,
-    totalCompletedOrdersRes
+    totalCompletedOrdersRes,
+    transactionsRes
   ] = await Promise.all([
     adminSupabase
       .from('announcements')
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
       .select('*'),
     adminSupabase
       .from('services')
-      .select('id, name, description, rate_per_1000_base, min_qty, max_qty, category_id, platform_id, provider_id, is_active, sort_order, has_refill, has_cancel, health_status, health_metrics, categories:category_id(id, name, markup_pct), platforms:platform_id(id, name, markup_pct), providers:provider_id(id, name, markup_pct)')
+      .select('id, name, description, rate_per_1000_base, min_qty, max_qty, category_id, platform_id, provider_id, is_active, sort_order, has_refill, has_cancel, health_status, health_metrics, icon, categories:category_id(id, name, markup_pct, icon), platforms:platform_id(id, name, markup_pct, icon), providers:provider_id(id, name, markup_pct)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
@@ -80,7 +81,13 @@ export async function GET(req: NextRequest) {
       .from('orders')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', dbUser.id)
-      .eq('status', 'completed')
+      .eq('status', 'completed'),
+    adminSupabase
+      .from('transactions')
+      .select('id, type, amount, currency, reference, status, metadata, created_at')
+      .eq('user_id', dbUser.id)
+      .order('created_at', { ascending: false })
+      .limit(50)
   ]);
 
   // Sensitive or specific queries that still need admin client
@@ -92,7 +99,7 @@ export async function GET(req: NextRequest) {
       .maybeSingle(),
     adminSupabase
       .from('users')
-      .select('balance, total_spent_usd, loyalty_tier')
+      .select('balance, total_spent_usd, spent_balance, loyalty_tier')
       .eq('id', dbUser.id)
       .single()
   ]);
@@ -159,10 +166,12 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     user: {
       ...dbUser,
-      ...userBalanceRes.data, // Overwrite with fresh balance/tier data from admin client
-      spent_balance: userBalanceRes.data?.total_spent_usd || 0,
-      role: adminRoleRes.data?.role || null
+      balance: userBalanceRes.data?.balance || 0,
+      total_spent_usd: userBalanceRes.data?.total_spent_usd || 0,
+      spent_balance: userBalanceRes.data?.spent_balance || 0,
+      loyalty_tier: userBalanceRes.data?.loyalty_tier || 'bronze'
     },
+    adminRole: adminRoleRes.data?.role || null,
     announcements: announcementsRes.data || [],
     promos: promosRes.data || [],
     platforms: platformsRes.data || [],
@@ -170,6 +179,7 @@ export async function GET(req: NextRequest) {
     fxRates: fxRes.data || [],
     services: enhancedServices,
     orders: ordersRes.data || [],
+    transactions: transactionsRes.data || [],
     totalCompletedOrders: totalCompletedOrdersRes.count || 0,
     favorites: (favoritesRes.data || []).map(f => f.service_id)
   });

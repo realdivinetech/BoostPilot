@@ -3,6 +3,7 @@ import { Zap, Search, FileText, Wallet, Plus, Bell, X, User as UserIcon, ArrowLe
 import { Badge } from "@/components/ui/badge";
 import Image from 'next/image';
 import { formatPrice } from '../../utils';
+import { ServiceIcon } from '../ServiceIcon';
 
 interface HomeTabProps {
   theme: 'dark' | 'light';
@@ -125,7 +126,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
           <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
           <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
-            const price = getPrice(user?.spent_balance || 0, 'USD', false);
+            const amount = user?.total_spent_usd ?? user?.spent_balance ?? 0;
+            const price = getPrice(amount, 'USD', false);
             return formatPrice(price.amount, price.currency, true);
           })()}</span>
         </div>
@@ -163,8 +165,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-xl transition-all border cursor-pointer group active:scale-[0.98] w-[240px] flex-shrink-0 hover:scale-[1.02]`}
               >
                 <div className="flex justify-between items-start mb-3">
-                  <div className="bg-blue-600/10 text-blue-400 p-1.5 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-all duration-300">
-                    <Plus className="w-3.5 h-3.5" />
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200 shadow-sm'
+                  }`}>
+                    <ServiceIcon 
+                      service={order.services} 
+                      className="w-6 h-6" 
+                    />
                   </div>
                   <Badge className={`uppercase text-[7px] font-black tracking-widest px-1.5 py-0.5 rounded-full ${
                     order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
@@ -278,19 +285,16 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               <Bell className="w-3 h-3" /> Latest Updates
             </h2>
             <button 
-                  onClick={() => {
-                    triggerHaptic('light');
-                    if (setShowAnnouncements) {
-                      handleTabChange('account');
-                      setShowAnnouncements(true);
-                    } else {
-                      handleTabChange('account');
-                    }
-                  }}
-                  className="text-[10px] font-black text-blue-400 uppercase tracking-widest"
-                >
-                  View All
-                </button>
+              onClick={() => {
+                triggerHaptic('light');
+                if (setShowAnnouncements) {
+                  setShowAnnouncements(true);
+                }
+              }}
+              className="text-[10px] font-black text-blue-400 uppercase tracking-widest"
+            >
+              View All
+            </button>
           </div>
           <div className="grid gap-3">
             {announcements.filter(ann => ann && ann.is_active !== false).slice(0, 3).map(ann => (
@@ -335,27 +339,37 @@ export const HomeTab: React.FC<HomeTabProps> = ({
           </div>
           <div className="space-y-3">
             {sortedOrders.slice(0, 5).map(order => (
-              <div key={order.id || Math.random()} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-xl flex items-center justify-between border`}>
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase`}>{order.services?.name || 'Unknown Service'}</h4>
-                    {(() => {
-                      const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
-                      if (!svc?.health_status) return null;
-                      return (
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <span className={`w-1 h-1 rounded-full ${
-                            svc.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                            svc.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
-                            'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
-                          }`} />
-                        </div>
-                      );
-                    })()}
+              <div key={order.id || Math.random()} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-xl flex items-center justify-between border gap-3`}>
+                <div className="flex items-center gap-3 overflow-hidden">
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200'
+                  }`}>
+                    <ServiceIcon 
+                      service={order.services} 
+                      className="w-6 h-6" 
+                    />
                   </div>
-                  <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
+                  <div className="space-y-0.5 overflow-hidden">
+                    <div className="flex items-center gap-2 overflow-hidden">
+                      <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase truncate`}>{order.services?.name || 'Unknown Service'}</h4>
+                      {(() => {
+                        const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
+                        if (!svc?.health_status) return null;
+                        return (
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <span className={`w-1 h-1 rounded-full ${
+                              svc.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                              svc.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                              'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                            }`} />
+                          </div>
+                        );
+                      })()}
+                    </div>
+                    <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase block`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
+                  </div>
                 </div>
-                <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full ${
+                <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full shrink-0 ${
                   (() => {
                     const status = (order.status || '').toLowerCase();
                     if (status === 'completed') return 'bg-green-500/10 text-green-500';

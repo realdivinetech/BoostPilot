@@ -67,6 +67,9 @@ export async function deletePlatform(id: number) {
     const { error } = await admin.from('platforms').delete().eq('id', id);
     if (error) {
       console.error('[AdminAction] Error deleting platform:', error);
+      if (error.code === '23503') {
+        throw new Error('Cannot delete platform: It is currently being used by services or categories. Please delete them first.');
+      }
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');

@@ -229,7 +229,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               >
                 <div className="w-8 h-8 flex-shrink-0 flex items-center justify-center">
                   <ServiceIcon 
-                    icon={service.icon || getServiceIcon(service)} 
+                    service={service} 
                     name={service.name}
                     size="sm"
                     theme={theme}

@@ -448,15 +448,11 @@ BEGIN
     AND status = 'completed';
 
   -- 2. Determine loyalty tier based on total spent
-  IF v_total_spent_usd >= 5000 THEN
-    v_new_tier := 'platinum';
-  ELSIF v_total_spent_usd >= 1000 THEN
-    v_new_tier := 'gold';
-  ELSIF v_total_spent_usd >= 250 THEN
-    v_new_tier := 'silver';
-  ELSE
-    v_new_tier := 'bronze';
-  END IF;
+  v_new_tier := CASE 
+      WHEN v_total_spent_usd >= 1000 THEN 'gold'::public.user_loyalty_tier
+      WHEN v_total_spent_usd >= 250 THEN 'silver'::public.user_loyalty_tier
+      ELSE 'bronze'::public.user_loyalty_tier
+  END;
 
   -- 3. Update user stats
   UPDATE public.users

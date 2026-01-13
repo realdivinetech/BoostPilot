@@ -450,6 +450,34 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     }
   };
 
+  const handleDeletePlatform = async (id: number) => {
+    if (!confirm('Are you sure you want to delete this platform? This will also affect categories and services using it.')) return;
+    try {
+      setLoading(true);
+      await deletePlatform(id);
+      (window as any)?.bpToast?.show?.('Platform deleted successfully', 'success');
+      router.refresh();
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to delete platform', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDeleteCategory = async (id: number) => {
+    if (!confirm('Are you sure you want to delete this category? This will also affect services using it.')) return;
+    try {
+      setLoading(true);
+      await deleteCategory(id);
+      (window as any)?.bpToast?.show?.('Category deleted successfully', 'success');
+      router.refresh();
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to delete category', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -753,7 +781,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         <Button onClick={() => handleOpenPlatformEdit(p)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-primary/10 hover:text-primary">
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button onClick={() => deletePlatform(p.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
+                        <Button onClick={() => handleDeletePlatform(p.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -804,7 +832,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         <Button onClick={() => handleOpenCategoryEdit(c)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-primary/10 hover:text-primary">
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button onClick={() => deleteCategory(c.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
+                        <Button onClick={() => handleDeleteCategory(c.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>

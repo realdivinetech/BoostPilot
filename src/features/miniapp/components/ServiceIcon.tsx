@@ -1,8 +1,11 @@
 import React from 'react';
 import Image from 'next/image';
 
+import { getServiceIcon } from '@/lib/shared/icons';
+
 interface ServiceIconProps {
-  icon: string;
+  icon?: string;
+  service?: any;
   name?: string;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
@@ -12,6 +15,7 @@ interface ServiceIconProps {
 
 export const ServiceIcon: React.FC<ServiceIconProps> = ({ 
   icon, 
+  service,
   name = '', 
   size = 'md', 
   className = '',
@@ -19,7 +23,12 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({
   version
 }) => {
   // Resolve the icon source
-  let src = icon || '';
+  let rawIcon = icon;
+  if (!rawIcon && service) {
+    rawIcon = getServiceIcon(service);
+  }
+  
+  let src = rawIcon || '';
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   
   // Robust check for storage paths or URLs

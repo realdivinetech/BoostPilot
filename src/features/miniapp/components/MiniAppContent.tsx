@@ -281,6 +281,13 @@ export default function MiniAppContent() {
     ordersRef.current = orders;
   }, [orders]);
 
+  // Scroll to top on tab change
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [activeTab]);
+
   const getWebApp = useCallback(async () => {
     if (typeof window !== "undefined") {
       try {
@@ -371,6 +378,7 @@ export default function MiniAppContent() {
         setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
         setServices(data.services || []);
+        setTransactions(data.transactions || []);
         
         // Merge orders to avoid losing real-time updates that might have arrived during fetch
         const initialOrders = data.orders || [];

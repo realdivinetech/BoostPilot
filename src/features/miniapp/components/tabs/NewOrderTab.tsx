@@ -850,7 +850,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     theme === 'dark' ? 'bg-blue-500/10 text-blue-400' : 'bg-blue-50 text-blue-600'
                   }`}>
                     <ServiceIcon 
-                      icon={selectedService ? (selectedService.icon || getServiceIcon(selectedService)) : '✨'} 
+                      service={selectedService} 
+                      icon={selectedService ? undefined : '✨'}
                       name={selectedService?.name}
                       size="sm"
                       theme="transparent"
@@ -935,12 +936,12 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       <div className="flex items-center gap-3 w-full">
                         <div className="flex-shrink-0">
                           <ServiceIcon 
-                            icon={service.icon || getServiceIcon(service)} 
-                            name={service.name}
-                            size="sm"
-                            theme="transparent"
-                            version={service.updated_at || service.created_at}
-                          />
+                      service={service} 
+                      name={service.name}
+                      size="sm"
+                      theme="transparent"
+                      version={service.updated_at || service.created_at}
+                    />
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                           <div className="flex items-start justify-between gap-2">
@@ -1020,7 +1021,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           {/* Service Header - Compact */}
           <div className="flex items-start gap-2">
             <ServiceIcon 
-              icon={getServiceIcon(selectedService)} 
+              service={selectedService} 
               name={selectedService.name}
               size="sm"
               theme={theme}

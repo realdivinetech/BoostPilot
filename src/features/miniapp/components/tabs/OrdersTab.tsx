@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import { FileText, Wallet, Plus, Minus, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck, Clock, CheckCircle2, XCircle, HelpCircle, RefreshCcw, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice, formatDateTimeUTC1 } from '../../utils';
+import { ServiceIcon } from '../ServiceIcon';
 
 interface OrdersTabProps {
   theme: 'dark' | 'light';
@@ -46,18 +47,33 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
 }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
+  const [txFilter, setTxFilter] = useState<'all' | 'add_fund' | 'order_charge' | 'refund' | 'adjustment'>('all');
 
   // Reset page when filter changes
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [orderFilter]);
+  }, [orderFilter, txFilter]);
+
+  const filteredTransactions = useMemo(() => {
+    if (txFilter === 'all') return transactions;
+    return transactions.filter(tx => tx.type === txFilter);
+  }, [transactions, txFilter]);
 
   const paginatedOrders = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
     return filteredOrders.slice(start, start + pageSize);
   }, [filteredOrders, currentPage, pageSize]);
 
-  const totalPages = Math.ceil(filteredOrders.length / pageSize);
+  const totalPages = Math.ceil(
+    historyView === 'orders' 
+      ? filteredOrders.length / pageSize 
+      : filteredTransactions.length / pageSize
+  );
+
+  const paginatedTransactions = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredTransactions.slice(start, start + pageSize);
+  }, [filteredTransactions, currentPage, pageSize]);
 
   if (loading) {
     return <OrdersSkeleton />;
@@ -122,6 +138,35 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               ))}
             </div>
           )}
+
+          {historyView === 'transactions' && (
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'add_fund', label: 'Payments' },
+                { id: 'order_charge', label: 'Orders' },
+                { id: 'refund', label: 'Refunds' },
+                { id: 'adjustment', label: 'Adjustments' }
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  onClick={() => {
+                    setTxFilter(f.id as any);
+                    triggerHaptic('light');
+                  }}
+                  className={`text-[11px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
+                    txFilter === f.id 
+                      ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/10' 
+                      : theme === 'dark' 
+                        ? 'bg-white/5 border-white/10 text-white/60'
+                        : 'bg-white border-gray-200 text-gray-500 shadow-sm'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
@@ -173,54 +218,65 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   }`}
                 >
                   <div className="flex justify-between items-start mb-3">
-                    <div className="flex-1 min-w-0 pr-4">
-                      <div className="flex flex-wrap items-center gap-2 mb-2">
-                        <span className={`text-[10px] font-black uppercase tracking-widest ${
-                          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                        }`}>#{String(order.id || '').slice(0, 8)}</span>
-                        <Badge className={`
-                          uppercase text-[11px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1
-                          ${(order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                            ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.1)]' : 
-                            (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
-                            'bg-red-500/10 text-red-500 border border-red-500/20'}
-                        `}>
-                          {(() => {
-                            const s = (order.status || '').toLowerCase();
-                            if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
-                            if (['pending', 'processing', 'in_progress', 'inprogress'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
-                            if (s === 'canceled' || s === 'cancelled' || s === 'error') return <XCircle className="w-2.5 h-2.5" />;
-                            return <HelpCircle className="w-2.5 h-2.5" />;
-                          })()}
-                          {order.status || 'unknown'}
-                        </Badge>
-                        <span className={`text-[11px] font-black uppercase tracking-widest opacity-40 ${
-                          theme === 'dark' ? 'text-white' : 'text-gray-900'
-                        }`}>ID: {order.service_id}</span>
+                    <div className="flex gap-3">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                        theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200 shadow-sm'
+                      }`}>
+                        <ServiceIcon 
+                          service={order.services} 
+                          className="w-7 h-7" 
+                        />
                       </div>
-                      <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
-                        theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>{order.services?.name || 'Unknown Service'}</h3>
-                      <a 
-                        href={order.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-[11px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-1"
-                      >
-                        {order.link}
-                      </a>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`text-[11px] font-black uppercase tracking-widest ${
+                            theme === 'dark' ? 'text-white/60' : 'text-gray-400'
+                          }`}>#{String(order.id || '').slice(0, 8)}</span>
+                          <Badge className={`
+                            uppercase text-[11px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1
+                            ${(order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                              ['pending', 'processing', 'in_progress', 'inprogress'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.1)]' : 
+                              (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                              'bg-red-500/10 text-red-500 border border-red-500/20'}
+                          `}>
+                            {(() => {
+                              const s = (order.status || '').toLowerCase();
+                              if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
+                              if (['pending', 'processing', 'in_progress', 'inprogress'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
+                              if (s === 'canceled' || s === 'cancelled' || s === 'error') return <XCircle className="w-2.5 h-2.5" />;
+                              return <HelpCircle className="w-2.5 h-2.5" />;
+                            })()}
+                            {order.status || 'unknown'}
+                          </Badge>
+                        </div>
+                        <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>{order.services?.name || 'Unknown Service'}</h3>
+                        <a 
+                          href={order.link}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[11px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-1"
+                        >
+                          {order.link}
+                        </a>
+                      </div>
                     </div>
-                    <div className="flex-shrink-0 text-right min-w-[80px]">
-                      <span className={`text-sm font-black whitespace-nowrap ${
+                    <div className="text-right flex flex-col items-end gap-1.5">
+                      <div className={`text-base font-black ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>{(() => {
-                        const price = getPrice(order.charge || 0, order.currency || 'USD');
-                        return formatPrice(price.amount, price.currency);
-                      })()}</span>
-                      <span className={`text-[11px] font-black uppercase tracking-widest block mt-0.5 ${
-                        theme === 'dark' ? 'text-white/60' : 'text-gray-400'
-                      }`}>{order.created_at ? formatDateTimeUTC1(order.created_at) : 'N/A'}</span>
+                      }`}>
+                        {(() => {
+                          const price = getPrice(order.charge || 0, order.currency || 'USD');
+                          return formatPrice(price.amount, price.currency);
+                        })()}
+                      </div>
+                      <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md ${
+                        theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-400'
+                      }`}>
+                        {order.created_at ? formatDateTimeUTC1(order.created_at) : 'N/A'}
+                      </span>
                     </div>
                   </div>
                   
@@ -391,103 +447,182 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               </div>
             </div>
           ) : (
-            transactions.map(tx => (
-              <div 
-                key={tx.id}
-                className={`p-5 rounded-xl border transition-all ${
-                  theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
-                }`}
-              >
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                      tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
-                      tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
-                      tx.status === 'failed' || tx.status === 'canceled' ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-500'
-                    }`}>
-                      {(() => {
-                        if (tx.type === 'add_fund') return <ArrowDownLeft className="w-6 h-6" />;
-                        if (tx.type === 'refund') return <RotateCcw className="w-6 h-6" />;
-                        if (tx.type === 'order_charge') return <ArrowUpRight className="w-6 h-6" />;
-                        if (tx.type === 'adjustment') return <ShieldCheck className="w-6 h-6" />;
-                        return tx.amount > 0 ? <Plus className="w-6 h-6" /> : <Minus className="w-6 h-6" />;
-                      })()}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-xs font-black uppercase tracking-tight block ${
-                          theme === 'dark' ? 'text-white' : 'text-gray-900'
-                        }`}>
-                          {(() => {
-                            if (tx.type === 'add_fund') return `Deposit via ${tx.metadata?.gateway || 'Heleket'}`;
-                            if (tx.type === 'order_charge' || tx.type === 'refund') {
-                              const orderId = tx.metadata?.order_id;
-                              const order = filteredOrders.find(o => o.id === orderId);
-                              const categoryName = order?.service?.category?.name || order?.services?.categories?.name || order?.services?.category;
-                              
-                              if (tx.type === 'order_charge') {
-                                return categoryName ? `Paid for ${categoryName}` : 'Service Payment';
-                              } else {
-                                return categoryName ? `Refund for ${categoryName}` : 'Refund Credited';
-                              }
-                            }
-                            if (tx.type === 'adjustment') return 'Balance Adjustment';
-                            return tx.type.replace('_', ' ');
-                          })()}
-                        </span>
-                        <Badge className={`
-                          uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none
-                          ${tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
-                            tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
-                            'bg-red-500/10 text-red-500'}
-                        `}>
-                          {tx.status}
-                        </Badge>
-                        {tx.status === 'pending' && tx.type === 'add_fund' && (
-                          <button 
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCheckPaymentStatus(tx.id);
-                              triggerHaptic('light');
-                            }}
-                            className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
-                          >
-                            <RefreshCcw className="w-2 h-2" />
-                            VERIFY
-                          </button>
-                        )}
+            <>
+              {paginatedTransactions.map(tx => (
+                <div 
+                  key={tx.id}
+                  className={`p-5 rounded-xl border transition-all ${
+                    theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08]' : 'bg-white border-gray-100 hover:bg-gray-50 shadow-sm'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-4">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                        tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
+                        tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
+                        tx.status === 'failed' || tx.status === 'canceled' ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-500'
+                      }`}>
+                        {(() => {
+                          if (tx.type === 'add_fund') return <ArrowDownLeft className="w-6 h-6" />;
+                          if (tx.type === 'refund') return <RotateCcw className="w-6 h-6" />;
+                          if (tx.type === 'order_charge') return <ArrowUpRight className="w-6 h-6" />;
+                          if (tx.type === 'adjustment') return <ShieldCheck className="w-6 h-6" />;
+                          return tx.amount > 0 ? <Plus className="w-6 h-6" /> : <Minus className="w-6 h-6" />;
+                        })()}
                       </div>
-                      <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60`}>
-                        {formatDateTimeUTC1(tx.created_at)}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className={`text-xs font-black uppercase tracking-tight block ${
+                            theme === 'dark' ? 'text-white' : 'text-gray-900'
+                          }`}>
+                            {(() => {
+                              if (tx.type === 'add_fund') return `Deposit via ${tx.metadata?.gateway || 'Heleket'}`;
+                              if (tx.type === 'order_charge' || tx.type === 'refund') {
+                                const orderId = tx.metadata?.order_id;
+                                const order = filteredOrders.find(o => o.id === orderId);
+                                const categoryName = order?.service?.category?.name || order?.services?.categories?.name || order?.services?.category;
+                                
+                                if (tx.type === 'order_charge') {
+                                  return categoryName ? `Paid for ${categoryName}` : 'Service Payment';
+                                } else {
+                                  return categoryName ? `Refund for ${categoryName}` : 'Refund Credited';
+                                }
+                              }
+                              if (tx.type === 'adjustment') return 'Balance Adjustment';
+                              return tx.type.replace('_', ' ');
+                            })()}
+                          </span>
+                          <Badge className={`
+                            uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none
+                            ${tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
+                              tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
+                              'bg-red-500/10 text-red-500'}
+                          `}>
+                            {tx.status}
+                          </Badge>
+                          {tx.status === 'pending' && tx.type === 'add_fund' && (
+                            <button 
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCheckPaymentStatus(tx.id);
+                                triggerHaptic('light');
+                              }}
+                              className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
+                            >
+                              <RefreshCcw className="w-2 h-2" />
+                              VERIFY
+                            </button>
+                          )}
+                        </div>
+                        <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60`}>
+                          {formatDateTimeUTC1(tx.created_at)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="text-right flex flex-col items-end gap-1.5">
+                      <span className={`text-lg font-black leading-none ${
+                        ['add_fund', 'refund', 'reward'].includes(tx.type) || 
+                        (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit')
+                          ? 'text-green-500' 
+                          : theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>
+                        {['add_fund', 'refund', 'reward'].includes(tx.type) || 
+                         (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit') 
+                          ? '+' : '-'}{(() => {
+                          const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD');
+                          return formatPrice(price.amount, price.currency);
+                        })()}
                       </span>
+                      {tx.metadata?.order_id && (
+                        <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md ${
+                          theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-400'
+                        }`}>
+                          #{String(tx.metadata.order_id).slice(0, 8)}
+                        </span>
+                      )}
                     </div>
                   </div>
-                  <div className="text-right">
-                    <span className={`text-lg font-black block ${
-                      (tx.amount > 0 || (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit') || tx.type === 'add_fund' || tx.type === 'refund' || tx.type === 'reward') ? 'text-green-500' : 'text-red-500'
+                  {tx.reference && (
+                    <div className={`flex items-center justify-between pt-4 border-t border-dashed ${
+                      theme === 'dark' ? 'border-white/5' : 'border-gray-100'
                     }`}>
-                      {(tx.amount > 0 || (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit') || tx.type === 'add_fund' || tx.type === 'refund' || tx.type === 'reward') ? '+' : '-'}{(() => {
-                        const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD');
-                        return formatPrice(price.amount, price.currency);
-                      })()}
-                    </span>
-                    {tx.metadata?.order_id && (
-                      <span className={`text-[10px] font-black uppercase tracking-widest opacity-50`}>
-                        Order #{String(tx.metadata.order_id).slice(0, 8)}
+                      <span className="text-[10px] font-black uppercase tracking-widest opacity-50">Reference ID</span>
+                      <span className="text-[10px] font-mono opacity-60 select-all">{tx.reference}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {/* Transaction Pagination Controls */}
+              {totalPages > 1 && (
+                <div className={`flex flex-col gap-4 p-4 rounded-xl border mt-2 transition-all duration-300 ${
+                  theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                }`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className={`text-[11px] font-black uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white/60' : 'text-gray-500'
+                      }`}>Show</span>
+                      <select 
+                        value={pageSize}
+                        onChange={(e) => {
+                          setPageSize(Number(e.target.value));
+                          setCurrentPage(1);
+                          triggerHaptic('selection');
+                        }}
+                        className={`text-[11px] font-black uppercase bg-transparent border-none focus:ring-0 cursor-pointer ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}
+                      >
+                        {[5, 10, 20, 50, 100].map(size => (
+                          <option key={size} value={size} className={theme === 'dark' ? 'bg-[#1a1a1a] text-white/90' : 'bg-white text-gray-900'}>
+                            {size} per page
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex items-center gap-4">
+                      <button
+                        disabled={currentPage === 1}
+                        onClick={() => {
+                          setCurrentPage(prev => Math.max(1, prev - 1));
+                          triggerHaptic('light');
+                        }}
+                        className={`p-2 rounded-xl border transition-all ${
+                          currentPage === 1 
+                            ? 'opacity-20 cursor-not-allowed' 
+                            : theme === 'dark' ? 'border-white/10 hover:bg-white/5' : 'border-gray-200 hover:bg-white'
+                        }`}
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+
+                      <span className={`text-[12px] font-black uppercase tracking-widest ${
+                        theme === 'dark' ? 'text-white' : 'text-gray-900'
+                      }`}>
+                        {currentPage} <span className="opacity-40">/</span> {totalPages}
                       </span>
-                    )}
+
+                      <button
+                        disabled={currentPage === totalPages}
+                        onClick={() => {
+                          setCurrentPage(prev => Math.min(totalPages, prev + 1));
+                          triggerHaptic('light');
+                        }}
+                        className={`p-2 rounded-xl border transition-all ${
+                          currentPage === totalPages 
+                            ? 'opacity-20 cursor-not-allowed' 
+                            : theme === 'dark' ? 'border-white/10 hover:bg-white/5' : 'border-gray-200 hover:bg-white'
+                        }`}
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 </div>
-                {tx.reference && (
-                  <div className={`flex items-center justify-between pt-4 border-t border-dashed ${
-                    theme === 'dark' ? 'border-white/5' : 'border-gray-100'
-                  }`}>
-                    <span className="text-[10px] font-black uppercase tracking-widest opacity-50">Reference ID</span>
-                    <span className="text-[10px] font-mono opacity-60 select-all">{tx.reference}</span>
-                  </div>
-                )}
-              </div>
-            ))
+              )}
+            </>
           )
         )}
       </div>
