@@ -242,14 +242,15 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                             {(() => {
                               const s = (order.status || '').toLowerCase();
                               if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
-                              if (['pending', 'processing', 'in_progress', 'inprogress'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
-                              if (s === 'canceled' || s === 'cancelled' || s === 'error') return <XCircle className="w-2.5 h-2.5" />;
+                              if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
+                              if (['canceled', 'cancelled', 'failed', 'error'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
+                              if (s === 'partial') return <RotateCcw className="w-2.5 h-2.5" />;
                               return <HelpCircle className="w-2.5 h-2.5" />;
                             })()}
                             {order.status || 'unknown'}
                           </Badge>
                         </div>
-                        <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
+                        <h3 className={`font-black text-[12px] uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
                         }`}>{order.services?.name || 'Unknown Service'}</h3>
                         <a 
@@ -257,14 +258,14 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="text-[11px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-1"
+                          className="text-[10px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-0.5 opacity-80"
                         >
                           {order.link}
                         </a>
                       </div>
                     </div>
-                    <div className="text-right flex flex-col items-end gap-1.5">
-                      <div className={`text-base font-black ${
+                    <div className="text-right flex flex-col items-end gap-1">
+                      <div className={`text-sm font-black ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>
                         {(() => {
@@ -272,7 +273,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           return formatPrice(price.amount, price.currency);
                         })()}
                       </div>
-                      <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md ${
+                      <span className={`text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-md ${
                         theme === 'dark' ? 'bg-white/5 text-white/40' : 'bg-gray-100 text-gray-400'
                       }`}>
                         {order.created_at ? formatDateTimeUTC1(order.created_at) : 'N/A'}
@@ -283,68 +284,70 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   <div className={`flex items-center justify-between pt-3 border-t ${
                     theme === 'dark' ? 'border-white/5' : 'border-gray-100'
                   }`}>
-                    <div className="flex gap-3">
+                    <div className="flex gap-4">
                       <div className="flex flex-col">
-                        <span className={`text-[11px] font-black uppercase tracking-widest mb-0.5 ${
-                          theme === 'dark' ? 'text-white/60' : 'text-gray-400'
+                        <span className={`text-[9px] font-black uppercase tracking-widest mb-0.5 ${
+                          theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                         }`}>Qty</span>
                         <span className={`text-[11px] font-black ${
                           theme === 'dark' ? 'text-white/80' : 'text-gray-700'
                         }`}>{ (order.quantity || 0).toLocaleString()}</span>
                       </div>
-                      <div className="flex flex-col">
-                        <span className={`text-[11px] font-black uppercase tracking-widest mb-0.5 ${
-                          theme === 'dark' ? 'text-white/60' : 'text-gray-400'
-                        }`}>Start</span>
-                        <span className={`text-[11px] font-black ${
-                          theme === 'dark' ? 'text-white/80' : 'text-gray-700'
-                        }`}>{order.start_count ?? '—'}</span>
-                      </div>
-                      <div className="flex flex-col">
-                        <span className={`text-[11px] font-black uppercase tracking-widest mb-0.5 ${
-                          theme === 'dark' ? 'text-white/60' : 'text-gray-400'
-                        }`}>Remains</span>
-                        <span className={`text-[11px] font-black ${
-                          theme === 'dark' ? 'text-white/80' : 'text-gray-700'
-                        }`}>{order.remaining ?? '—'}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-1.5">
-                      {order.services?.has_refill && (order.status || '').toLowerCase() === 'completed' && (
-                        <div className="flex flex-col gap-0.5">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              if (order.refill_expiry && new Date(order.refill_expiry) < new Date()) {
-                                (window as any)?.bpToast?.show?.('Refill period has expired', 'error');
-                                return;
-                              }
-                              handleOrderAction(order.id, 'refill');
-                            }}
-                            className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${
-                              order.refill_status === 'pending'
-                                ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
-                                : (order.refill_expiry && new Date(order.refill_expiry) < new Date())
-                                  ? 'bg-gray-500/20 text-gray-500 border border-gray-500/20 cursor-not-allowed'
-                                  : theme === 'dark' 
-                                    ? 'bg-green-500/80 text-white shadow-lg shadow-green-500/10 active:scale-90' 
-                                    : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
-                            }`}
-                            disabled={order.refill_status === 'pending' || (order.refill_expiry && new Date(order.refill_expiry) < new Date())}
-                          >
-                            {order.refill_status === 'pending' ? '...' : 'Refill'}
-                          </button>
+                      {(order.start_count !== undefined && order.start_count !== null) && (
+                        <div className="flex flex-col">
+                          <span className={`text-[9px] font-black uppercase tracking-widest mb-0.5 ${
+                            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                          }`}>Start</span>
+                          <span className={`text-[11px] font-black ${
+                            theme === 'dark' ? 'text-white/80' : 'text-gray-700'
+                          }`}>{order.start_count}</span>
                         </div>
                       )}
-                      {order.services?.has_cancel && ['pending', 'processing', 'in_progress'].includes((order.status || '').toLowerCase()) && (
+                      {(order.remaining !== undefined && order.remaining !== null) && (
+                        <div className="flex flex-col">
+                          <span className={`text-[9px] font-black uppercase tracking-widest mb-0.5 ${
+                            theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                          }`}>Remains</span>
+                          <span className={`text-[11px] font-black ${
+                            theme === 'dark' ? 'text-white/80' : 'text-gray-700'
+                          }`}>{order.remaining}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex gap-2">
+                      {order.services?.has_refill && (order.status || '').toLowerCase() === 'completed' && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (order.refill_expiry && new Date(order.refill_expiry) < new Date()) {
+                              (window as any)?.bpToast?.show?.('Refill period has expired', 'error');
+                              return;
+                            }
+                            handleOrderAction(order.id, 'refill');
+                          }}
+                          className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                            order.refill_status === 'pending'
+                              ? 'bg-amber-500/20 text-amber-500 border border-amber-500/20'
+                              : (order.refill_expiry && new Date(order.refill_expiry) < new Date())
+                                ? 'bg-gray-500/20 text-gray-500 border border-gray-500/20 cursor-not-allowed'
+                                : theme === 'dark' 
+                                  ? 'bg-green-500/80 text-white shadow-lg shadow-green-500/10 active:scale-90' 
+                                  : 'bg-green-600 text-white shadow-lg shadow-green-600/20 active:scale-90'
+                          }`}
+                          disabled={order.refill_status === 'pending' || (order.refill_expiry && new Date(order.refill_expiry) < new Date())}
+                        >
+                          {order.refill_status === 'pending' ? '...' : 'Refill'}
+                        </button>
+                      )}
+                      {order.services?.has_cancel && ['pending', 'processing', 'in_progress', 'awaiting'].includes((order.status || '').toLowerCase()) && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             handleOrderAction(order.id, 'cancel');
                             triggerHaptic('medium');
                           }}
-                          className={`px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest text-white shadow-lg transition-all ${
+                          className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest text-white shadow-lg transition-all ${
                             theme === 'dark' ? 'bg-red-500/80 shadow-red-500/10' : 'bg-red-600 shadow-red-600/20'
                           } active:scale-90`}
                         >

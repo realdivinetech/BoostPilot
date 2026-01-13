@@ -22,46 +22,66 @@ serve(async (req: Request) => {
 
     const supabaseClient = createClient(supabaseUrl, supabaseKey)
 
-    // 1. Fetch processing or refilling orders with provider info
-    const { data: orders, error } = await supabaseClient
-      .from('orders')
-      .select(`
-        id, 
-        provider_order_id, 
-        refill_id,
-        service_id, 
-        status, 
-        refill_status,
-        user_id, 
-        cost, 
-        charge,
-        quantity, 
-        remaining,
-        start_count,
-        currency, 
-        is_manual_override,
-        last_sync_at,
-        services (
-          name,
-          provider_id,
-          providers (
-            id,
-            name,
-            api_url,
-            api_key
-          )
-        )
-      `)
-      .or('status.in.(pending,processing,refilling,in_progress),refill_status.in.(pending,processing)')
-      .not('provider_order_id', 'is', null)
-      .eq('is_manual_override', false)
-      .order('last_sync_at', { ascending: true, nullsFirst: true }) // Sync least recently synced first
-      .limit(500)
+    // Parse request body for potential notification trigger
+    let notificationTrigger = false;
+    try {
+      const body = await req.json();
+      if (body?.notification_id || body?.mode === 'notifications_only') {
+        notificationTrigger = true;
+      }
+    } catch (e) {
+      // Body might be empty, that's fine
+    }
 
-    if (error) throw error
+    // 1. Fetch processing or refilling orders with provider info
+    // Skip this if we're only here for notifications to save resources
+    let orders = [];
+    if (!notificationTrigger) {
+      console.log('[Sync Orders] Fetching orders for provider sync...');
+      const { data: fetchedOrders, error: orderError } = await supabaseClient
+        .from('orders')
+        .select(`
+          id, 
+          provider_order_id, 
+          refill_id,
+          service_id, 
+          status, 
+          refill_status,
+          user_id, 
+          cost, 
+          charge,
+          quantity, 
+          remaining,
+          start_count,
+          currency, 
+          is_manual_override,
+          last_sync_at,
+          services (
+            name,
+            provider_id,
+            providers (
+              id,
+              name,
+              api_url,
+              api_key
+            )
+          )
+        `)
+        .or('status.in.(pending,processing,refilling,in_progress),refill_status.in.(pending,processing)')
+        .not('provider_order_id', 'is', null)
+        .eq('is_manual_override', false)
+        .order('last_sync_at', { ascending: true, nullsFirst: true })
+        .limit(500)
+
+      if (orderError) throw orderError
+      orders = fetchedOrders || [];
+    } else {
+      console.log('[Sync Orders] Triggered by notification, skipping provider sync');
+    }
     
     // 1b. Pre-fetch User Data and FX Rates for notifications
     const userIds = orders && orders.length > 0 ? [...new Set(orders.map(o => o.user_id))] : [];
+
     
     // 2. Process all 'queued' notifications (including those from triggers)
     // We do this BEFORE returning if no orders, so notifications still go out
