@@ -50,7 +50,8 @@ export const formatDateTimeUTC1 = (dateString: string | Date) => {
   }).format(date);
 };
 
-export const getDisplayHealth = (service: Service) => {
+export const getDisplayHealth = (service: Service | null | undefined) => {
+  if (!service) return { label: 'NEW', color: 'blue' };
   const status = service.health_status || 'Unknown';
   const lastUpdated = service.health_metrics?.last_updated;
   

@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
       .select('*'),
     adminSupabase
       .from('services')
-      .select('id, name, description, rate_per_1000_base, min_quantity, max_quantity, category_id, platform_id, provider_id, is_active, sort_order, has_refill, has_cancel, health_status, health_metrics, categories:category_id(id, name, markup_pct), platforms:platform_id(id, name, markup_pct), providers:provider_id(id, name, markup_pct)')
+      .select('id, name, description, rate_per_1000_base, min_qty, max_qty, category_id, platform_id, provider_id, is_active, sort_order, has_refill, has_cancel, health_status, health_metrics, categories:category_id(id, name, markup_pct), platforms:platform_id(id, name, markup_pct), providers:provider_id(id, name, markup_pct)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
