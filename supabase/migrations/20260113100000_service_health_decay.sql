@@ -1,0 +1,84 @@
+
+-- Update recalculate_service_health to use uppercase statuses
+CREATE OR REPLACE FUNCTION public.recalculate_service_health(p_service_id INTEGER)
+RETURNS VOID AS $$
+DECLARE
+    v_avg_completion_time FLOAT;
+    v_success_rate FLOAT;
+    v_sample_size INTEGER;
+    v_health_status TEXT;
+BEGIN
+    WITH recent_orders AS (
+        SELECT 
+            status, created_at, completed_at,
+            EXTRACT(EPOCH FROM (completed_at - created_at)) / 60 as completion_minutes
+        FROM public.orders
+        WHERE service_id = p_service_id
+        AND status IN ('completed', 'partial', 'cancelled', 'refunded', 'failed')
+        ORDER BY created_at DESC
+        LIMIT 5
+    )
+    SELECT 
+        AVG(completion_minutes) FILTER (WHERE status = 'completed'),
+        (COUNT(*) FILTER (WHERE status = 'completed')::FLOAT / NULLIF(COUNT(*), 0)::FLOAT) * 100,
+        COUNT(*)
+    INTO v_avg_completion_time, v_success_rate, v_sample_size
+    FROM recent_orders;
+
+    IF v_sample_size < 5 THEN v_health_status := 'Unknown';
+    ELSIF v_success_rate = 100 THEN v_health_status := 'GOOD';
+    ELSIF v_success_rate >= 60 THEN v_health_status := 'FAIR';
+    ELSE v_health_status := 'POOR';
+    END IF;
+
+    UPDATE public.services
+    SET 
+        health_status = v_health_status,
+        health_metrics = jsonb_build_object(
+            'avg_completion_time', COALESCE(v_avg_completion_time, 0),
+            'success_rate', COALESCE(v_success_rate, 0),
+            'sample_size', v_sample_size,
+            'last_updated', NOW()
+        )
+    WHERE id = p_service_id;
+END;
+$$ LANGUAGE plpgsql;
+
+-- Add Health Decay Logic
+CREATE OR REPLACE FUNCTION public.refresh_stale_services_health()
+RETURNS VOID AS $$
+BEGIN
+    -- Reset statuses older than 12 hours to enticing labels
+    -- Unknown -> NEW
+    -- POOR -> READY (Meaning ready for a fresh test)
+    -- FAIR -> GOOD
+    UPDATE public.services
+    SET 
+        health_status = CASE 
+            WHEN health_status = 'POOR' THEN 'READY'
+            WHEN health_status = 'FAIR' THEN 'GOOD'
+            WHEN health_status = 'Unknown' THEN 'NEW'
+            ELSE health_status
+        END,
+        health_metrics = jsonb_set(
+            health_metrics, 
+            '{last_updated}', 
+            to_jsonb(NOW())
+        )
+    WHERE 
+        (health_metrics->>'last_updated' IS NULL OR 
+         (NOW() - (health_metrics->>'last_updated')::TIMESTAMPTZ) > INTERVAL '12 hours')
+        AND health_status IN ('POOR', 'FAIR', 'Unknown');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Schedule health refresh every hour
+-- Use DO block to unschedule only if exists to avoid error
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'refresh-service-health') THEN
+        PERFORM cron.unschedule('refresh-service-health');
+    END IF;
+END $$;
+
+SELECT cron.schedule('refresh-service-health', '0 * * * *', 'SELECT public.refresh_stale_services_health()');

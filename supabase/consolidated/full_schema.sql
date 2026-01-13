@@ -92,6 +92,47 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- Function to safely increment balance with currency conversion for deposits
+CREATE OR REPLACE FUNCTION public.add_funds_with_conversion(
+    p_user_id UUID,
+    p_amount_usd NUMERIC
+) RETURNS NUMERIC AS $$
+DECLARE
+    v_currency TEXT;
+    v_rate NUMERIC;
+    v_spread NUMERIC;
+    v_final_amount NUMERIC;
+BEGIN
+    -- 1. Get user currency
+    SELECT currency INTO v_currency FROM public.users WHERE id = p_user_id;
+    
+    -- 2. Calculate converted amount
+    IF v_currency IS NULL OR v_currency = 'USD' THEN
+        v_final_amount := p_amount_usd;
+    ELSE
+        SELECT rate, spread_pct INTO v_rate, v_spread 
+        FROM public.fx_rates 
+        WHERE target_currency = v_currency;
+        
+        IF NOT FOUND THEN
+            v_final_amount := p_amount_usd;
+        ELSE
+            -- Use the same conversion logic as the rest of the system
+            v_final_amount := p_amount_usd * v_rate * (1 + (COALESCE(v_spread, 0) / 100));
+        END IF;
+    END IF;
+
+    -- 3. Update balance
+    UPDATE public.users 
+    SET balance = balance + v_final_amount 
+    WHERE id = p_user_id;
+
+    RETURN v_final_amount;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+COMMENT ON FUNCTION public.add_funds_with_conversion IS 'Increments user balance by converting USD deposit amount to user currency using current FX rates and spread.';
+
 -- Decrement User Balance
 CREATE OR REPLACE FUNCTION public.decrement_balance(p_user_id UUID, p_amount NUMERIC)
 RETURNS VOID AS $$
@@ -308,10 +349,10 @@ BEGIN
     INTO v_avg_completion_time, v_success_rate, v_sample_size
     FROM recent_orders;
 
-    IF v_sample_size < 5 THEN v_health_status := 'Unknown';
-    ELSIF v_success_rate = 100 THEN v_health_status := 'Good';
-    ELSIF v_success_rate >= 60 THEN v_health_status := 'Fair';
-    ELSE v_health_status := 'Poor';
+    IF v_sample_size < 5 THEN v_health_status := 'UNKNOWN';
+    ELSIF v_success_rate = 100 THEN v_health_status := 'GOOD';
+    ELSIF v_success_rate >= 60 THEN v_health_status := 'FAIR';
+    ELSE v_health_status := 'POOR';
     END IF;
 
     UPDATE public.services
@@ -326,6 +367,37 @@ BEGIN
     WHERE id = p_service_id;
 END;
 $$ LANGUAGE plpgsql;
+
+-- ---------------------------------------------------------
+-- Health Decay Logic
+-- ---------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.refresh_stale_services_health()
+RETURNS VOID AS $$
+BEGIN
+    -- Reset statuses older than 12 hours to enticing labels
+    -- Unknown -> NEW
+    -- POOR -> READY (Meaning ready for a fresh test)
+    -- FAIR -> GOOD
+    UPDATE public.services
+    SET 
+        health_status = CASE 
+            WHEN health_status = 'POOR' THEN 'READY'
+            WHEN health_status = 'FAIR' THEN 'GOOD'
+            WHEN health_status = 'UNKNOWN' THEN 'NEW'
+            ELSE health_status
+        END,
+        health_metrics = jsonb_set(
+            health_metrics, 
+            '{last_updated}', 
+            to_jsonb(NOW())
+        )
+    WHERE 
+        (health_metrics->>'last_updated' IS NULL OR 
+         (NOW() - (health_metrics->>'last_updated')::TIMESTAMPTZ) > INTERVAL '12 hours')
+        AND health_status IN ('POOR', 'FAIR', 'UNKNOWN');
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Referral Leaderboard
 CREATE OR REPLACE FUNCTION public.get_referral_leaderboard(limit_count INTEGER DEFAULT 5)
@@ -525,7 +597,7 @@ CREATE TABLE public.services (
     field_labels JSONB DEFAULT '{}'::jsonb,
     field_descriptions JSONB DEFAULT '{}'::jsonb,
     required_fields TEXT[] DEFAULT '{}'::text[],
-    health_status TEXT DEFAULT 'Unknown',
+    health_status TEXT DEFAULT 'UNKNOWN',
     health_metrics JSONB DEFAULT '{"avg_completion_time": 0, "success_rate": 0, "sample_size": 0}'::JSONB,
     has_refill BOOLEAN DEFAULT FALSE,
     refill_days INTEGER DEFAULT 0,
@@ -989,6 +1061,16 @@ SELECT cron.schedule(
       )
     $$
 );
+
+-- Schedule health refresh every hour
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'refresh-service-health') THEN
+        PERFORM cron.unschedule('refresh-service-health');
+    END IF;
+END $$;
+
+SELECT cron.schedule('refresh-service-health', '0 * * * *', 'SELECT public.refresh_stale_services_health()');
 
 -- Schedule the service sync to run every 6 hours
 SELECT cron.schedule(

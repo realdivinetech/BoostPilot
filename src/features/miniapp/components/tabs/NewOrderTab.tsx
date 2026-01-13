@@ -25,7 +25,7 @@ import {
   SelectValue 
 } from '@/components/ui/select';
 import Image from 'next/image';
-import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice } from '../../utils';
+import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice, getDisplayHealth } from '../../utils';
 
 interface NewOrderTabProps {
   theme: 'dark' | 'light';
@@ -706,17 +706,42 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       theme={theme}
                       version={service.updated_at || service.created_at}
                     />
-                    <div className="flex-1 text-left min-w-0">
-                      <p className={`text-[10px] font-black uppercase tracking-wider truncate ${
-                        theme === 'dark' ? 'text-white' : 'text-gray-900'
-                      }`}>{service.name}</p>
+                    <div className="flex-1 text-left min-w-0 flex flex-col gap-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className={`text-[10px] font-black uppercase tracking-tight truncate flex-1 ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>{service.name}</p>
+                        {(() => {
+                          const health = getDisplayHealth(service);
+                          return (
+                            <div className="flex items-center gap-1 flex-shrink-0 bg-black/20 px-1.5 py-0.5 rounded-full">
+                              <span className={`w-1 h-1 rounded-full ${
+                                health.color === 'green' ? 'bg-green-500' :
+                                health.color === 'amber' ? 'bg-amber-500' :
+                                health.color === 'blue' ? 'bg-blue-500' : 'bg-red-500'
+                              }`} />
+                              <span className={`text-[6px] font-black uppercase tracking-widest ${
+                                health.color === 'green' ? 'text-green-500' :
+                                health.color === 'amber' ? 'text-amber-500' :
+                                health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
+                              }`}>{health.label}</span>
+                            </div>
+                          );
+                        })()}
+                      </div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-[8px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-blue-400/60' : 'text-blue-600/60'}`}>
+                        <span className={`text-[8px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                           {(() => {
                             const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
                             return `${formatPrice(price.amount, price.currency)} / 1K`;
                           })()}
                         </span>
+                        {(service.has_refill || service.has_cancel) && (
+                          <div className="flex items-center gap-1">
+                            {service.has_refill && <div className="text-[5px] font-black px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5">R</div>}
+                            {service.has_cancel && <div className="text-[5px] font-black px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5">C</div>}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <Plus className="w-3.5 h-3.5 text-blue-500 opacity-0 group-hover/item:opacity-100 transition-opacity" />
@@ -834,55 +859,58 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   </div>
                   <div className="flex-1 min-w-0 text-left flex flex-col gap-0.5">
                     <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Service</span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-black uppercase tracking-widest truncate">
                         {selectedService ? selectedService.name : "SELECT SERVICE"}
                       </span>
-                      {selectedService?.health_status && (
-                        <div className="flex items-center gap-1 flex-shrink-0">
-                          <span className={`w-1 h-1 rounded-full ${
-                            selectedService.health_status === 'Good' ? 'bg-green-500' :
-                            selectedService.health_status === 'Fair' ? 'bg-amber-500' :
-                            'bg-red-500'
-                          }`} />
-                          <span className={`text-[6px] font-black uppercase tracking-widest ${
-                            selectedService.health_status === 'Good' ? 'text-green-500' :
-                            selectedService.health_status === 'Fair' ? 'text-amber-500' :
-                            'text-red-500'
-                          } opacity-80`}>
-                            {selectedService.health_status}
-                          </span>
-                        </div>
-                      )}
+                      {(() => {
+                        const health = getDisplayHealth(selectedService);
+                        return (
+                          <div className={`flex items-center gap-1 flex-shrink-0 px-1.5 py-0.5 rounded-full border ${
+                            health.color === 'green' ? 'bg-green-500/10 border-green-500/20' :
+                            health.color === 'amber' ? 'bg-amber-500/10 border-amber-500/20' :
+                            health.color === 'blue' ? 'bg-blue-500/10 border-blue-500/20' : 'bg-red-500/10 border-red-500/20'
+                          }`}>
+                            <div className={`w-1 h-1 rounded-full ${
+                              health.color === 'green' ? 'bg-green-500' :
+                              health.color === 'amber' ? 'bg-amber-500' :
+                              health.color === 'blue' ? 'bg-blue-500' : 'bg-red-500'
+                            }`} />
+                            <span className={`text-[6px] font-black uppercase tracking-widest ${
+                              health.color === 'green' ? 'text-green-500' :
+                              health.color === 'amber' ? 'text-amber-500' :
+                              health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
+                            }`}>{health.label}</span>
+                          </div>
+                        );
+                      })()}
                     </div>
                     
                     {/* Refill & Cancel Indicators */}
-                    {selectedService && (selectedService.has_refill || selectedService.has_cancel) && (
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        {selectedService.has_refill && (
-                          <div className={`px-1 py-0.5 rounded-md border text-[5px] font-black uppercase tracking-widest ${
-                            theme === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'
-                          }`}>
-                            Refill Available
-                          </div>
-                        )}
-                        {selectedService.has_cancel && (
-                          <div className={`px-1 py-0.5 rounded-md border text-[5px] font-black uppercase tracking-widest ${
-                            theme === 'dark' ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-100 text-purple-600'
-                          }`}>
-                            Cancel Available
-                          </div>
-                        )}
-                      </div>
-                    )}
-                    {selectedService && (
-                      <span className="text-[9px] font-black text-blue-500 block">
-                        {(() => {
-                          const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD');
-                          return `${formatPrice(price.amount, price.currency)} / 1K`;
-                        })()}
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2 mt-0.5">
+                      {selectedService && (
+                        <span className="text-[9px] font-black text-blue-500">
+                          {(() => {
+                            const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD');
+                            return `${formatPrice(price.amount, price.currency)} / 1K`;
+                          })()}
+                        </span>
+                      )}
+                      {selectedService && (selectedService.has_refill || selectedService.has_cancel) && (
+                        <div className="flex items-center gap-1">
+                          {selectedService.has_refill && (
+                            <div className={`px-1 rounded border text-[5px] font-black uppercase tracking-widest ${
+                              theme === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'
+                            }`}>R</div>
+                          )}
+                          {selectedService.has_cancel && (
+                            <div className={`px-1 rounded border text-[5px] font-black uppercase tracking-widest ${
+                              theme === 'dark' ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-100 text-purple-600'
+                            }`}>C</div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
               </SelectTrigger>
@@ -902,7 +930,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       key={service.id} 
                       value={service.id.toString()}
                       textValue={service.name}
-                      className="rounded-xl py-3 focus:bg-blue-600 focus:text-white"
+                      className="rounded-xl py-3 px-2 focus:bg-blue-600 focus:text-white"
                     >
                       <div className="flex items-center gap-3 w-full">
                         <div className="flex-shrink-0">
@@ -914,34 +942,65 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             version={service.updated_at || service.created_at}
                           />
                         </div>
-                        <div className="flex-1 min-w-0 flex flex-col gap-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[9px] font-black uppercase tracking-widest truncate">{service.name}</span>
-                            {service.health_status && (
-                              <div className="flex items-center gap-1 flex-shrink-0">
-                                <span className={`w-1 h-1 rounded-full ${
-                                  service.health_status === 'Good' ? 'bg-green-500' :
-                                  service.health_status === 'Fair' ? 'bg-amber-500' :
-                                  'bg-red-500'
-                                }`} />
-                                <span className="text-[6px] font-black uppercase opacity-60">{service.health_status}</span>
-                              </div>
-                            )}
+                        <div className="flex-1 min-w-0 flex flex-col gap-1.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-[10px] font-black uppercase tracking-tight leading-tight line-clamp-2 flex-1">
+                              {service.name}
+                            </span>
+                            {(() => {
+                              const health = getDisplayHealth(service);
+                              return (
+                                <div className={`flex items-center gap-1 flex-shrink-0 px-1.5 py-0.5 rounded-full border ${
+                                  health.color === 'green' ? 'bg-green-500/10 border-green-500/20' :
+                                  health.color === 'amber' ? 'bg-amber-500/10 border-amber-500/20' :
+                                  health.color === 'blue' ? 'bg-blue-500/10 border-blue-500/20' : 'bg-red-500/10 border-red-500/20'
+                                }`}>
+                                  <div className={`w-1 h-1 rounded-full ${
+                                    health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.5)]' :
+                                    health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.5)]' :
+                                    health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.5)]' : 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.5)]'
+                                  }`} />
+                                  <span className={`text-[6px] font-black uppercase tracking-widest ${
+                                    health.color === 'green' ? 'text-green-500' :
+                                    health.color === 'amber' ? 'text-amber-500' :
+                                    health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
+                                  }`}>{health.label}</span>
+                                </div>
+                              );
+                            })()}
                           </div>
 
-                          {/* Refill & Cancel Icons for List */}
-                          {(service.has_refill || service.has_cancel) && (
-                            <div className="flex items-center gap-1 opacity-40">
-                              {service.has_refill && <div className="text-[5px] font-black uppercase tracking-widest border border-current rounded px-0.5">R</div>}
-                              {service.has_cancel && <div className="text-[5px] font-black uppercase tracking-widest border border-current rounded px-0.5">C</div>}
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <span className="text-[9px] font-black text-blue-500 flex items-center gap-1">
+                                {(() => {
+                                  const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
+                                  return (
+                                    <>
+                                      <span>{formatPrice(price.amount, price.currency)}</span>
+                                      <span className="text-[7px] opacity-40">/ 1K</span>
+                                    </>
+                                  );
+                                })()}
+                              </span>
+                              
+                              {/* Refill & Cancel Icons for List */}
+                              {(service.has_refill || service.has_cancel) && (
+                                <div className="flex items-center gap-1">
+                                  {service.has_refill && (
+                                    <div className="text-[6px] font-black px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5" title="Refill Available">R</div>
+                                  )}
+                                  {service.has_cancel && (
+                                    <div className="text-[6px] font-black px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5" title="Cancel Available">C</div>
+                                  )}
+                                </div>
+                              )}
                             </div>
-                          )}
-                          <span className="text-[8px] font-black text-blue-500/80">
-                            {(() => {
-                              const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD');
-                              return `${formatPrice(price.amount, price.currency)} / 1K`;
-                            })()}
-                          </span>
+                            
+                            <span className="text-[6px] font-black uppercase opacity-20 tracking-widest">
+                              #{service.id}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </SelectItem>
@@ -977,20 +1036,23 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   })()}
                 </span>
                 <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>ID: {selectedService.id}</span>
-                {selectedService.health_status && (
-                  <div className="flex items-center gap-1 ml-auto">
-                    <span className={`w-1 h-1 rounded-full ${
-                      selectedService.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                      selectedService.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
-                      'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
-                    }`} />
-                    <span className={`text-[6px] font-black uppercase tracking-widest ${
-                      selectedService.health_status === 'Good' ? 'text-green-500' :
-                      selectedService.health_status === 'Fair' ? 'text-amber-500' :
-                      'text-red-500'
-                    } opacity-80`}>{selectedService.health_status}</span>
-                  </div>
-                )}
+                {(() => {
+                  const health = getDisplayHealth(selectedService);
+                  return (
+                    <div className="flex items-center gap-1 ml-auto">
+                      <span className={`w-1 h-1 rounded-full ${
+                        health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                        health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                        health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' : 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                      }`} />
+                      <span className={`text-[6px] font-black uppercase tracking-widest ${
+                        health.color === 'green' ? 'text-green-500' :
+                        health.color === 'amber' ? 'text-amber-500' :
+                        health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
+                      } opacity-80`}>{health.label}</span>
+                    </div>
+                  );
+                })()}
               </div>
               <h4 className={`text-[10px] font-black uppercase tracking-tight leading-tight line-clamp-2 ${
                 theme === 'dark' ? 'text-white' : 'text-gray-900'
@@ -1065,22 +1127,25 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
                     <span className="text-[8px] font-black text-blue-500 uppercase tracking-widest block">Total Amount</span>
-                    {selectedService.health_status && (
-                      <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border ${
-                        theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-blue-100/50 border-blue-200/50'
-                      }`}>
-                        <span className={`w-1 h-1 rounded-full ${
-                          selectedService.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                          selectedService.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
-                          'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
-                        }`} />
-                        <span className={`text-[6px] font-black uppercase tracking-widest ${
-                          selectedService.health_status === 'Good' ? 'text-green-500' :
-                          selectedService.health_status === 'Fair' ? 'text-amber-500' :
-                          'text-red-500'
-                        } opacity-80`}>{selectedService.health_status}</span>
-                      </div>
-                    )}
+                    {(() => {
+                      const health = getDisplayHealth(selectedService);
+                      return (
+                        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border ${
+                          theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-blue-100/50 border-blue-200/50'
+                        }`}>
+                          <span className={`w-1 h-1 rounded-full ${
+                            health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                            health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                            health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' : 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                          }`} />
+                          <span className={`text-[6px] font-black uppercase tracking-widest ${
+                            health.color === 'green' ? 'text-green-500' :
+                            health.color === 'amber' ? 'text-amber-500' :
+                            health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
+                          } opacity-80`}>{health.label}</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[7px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>

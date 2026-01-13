@@ -144,8 +144,16 @@ serve(async (req: Request) => {
             }
         }).eq('id', transaction.id)
 
-        // Increment Balance in USD
-        await supabaseClient.rpc('increment_balance', { p_user_id: user_id, p_amount: amountUSD })
+        // Increment Balance with Conversion (USD to User Currency)
+        const { data: finalAmount, error: rpcError } = await supabaseClient.rpc('add_funds_with_conversion', { 
+            p_user_id: user_id, 
+            p_amount_usd: amountUSD 
+        })
+
+        if (rpcError) {
+            console.error('[Webhook] Failed to increment balance via RPC:', rpcError);
+            throw rpcError;
+        }
 
         // 1. Queue Deposit Notification
         await supabaseClient.from('notifications').insert({
@@ -154,6 +162,7 @@ serve(async (req: Request) => {
           payload: { 
             amount: amountUSD, 
             currency: 'USD',
+            converted_amount: finalAmount,
             reference, 
             gateway: 'heleket'
           },

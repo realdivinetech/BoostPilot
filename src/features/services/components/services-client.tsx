@@ -163,7 +163,7 @@ const resolveIcon = (icon: string | undefined) => {
               svc.health_status === 'Poor' ? 'text-red-500' :
               'text-muted-foreground/40'
             }`}>
-              {svc.health_status || 'Unknown'}
+              {(svc.health_status || 'Unknown').toUpperCase()}
             </span>
           </div>
         </div>

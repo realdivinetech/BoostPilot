@@ -151,11 +151,16 @@ serve(async (req: Request) => {
                 }
               }).eq('id', tx.id);
 
-              // Increment balance
-              await supabase.rpc('increment_balance', { 
+              // Increment balance with conversion
+              const { data: finalAmount, error: rpcError } = await supabase.rpc('add_funds_with_conversion', { 
                 p_user_id: tx.user_id, 
-                p_amount: amountUSD 
+                p_amount_usd: amountUSD 
               });
+
+              if (rpcError) {
+                console.error(`[Cron] Failed to increment balance for ${tx.id}:`, rpcError);
+                throw rpcError;
+              }
 
               // Queue notification
               await supabase.from('notifications').insert({
@@ -164,6 +169,7 @@ serve(async (req: Request) => {
                 payload: { 
                   amount: amountUSD, 
                   currency: 'USD',
+                  converted_amount: finalAmount,
                   reference: tx.reference, 
                   gateway: 'heleket'
                 },

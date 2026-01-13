@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Search, Heart, Plus, ChevronDown } from 'lucide-react';
 import { ServiceIcon } from '../ServiceIcon';
-import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice } from '../../utils';
+import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice, getDisplayHealth } from '../../utils';
 import {
   Select,
   SelectContent,
@@ -250,29 +250,32 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                         return dbCat?.name || service.categories?.name || service.category || '';
                       })()}
                     </span>
-                    <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border shadow-[0_0_8px_rgba(0,0,0,0.05)] ${
-                      service.health_status === 'Good' ? 'bg-green-500/10 border-green-500/20' :
-                      service.health_status === 'Fair' ? 'bg-amber-500/10 border-amber-500/20' :
-                      service.health_status === 'Poor' ? 'bg-red-500/10 border-red-500/20' :
-                      'bg-green-500/10 border-green-500/20'
-                    }`}>
-                      <div className={`w-1 h-1 rounded-full animate-pulse shadow-sm ${
-                        service.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.8)]' :
-                        service.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.8)]' :
-                        service.health_status === 'Poor' ? 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.8)]' :
-                        'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.8)]'
-                      }`} />
-                      <span className={`text-[6px] font-black uppercase tracking-widest ${
-                        service.health_status === 'Good' ? 'text-green-500' :
-                        service.health_status === 'Fair' ? 'text-amber-500' :
-                        service.health_status === 'Poor' ? 'text-red-500' :
-                        'text-green-500'
-                      }`}>
-                        {service.health_status === 'Good' ? 'STABLE' : 
-                         service.health_status === 'Fair' ? 'DEGRADED' : 
-                         service.health_status === 'Poor' ? 'DOWN' : 'STABLE'}
-                      </span>
-                    </div>
+                    {(() => {
+                      const health = getDisplayHealth(service);
+                      return (
+                        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border shadow-[0_0_8px_rgba(0,0,0,0.05)] ${
+                          health.status === 'GOOD' ? 'bg-green-500/10 border-green-500/20' :
+                          health.status === 'FAIR' ? 'bg-amber-500/10 border-amber-500/20' :
+                          health.status === 'POOR' ? 'bg-red-500/10 border-red-500/20' :
+                          'bg-blue-500/10 border-blue-500/20'
+                        }`}>
+                          <div className={`w-1 h-1 rounded-full animate-pulse shadow-sm ${
+                            health.status === 'GOOD' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.8)]' :
+                            health.status === 'FAIR' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.8)]' :
+                            health.status === 'POOR' ? 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.8)]' :
+                            'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.8)]'
+                          }`} />
+                          <span className={`text-[6px] font-black uppercase tracking-widest ${
+                            health.status === 'GOOD' ? 'text-green-500' :
+                            health.status === 'FAIR' ? 'text-amber-500' :
+                            health.status === 'POOR' ? 'text-red-500' :
+                            'text-blue-500'
+                          }`}>
+                            {health.status}
+                          </span>
+                        </div>
+                      );
+                    })()}
 
                     {/* Refill & Cancel Badges */}
                     {(service.has_refill || service.has_cancel) && (
