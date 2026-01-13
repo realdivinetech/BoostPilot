@@ -954,7 +954,10 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "service_id": user_data.get('service_id'),
         "link": user_data.get('link'),
         "quantity": user_data.get('quantity'),
-        "promo_code": user_data.get('promo_code')
+        "promo_code": user_data.get('promo_code'),
+        "runs": user_data.get('runs'),
+        "interval": user_data.get('interval'),
+        "details": user_data.get('details', {})
     }
     
     if query.message:

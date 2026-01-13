@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
 
     const { data: transactions, error } = await adminSupabase
       .from('transactions')
-      .select('*')
+      .select('id, type, amount, currency, reference, status, metadata, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
       .limit(50);

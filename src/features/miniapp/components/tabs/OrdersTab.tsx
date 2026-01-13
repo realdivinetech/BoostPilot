@@ -65,63 +65,67 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 flex flex-col min-h-full">
-      <div className="flex flex-col gap-4 px-1">
-        <div className={`flex p-1 rounded-2xl border w-full ${
-          theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'
-        }`}>
-          <button 
-            onClick={() => {
-              setHistoryView('orders');
-              triggerHaptic('light');
-            }}
-            className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
-              historyView === 'orders' 
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
-                : theme === 'dark' ? 'text-white/60' : 'text-gray-500'
-            }`}
-          >
-            Orders
-          </button>
-          <button 
-            onClick={() => {
-              setHistoryView('transactions');
-              triggerHaptic('light');
-            }}
-            className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
-              historyView === 'transactions' 
-                ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
-                : theme === 'dark' ? 'text-white/60' : 'text-gray-500'
-            }`}
-          >
-            Wallet
-          </button>
-        </div>
-        
-        {historyView === 'orders' && (
-          <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
-            {['all', 'pending', 'processing', 'in_progress', 'completed', 'partial', 'canceled', 'refills'].map((f) => (
-              <button
-                key={f}
-                onClick={() => {
-                  setOrderFilter(f as any);
-                  triggerHaptic('light');
-                }}
-                className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
-                  orderFilter === f 
-                    ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/10' 
-                    : theme === 'dark' 
-                      ? 'bg-white/5 border-white/10 text-white/60'
-                      : 'bg-white border-gray-200 text-gray-500 shadow-sm'
-                }`}
-              >
-                {f.replace('_', ' ')}
-              </button>
-            ))}
+      <div className={`sticky top-[-24px] -mx-4 px-4 py-4 z-20 backdrop-blur-md border-b transition-colors duration-300 ${
+        theme === 'dark' ? 'bg-[#050505]/80 border-white/5' : 'bg-white/80 border-gray-100'
+      }`}>
+        <div className="flex flex-col gap-4">
+          <div className={`flex p-1 rounded-2xl border w-full ${
+            theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-100 border-gray-200'
+          }`}>
+            <button 
+              onClick={() => {
+                setHistoryView('orders');
+                triggerHaptic('light');
+              }}
+              className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                historyView === 'orders' 
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
+                  : theme === 'dark' ? 'text-white/60' : 'text-gray-500'
+              }`}
+            >
+              Orders
+            </button>
+            <button 
+              onClick={() => {
+                setHistoryView('transactions');
+                triggerHaptic('light');
+              }}
+              className={`flex-1 px-4 py-2.5 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
+                historyView === 'transactions' 
+                  ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20' 
+                  : theme === 'dark' ? 'text-white/60' : 'text-gray-500'
+              }`}
+            >
+              Wallet
+            </button>
           </div>
-        )}
+          
+          {historyView === 'orders' && (
+            <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-1">
+              {['all', 'pending', 'processing', 'in_progress', 'completed', 'partial', 'canceled', 'refills'].map((f) => (
+                <button
+                  key={f}
+                  onClick={() => {
+                    setOrderFilter(f as any);
+                    triggerHaptic('light');
+                  }}
+                  className={`text-[10px] font-black uppercase tracking-widest px-4 py-2 rounded-2xl border transition-all whitespace-nowrap ${
+                    orderFilter === f 
+                      ? 'bg-blue-600 border-blue-400 text-white shadow-md shadow-blue-600/10' 
+                      : theme === 'dark' 
+                        ? 'bg-white/5 border-white/10 text-white/60'
+                        : 'bg-white border-gray-200 text-gray-500 shadow-sm'
+                  }`}
+                >
+                  {f.replace('_', ' ')}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 flex-1">
+      <div className="grid grid-cols-1 gap-4 flex-1 px-1 overscroll-contain">
         {historyView === 'orders' ? (
           filteredOrders.length === 0 ? (
             <div className={`py-24 text-center space-y-4 rounded-xl border border-dashed ${

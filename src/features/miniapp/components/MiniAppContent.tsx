@@ -428,13 +428,21 @@ export default function MiniAppContent() {
       const timestamp = Date.now();
 
       if (!silent) {
-        setLoadingStates(prev => ({
-          ...prev,
-          [tab === 'services' ? 'services' : 
-           tab === 'orders' ? 'orders' : 
-           tab === 'support' ? 'tickets' : 
-           tab === 'account' ? 'referrals' : tab]: true
-        }));
+        setLoadingStates(prev => {
+          const newState = { ...prev };
+          if (tab === 'services') newState.services = true;
+          if (tab === 'orders') {
+            newState.orders = true;
+            newState.transactions = true;
+          }
+          if (tab === 'support') newState.tickets = true;
+          if (tab === 'account') {
+            newState.referrals = true;
+            newState.gateways = true;
+            newState.transactions = true;
+          }
+          return newState;
+        });
       }
 
       const endpoints: Record<string, string[]> = {
@@ -509,13 +517,21 @@ export default function MiniAppContent() {
     } catch (error) {
       console.error(`Failed to fetch ${tab} data:`, error);
     } finally {
-      setLoadingStates(prev => ({
-        ...prev,
-        [tab === 'services' ? 'services' : 
-         tab === 'orders' ? 'orders' : 
-         tab === 'support' ? 'tickets' : 
-         tab === 'account' ? 'referrals' : tab]: false
-      }));
+      setLoadingStates(prev => {
+        const newState = { ...prev };
+        if (tab === 'services') newState.services = false;
+        if (tab === 'orders') {
+          newState.orders = false;
+          newState.transactions = false;
+        }
+        if (tab === 'support') newState.tickets = false;
+        if (tab === 'account') {
+          newState.referrals = false;
+          newState.gateways = false;
+          newState.transactions = false;
+        }
+        return newState;
+      });
     }
   }, [getWebApp]);
 
@@ -620,6 +636,44 @@ export default function MiniAppContent() {
       )
       .subscribe((status) => {
         console.log(`MiniApp: Orders channel status for user ${user.id}:`, status);
+      });
+
+    // User specific transactions
+    const transactionsChannel = supabase
+      .channel(`user-transactions-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'transactions',
+          filter: `user_id=eq.${user.id}`
+        },
+        (payload) => {
+          console.log('MiniApp: Real-time transaction change received:', payload);
+          if (payload.eventType === 'INSERT') {
+            const newTx = payload.new as any;
+            setTransactions(prev => {
+              if (prev.some(tx => tx.id === newTx.id)) return prev;
+              return [newTx, ...prev];
+            });
+            // Update balance if transaction is success
+            if (newTx.status === 'success') {
+              fetchInitialData(true); // Easiest way to sync balance
+            }
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedTx = payload.new as any;
+            setTransactions(prev => prev.map(tx => 
+              tx.id === updatedTx.id ? { ...tx, ...updatedTx } : tx
+            ));
+            if (updatedTx.status === 'success') {
+              fetchInitialData(true);
+            }
+          }
+        }
+      )
+      .subscribe((status) => {
+        console.log(`MiniApp: Transactions channel status for user ${user.id}:`, status);
       });
 
     // Global announcements
@@ -918,7 +972,7 @@ export default function MiniAppContent() {
       supabase.removeChannel(ticketsChannel);
       supabase.removeChannel(messagesChannel);
     };
-  }, [user?.id, triggerHaptic, selectedTicket]);
+  }, [user?.id, triggerHaptic, selectedTicket, fetchInitialData]);
 
   // Polling fallback - refresh data every 60 seconds as a safety net
   useEffect(() => {
@@ -1989,7 +2043,7 @@ export default function MiniAppContent() {
         return (
           <OrdersTab 
             theme={theme}
-            loading={loadingStates.orders && orders.length === 0}
+            loading={(loadingStates.orders && orders.length === 0) || (historyView === 'transactions' && loadingStates.transactions && transactions.length === 0)}
             historyView={historyView}
             setHistoryView={setHistoryView}
             orderFilter={orderFilter}
