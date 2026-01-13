@@ -48,7 +48,7 @@ export async function updateUser(id: string, data: any) {
       const { error: txError } = await admin.from('transactions').insert({
         user_id: id,
         type: 'adjustment',
-        amount: Math.abs(balanceDiff),
+        amount: balanceDiff, // Use signed amount for correct history display
         currency: 'USD',
         status: 'success',
         reference: `ADMIN-ADJ-${Date.now()}`,

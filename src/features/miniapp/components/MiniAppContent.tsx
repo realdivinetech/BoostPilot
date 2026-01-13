@@ -660,15 +660,22 @@ export default function MiniAppContent() {
             // Update balance if transaction is success
             if (newTx.status === 'success') {
               fetchInitialData(true); // Easiest way to sync balance
+              if (newTx.type === 'add_fund') {
+                triggerHaptic('success');
+              }
             }
           } else if (payload.eventType === 'UPDATE') {
             const updatedTx = payload.new as any;
+            const oldTx = payload.old as any;
             setTransactions(prev => prev.map(tx => 
               tx.id === updatedTx.id ? { ...tx, ...updatedTx } : tx
             ));
-            if (updatedTx.status === 'success') {
+            if (updatedTx.status === 'success' && (!oldTx || oldTx.status !== 'success')) {
               fetchInitialData(true);
+              triggerHaptic('success');
             }
+          } else if (payload.eventType === 'DELETE') {
+            setTransactions(prev => prev.filter(tx => tx.id !== payload.old.id));
           }
         }
       )
@@ -852,37 +859,6 @@ export default function MiniAppContent() {
         (payload) => {
           console.log('MiniApp: User profile update received:', payload.new);
           setUser(prev => prev ? { ...prev, ...payload.new } : (payload.new as User));
-        }
-      )
-      .subscribe();
-
-    // Transactions real-time updates
-    const transactionsChannel = supabase
-      .channel(`user-transactions-${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'transactions',
-          filter: `user_id=eq.${user.id}`
-        },
-        (payload) => {
-          console.log('MiniApp: Transaction update received:', payload.eventType, payload.new);
-          if (payload.eventType === 'INSERT') {
-            setTransactions(prev => [payload.new, ...prev]);
-            // If it's a deposit success, maybe trigger a haptic or toast
-            if (payload.new.type === 'add_fund' && payload.new.status === 'success') {
-              triggerHaptic('success');
-            }
-          } else if (payload.eventType === 'UPDATE') {
-            setTransactions(prev => prev.map(tx => tx.id === payload.new.id ? payload.new : tx));
-            if (payload.new.status === 'success' && payload.old.status !== 'success') {
-              triggerHaptic('success');
-            }
-          } else if (payload.eventType === 'DELETE') {
-            setTransactions(prev => prev.filter(tx => tx.id !== payload.old.id));
-          }
         }
       )
       .subscribe();
@@ -1270,7 +1246,7 @@ export default function MiniAppContent() {
         setLastOrder({
           id: data.order_id,
           service: selectedService.name,
-          quantity: totalQty,
+          quantity: orderFormData.quantity,
           cost: finalPrice.amount,
           currency: finalPrice.currency
         });

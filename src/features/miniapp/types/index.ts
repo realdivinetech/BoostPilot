@@ -52,7 +52,7 @@ export interface Service {
   field_descriptions?: Record<string, string>;
   required_fields?: string[];
   popularity?: number;
-  health_status?: 'Good' | 'Fair' | 'Poor' | 'Unknown';
+  health_status?: 'Good' | 'Fair' | 'Poor' | 'Unknown' | 'NEW' | 'READY' | 'New' | 'Ready' | 'POOR' | 'FAIR' | 'GOOD';
   health_metrics?: {
     avg_completion_time: number;
     success_rate: number;

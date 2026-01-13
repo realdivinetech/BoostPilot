@@ -424,9 +424,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   </div>
                   <div className="text-right flex flex-col items-end">
                     <span className={`text-sm font-black block ${
-                      tx.type === 'add_fund' || tx.type === 'refund' ? 'text-green-500' : 'text-red-500'
+                      (tx.amount > 0 || (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit') || tx.type === 'add_fund' || tx.type === 'refund' || tx.type === 'reward') ? 'text-green-500' : 'text-red-500'
                     }`}>
-                      {tx.type === 'add_fund' || tx.type === 'refund' ? '+' : '-'}{(() => {
+                      {(tx.amount > 0 || (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit') || tx.type === 'add_fund' || tx.type === 'refund' || tx.type === 'reward') ? '+' : '-'}{(() => {
                         const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD', false);
                         return formatPrice(price.amount, price.currency, true);
                       })()}
