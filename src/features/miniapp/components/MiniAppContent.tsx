@@ -591,18 +591,26 @@ export default function MiniAppContent() {
           filter: `user_id=eq.${user.id}`
         },
         (payload) => {
-          console.log('MiniApp: Real-time order change received:', payload);
+          console.log('MiniApp: Real-time order change received:', {
+            eventType: payload.eventType,
+            new: payload.new,
+            old: payload.old
+          });
           
           if (payload.eventType === 'INSERT') {
             const newOrder = payload.new as Order;
             setOrders(prev => {
               // Avoid duplicates
-              if (prev.some(o => o.id === newOrder.id)) return prev;
+              if (prev.some(o => o.id === newOrder.id)) {
+                console.log(`MiniApp: Order ${newOrder.id} already exists in state, skipping insert`);
+                return prev;
+              }
+              console.log(`MiniApp: Adding new order ${newOrder.id} to state`);
               return [newOrder, ...prev];
             });
 
             // Update total completed orders if inserted as completed
-            if (newOrder.status === 'completed') {
+            if (newOrder.status === 'completed' || (newOrder.status as any) === 'complete') {
               setTotalCompletedOrders(prev => prev + 1);
             }
 
@@ -611,16 +619,24 @@ export default function MiniAppContent() {
             const updatedOrder = payload.new as Order;
             const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
             
+            console.log(`MiniApp: Updating order ${updatedOrder.id} in state`, {
+              oldStatus: oldOrder?.status,
+              newStatus: updatedOrder.status
+            });
+
             setOrders(prev => prev.map(o => 
               o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
             ));
 
             // Update total completed orders if status changed to completed
-            if (updatedOrder.status === 'completed' && (!oldOrder || oldOrder.status !== 'completed')) {
+            const isNowCompleted = updatedOrder.status === 'completed' || (updatedOrder.status as any) === 'complete';
+            const wasCompleted = oldOrder && (oldOrder.status === 'completed' || (oldOrder.status as any) === 'complete');
+
+            if (isNowCompleted && !wasCompleted) {
               setTotalCompletedOrders(prev => prev + 1);
             }
             // Decrement if it was completed but changed to something else
-            else if (updatedOrder.status !== 'completed' && oldOrder && oldOrder.status === 'completed') {
+            else if (!isNowCompleted && wasCompleted) {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
             
@@ -634,6 +650,7 @@ export default function MiniAppContent() {
             const deletedOrderId = payload.old.id;
             const deletedOrder = ordersRef.current.find(o => o.id === deletedOrderId);
             
+            console.log(`MiniApp: Deleting order ${deletedOrderId} from state`);
             setOrders(prev => prev.filter(o => o.id !== deletedOrderId));
 
             // Decrement total completed orders if the deleted order was completed
@@ -1652,30 +1669,33 @@ export default function MiniAppContent() {
   }, [normalizedOrders, orderFilter]);
 
   const filteredServices = useMemo(() => {
+    if (!services || !Array.isArray(services)) {
+      console.warn('MiniApp: Services is not an array', services);
+      return [];
+    }
+    
     if (services.length === 0) {
       console.log('MiniApp: No services to filter');
       return [];
     }
 
     const result = services.filter(s => {
+      if (!s || !s.id) return false;
+
       // Resolve IDs for reliable matching
-      // We check both direct column and joined object to be robust
       const sPlatformId = s.platform_id || s.platforms?.id;
       const sCategoryId = s.category_id || s.categories?.id;
 
       // Resolve category name for filtering and search
-      // Priority: 1. Lookup in dbCategories by ID (source of truth), 2. Joined categories object, 3. fallback to s.category string column
-      const dbCat = dbCategories.find(c => String(c.id) === String(sCategoryId));
+      const dbCat = dbCategories?.find(c => String(c.id) === String(sCategoryId));
       const categoryName = dbCat?.name || s.categories?.name || s.category || '';
 
       // 1. Search Match
       const matchesSearch = !searchQuery || 
-        s.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        categoryName.toLowerCase().includes(searchQuery.toLowerCase());
+        (s.name && s.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (categoryName && categoryName.toLowerCase().includes(searchQuery.toLowerCase()));
       
       // 2. Platform Match
-      // We use String comparison to be safe against number/string mismatches
-      // Also handle cases where sPlatformId might be missing but we want to show it if no platform is selected
       const matchesPlatform = !selectedPlatformId || String(sPlatformId) === String(selectedPlatformId);
       
       // 3. Category Match
@@ -1685,11 +1705,8 @@ export default function MiniAppContent() {
       if (selectedCategory === 'Favorites') {
         matchesCategory = favorites.includes(s.id);
       } else {
-        // If no category selected or "all", it matches. 
-        // Otherwise, we match by name or by ID if selectedCategory is an ID
         const matchesName = selectedCategory && categoryName.trim().toLowerCase() === selectedCategory.trim().toLowerCase();
         const matchesId = selectedCategory && String(sCategoryId) === String(selectedCategory);
-        
         matchesCategory = isAll || matchesName || matchesId;
       }
 
@@ -1697,157 +1714,119 @@ export default function MiniAppContent() {
       const matchesFavorite = !showFavoritesOnly || favorites.includes(s.id);
       
       // 5. Active Status
-      // Be extra careful with isActive check - default to true if missing
       const isActive = s.is_active !== false;
 
-      const isMatched = matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
-      
-      // Debug logging for specific category selection issues
-      if (selectedCategory && !isAll && categoryName.trim().toLowerCase() === selectedCategory.trim().toLowerCase() && !isMatched) {
-        console.log('MiniApp: Service in selected category filtered out:', {
-          id: s.id,
-          name: s.name,
-          matchesSearch,
-          matchesPlatform,
-          matchesCategory,
-          matchesFavorite,
-          isActive,
-          sPlatformId,
-          selectedPlatformId,
-          sCategoryId,
-          categoryName
-        });
-      }
-      
-      return isMatched;
+      return matchesSearch && matchesPlatform && matchesCategory && matchesFavorite && isActive;
     });
-
-    console.log('MiniApp: Filtering result:', {
-      totalServices: services.length,
-      selectedPlatformId,
-      selectedCategory,
-      searchQuery,
-      resultCount: result.length
-    });
-
-    if (result.length === 0 && services.length > 0) {
-      const firstSvc = services[0];
-      console.log('MiniApp: Filter result empty. Sample service:', {
-        id: firstSvc.id,
-        name: firstSvc.name,
-        platformId: firstSvc.platform_id || firstSvc.platforms?.id,
-        categoryId: firstSvc.category_id || firstSvc.categories?.id,
-        categoryName: firstSvc.categories?.name || firstSvc.category
-      });
-    }
 
     return result;
   }, [services, searchQuery, selectedPlatformId, selectedCategory, showFavoritesOnly, favorites, dbCategories]);
 
   const sortedServices = useMemo(() => {
+    if (!filteredServices || !Array.isArray(filteredServices)) return [];
+    
     let sorted = [...filteredServices];
     
-    // If no search query, apply grouping logic
-    if (!searchQuery) {
-      sorted.sort((a, b) => {
-        if (!a || !b) return 0;
+    try {
+      // If no search query, apply grouping logic
+      if (!searchQuery) {
+        sorted.sort((a, b) => {
+          if (!a || !b) return 0;
 
-        // Get platform metadata (from standalone state or joined object)
-        const platA = dbPlatforms.find(p => String(p.id) === String(a.platform_id)) || a.platforms;
-        const platB = dbPlatforms.find(p => String(p.id) === String(b.platform_id)) || b.platforms;
+          const platA = dbPlatforms?.find(p => String(p.id) === String(a.platform_id)) || a.platforms;
+          const platB = dbPlatforms?.find(p => String(p.id) === String(b.platform_id)) || b.platforms;
 
-        // 1. Group by platform sort_order, then name
-        const sortA = platA?.sort_order ?? 0;
-        const sortB = platB?.sort_order ?? 0;
-        if (sortA !== sortB) return sortA - sortB;
-        
-        const platNameA = platA?.name || '';
-        const platNameB = platB?.name || '';
-        if (platNameA !== platNameB) return platNameA.localeCompare(platNameB);
+          const sortA = platA?.sort_order ?? 0;
+          const sortB = platB?.sort_order ?? 0;
+          if (sortA !== sortB) return sortA - sortB;
+          
+          const platNameA = platA?.name || '';
+          const platNameB = platB?.name || '';
+          if (platNameA !== platNameB) return platNameA.localeCompare(platNameB);
 
-        // Get category metadata (from standalone state or joined object)
-        const catA = dbCategories.find(c => String(c.id) === String(a.category_id)) || a.categories;
-        const catB = dbCategories.find(c => String(c.id) === String(b.category_id)) || b.categories;
+          const catA = dbCategories?.find(c => String(c.id) === String(a.category_id)) || a.categories;
+          const catB = dbCategories?.find(c => String(c.id) === String(b.category_id)) || b.categories;
 
-        // 2. Group by category sort_order, then name
-        const cSortA = catA?.sort_order ?? 0;
-        const cSortB = catB?.sort_order ?? 0;
-        if (cSortA !== cSortB) return cSortA - cSortB;
+          const cSortA = catA?.sort_order ?? 0;
+          const cSortB = catB?.sort_order ?? 0;
+          if (cSortA !== cSortB) return cSortA - cSortB;
 
-        const catNameA = catA?.name || a.category || '';
-        const catNameB = catB?.name || b.category || '';
-        if (catNameA !== catNameB) return catNameA.localeCompare(catNameB);
+          const catNameA = catA?.name || a.category || '';
+          const catNameB = catB?.name || b.category || '';
+          if (catNameA !== catNameB) return catNameA.localeCompare(catNameB);
 
-        // 3. Apply selected sort within category
-        const effectiveSort = sortBy === 'default' ? (catA?.default_sort || 'default') : sortBy;
+          const effectiveSort = sortBy === 'default' ? (catA?.default_sort || 'default') : sortBy;
 
-        switch (effectiveSort) {
-          case 'price_asc': {
+          switch (effectiveSort) {
+            case 'price_asc': {
+              const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+              const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
+              return priceA - priceB;
+            }
+            case 'price_desc': {
+              const priceA_desc = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+              const priceB_desc = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
+              return priceB_desc - priceA_desc;
+            }
+            case 'popularity':
+              return (b.popularity || 0) - (a.popularity || 0);
+            case 'speed':
+              return (a.eta_hint || '').localeCompare(b.eta_hint || '');
+            case 'default': {
+              const sSortA = a.sort_order ?? 0;
+              const sSortB = b.sort_order ?? 0;
+              if (sSortA !== sSortB) return sSortA - sSortB;
+              return a.id - b.id;
+            }
+            default:
+              return a.id - b.id;
+          }
+        });
+        return sorted;
+      }
+
+      // If searching, use the selected sort but prioritize search relevance
+      const effectiveSort = sortBy === 'default' ? 'default' : sortBy;
+
+      switch (effectiveSort) {
+        case 'price_asc':
+          sorted.sort((a, b) => {
+            if (!a || !b) return 0;
             const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
             const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
             return priceA - priceB;
-          }
-          case 'price_desc': {
-            const priceA_desc = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
-            const priceB_desc = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
-            return priceB_desc - priceA_desc;
-          }
-          case 'popularity':
+          });
+          break;
+        case 'price_desc':
+          sorted.sort((a, b) => {
+            if (!a || !b) return 0;
+            const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
+            const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
+            return priceB - priceA;
+          });
+          break;
+        case 'popularity':
+          sorted.sort((a, b) => {
+            if (!a || !b) return 0;
             return (b.popularity || 0) - (a.popularity || 0);
-          case 'speed':
+          });
+          break;
+        case 'speed':
+          sorted.sort((a, b) => {
+            if (!a || !b) return 0;
             return (a.eta_hint || '').localeCompare(b.eta_hint || '');
-          case 'default': {
-            const sSortA = a.sort_order ?? 0;
-            const sSortB = b.sort_order ?? 0;
-            if (sSortA !== sSortB) return sSortA - sSortB;
-            return a.id - b.id;
-          }
-          default:
-            return a.id - b.id;
-        }
-      });
-      return sorted;
-    }
-
-    // If searching, use the selected sort but prioritize search relevance
-    const effectiveSort = sortBy === 'default' ? 'default' : sortBy;
-
-    switch (effectiveSort) {
-      case 'price_asc':
-        sorted.sort((a, b) => {
-          if (!a || !b) return 0;
-          const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
-          const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
-          return priceA - priceB;
-        });
-        break;
-      case 'price_desc':
-        sorted.sort((a, b) => {
-          if (!a || !b) return 0;
-          const priceA = (a.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(a) / 100));
-          const priceB = (b.rate_per_1000_base || 0) * (1 + (getEffectiveMarkup(b) / 100));
-          return priceB - priceA;
-        });
-        break;
-      case 'popularity':
-        sorted.sort((a, b) => {
-          if (!a || !b) return 0;
-          return (b.popularity || 0) - (a.popularity || 0);
-        });
-        break;
-      case 'speed':
-        sorted.sort((a, b) => {
-          if (!a || !b) return 0;
-          return (a.eta_hint || '').localeCompare(b.eta_hint || '');
-        });
-        break;
-      case 'default':
-      default:
-        sorted.sort((a, b) => {
-          if (!a || !b) return 0;
-          return (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id;
-        });
-        break;
+          });
+          break;
+        case 'default':
+        default:
+          sorted.sort((a, b) => {
+            if (!a || !b) return 0;
+            return (a.sort_order ?? 0) - (b.sort_order ?? 0) || a.id - b.id;
+          });
+          break;
+      }
+    } catch (err) {
+      console.error('MiniApp: Error sorting services', err);
     }
 
     return sorted;
