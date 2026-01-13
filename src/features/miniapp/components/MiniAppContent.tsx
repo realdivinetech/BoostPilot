@@ -2096,6 +2096,7 @@ export default function MiniAppContent() {
             setShowBalanceMenu={setShowBalanceMenu}
             transactions={transactions}
             setHistoryView={setHistoryView}
+            announcements={announcements}
           />
         );
       case 'support':

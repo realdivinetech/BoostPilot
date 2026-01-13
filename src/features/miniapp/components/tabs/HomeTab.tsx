@@ -39,6 +39,9 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   triggerHaptic,
   HomeSkeleton
 }) => {
+  const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
+  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
+
   const sortedOrders = React.useMemo(() => {
     if (!Array.isArray(orders)) return [];
     return [...orders]
@@ -272,14 +275,31 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             }`}>
               <Bell className="w-3 h-3" /> Latest Updates
             </h2>
+            <button 
+              onClick={() => {
+                triggerHaptic('light');
+                handleTabChange('account');
+              }}
+              className="text-[10px] font-black text-blue-400 uppercase tracking-widest"
+            >
+              View All
+            </button>
           </div>
           <div className="grid gap-3">
             {announcements.filter(ann => ann && ann.is_active !== false).slice(0, 3).map(ann => (
-              <div key={ann.id || Math.random()} className={`p-4 rounded-xl border ${
-                ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
-                ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
-                theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'
-              }`}>
+              <div 
+                key={ann.id || Math.random()} 
+                onClick={() => {
+                  setSelectedAnnouncement(ann);
+                  setIsAnnouncementModalOpen(true);
+                  triggerHaptic('selection');
+                }}
+                className={`p-4 rounded-xl border cursor-pointer transition-all active:scale-[0.98] hover:scale-[1.01] ${
+                  ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20 hover:bg-blue-600/20' : 
+                  ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20' :
+                  theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/10' : 'bg-white border-gray-100 shadow-sm hover:shadow-md'
+                }`}
+              >
                 <div className="flex items-center gap-2 mb-1">
                   <div className={`w-1.5 h-1.5 rounded-full ${
                     ann.type === 'promotion' ? 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]' : 
@@ -343,6 +363,82 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 </Badge>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Announcement Detail Modal */}
+      {isAnnouncementModalOpen && selectedAnnouncement && (
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-300">
+          <div 
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setIsAnnouncementModalOpen(false)}
+          />
+          <div className={`relative w-full max-w-lg overflow-hidden rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-10 duration-500 ${
+            theme === 'dark' ? 'bg-[#0A0B14] border-white/10' : 'bg-white border-gray-100'
+          }`}>
+            <div className="p-8 space-y-6">
+              <div className="flex justify-between items-start">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-2 h-2 rounded-full ${
+                      selectedAnnouncement.type === 'promotion' ? 'bg-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.5)]' : 
+                      selectedAnnouncement.type === 'warning' ? 'bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)]' :
+                      theme === 'dark' ? 'bg-white/40' : 'bg-blue-500/40'
+                    }`} />
+                    <span className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+                      theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                    }`}>
+                      {selectedAnnouncement.type === 'promotion' ? 'Promotion' : 
+                       selectedAnnouncement.type === 'warning' ? 'Important Update' : 'Announcement'}
+                    </span>
+                  </div>
+                  <h3 className={`text-2xl font-black uppercase tracking-tight leading-tight ${
+                    theme === 'dark' ? 'text-white' : 'text-gray-900'
+                  }`}>
+                    {selectedAnnouncement.title}
+                  </h3>
+                </div>
+                <button 
+                  onClick={() => setIsAnnouncementModalOpen(false)}
+                  className={`p-2 rounded-full transition-all active:scale-90 ${
+                    theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
+                  }`}
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              <div className={`text-[13px] leading-relaxed font-medium space-y-4 max-h-[60vh] overflow-y-auto pr-2 no-scrollbar ${
+                theme === 'dark' ? 'text-white/70' : 'text-gray-600'
+              }`}>
+                {selectedAnnouncement.content?.split('\n').map((para: string, i: number) => (
+                  <p key={i}>{para}</p>
+                ))}
+              </div>
+
+              {selectedAnnouncement.created_at && (
+                <div className={`pt-4 border-t flex justify-between items-center ${
+                  theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                }`}>
+                  <span className={`text-[9px] font-black uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                  }`}>
+                    Posted {new Date(selectedAnnouncement.created_at).toLocaleDateString(undefined, {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </span>
+                  <button 
+                    onClick={() => setIsAnnouncementModalOpen(false)}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest active:scale-95 transition-all shadow-lg shadow-blue-600/20"
+                  >
+                    Close
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

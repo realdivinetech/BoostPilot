@@ -325,11 +325,11 @@ export const SupportTab: React.FC<SupportTabProps> = ({
             }`}>
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${
+                  <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${
                     theme === 'dark' ? 'text-blue-400 bg-blue-400/10' : 'text-blue-600 bg-blue-50'
                   }`}>{selectedTicket.category}</span>
                   <Badge className={`
-                    uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full
+                    uppercase text-[10px] font-black tracking-widest px-2 py-0.5 rounded-full
                     ${selectedTicket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                       selectedTicket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
                       theme === 'dark' ? 'bg-white/10 text-white/40 border border-white/10' : 'bg-gray-100 text-gray-400 border border-gray-200'}
@@ -372,7 +372,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                         <UserIcon className="w-2 h-2 text-white" />
                       </div>
                     )}
-                    <span className={`text-[8px] font-black uppercase tracking-widest ${
+                    <span className={`text-[10px] font-black uppercase tracking-widest ${
                       theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                     }`}>
                       {msg.sender === 'admin' ? 'Support Agent' : 'You'} • {msg.created_at ? new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'N/A'}
@@ -401,23 +401,15 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                   <button
                     type="submit"
                     disabled={isSendingReply || !replyMessage.trim()}
-                    className={`absolute right-3 bottom-3 p-2 rounded-xl transition-all ${
-                      replyMessage.trim() 
-                        ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/20 active:scale-90' 
-                        : theme === 'dark' ? 'bg-white/5 text-white/10' : 'bg-gray-100 text-gray-300'
-                    }`}
+                    className="absolute right-3 bottom-3 p-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-all active:scale-90 disabled:opacity-50"
                   >
-                    {isSendingReply ? (
-                      <div className="w-4 h-4 border-2 border-white rounded-full animate-spin" />
-                    ) : (
-                      <Send className="w-4 h-4" />
-                    )}
+                    {isSendingReply ? <div className="w-5 h-5 border-2 border-white/20 border-t-white rounded-full animate-spin" /> : <Send className="w-5 h-5" />}
                   </button>
                 </div>
                 <div className="flex items-center justify-between px-1">
                   <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white/10' : 'text-gray-300'}`}>
                     <Bell className="w-3 h-3" />
-                    <span className="text-[8px] font-black uppercase tracking-[0.2em]">Bot notifications enabled</span>
+                    <span className="text-[10px] font-black uppercase tracking-[0.2em]">Bot notifications enabled</span>
                   </div>
                 </div>
               </form>

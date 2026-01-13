@@ -17,7 +17,9 @@ import {
   ChevronDown,
   Sun,
   Moon,
-  Layers
+  Layers,
+  Bell,
+  X
 } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
@@ -55,6 +57,7 @@ interface AccountTabProps {
   setShowBalanceMenu?: (show: boolean) => void;
   transactions: any[];
   setHistoryView: (view: 'orders' | 'transactions') => void;
+  announcements?: any[];
 }
 
 export const AccountTab: React.FC<AccountTabProps> = ({
@@ -89,10 +92,166 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   setShowAddFundsForm,
   setShowBalanceMenu,
   transactions,
-  setHistoryView
+  setHistoryView,
+  announcements = []
 }) => {
+  const [showAnnouncements, setShowAnnouncements] = React.useState(false);
+  const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
+  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
+
   if (loading) {
     return <AccountSkeleton theme={theme} />;
+  }
+
+  if (showAnnouncements) {
+    return (
+      <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+        <div className="flex items-center gap-4 px-1">
+          <button 
+            onClick={() => {
+              setShowAnnouncements(false);
+              triggerHaptic('light');
+            }}
+            className="p-3 rounded-2xl transition-all bg-card text-foreground hover:bg-accent border border-border shadow-sm"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <div className="flex-1">
+            <h2 className="text-lg font-black uppercase tracking-tight text-foreground">Announcements</h2>
+            <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Latest news & updates</p>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {announcements.length === 0 ? (
+            <div className="p-10 text-center rounded-xl border border-dashed bg-muted/30 border-border">
+              <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>No announcements yet</p>
+            </div>
+          ) : (
+            announcements.filter(ann => ann && ann.is_active !== false).map(ann => (
+              <div 
+                key={ann.id || Math.random()} 
+                onClick={() => {
+                  setSelectedAnnouncement(ann);
+                  setIsAnnouncementModalOpen(true);
+                  triggerHaptic('selection');
+                }}
+                className={`p-5 rounded-2xl border transition-all cursor-pointer active:scale-[0.98] group ${
+                  ann.type === 'promotion' ? 'bg-blue-600/10 border-blue-500/20' : 
+                  ann.type === 'warning' ? 'bg-amber-500/10 border-amber-500/20' :
+                  'bg-card border-border shadow-sm hover:shadow-md'
+                }`}
+              >
+                <div className="flex justify-between items-start mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-1.5 h-1.5 rounded-full ${
+                      ann.type === 'promotion' ? 'bg-blue-500' : 
+                      ann.type === 'warning' ? 'bg-amber-500' :
+                      theme === 'dark' ? 'bg-white/40' : 'bg-blue-500/40'
+                    }`} />
+                    <span className={`text-[9px] font-black uppercase tracking-widest ${
+                      theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                    }`}>
+                      {ann.type === 'promotion' ? 'Promotion' : 
+                       ann.type === 'warning' ? 'Important Update' : 'Announcement'}
+                    </span>
+                  </div>
+                  <span className={`text-[8px] font-black uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                  }`}>
+                    {new Date(ann.created_at).toLocaleDateString()}
+                  </span>
+                </div>
+                <h3 className={`text-sm font-black uppercase tracking-tight mb-2 group-hover:text-primary transition-colors ${
+                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                }`}>
+                  {ann.title}
+                </h3>
+                <p className={`text-[10px] leading-relaxed line-clamp-3 ${
+                  theme === 'dark' ? 'text-white/60' : 'text-gray-500'
+                }`}>
+                  {ann.content}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Modal inside the Announcements view too */}
+        {isAnnouncementModalOpen && selectedAnnouncement && (
+          <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-300">
+            <div 
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setIsAnnouncementModalOpen(false)}
+            />
+            <div className={`relative w-full max-w-lg overflow-hidden rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-10 duration-500 ${
+              theme === 'dark' ? 'bg-[#0A0B14] border-white/10' : 'bg-white border-gray-100'
+            }`}>
+              <div className="p-8 space-y-6">
+                <div className="flex justify-between items-start">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <div className={`w-2 h-2 rounded-full ${
+                        selectedAnnouncement.type === 'promotion' ? 'bg-blue-500 shadow-[0_0_12px_rgba(59,130,246,0.5)]' : 
+                        selectedAnnouncement.type === 'warning' ? 'bg-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.5)]' :
+                        theme === 'dark' ? 'bg-white/40' : 'bg-blue-500/40'
+                      }`} />
+                      <span className={`text-[10px] font-black uppercase tracking-[0.3em] ${
+                        theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                      }`}>
+                        {selectedAnnouncement.type === 'promotion' ? 'Promotion' : 
+                         selectedAnnouncement.type === 'warning' ? 'Important Update' : 'Announcement'}
+                      </span>
+                    </div>
+                    <h3 className={`text-2xl font-black uppercase tracking-tight leading-tight ${
+                      theme === 'dark' ? 'text-white' : 'text-gray-900'
+                    }`}>
+                      {selectedAnnouncement.title}
+                    </h3>
+                  </div>
+                  <button 
+                    onClick={() => setIsAnnouncementModalOpen(false)}
+                    className={`p-2 rounded-full transition-all active:scale-90 ${
+                      theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
+                    }`}
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+
+                <div className={`text-[13px] leading-relaxed font-medium space-y-4 max-h-[60vh] overflow-y-auto pr-2 no-scrollbar ${
+                  theme === 'dark' ? 'text-white/70' : 'text-gray-600'
+                }`}>
+                  {selectedAnnouncement.content?.split('\n').map((para: string, i: number) => (
+                    <p key={i}>{para}</p>
+                  ))}
+                </div>
+
+                <div className={`pt-4 border-t flex justify-between items-center ${
+                  theme === 'dark' ? 'border-white/5' : 'border-gray-100'
+                }`}>
+                  <span className={`text-[9px] font-black uppercase tracking-widest ${
+                    theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                  }`}>
+                    Posted {new Date(selectedAnnouncement.created_at).toLocaleDateString(undefined, {
+                      year: 'numeric',
+                      month: 'long',
+                      day: 'numeric'
+                    })}
+                  </span>
+                  <button 
+                    onClick={() => setIsAnnouncementModalOpen(false)}
+                    className="px-6 py-3 bg-blue-600 text-white rounded-2xl text-[10px] font-black uppercase tracking-widest active:scale-95 transition-all shadow-lg shadow-blue-600/20"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
   }
 
   if (showAddFundsForm) {
@@ -400,6 +559,35 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="flex items-center gap-1.5">
               <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-widest`}>Lifetime Value</span>
             </div>
+          </div>
+        </div>
+      </div>
+
+      {/* App News & Announcements */}
+      <div 
+        onClick={() => {
+          setShowAnnouncements(true);
+          triggerHaptic('medium');
+        }}
+        className="p-6 rounded-2xl border bg-card border-border shadow-sm hover:shadow-md transition-all group relative overflow-hidden cursor-pointer active:scale-[0.98]"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
+              <Bell className="w-5 h-5 text-blue-500" />
+            </div>
+            <div>
+              <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Latest Updates</span>
+              <h3 className="text-sm font-black text-foreground uppercase tracking-tight">Announcements</h3>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {announcements.filter(ann => ann && ann.is_active !== false).length > 0 && (
+              <Badge className="bg-blue-600 text-white text-[8px] font-black px-1.5 py-0.5 rounded-full animate-pulse">
+                NEW
+              </Badge>
+            )}
+            <ChevronLeft className="w-5 h-5 text-muted-foreground rotate-180" />
           </div>
         </div>
       </div>
