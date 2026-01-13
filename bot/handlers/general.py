@@ -29,7 +29,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     user_data = res.data[0]
     db_user_id = user_data.get('id')
-    usd_balance = float(user_data.get('balance', 0))
+    raw_balance = float(user_data.get('balance', 0))
     user_currency = user_data.get('currency', 'USD')
     
     # Get referral stats
@@ -40,8 +40,11 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     earn_res = supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success").execute()
     total_earned_usd = sum(float(t.get('amount', 0)) for t in (earn_res.data or []))
     
-    # Convert balance and earnings for display (exclude spread)
-    balance, currency = get_price(usd_balance, user_currency, include_spread=False)
+    # Balance in database is already in user_currency
+    balance = raw_balance
+    currency = user_currency
+    
+    # Convert earnings for display (exclude spread)
     earnings, _ = get_price(total_earned_usd, user_currency, include_spread=False)
     
     text = (

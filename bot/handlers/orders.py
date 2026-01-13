@@ -383,8 +383,21 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             service_name = order.get('services', {}).get('name', 'Unknown Service')
             display_name = service_name
             
-            # Convert charge to user currency using charge_usd for consistency
-            charge_val, display_curr = get_price(float(order.get('charge_usd') or order.get('charge') or 0), user_currency, include_spread=True)
+            # Convert charge to user currency for consistency
+            order_charge = float(order.get('charge') or 0)
+            order_currency = order.get('currency', 'USD')
+            order_charge_usd = float(order.get('charge_usd') or 0)
+            
+            if order_currency == user_currency:
+                charge_val = order_charge
+                display_curr = order_currency
+            elif order_charge_usd > 0:
+                charge_val, display_curr = get_price(order_charge_usd, user_currency, include_spread=True)
+            else:
+                # Fallback: convert from order currency to USD then to user currency
+                from database import convert_to_usd
+                usd_val = convert_to_usd(order_charge, order_currency, include_spread=False)
+                charge_val, display_curr = get_price(usd_val, user_currency, include_spread=True)
             
             charge_str = format_price(charge_val, display_curr)
             order_list_text += (

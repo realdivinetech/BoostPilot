@@ -41,11 +41,12 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     user_data = response.data[0]
     db_user_id = user_data.get('id')
-    usd_balance = float(user_data.get('balance', 0))
+    raw_balance = float(user_data.get('balance', 0))
     user_currency = user_data.get('currency', 'USD')
     
-    # Convert balance for display - Exclude spread for balance consistency
-    balance, currency = get_price(usd_balance, user_currency, include_spread=False)
+    # Balance in database is already in user_currency
+    balance = raw_balance
+    currency = user_currency
     
     # Fetch Last 3 Transactions
     tx_res = supabase.table("transactions") \
@@ -57,9 +58,22 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     tx_lines = []
     for tx in (tx_res.data or []):
-        tx_usd = float(tx.get('amount', 0))
-        # Convert to current user preferred currency for consistency - Exclude spread for balance consistency
-        tx_val, tx_curr = get_price(tx_usd, user_currency, include_spread=False)
+        tx_amount = float(tx.get('amount', 0))
+        tx_currency = tx.get('currency', 'USD')
+        
+        # If transaction currency matches user currency, use as is
+        # Otherwise convert from transaction currency to user currency
+        if tx_currency == user_currency:
+            tx_val = tx_amount
+            tx_curr = tx_currency
+        else:
+            # Transaction amount is usually in USD or the currency it was made in
+            # For simplicity and consistency with the MiniApp, let's ensure we display in user_currency
+            # If it's not in user_currency, we convert it
+            from database import convert_to_usd
+            usd_val = convert_to_usd(tx_amount, tx_currency, include_spread=False)
+            tx_val, tx_curr = get_price(usd_val, user_currency, include_spread=False)
+            
         emoji = '🟢' if tx.get('type') == 'add_fund' else '🔴'
         tx_lines.append(f"{emoji} {tx.get('type', 'unknown')}: {tx_curr} {tx_val:.2f} ({tx.get('status', 'pending')})")
 
