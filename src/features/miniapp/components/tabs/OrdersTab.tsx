@@ -218,7 +218,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   }`}
                 >
                   <div className="flex justify-between items-start mb-3">
-                    <div className="flex gap-3">
+                    <div className="flex gap-3 flex-1 min-w-0">
                       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
                         theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200 shadow-sm'
                       }`}>
@@ -227,15 +227,15 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           className="w-7 h-7" 
                         />
                       </div>
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className={`text-[11px] font-black uppercase tracking-widest ${
+                      <div className="space-y-1 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`text-[11px] font-black uppercase tracking-widest shrink-0 ${
                             theme === 'dark' ? 'text-white/60' : 'text-gray-400'
                           }`}>#{String(order.id || '').slice(0, 8)}</span>
                           <Badge className={`
-                            uppercase text-[11px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1
+                            uppercase text-[11px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1 shrink-0
                             ${(order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                              ['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.1)]' : 
+                              ['pending', 'processing', 'in_progress', 'inprogress', 'refilling', 'cancelling', 'canceling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.1)]' : 
                               (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                               (order.status || '').toLowerCase() === 'awaiting' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
                               'bg-red-500/10 text-red-500 border border-red-500/20'}
@@ -243,7 +243,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                             {(() => {
                               const s = (order.status || '').toLowerCase();
                               if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
-                              if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
+                              if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling', 'cancelling', 'canceling'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
                               if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
                               if (s === 'partial') return <RotateCcw className="w-2.5 h-2.5" />;
                               return <HelpCircle className="w-2.5 h-2.5" />;
@@ -251,12 +251,11 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                             {order.status || 'unknown'}
                           </Badge>
                           {order.refill_status && order.refill_status !== 'none' && (
-                            <Badge className="bg-amber-500/10 text-amber-500 border border-amber-500/20 uppercase text-[9px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1">
+                            <Badge className="bg-amber-500/10 text-amber-500 border border-amber-500/20 uppercase text-[9px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1 shrink-0">
                               <RefreshCcw className="w-2.5 h-2.5 animate-spin-slow" />
                               Refilling
                             </Badge>
                           )}
-
                         </div>
                         <h3 className={`font-black text-[12px] uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
@@ -266,13 +265,13 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           target="_blank"
                           rel="noopener noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="text-[10px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-0.5 opacity-80"
+                          className="text-[10px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-0.5 opacity-80 block"
                         >
                           {order.link}
                         </a>
                       </div>
                     </div>
-                    <div className="text-right flex flex-col items-end gap-1">
+                    <div className="text-right flex flex-col items-end gap-1 shrink-0 ml-2">
                       <div className={`text-sm font-black ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>
@@ -289,11 +288,11 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                     </div>
                   </div>
                   
-                  <div className={`flex items-center justify-between pt-3 border-t ${
+                  <div className={`flex items-center justify-between pt-3 border-t gap-4 flex-wrap ${
                     theme === 'dark' ? 'border-white/5' : 'border-gray-100'
                   }`}>
-                    <div className="flex gap-4">
-                      <div className="flex flex-col">
+                    <div className="flex gap-4 flex-wrap">
+                      <div className="flex flex-col min-w-0">
                         <span className={`text-[9px] font-black uppercase tracking-widest mb-0.5 ${
                           theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                         }`}>Qty</span>
@@ -302,7 +301,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         }`}>{ (order.quantity || 0).toLocaleString()}</span>
                       </div>
                       {(order.start_count !== undefined && order.start_count !== null) && (
-                        <div className="flex flex-col">
+                        <div className="flex flex-col min-w-0">
                           <span className={`text-[9px] font-black uppercase tracking-widest mb-0.5 ${
                             theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                           }`}>Start</span>
@@ -312,7 +311,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         </div>
                       )}
                       {(order.remaining !== undefined && order.remaining !== null) && (
-                        <div className="flex flex-col">
+                        <div className="flex flex-col min-w-0">
                           <span className={`text-[9px] font-black uppercase tracking-widest mb-0.5 ${
                             theme === 'dark' ? 'text-white/40' : 'text-gray-400'
                           }`}>Remains</span>
@@ -323,7 +322,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       )}
                     </div>
 
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 shrink-0 ml-auto">
                       {order.services?.has_refill && (order.status || '').toLowerCase() === 'completed' && (
                         <button
                           onClick={(e) => {
@@ -467,8 +466,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                   }`}
                 >
                   <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-4">
-                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                    <div className="flex items-center gap-4 flex-1 min-w-0">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
                         tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
                         tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
                         tx.status === 'failed' || tx.status === 'canceled' ? 'bg-red-500/10 text-red-500' : 'bg-blue-500/10 text-blue-500'
@@ -481,9 +480,9 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           return tx.amount > 0 ? <Plus className="w-6 h-6" /> : <Minus className="w-6 h-6" />;
                         })()}
                       </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className={`text-xs font-black uppercase tracking-tight block ${
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`text-xs font-black uppercase tracking-tight block line-clamp-1 ${
                             theme === 'dark' ? 'text-white' : 'text-gray-900'
                           }`}>
                             {(() => {
@@ -504,7 +503,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                             })()}
                           </span>
                           <Badge className={`
-                            uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none
+                            uppercase text-[9px] font-black tracking-widest px-1.5 py-0 rounded-xl border-none shrink-0
                             ${tx.status === 'success' ? 'bg-green-500/10 text-green-500' : 
                               tx.status === 'pending' ? 'bg-amber-500/10 text-amber-500' : 
                               'bg-red-500/10 text-red-500'}
@@ -518,19 +517,19 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                                 handleCheckPaymentStatus(tx.id);
                                 triggerHaptic('light');
                               }}
-                              className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
+                              className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors shrink-0"
                             >
                               <RefreshCcw className="w-2 h-2" />
                               VERIFY
                             </button>
                           )}
                         </div>
-                        <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60`}>
+                        <span className={`text-[10px] font-bold uppercase tracking-widest opacity-60 block truncate`}>
                           {formatDateTimeUTC1(tx.created_at)}
                         </span>
                       </div>
                     </div>
-                    <div className="text-right flex flex-col items-end gap-1.5">
+                    <div className="text-right flex flex-col items-end gap-1.5 shrink-0 ml-2">
                       <span className={`text-lg font-black leading-none ${
                         ['add_fund', 'refund', 'reward'].includes(tx.type) || 
                         (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit')

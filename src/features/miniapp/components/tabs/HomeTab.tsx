@@ -363,7 +363,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   </div>
                   <div className="space-y-0.5 overflow-hidden">
                     <div className="flex items-center gap-2 overflow-hidden">
-                      <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase truncate`}>{order.services?.name || 'Unknown Service'}</h4>
+                      <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase`}>{order.services?.name || 'Unknown Service'}</h4>
                       {(() => {
                         const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
                         if (!svc?.health_status) return null;

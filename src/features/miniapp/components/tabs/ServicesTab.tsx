@@ -330,7 +330,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                       </div>
                     )}
                   </div>
-                  <h3 className={`text-[11px] font-black uppercase leading-tight tracking-tight line-clamp-2 ${
+                  <h3 className={`text-[11px] font-black uppercase leading-tight tracking-tight ${
                     theme === 'dark' ? 'text-white/90 group-hover:text-white' : 'text-gray-900'
                   }`}>
                     {service.name}

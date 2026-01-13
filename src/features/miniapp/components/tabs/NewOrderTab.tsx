@@ -960,7 +960,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
                           <div className="flex items-start justify-between gap-2">
-                            <span className="text-[10px] font-black uppercase tracking-tight leading-tight line-clamp-2 flex-1">
+                            <span className="text-[10px] font-black uppercase tracking-tight leading-tight flex-1">
                               {service.name}
                             </span>
                             {(() => {
@@ -1100,7 +1100,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   );
                 })()}
               </div>
-              <h4 className={`text-[10px] font-black uppercase tracking-tight leading-tight line-clamp-2 ${
+              <h4 className={`text-[10px] font-black uppercase tracking-tight leading-tight ${
                 theme === 'dark' ? 'text-white' : 'text-gray-900'
               }`}>{selectedService.name}</h4>
             </div>
