@@ -1683,8 +1683,10 @@ export default function MiniAppContent() {
       if (!s || !s.id) return false;
 
       // Resolve IDs for reliable matching
-      const sPlatformId = s.platform_id || s.platforms?.id;
       const sCategoryId = s.category_id || s.categories?.id;
+      
+      // Resolve platform ID - check service first, then fallback to its category's platform
+      const sPlatformId = s.platform_id || s.platforms?.id || s.categories?.platform_id;
 
       // Resolve category name for filtering and search
       const dbCat = dbCategories?.find(c => String(c.id) === String(sCategoryId));
@@ -1696,7 +1698,8 @@ export default function MiniAppContent() {
         (categoryName && categoryName.toLowerCase().includes(searchQuery.toLowerCase()));
       
       // 2. Platform Match
-      const matchesPlatform = !selectedPlatformId || String(sPlatformId) === String(selectedPlatformId);
+      const matchesPlatform = !selectedPlatformId || 
+                             String(sPlatformId) === String(selectedPlatformId);
       
       // 3. Category Match
       let matchesCategory = false;

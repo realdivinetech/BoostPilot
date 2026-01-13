@@ -15,6 +15,7 @@ import {
   Clock,
   Zap,
   ArrowLeft,
+  Heart,
   Info
 } from 'lucide-react';
 import { 
@@ -742,6 +743,20 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             {service.has_cancel && <div className="text-[5px] font-black px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5">C</div>}
                           </div>
                         )}
+                        <button 
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            toggleFavorite(service.id);
+                          }}
+                          className={`p-1 rounded-md transition-all active:scale-75 ${
+                            favorites.includes(service.id) 
+                              ? 'bg-red-500/10 text-red-500' 
+                              : 'hover:bg-red-500/5 text-foreground/20 hover:text-red-500/40'
+                          }`}
+                        >
+                          <Heart className={`w-2 h-2 ${favorites.includes(service.id) ? 'fill-current' : ''}`} />
+                        </button>
                       </div>
                     </div>
                     <Plus className="w-3.5 h-3.5 text-blue-500 opacity-0 group-hover/item:opacity-100 transition-opacity" />
@@ -988,20 +1003,35 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                               {/* Refill & Cancel Icons for List */}
                               {(service.has_refill || service.has_cancel) && (
                                 <div className="flex items-center gap-1">
-                                  {service.has_refill && (
-                                    <div className="text-[6px] font-black px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5" title="Refill Available">R</div>
-                                  )}
-                                  {service.has_cancel && (
-                                    <div className="text-[6px] font-black px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5" title="Cancel Available">C</div>
-                                  )}
-                                </div>
+                              {service.has_refill && (
+                                <div className="text-[6px] font-black px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5" title="Refill Available">R</div>
+                              )}
+                              {service.has_cancel && (
+                                <div className="text-[6px] font-black px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5" title="Cancel Available">C</div>
                               )}
                             </div>
-                            
-                            <span className="text-[6px] font-black uppercase opacity-20 tracking-widest">
-                              #{service.id}
-                            </span>
-                          </div>
+                          )}
+                          
+                          <button 
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              toggleFavorite(service.id);
+                            }}
+                            className={`p-1.5 rounded-md transition-all active:scale-75 ${
+                              favorites.includes(service.id) 
+                                ? 'bg-red-500/10 text-red-500' 
+                                : 'hover:bg-red-500/5 text-foreground/20 hover:text-red-500/40'
+                            }`}
+                          >
+                            <Heart className={`w-2.5 h-2.5 ${favorites.includes(service.id) ? 'fill-current' : ''}`} />
+                          </button>
+                        </div>
+                        
+                        <span className="text-[6px] font-black uppercase opacity-20 tracking-widest">
+                          #{service.id}
+                        </span>
+                      </div>
                         </div>
                       </div>
                     </SelectItem>
@@ -1037,6 +1067,21 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   })()}
                 </span>
                 <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>ID: {selectedService.id}</span>
+                
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleFavorite(selectedService.id);
+                  }}
+                  className={`ml-1 p-1 rounded-md transition-all active:scale-75 ${
+                    favorites.includes(selectedService.id) 
+                      ? 'bg-red-500/10 text-red-500' 
+                      : 'bg-white/5 text-white/20 hover:text-red-500/40'
+                  }`}
+                >
+                  <Heart className={`w-2.5 h-2.5 ${favorites.includes(selectedService.id) ? 'fill-current' : ''}`} />
+                </button>
+
                 {(() => {
                   const health = getDisplayHealth(selectedService);
                   return (

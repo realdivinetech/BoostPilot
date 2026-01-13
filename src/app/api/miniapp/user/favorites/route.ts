@@ -38,23 +38,40 @@ export async function POST(req: NextRequest) {
 
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
-  if (action === 'add') {
-    const { error } = await adminSupabase
+  // If no action provided, toggle
+  if (!action) {
+    const { data: existing } = await adminSupabase
+      .from('favorites')
+      .select('id')
+      .eq('user_id', user.id)
+      .eq('service_id', serviceId)
+      .single();
+
+    if (existing) {
+      await adminSupabase.from('favorites').delete().eq('id', existing.id);
+    } else {
+      await adminSupabase.from('favorites').insert({ user_id: user.id, service_id: serviceId });
+    }
+  } else if (action === 'add') {
+    await adminSupabase
       .from('favorites')
       .upsert({ user_id: user.id, service_id: serviceId }, { onConflict: 'user_id,service_id' });
-    
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ success: true });
   } else if (action === 'remove') {
-    const { error } = await adminSupabase
+    await adminSupabase
       .from('favorites')
       .delete()
       .eq('user_id', user.id)
       .eq('service_id', serviceId);
-    
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-    return NextResponse.json({ success: true });
   }
 
-  return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  // Always return updated favorites list
+  const { data: favorites } = await adminSupabase
+    .from('favorites')
+    .select('service_id')
+    .eq('user_id', user.id);
+
+  return NextResponse.json({ 
+    success: true, 
+    favorites: (favorites || []).map(f => f.service_id) 
+  });
 }

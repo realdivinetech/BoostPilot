@@ -123,6 +123,25 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             <div className="w-4 h-4 flex items-center justify-center text-xs">🚀</div>
             All
           </button>
+          
+          <button
+            onClick={() => {
+              setSelectedPlatformId(null);
+              setSelectedCategory('Favorites');
+              triggerHaptic('light');
+            }}
+            className={`flex items-center gap-2 px-4 py-3 rounded-2xl transition-all border text-[11px] font-black uppercase tracking-widest active:scale-95 ${
+              !selectedPlatformId && selectedCategory === 'Favorites'
+                ? 'bg-[#2E6FF2] border-[#2E6FF2] text-white shadow-[0_4px_12px_rgba(46,111,242,0.3)]' 
+                : theme === 'dark' 
+                  ? 'bg-white/5 border-white/5 text-white/60 hover:bg-white/10' 
+                  : 'bg-white border-gray-200 text-gray-500 shadow-sm hover:bg-gray-50'
+            }`}
+          >
+            <div className="w-4 h-4 flex items-center justify-center text-xs">⭐</div>
+            Favorites
+          </button>
+
           {[...(dbPlatforms || [])]
             .filter(p => p.is_active !== false)
             .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || (a.name || '').localeCompare(b.name || ''))
@@ -190,6 +209,14 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             <SelectItem value="all" className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
               <span className="text-[11px] font-black uppercase tracking-widest">ALL CATEGORIES</span>
             </SelectItem>
+            {favorites.length > 0 && (
+              <SelectItem value="Favorites" className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
+                <div className="flex items-center gap-2">
+                  <Heart className="w-3 h-3 fill-red-500 text-red-500" />
+                  <span className="text-[11px] font-black uppercase tracking-widest">MY FAVORITES</span>
+                </div>
+              </SelectItem>
+            )}
             {(() => {
               const filteredCats = [...(dbCategories || [])].filter(cat => 
                 (cat.is_active !== false) && 
@@ -237,8 +264,14 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                   />
                 </div>
 
-                <div className="w-5 h-5 flex-shrink-0 flex items-center justify-center opacity-40">
-                  <Heart className={`w-4 h-4 ${favorites.includes(service.id) ? 'fill-red-500 text-red-500 opacity-100' : ''}`} />
+                <div 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleFavorite(service.id);
+                  }}
+                  className="w-8 h-8 flex-shrink-0 flex items-center justify-center cursor-pointer active:scale-75 transition-all hover:bg-red-500/10 rounded-full"
+                >
+                  <Heart className={`w-4 h-4 transition-colors ${favorites.includes(service.id) ? 'fill-red-500 text-red-500 opacity-100' : 'text-foreground/20 opacity-40'}`} />
                 </div>
                 
                 <div className="flex-1 min-w-0 space-y-1">
