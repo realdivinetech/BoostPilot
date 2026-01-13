@@ -24,13 +24,15 @@ export async function updateGatewaysConfig(config: any) {
     ip_address: null // Can be captured from request headers if needed
   };
   
-  // Insert audit log (non-blocking, continue if fails)
-  admin
+  // Insert audit log (blocking to ensure audit trail reliability)
+  const { error: auditError } = await admin
     .from('audit_logs')
-    .insert(auditLog)
-    .then(({ error }) => {
-      if (error) console.error('Failed to log gateway config change:', error);
-    });
+    .insert(auditLog);
+  
+  if (auditError) {
+    console.error('[AUDIT] Failed to log gateway config change:', auditError);
+    // Continue with the update but warn about audit failure
+  }
   
   const { error } = await admin
     .from('settings')

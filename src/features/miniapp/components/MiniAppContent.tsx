@@ -279,6 +279,7 @@ export default function MiniAppContent() {
   // Use a ref to access latest orders in real-time subscription without resubscribing
   const ordersRef = useRef<Order[]>([]);
   const orderInProgressRef = useRef(false);
+  const debouncedFetchInitialDataRef = useRef<NodeJS.Timeout | null>(null);
   useEffect(() => {
     ordersRef.current = orders;
   }, [orders]);
@@ -705,9 +706,15 @@ export default function MiniAppContent() {
               if (prev.some(tx => tx.id === newTx.id)) return prev;
               return [newTx, ...prev];
             });
-            // Update balance if transaction is success
+            // Update balance if transaction is success - debounce to avoid multiple fetches
             if (newTx.status === 'success') {
-              fetchInitialData(true); // Easiest way to sync balance
+              if (debouncedFetchInitialDataRef.current) {
+                clearTimeout(debouncedFetchInitialDataRef.current);
+              }
+              debouncedFetchInitialDataRef.current = setTimeout(() => {
+                fetchInitialData(true); // Sync balance after 1s delay
+                debouncedFetchInitialDataRef.current = null;
+              }, 1000);
               if (newTx.type === 'add_fund') {
                 triggerHaptic('success');
               }
@@ -719,7 +726,13 @@ export default function MiniAppContent() {
               tx.id === updatedTx.id ? { ...tx, ...updatedTx } : tx
             ));
             if (updatedTx.status === 'success' && (!oldTx || oldTx.status !== 'success')) {
-              fetchInitialData(true);
+              if (debouncedFetchInitialDataRef.current) {
+                clearTimeout(debouncedFetchInitialDataRef.current);
+              }
+              debouncedFetchInitialDataRef.current = setTimeout(() => {
+                fetchInitialData(true);
+                debouncedFetchInitialDataRef.current = null;
+              }, 1000);
               triggerHaptic('success');
             }
           } else if (payload.eventType === 'DELETE') {
@@ -1356,22 +1369,6 @@ export default function MiniAppContent() {
     }
   };
 
-  const fetchReferralData = useCallback(async () => {
-    try {
-      const WebApp = await getWebApp();
-      const headers = { 'x-telegram-init-data': WebApp?.initData || '' };
-      const res = await fetch('/api/miniapp/user/referrals', { headers });
-      if (res.ok) {
-        const data = await res.json();
-        setReferralStats(data.stats);
-        setReferralLink(data.link);
-        setReferralLeaderboard(data.leaderboard);
-      }
-    } catch (error) {
-      console.error('Failed to fetch referral data:', error);
-    }
-  }, [getWebApp]);
-
   const handleCurrencyChange = useCallback(async (currency: string) => {
     if (!user || isUpdatingCurrency) return;
     setIsUpdatingCurrency(true);
@@ -1509,12 +1506,16 @@ export default function MiniAppContent() {
         const newMessage = await res.json();
         triggerHaptic('success');
         
-        const updateTicket = (t: any) => ({
-          ...t,
-          ticket_messages: [...(t.ticket_messages || []), newMessage],
-          status: t.status === 'closed' ? 'open' : t.status,
-          updated_at: new Date().toISOString()
-        });
+        const updateTicket = (t: any) => {
+          // Preserve all existing ticket fields while updating messages and status
+          return {
+            ...t,
+            ticket_messages: [...(t.ticket_messages || []), newMessage],
+            status: t.status === 'closed' ? 'open' : t.status,
+            updated_at: new Date().toISOString()
+            // All other fields (id, subject, category, user_id, created_at, etc) are preserved via spread
+          };
+        };
 
         setSelectedTicket((prev: any) => prev ? updateTicket(prev) : null);
         setTickets(prev => prev.map(t => t.id === selectedTicket.id ? updateTicket(t) : t));
@@ -1666,17 +1667,20 @@ export default function MiniAppContent() {
     // If currencies are the same, return as is to avoid spread application or rounding issues
     if (fromCurrency === targetCurrency) return { amount, currency: targetCurrency };
 
-    const rates = Array.isArray(fxRates) ? fxRates : [];
+    const rates = Array.isArray(fxRates) && fxRates.length > 0 ? fxRates : [];
     
     // 1. Convert source to USD
     let amountInUSD = amount;
     if (fromCurrency !== 'USD') {
       const fromRate = rates.find((r: any) => r && r.target_currency === fromCurrency);
-      if (fromRate) {
+      if (fromRate && typeof fromRate.rate === 'number' && fromRate.rate > 0) {
         // If converting from a local currency back to USD, we should use the base rate without spread
         // or potentially the inverse spread if we want to be very precise.
         // For now, dividing by the rate is the standard way to get back to USD.
-        amountInUSD = amount / (fromRate.rate || 1);
+        amountInUSD = amount / fromRate.rate;
+      } else if (fromRate && (!fromRate.rate || fromRate.rate <= 0)) {
+        console.warn(`Invalid FX rate for ${fromCurrency}:`, fromRate);
+        return { amount, currency: 'USD' }; // Safe fallback if rate is invalid
       }
     }
 
@@ -1684,9 +1688,10 @@ export default function MiniAppContent() {
     if (targetCurrency === 'USD') return { amount: amountInUSD, currency: 'USD' };
     
     const targetRate = rates.find((r: any) => r && r.target_currency === targetCurrency);
-    if (!targetRate) {
-      // If we can't find a rate for the target currency, and it's not USD, 
+    if (!targetRate || !targetRate.rate || typeof targetRate.rate !== 'number' || targetRate.rate <= 0) {
+      // If we can't find a valid rate for the target currency, and it's not USD, 
       // we return a very high amount to prevent accidental orders if this is used for balance check
+      console.warn(`Missing or invalid FX rate for ${targetCurrency}:`, targetRate);
       return { 
         amount: targetCurrency === 'USD' ? amountInUSD : amountInUSD * 999999, 
         currency: targetCurrency 
@@ -1694,7 +1699,7 @@ export default function MiniAppContent() {
     }
     
     const spreadMultiplier = includeSpread ? (1 + ((targetRate.spread_pct || 0) / 100)) : 1;
-    const converted = amountInUSD * (targetRate.rate || 1) * spreadMultiplier;
+    const converted = amountInUSD * targetRate.rate * spreadMultiplier;
     return { amount: converted, currency: targetCurrency };
   }, [user, fxRates]);
 
