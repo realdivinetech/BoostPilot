@@ -206,19 +206,31 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                       <span className="font-mono text-[13px] font-bold text-muted-foreground" title={order.id}>
                         #{order.id.slice(0, 8)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest bg-muted/50 px-2 py-0.5 rounded w-fit">
-                        {new Date(order.created_at).toLocaleDateString()}
-                      </span>
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest bg-muted/50 px-2 py-0.5 rounded w-fit">
+                          {new Date(order.created_at).toLocaleDateString()}
+                        </span>
+                        <span className="text-[9px] text-muted-foreground/40 uppercase font-black tracking-widest px-2 py-0.5">
+                          {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
+                        </span>
+                      </div>
                     </div>
                   </TableCell>
                   <TableCell className="px-6 py-5">
-                    <div className="flex flex-col max-w-[250px] gap-1.5">
-                      <span className="text-[15px] font-black line-clamp-1 text-primary group-hover:text-blue-500 transition-colors" title={order.services?.name || `Service #${order.service_id}`}>
-                        {order.services?.name || `Service #${order.service_id}`}
+                    <div className="flex flex-col gap-1.5">
+                      <span className="text-[15px] font-black text-primary group-hover:text-blue-500 transition-colors" title={order.services?.name || `Service #${order.service_id}`}>
+                        <span className="opacity-40 mr-1.5 font-mono text-[12px]">ID: {order.service_id}</span>
+                        {order.services?.name || 'Unknown Service'}
                       </span>
-                      <span className="text-[12px] text-blue-500 font-bold truncate hover:underline cursor-pointer" title={order.link}>
+                      <a 
+                        href={order.link} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="text-[12px] text-blue-500 font-bold hover:underline cursor-pointer w-fit" 
+                        title={order.link}
+                      >
                         {order.link}
-                      </span>
+                      </a>
                       
                       {/* Mobile Details */}
                       <div className="flex flex-wrap items-center gap-2 mt-1 lg:hidden">

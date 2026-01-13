@@ -311,7 +311,14 @@ export default async function Home() {
               <tbody className="divide-y divide-white/5">
                 {(recentOrders || []).map((o) => (
                   <tr key={o.id} className="group hover:bg-white/[0.02] transition-colors">
-                    <td className="p-5 font-mono text-[13px] text-muted-foreground">{String(o.id).slice(0, 8)}</td>
+                    <td className="p-5">
+                      <div className="flex flex-col">
+                        <span className="font-mono text-[13px] text-muted-foreground">#{String(o.id).slice(0, 8)}</span>
+                        <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest mt-1">
+                          {new Date(o.created_at).toLocaleDateString()} {new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
+                        </span>
+                      </div>
+                    </td>
                     <td className="p-5 font-bold whitespace-nowrap text-[15px]">
                       @{Array.isArray((o as any).users)
                         ? (o as any).users[0]?.username || '—'

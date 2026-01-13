@@ -62,13 +62,13 @@ export async function GET(req: NextRequest) {
       .select('*'),
     adminSupabase
       .from('services')
-      .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
+      .select('id, name, description, rate_per_1000_base, min_quantity, max_quantity, category_id, platform_id, provider_id, is_active, sort_order, has_refill, has_cancel, health_status, health_metrics, categories:category_id(id, name, markup_pct), platforms:platform_id(id, name, markup_pct), providers:provider_id(id, name, markup_pct)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
       .order('id', { ascending: true }),
     adminSupabase
       .from('orders')
-      .select('*, services:service_id(*, categories:category_id(name), providers:provider_id(name))')
+      .select('id, service_id, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry, services(id, name, has_refill, has_cancel, categories(id, name))')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
       .limit(100),

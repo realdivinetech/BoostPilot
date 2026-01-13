@@ -194,10 +194,22 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           })()}
                           {order.status || 'unknown'}
                         </Badge>
+                        <span className={`text-[9px] font-black uppercase tracking-widest opacity-40 ${
+                          theme === 'dark' ? 'text-white' : 'text-gray-900'
+                        }`}>ID: {order.service_id}</span>
                       </div>
                       <h3 className={`font-black text-sm uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>{order.services?.name || 'Unknown Service'}</h3>
+                      <a 
+                        href={order.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-[10px] text-blue-500 font-bold hover:underline line-clamp-1 break-all mt-1"
+                      >
+                        {order.link}
+                      </a>
                     </div>
                     <div className="text-right">
                       <span className={`text-sm font-black ${
