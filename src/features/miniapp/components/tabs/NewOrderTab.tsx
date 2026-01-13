@@ -677,7 +677,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           <div className={`absolute top-full left-0 right-0 mt-2 rounded-xl border shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200 z-50 ${
             theme === 'dark' ? 'bg-[#111] border-white/10' : 'bg-white border-gray-100'
           }`}>
-            <div className="max-h-[300px] overflow-y-auto no-scrollbar py-1">
+            <div 
+              className="max-h-[300px] overflow-y-auto no-scrollbar py-1 overscroll-contain touch-pan-y"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
               {sortedServices
                 .filter(s => 
                   s.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -764,7 +767,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   </div>
                 </div>
               </SelectTrigger>
-              <SelectContent className={`rounded-2xl border-white/5 shadow-2xl p-1 ${
+              <SelectContent className={`rounded-2xl border-white/5 shadow-2xl p-1 max-h-[40vh] w-[var(--radix-select-trigger-width)] ${
                 theme === 'dark' ? 'bg-[#111]' : 'bg-white'
               }`}>
                 <SelectItem value="all" className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">

@@ -184,7 +184,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               </div>
             </div>
           </SelectTrigger>
-          <SelectContent className={`rounded-2xl border-white/5 shadow-2xl p-1 ${
+          <SelectContent className={`rounded-2xl border-white/5 shadow-2xl p-1 max-h-[40vh] w-[var(--radix-select-trigger-width)] ${
             theme === 'dark' ? 'bg-[#111]' : 'bg-white'
           }`}>
             <SelectItem value="all" className="rounded-xl py-3 focus:bg-blue-600 focus:text-white">
