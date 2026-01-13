@@ -51,12 +51,12 @@ export const SupportTab: React.FC<SupportTabProps> = ({
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex items-center justify-between px-1">
         <div className="space-y-1">
-          <h2 className={`text-[10px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
+          <h2 className={`text-[11px] font-black uppercase tracking-[0.3em] flex items-center gap-2 ${
             theme === 'dark' ? 'text-white/40' : 'text-gray-400'
           }`}>
             <LifeBuoy className="w-3.5 h-3.5" /> Support Center
           </h2>
-          <p className={`text-[9px] font-bold uppercase tracking-widest ${
+          <p className={`text-[11px] font-bold uppercase tracking-widest ${
             theme === 'dark' ? 'text-white/20' : 'text-gray-400'
           }`}>Active Tickets: {tickets.length}</p>
         </div>
@@ -65,7 +65,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
             triggerHaptic('light');
             setShowTicketModal(true);
           }}
-          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest text-white shadow-xl shadow-blue-600/20 transition-all active:scale-95"
+          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest text-white shadow-xl shadow-blue-600/20 transition-all active:scale-95"
         >
           <Plus className="w-4 h-4" /> New Ticket
         </button>
@@ -85,7 +85,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               <p className={`text-sm font-black uppercase tracking-tight ${
                 theme === 'dark' ? 'text-white' : 'text-gray-900'
               }`}>No Tickets Yet</p>
-              <p className={`text-[10px] font-bold uppercase tracking-widest ${
+              <p className={`text-[11px] font-bold uppercase tracking-widest ${
                 theme === 'dark' ? 'text-white/20' : 'text-gray-400'
               }`}>Need help? We&apos;re here for you.</p>
             </div>
@@ -113,11 +113,11 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               <div className="flex justify-between items-start mb-4">
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2">
-                    <span className={`text-[8px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${
+                    <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full ${
                       theme === 'dark' ? 'text-blue-400 bg-blue-400/10' : 'text-blue-600 bg-blue-50 border border-blue-100'
                     }`}>{ticket.category}</span>
                     <Badge className={`
-                      uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full
+                      uppercase text-[10px] font-black tracking-widest px-2 py-0.5 rounded-full
                       ${ticket.status === 'open' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                         ticket.status === 'pending' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' : 
                         theme === 'dark' ? 'bg-white/10 text-white/40 border border-white/10' : 'bg-gray-100 text-gray-500 border border-gray-200'}
@@ -141,7 +141,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               }`}>
                 <div className={`flex items-center gap-2 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
                   <History className="w-3 h-3" />
-                  <span className="text-[9px] font-black uppercase tracking-widest">{ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : 'N/A'}</span>
+                  <span className="text-[11px] font-black uppercase tracking-widest">{ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : 'N/A'}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex -space-x-2">
@@ -153,7 +153,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                       </div>
                     ))}
                   </div>
-                  <span className={`text-[9px] font-black uppercase tracking-widest ${
+                  <span className={`text-[11px] font-black uppercase tracking-widest ${
                     theme === 'dark' ? 'text-white/40' : 'text-gray-500'
                   }`}>{ticket.ticket_messages?.length || 0} messages</span>
                 </div>
@@ -185,7 +185,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
             <div className="flex justify-between items-start mb-8">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className={`text-[10px] font-black uppercase tracking-[0.2em] px-2.5 py-1 ${
+                  <Badge variant="outline" className={`text-[11px] font-black uppercase tracking-[0.2em] px-2.5 py-1 ${
                     theme === 'dark' ? 'text-blue-400 border-blue-500/20' : 'text-blue-600 border-blue-200 bg-blue-50/50'
                   }`}>
                     Support Request
@@ -194,7 +194,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                 <h2 className={`text-2xl sm:text-3xl font-black leading-tight tracking-tight uppercase ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
                 }`}>Create Ticket</h2>
-                <p className={`text-[10px] font-bold uppercase tracking-widest ${
+                <p className={`text-[11px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>Our team typically responds within 2-4 hours</p>
               </div>
@@ -213,7 +213,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
 
             <form onSubmit={handleCreateTicket} className="space-y-6">
               <div className="space-y-3">
-                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                <label className={`text-[11px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>
                   <MessageSquare className="w-3.5 h-3.5" /> Subject
@@ -233,7 +233,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               </div>
 
               <div className="space-y-3">
-                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                <label className={`text-[11px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>
                   <LifeBuoy className="w-3.5 h-3.5" /> Category
@@ -247,7 +247,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                         setTicketFormData({ ...ticketFormData, category: cat });
                         triggerHaptic('selection');
                       }}
-                      className={`py-4 rounded-2xl text-[10px] font-black uppercase tracking-widest border transition-all ${
+                      className={`py-4 rounded-2xl text-[11px] font-black uppercase tracking-widest border transition-all ${
                         ticketFormData.category === cat 
                           ? 'bg-blue-600 border-blue-500 text-white shadow-lg shadow-blue-600/20' 
                           : theme === 'dark'
@@ -262,7 +262,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               </div>
 
               <div className="space-y-3">
-                <label className={`text-[10px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                <label className={`text-[11px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>
                   <MessageSquare className="w-3.5 h-3.5" /> Message
