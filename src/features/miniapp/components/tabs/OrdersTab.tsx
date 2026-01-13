@@ -235,7 +235,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                           <Badge className={`
                             uppercase text-[11px] font-black tracking-widest px-1.5 py-0.5 rounded-lg flex items-center gap-1
                             ${(order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                              ['pending', 'processing', 'in_progress', 'inprogress', 'awaiting'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.1)]' : 
+                              ['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.1)]' : 
                               (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                               (order.status || '').toLowerCase() === 'awaiting' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
                               'bg-red-500/10 text-red-500 border border-red-500/20'}
@@ -243,8 +243,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                             {(() => {
                               const s = (order.status || '').toLowerCase();
                               if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
-                              if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
-                              if (['canceled', 'cancelled', 'failed', 'error'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
+                              if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
+                              if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
                               if (s === 'partial') return <RotateCcw className="w-2.5 h-2.5" />;
                               return <HelpCircle className="w-2.5 h-2.5" />;
                             })()}

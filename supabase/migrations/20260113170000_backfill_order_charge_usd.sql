@@ -29,9 +29,9 @@ BEGIN
     FOR r IN SELECT id FROM public.users LOOP
         UPDATE public.users u
         SET 
-            total_spent_usd = (SELECT COALESCE(SUM(charge_usd), 0) FROM public.orders WHERE user_id = u.id AND status = 'completed'),
-            spent_balance = (SELECT COALESCE(SUM(charge_usd), 0) FROM public.orders WHERE user_id = u.id AND status = 'completed'),
-            order_count = (SELECT COUNT(*) FROM public.orders WHERE user_id = u.id AND status = 'completed')
+            total_spent_usd = (SELECT COALESCE(SUM(charge_usd), 0) FROM public.orders WHERE user_id = u.id AND status NOT IN ('cancelled', 'failed', 'refunded', 'error')),
+            spent_balance = (SELECT COALESCE(SUM(charge_usd), 0) FROM public.orders WHERE user_id = u.id AND status NOT IN ('cancelled', 'failed', 'refunded', 'error')),
+            order_count = (SELECT COUNT(*) FROM public.orders WHERE user_id = u.id AND status NOT IN ('cancelled', 'failed', 'refunded', 'error'))
         WHERE u.id = r.id;
 
         -- Update loyalty tier based on the new total_spent_usd

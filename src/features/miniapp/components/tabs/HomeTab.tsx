@@ -1,5 +1,9 @@
 import React from 'react';
-import { Zap, Search, FileText, Wallet, Plus, Bell, X, User as UserIcon, ArrowLeft, Layers } from 'lucide-react';
+import { 
+  Zap, Search, FileText, Wallet, Plus, Bell, X, 
+  User as UserIcon, ArrowLeft, Layers,
+  CheckCircle2, Clock, XCircle, RotateCcw, HelpCircle
+} from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import Image from 'next/image';
 import { formatPrice } from '../../utils';
@@ -174,13 +178,21 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     />
                   </div>
                   <Badge className={`uppercase text-[7px] font-black tracking-widest px-1.5 py-0.5 rounded-full ${
-                    order.status === 'completed' ? 'bg-green-500/10 text-green-500' : 
-                    order.status === 'processing' ? 'bg-blue-500/10 text-blue-500' :
-                    order.status === 'pending' ? 'bg-amber-500/10 text-amber-500' :
-                    order.status === 'partial' ? 'bg-amber-500/10 text-amber-500' :
-                    'bg-red-500/10 text-red-500'
+                    (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                    ['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
+                    (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                    (order.status || '').toLowerCase() === 'awaiting' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
+                    'bg-red-500/10 text-red-500 border border-red-500/20'
                   }`}>
-                    {order.status}
+                    {(() => {
+                      const s = (order.status || '').toLowerCase();
+                      if (s === 'completed') return <CheckCircle2 className="w-2 h-2" />;
+                      if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2 h-2" />;
+                      if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2 h-2" />;
+                      if (s === 'partial') return <RotateCcw className="w-2 h-2" />;
+                      return <HelpCircle className="w-2 h-2" />;
+                    })()}
+                    {order.status || 'unknown'}
                   </Badge>
                 </div>
                 <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} line-clamp-1 uppercase mb-0.5 flex items-center gap-1.5`}>
@@ -369,17 +381,24 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     <span className={`text-[9px] font-bold ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase block`}>{order.created_at ? new Date(order.created_at).toLocaleDateString() : 'Unknown date'}</span>
                   </div>
                 </div>
-                <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full shrink-0 ${
+                <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-0.5 rounded-full shrink-0 flex items-center gap-1 ${
                   (() => {
                     const status = (order.status || '').toLowerCase();
-                    if (status === 'completed') return 'bg-green-500/10 text-green-500';
-                    if (status === 'processing' || status === 'inprogress' || status === 'in_progress') return 'bg-blue-500/10 text-blue-500';
-                    if (status === 'pending') return 'bg-amber-500/10 text-amber-500';
-                    if (status === 'partial') return 'bg-amber-500/10 text-amber-500';
-                    if (status === 'canceled' || status === 'cancelled' || status === 'failed') return 'bg-red-500/10 text-red-500';
-                    return 'bg-muted text-muted-foreground';
+                    if (status === 'completed') return 'bg-green-500/10 text-green-500 border border-green-500/20';
+                    if (['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes(status)) return 'bg-blue-500/10 text-blue-500 border border-blue-500/20';
+                    if (status === 'partial') return 'bg-amber-500/10 text-amber-500 border border-amber-500/20';
+                    if (status === 'awaiting') return 'bg-purple-500/10 text-purple-500 border border-purple-500/20';
+                    return 'bg-red-500/10 text-red-500 border border-red-500/20';
                   })()
                 }`}>
+                  {(() => {
+                    const s = (order.status || '').toLowerCase();
+                    if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
+                    if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
+                    if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
+                    if (s === 'partial') return <RotateCcw className="w-2.5 h-2.5" />;
+                    return <HelpCircle className="w-2.5 h-2.5" />;
+                  })()}
                   {order.status || 'Unknown'}
                 </Badge>
               </div>

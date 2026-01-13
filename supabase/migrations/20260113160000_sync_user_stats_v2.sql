@@ -18,12 +18,12 @@ DECLARE
     v_reward_ref TEXT;
 BEGIN
     -- Calculate total spent in USD using the pre-calculated charge_usd from orders
-    -- We include only completed orders for "Total Spent" as per user requirement.
+    -- We include all orders that are not cancelled, failed, or refunded to avoid 0.00 display issues.
     SELECT COALESCE(SUM(charge_usd), 0), COUNT(*)
     INTO v_total_spent_usd, v_order_count
     FROM public.orders
     WHERE user_id = NEW.user_id 
-      AND status = 'completed';
+      AND status NOT IN ('cancelled', 'failed', 'refunded', 'error');
 
     -- Determine new tier based on USD spent
     v_new_tier := CASE 

@@ -23,9 +23,10 @@ serve(async (req: Request) => {
     const supabaseClient = createClient(supabaseUrl, supabaseKey)
 
     // Parse request body for potential notification trigger
+    let body: any = null;
     let notificationTrigger = false;
     try {
-      const body = await req.json();
+      body = await req.json();
       if (body?.notification_id || body?.mode === 'notifications_only') {
         notificationTrigger = true;
       }
@@ -86,11 +87,21 @@ serve(async (req: Request) => {
     // 2. Process all 'queued' notifications (including those from triggers)
     // We do this BEFORE returning if no orders, so notifications still go out
     const botToken = Deno.env.get('BOT_TOKEN')
-    const { data: queuedNotifications } = await supabaseClient
+    
+    // If we have a specific notification_id, prioritize it or only process that one
+    const notificationId = body?.notification_id;
+    let notifQuery = supabaseClient
       .from('notifications')
       .select('*, users(telegram_id, currency)')
-      .eq('status', 'queued')
-      .limit(100);
+      .eq('status', 'queued');
+    
+    if (notificationId) {
+      notifQuery = notifQuery.eq('id', notificationId);
+    } else {
+      notifQuery = notifQuery.limit(100);
+    }
+
+    const { data: queuedNotifications } = await notifQuery;
 
     if (queuedNotifications && queuedNotifications.length > 0) {
       console.log(`[Sync Orders] Processing ${queuedNotifications.length} queued notifications`);
