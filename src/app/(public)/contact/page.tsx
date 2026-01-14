@@ -1,6 +1,7 @@
 import { siteConfig } from "@/config/site";
 import { Mail, MapPin, Send, MessageSquare, Clock, Globe, ChevronRight } from "lucide-react";
 import Link from "next/link";
+import ContactForm from "./ContactForm";
 
 export const metadata = {
   title: "Contact Us | BoostPilot",
@@ -87,48 +88,7 @@ export default function ContactPage() {
           <div className="p-12 md:p-16 rounded-[4rem] bg-[#070707] border border-white/5 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-[400px] h-[400px] bg-blue-600/5 blur-[120px] rounded-full -mr-48 -mt-48"></div>
             
-            <form className="relative z-10 space-y-8" onSubmit={(e) => e.preventDefault()}>
-              <div className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-2">Your Name</label>
-                    <input 
-                      type="text" 
-                      placeholder="John Doe"
-                      className="w-full bg-white/[0.02] border border-white/5 rounded-2xl px-6 py-4 text-white placeholder:text-white/10 focus:outline-none focus:border-blue-500/50 transition-colors"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-2">Email Address</label>
-                    <input 
-                      type="email" 
-                      placeholder="john@example.com"
-                      className="w-full bg-white/[0.02] border border-white/5 rounded-2xl px-6 py-4 text-white placeholder:text-white/10 focus:outline-none focus:border-blue-500/50 transition-colors"
-                    />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-2">Subject</label>
-                  <input 
-                    type="text" 
-                    placeholder="How can we help?"
-                    className="w-full bg-white/[0.02] border border-white/5 rounded-2xl px-6 py-4 text-white placeholder:text-white/10 focus:outline-none focus:border-blue-500/50 transition-colors"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em] ml-2">Message</label>
-                  <textarea 
-                    rows={5}
-                    placeholder="Write your message here..."
-                    className="w-full bg-white/[0.02] border border-white/5 rounded-2xl px-6 py-6 text-white placeholder:text-white/10 focus:outline-none focus:border-blue-500/50 transition-colors resize-none"
-                  ></textarea>
-                </div>
-              </div>
-
-              <button className="w-full py-6 bg-white text-black text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-blue-500 hover:text-white transition-all shadow-xl flex items-center justify-center gap-3 group">
-                Send Message <Send className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
-              </button>
-            </form>
+            <ContactForm />
           </div>
         </div>
       </div>
