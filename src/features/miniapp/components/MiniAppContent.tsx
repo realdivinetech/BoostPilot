@@ -1292,13 +1292,8 @@ export default function MiniAppContent() {
       const baseCostUSD = (rate / 1000) * qty;
       let estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
 
-      // Check balance on frontend before calling API
-      // Note: user.balance is stored in USD in the database
-      const userBalanceUSD = user?.balance || 0;
       const userCurrency = user?.currency || 'USD';
-      
-      // Convert both to user currency for fair comparison
-      const userBalanceInUserCurrency = getPrice(userBalanceUSD, 'USD', false).amount;
+      const userBalanceInUserCurrency = user?.balance || 0;
       const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
 
       if (userBalanceInUserCurrency < costInUserCurrency) {
@@ -2030,19 +2025,17 @@ export default function MiniAppContent() {
 
      if (!hasRequiredFields || !termsAccepted) return false;
 
-     // Balance check
-     const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
-     const qty = (selectedService.type || '').toLowerCase().includes('comments') 
-       ? (orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim()).length || 0)
-       : (orderFormData.quantity || 0);
-     const baseCostUSD = (rate / 1000) * qty;
-     const estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
+    const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
+    const qty = (selectedService.type || '').toLowerCase().includes('comments') 
+      ? (orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim()).length || 0)
+      : (orderFormData.quantity || 0);
+    const baseCostUSD = (rate / 1000) * qty;
+    const estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
      
-     // Note: user.balance is stored in USD, convert both to user currency for fair comparison
-     const userBalanceInUserCurrency = getPrice(user.balance, 'USD', false).amount;
-     const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
-     return userBalanceInUserCurrency >= costInUserCurrency;
-   }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted]);
+    const userBalanceInUserCurrency = user.balance;
+    const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
+    return userBalanceInUserCurrency >= costInUserCurrency;
+  }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted]);
 
   const canSeeProviders = useMemo(() => {
     if (!user || !user.role) return false;
@@ -2304,8 +2297,9 @@ export default function MiniAppContent() {
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground leading-none">
                 {(() => {
-                  const price = getPrice(user?.balance || 0, 'USD', false);
-                  return formatPrice(price.amount, price.currency, true);
+                  const bal = user?.balance || 0;
+                  const curr = user?.currency || 'USD';
+                  return formatPrice(bal, curr, true);
                 })()}
               </span>
             </div>
