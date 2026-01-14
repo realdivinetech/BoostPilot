@@ -2302,7 +2302,8 @@ export default function MiniAppContent() {
                 {(() => {
                   const bal = user?.balance || 0;
                   const curr = user?.currency || 'USD';
-                  return formatPrice(bal, curr, true);
+                  const convertedBalance = getPrice(bal, 'USD', true);
+                  return formatPrice(convertedBalance.amount, convertedBalance.currency, true);
                 })()}
               </span>
             </div>
