@@ -2290,7 +2290,7 @@ export default function MiniAppContent() {
           </div>
 
           <div className="flex items-center gap-2 min-w-0 justify-end flex-1">
-            <div
+            <div 
               onClick={() => {
                 setShowBalanceMenu(true);
                 triggerHaptic('medium');
