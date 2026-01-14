@@ -1302,13 +1302,12 @@ export default function MiniAppContent() {
       }
 
       const userCurrency = user?.currency || 'USD';
-      const userBalanceUSD = Number(user?.balance) || 0;
+      const userBalanceInUserCurrency = Number(user?.balance) || 0;
       const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
 
-      if (userBalanceUSD < (estimatedCostUSD - 0.000001)) {
+      if (userBalanceInUserCurrency < (costInUserCurrency - 0.000001)) {
         const formattedCost = formatPrice(costInUserCurrency, userCurrency);
-        const balanceDisplay = getPrice(userBalanceUSD, 'USD', false);
-        const formattedBalance = formatPrice(balanceDisplay.amount, balanceDisplay.currency);
+        const formattedBalance = formatPrice(userBalanceInUserCurrency, userCurrency);
         setValidationError(`Insufficient balance. Cost: ${formattedCost}, Balance: ${formattedBalance}`);
         triggerHaptic('error');
         return;
@@ -2036,9 +2035,10 @@ export default function MiniAppContent() {
       }
     }
 
-    const userBalanceUSD = Number(user.balance) || 0;
-    return userBalanceUSD >= (estimatedCostUSD - 0.000001);
-  }, [selectedService, orderFormData, isLinkValid, user, termsAccepted, appliedPromo]);
+    const userBalanceInUserCurrency = Number(user.balance) || 0;
+    const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
+    return userBalanceInUserCurrency >= (costInUserCurrency - 0.000001);
+  }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted, appliedPromo]);
 
   const canSeeProviders = useMemo(() => {
     if (!user || !user.role) return false;
