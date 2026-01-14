@@ -3,61 +3,87 @@ import { Star, Quote } from "lucide-react";
 
 export function Testimonials() {
   return (
-    <section className="py-32 overflow-hidden">
+    <section className="relative py-32 overflow-hidden">
+      {/* Background accents */}
+      <div className="absolute top-1/4 right-0 w-[600px] h-[600px] bg-pink-600/5 blur-[120px] rounded-full -z-10"></div>
+      <div className="absolute bottom-1/4 left-0 w-[500px] h-[500px] bg-blue-600/5 blur-[120px] rounded-full -z-10"></div>
+
       <div className="container mx-auto px-6">
         <div className="flex flex-col md:flex-row items-end justify-between gap-8 mb-24">
           <div className="max-w-2xl">
-            <h4 className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Client Feedback</h4>
-            <h2 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase leading-[0.9]">
-              Trusted By <br /><span className="text-white/20">Digital Creators</span>
+            <h4 className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 text-xs font-black uppercase tracking-[0.5em] mb-6">Client Feedback</h4>
+            <h2 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase leading-[0.85]">
+              Trusted By <br /><span className="text-white/10">Digital Creators</span>
             </h2>
           </div>
-          <div className="flex items-center gap-4 pb-2">
+          <div className="flex items-center gap-6 pb-2">
             <div className="flex -space-x-4">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="w-12 h-12 rounded-full border-4 border-black bg-white/10" />
+                <div key={i} className={`w-14 h-14 rounded-full border-4 border-black bg-gradient-to-br ${i % 2 === 0 ? 'from-blue-500/20 to-purple-500/20' : 'from-pink-500/20 to-orange-500/20'} backdrop-blur-sm`} />
               ))}
             </div>
-            <div className="text-sm font-black text-white uppercase tracking-widest">
-              4.9/5 <span className="text-white/20">Rating</span>
+            <div className="flex flex-col">
+              <div className="text-lg font-black text-white tracking-tighter">
+                4.9/5 <span className="text-white/20 uppercase text-xs tracking-widest ml-1">Rating</span>
+              </div>
+              <div className="flex gap-0.5 mt-1">
+                {[1, 2, 3, 4, 5].map((i) => (
+                  <Star key={i} className="w-3 h-3 text-blue-500 fill-current" />
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-10">
           {[
             {
               name: "Alex Rivera",
               role: "Content Creator",
               text: "BoostPilot has completely changed how I manage my social media growth. The speed of delivery is unmatched.",
-              rating: 5
+              rating: 5,
+              color: "blue"
             },
             {
               name: "Sarah Jenkins",
               role: "Digital Marketer",
               text: "The best SMM panel I've used. Their Telegram Mini App is so convenient for placing orders on the go.",
-              rating: 5
+              rating: 5,
+              color: "purple"
             },
             {
               name: "David Chen",
               role: "E-commerce Owner",
               text: "Reliable, fast, and great support. BoostPilot is my go-to for all my social media automation needs.",
-              rating: 5
+              rating: 5,
+              color: "pink"
             }
           ].map((testimonial) => (
-            <div key={testimonial.name} className="p-10 rounded-[3rem] bg-white/[0.02] border border-white/5 relative group hover:border-white/10 transition-all">
-              <Quote className="w-10 h-10 text-white/5 absolute top-10 right-10 group-hover:text-blue-500/10 transition-colors" />
-              <div className="flex gap-1 mb-6">
+            <div 
+              key={testimonial.name} 
+              className={`p-12 rounded-[3.5rem] bg-white/[0.03] border border-white/5 relative group hover:border-${testimonial.color}-500/30 transition-all duration-500 overflow-hidden`}
+            >
+              <div className={`absolute inset-0 bg-gradient-to-br from-${testimonial.color}-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10`}></div>
+              <Quote className={`w-12 h-12 text-white/5 absolute top-10 right-10 group-hover:text-${testimonial.color}-500/20 transition-colors duration-500`} />
+              
+              <div className="flex gap-1.5 mb-8">
                 {[...Array(testimonial.rating)].map((_, i) => (
-                  <Star key={i} className="w-3 h-3 text-blue-500 fill-current" />
+                  <Star key={i} className={`w-4 h-4 text-${testimonial.color}-500 fill-current drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]`} />
                 ))}
               </div>
-              <p className="text-white/60 font-medium leading-relaxed mb-8 italic">
+              
+              <p className="text-white/70 text-lg font-medium leading-relaxed mb-10 italic">
                 &quot;{testimonial.text}&quot;
               </p>
-              <div>
-                <div className="text-sm font-black text-white uppercase tracking-widest mb-1">{testimonial.name}</div>
-                <div className="text-[10px] font-black text-white/20 uppercase tracking-[0.2em]">{testimonial.role}</div>
+              
+              <div className="flex items-center gap-4">
+                <div className={`w-12 h-12 rounded-2xl bg-${testimonial.color}-500/10 flex items-center justify-center font-black text-${testimonial.color}-500`}>
+                  {testimonial.name[0]}
+                </div>
+                <div>
+                  <div className="text-base font-black text-white uppercase tracking-wider mb-0.5">{testimonial.name}</div>
+                  <div className="text-[10px] font-black text-white/30 uppercase tracking-[0.3em]">{testimonial.role}</div>
+                </div>
               </div>
             </div>
           ))}
