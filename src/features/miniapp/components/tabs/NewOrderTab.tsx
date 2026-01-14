@@ -559,8 +559,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   })();
 
   const costInUserCurrency = getPrice(calculatedCost, 'USD', true).amount;
-  // Note: user.balance is stored in USD, convert both to user currency for fair comparison
-  const userBalanceInUserCurrency = getPrice(user?.balance || 0, 'USD', false).amount;
+  // user.balance is already stored in user's local currency thanks to the atomic RPC
+  const userBalanceInUserCurrency = user?.balance || 0;
   const hasEnoughBalance = userBalanceInUserCurrency >= costInUserCurrency;
 
   if (loading) {
@@ -1201,10 +1201,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className={`text-[7px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
-                      Balance: {(() => {
-                            const price = getPrice(user?.balance || 0, 'USD', false);
-                            return formatPrice(price.amount, price.currency, true);
-                          })()}
+                      Balance: {formatPrice(user?.balance || 0, user?.currency || 'USD', true)}
                     </span>
                   </div>
                 </div>
