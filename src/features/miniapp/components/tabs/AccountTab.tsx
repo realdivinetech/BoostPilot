@@ -536,8 +536,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="space-y-1">
             <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
-                const price = getPrice(user?.balance || 0, 'USD', false);
-                return formatPrice(price.amount, price.currency, true);
+                const bal = Number(user?.balance) || 0;
+                const curr = user?.currency || 'USD';
+                return formatPrice(bal, curr, true);
               })()}
             </div>
             <div className="flex items-center gap-1.5">
