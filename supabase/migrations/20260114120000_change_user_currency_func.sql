@@ -1,4 +1,3 @@
-
 -- Migration: Add function to safely change user currency with balance conversion
 -- Date: 2026-01-14
 
@@ -35,7 +34,6 @@ BEGIN
     END IF;
 
     -- 3. Convert old values to USD (base)
-    -- Balance
     IF v_old_currency = 'USD' THEN
         v_usd_balance := v_old_balance;
         v_usd_spent_balance := v_old_spent_balance;
@@ -57,8 +55,6 @@ BEGIN
     ELSE
         SELECT rate INTO v_new_rate FROM public.fx_rates WHERE target_currency = p_new_currency;
         IF v_new_rate IS NULL OR v_new_rate = 0 THEN
-            -- If we don't have a rate for the new currency, we shouldn't allow the change
-            -- or fallback to USD if it's a known currency but missing rate
             RAISE EXCEPTION 'FX rate for % not found', p_new_currency;
         END IF;
         v_new_balance := v_usd_balance * v_new_rate;
