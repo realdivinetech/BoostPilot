@@ -246,6 +246,35 @@ serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 404 })
     }
 
+    // 3.5 Check for Incomplete Orders on Same Link (Link Exclusivity)
+    const effectiveLink = link || details?.username || ''
+    if (effectiveLink) {
+      const { data: existingOrders, error: existingError } = await supabaseClient
+        .from('orders')
+        .select('id, status, service_id, link')
+        .eq('user_id', user_id)
+        .eq('link', effectiveLink)
+        .in('status', ['pending', 'processing', 'partial'])
+        .limit(1)
+      
+      if (!existingError && existingOrders && existingOrders.length > 0) {
+        console.log('[Edge Function] Link exclusivity violation:', {
+          userId: user_id,
+          link: effectiveLink,
+          existingOrderId: existingOrders[0].id,
+          existingStatus: existingOrders[0].status
+        })
+        
+        return new Response(JSON.stringify({ 
+          success: false, 
+          error: `You have an incomplete order on this link. Status: ${existingOrders[0].status}. Please wait for it to complete before placing a new order.`,
+          code: 'LINK_EXCLUSIVITY_VIOLATION',
+          existingOrderId: existingOrders[0].id,
+          existingStatus: existingOrders[0].status
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 409 })
+      }
+    }
+
     // 4. Calculate Cost
     let rate = service.rate_per_1000_base
     
@@ -344,8 +373,112 @@ serve(async (req) => {
     }
     const finalChargeRounded = Math.round(finalCharge * 1000000) / 1000000
 
-    // 5. Create Order Atomically FIRST (Reserve Balance)
-    console.log('[Edge Function] Creating order atomically...');
+    // 5. Handle Drip-feed: Create Multiple Scheduled Orders OR Single Order
+    if (runs && interval) {
+        // DRIP MODE: Create N orders scheduled at intervals
+        console.log('[Edge Function] Creating drip-feed orders...', { runs, interval, quantityPerRun: quantity });
+        
+        const drippedOrderIds: string[] = []
+        const now = new Date()
+        let lastError: any = null
+        
+        for (let i = 0; i < runs; i++) {
+            // Schedule each order at: now + (i * interval minutes)
+            const scheduleTime = new Date(now.getTime() + i * interval * 60 * 1000)
+            
+            // For drip orders, distribute the total cost across all runs
+            const dripCostUSD = costUSD
+            const dripChargeUSD = finalCostUSDRounded / runs
+            const dripCharge = finalChargeRounded / runs
+            const dripChargeRounded = Math.round(dripCharge * 1000000) / 1000000
+            const dripChargeUSDRounded = Math.round(dripChargeUSD * 1000000) / 1000000
+            
+            const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
+                p_user_id: user_id,
+                p_service_id: Number(service_id),
+                p_quantity: Math.floor(quantity),
+                p_charge: dripChargeRounded,
+                p_charge_usd: dripChargeUSDRounded,
+                p_cost: Math.round((costUSD / runs) * 1000000) / 1000000,
+                p_currency: user.currency || 'USD',
+                p_link: link || details?.username || '',
+                p_details: details || {},
+                p_promo_code: i === 0 && discountAmountUSDRounded > 0 ? promo_code : null, // Apply promo only to first run
+                p_discount_amount: i === 0 ? discountAmountUSDRounded : 0, // Apply discount only to first run
+                p_drip: {
+                    runs: Number(runs),
+                    interval: Number(interval),
+                    quantity_per_run: Number(quantity),
+                    run_number: i + 1,
+                    total_runs: runs
+                },
+                p_schedule_at: scheduleTime.toISOString()
+            });
+            
+            if (createError) {
+                console.error(`[Edge Function] Error creating drip order ${i + 1}/${runs}:`, createError);
+                lastError = createError
+                // Continue trying to create remaining orders
+                continue
+            }
+            
+            if (orderId) {
+                drippedOrderIds.push(orderId)
+                console.log(`[Edge Function] Created drip order ${i + 1}/${runs}:`, { orderId, scheduleTime: scheduleTime.toISOString() })
+            }
+        }
+        
+        // If we couldn't create the first order, return error
+        if (drippedOrderIds.length === 0) {
+            console.error('[Edge Function] Failed to create any drip orders');
+            const errMsg = lastError?.message || ''
+            const isInsufficient = errMsg.includes('INSUFFICIENT_BALANCE') || (lastError as any).code === 'P0001'
+            
+            const currentBalanceRounded = Math.round(user.balance * 100) / 100
+            const finalChargeUserRounded = Math.round(finalCharge * 100) / 100
+            
+            return new Response(JSON.stringify({ 
+                success: false, 
+                error: isInsufficient ? 'Insufficient balance' : `Failed to create orders: ${errMsg}`, 
+                code: isInsufficient ? 'INSUFFICIENT_BALANCE' : 'ORDER_CREATION_FAILED',
+                required: finalChargeUserRounded,
+                current: currentBalanceRounded,
+                currency: user.currency || 'USD',
+                details: lastError
+            }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: isInsufficient ? 402 : 400 })
+        }
+        
+        // Return success with all drip order IDs
+        const finalResponse = { 
+            success: true, 
+            order_ids: drippedOrderIds, // Multiple orders
+            drip_schedule: Array.from({ length: runs }, (_, i) => ({
+                run: i + 1,
+                order_id: drippedOrderIds[i] || null,
+                scheduled_at: new Date(now.getTime() + i * interval * 60 * 1000).toISOString(),
+                quantity: quantity
+            })),
+            charge: finalChargeRounded,
+            currency: user.currency || 'USD',
+            total_runs: runs,
+            interval_minutes: interval
+        };
+        
+        // Store Idempotency Key
+        if (idempotencyKey) {
+            await supabaseClient.from('idempotency_keys').insert({
+                key: idempotencyKey,
+                user_id,
+                response_body: finalResponse,
+                status_code: 200
+            });
+        }
+        
+        return new Response(JSON.stringify(finalResponse), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
+    // 5. Create Single Order (Non-Drip Mode)
+    console.log('[Edge Function] Creating single order atomically...');
     const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
         p_user_id: user_id,
         p_service_id: Number(service_id),
@@ -358,7 +491,8 @@ serve(async (req) => {
         p_details: details || {},
         p_promo_code: discountAmountUSDRounded > 0 ? promo_code : null,
         p_discount_amount: discountAmountUSDRounded,
-        p_drip: runs ? { runs: Number(runs), interval: Number(interval), quantity_per_run: Number(quantity) } : null
+        p_drip: null,
+        p_schedule_at: null
     });
 
     if (createError) {

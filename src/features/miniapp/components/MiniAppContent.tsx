@@ -1332,6 +1332,10 @@ export default function MiniAppContent() {
       if (res.ok) {
         triggerHaptic('success');
         
+        // Handle both single order and drip-feed (multiple orders)
+        const isdrip = data.drip_schedule && Array.isArray(data.drip_schedule);
+        const orderId = data.order_id || (data.order_ids?.[0]); // Single or first drip order
+        
         // Use actual charge from backend if available, fallback to converted estimate
         const finalPrice = data.charge 
           ? { amount: data.charge, currency: data.currency || user?.currency || 'USD' }
@@ -1339,11 +1343,14 @@ export default function MiniAppContent() {
 
         // Set last order for success modal
         setLastOrder({
-          id: data.order_id,
+          id: orderId,
           service: selectedService.name,
           quantity: orderFormData.quantity,
           cost: finalPrice.amount,
-          currency: finalPrice.currency
+          currency: finalPrice.currency,
+          isDrip: isdrip,
+          dripSchedule: isdrip ? data.drip_schedule : undefined,
+          totalRuns: isdrip ? data.total_runs : undefined
         });
         
         setShowSuccessModal(true);
@@ -1364,7 +1371,14 @@ export default function MiniAppContent() {
         fetchData(true); 
       } else {
         const errorMessage = data.error || data.message || 'Failed to place order';
-        setValidationError(errorMessage);
+        
+        // Special handling for link exclusivity violation
+        if (data.code === 'LINK_EXCLUSIVITY_VIOLATION') {
+          setValidationError(`${errorMessage} View it in your Orders to track progress.`);
+        } else {
+          setValidationError(errorMessage);
+        }
+        
         triggerHaptic('error');
         
         const WebApp = await getWebApp();
@@ -2529,6 +2543,18 @@ export default function MiniAppContent() {
                     })()}
                   </span>
                 </div>
+                
+                {lastOrder?.isDrip && (
+                  <div className="mt-3 pt-3 border-t border-dashed border-white/10">
+                    <div className="text-[9px] font-black text-amber-500 uppercase tracking-widest mb-2">
+                      ⏱️ Drip-Feed Scheduled
+                    </div>
+                    <div className={`text-[8px] space-y-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-600'}`}>
+                      <div>Total Runs: {lastOrder?.totalRuns}</div>
+                      <div>Scheduled at intervals - Check Orders for details</div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col gap-3 w-full">
