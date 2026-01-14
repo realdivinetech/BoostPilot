@@ -130,25 +130,31 @@ serve(async (req: Request) => {
       }
     }
 
-    if (data.error) {
-      return new Response(JSON.stringify({ error: data.error }), { 
-        status: 400, 
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
-      })
-    }
-
     // 3. Update Database based on action
     const isArray = Array.isArray(data);
     const firstItem = isArray ? data[0] : data;
     
     const isSuccess = firstItem.status === 'Success' || 
                       firstItem.success === true || 
-                      firstItem.ok === true ||
+                      firstItem.ok === true || 
+                      firstItem.ok === 'true' ||
                       firstItem.refill || 
                       firstItem.cancel || 
                       (action === 'cancel' && (firstItem.status === '1' || firstItem.result === 'success' || (isArray && firstItem.order))) ||
                       (action === 'refill' && (firstItem.status === '1' || firstItem.result === 'success' || firstItem.refill_id));
-    
+
+    if (!isSuccess) {
+      const providerError = (firstItem && (firstItem.error || firstItem.message || firstItem.status)) || data.error || 'Action failed';
+      return new Response(JSON.stringify({ 
+        success: false,
+        error: providerError,
+        data 
+      }), { 
+        status: 400, 
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+      })
+    }
+
     if (isSuccess) {
       if (action === 'cancel') {
         // Use sync_order_status RPC to handle refund atomically
@@ -228,8 +234,8 @@ serve(async (req: Request) => {
     }
 
     return new Response(JSON.stringify({ 
-      success: isSuccess, 
-      message: isSuccess ? `${action.charAt(0).toUpperCase() + action.slice(1)} request submitted` : 'Action failed',
+      success: true, 
+      message: `${action.charAt(0).toUpperCase() + action.slice(1)} request submitted`,
       data 
     }), { 
       headers: { ...corsHeaders, 'Content-Type': 'application/json' } 

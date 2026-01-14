@@ -49,7 +49,16 @@ export async function POST(
   });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const status = (error as any)?.status && typeof (error as any).status === 'number'
+      ? (error as any).status
+      : 500;
+    const message = (data as any)?.error || error.message || 'Provider action failed';
+    return NextResponse.json({ error: message }, { status });
+  }
+
+  if (!data || (data as any)?.success === false) {
+    const message = (data as any)?.error || (data as any)?.message || 'Action failed';
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 
   return NextResponse.json(data);

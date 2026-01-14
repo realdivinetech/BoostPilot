@@ -1517,18 +1517,12 @@ export default function MiniAppContent() {
         body: JSON.stringify({ action })
       });
 
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || 'Action failed');
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        const msg = result?.error || result?.message || 'Action failed';
+        throw new Error(msg);
+      }
 
-      // Only update local state after successful API response
-      setOrders(prev => prev.map(o => 
-        o.id === orderId ? { 
-          ...o, 
-          status: action === 'cancel' ? 'cancelled' : o.status,
-          refill_status: action === 'refill' ? 'pending' : o.refill_status 
-        } : o
-      ));
-      
       triggerHaptic('success');
       if (WebApp && WebApp.showAlert) {
         WebApp.showAlert(result.message || `Order ${action} request submitted!`);
