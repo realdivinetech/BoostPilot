@@ -1,3 +1,5 @@
+from logging import getLogger
+logger = getLogger(__name__)
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase, get_price
@@ -214,7 +216,23 @@ async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TY
         return
     user_id = user.id
     
-    supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
+    try:
+        # Get internal UUID for the user
+        user_res = supabase.table("users").select("id").eq("telegram_id", user_id).single().execute()
+        if user_res.data:
+            user_db_id = user_res.data["id"]
+            # Use RPC function to safely convert balance and update currency
+            supabase.rpc("change_user_currency", {
+                "p_user_id": user_db_id,
+                "p_new_currency": currency
+            }).execute()
+        else:
+            # Fallback if user not found by ID (shouldn't happen)
+            supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
+    except Exception as e:
+        logger.error(f"Error updating currency for user {user_id}: {e}")
+        # Fallback to direct update if RPC fails
+        supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
     
     await query.answer(f"Currency updated to {currency}!")
     await profile_command(update, context)

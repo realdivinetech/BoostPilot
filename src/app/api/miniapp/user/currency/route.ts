@@ -33,19 +33,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid currency' }, { status: 400 });
     }
 
-    const { error } = await adminSupabase
-        .from('users')
-        .update({ currency })
-        .eq('id', user.id);
+    const { data: result, error: rpcError } = await adminSupabase
+        .rpc('change_user_currency', {
+          p_user_id: user.id,
+          p_new_currency: currency
+        });
 
-      if (error) throw error;
+      if (rpcError) throw rpcError;
+      if (!result?.success) throw new Error(result?.error || 'Failed to update currency');
 
-      // Fetch updated user with role for consistency using admin client
-      const { data: updatedUser } = await adminSupabase
-        .from('users')
-        .select('*')
-        .eq('id', user.id)
-        .single();
+      const updatedUser = result.user;
 
       let role = null;
       if (updatedUser?.email) {
