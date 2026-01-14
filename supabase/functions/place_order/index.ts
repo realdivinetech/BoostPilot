@@ -434,7 +434,13 @@ serve(async (req) => {
             const errMsg = lastError?.message || ''
             const isInsufficient = errMsg.includes('INSUFFICIENT_BALANCE') || (lastError as any).code === 'P0001'
             
-            const currentBalanceRounded = Math.round(user.balance * 100) / 100
+            // Calculate current balance in user currency for friendly error message
+            let currentBalanceUser = user.balance
+            if (user.currency && user.currency !== 'USD') {
+                currentBalanceUser = user.balance * exchangeRate * (1 + (spreadPct / 100))
+            }
+            
+            const currentBalanceRounded = Math.round(currentBalanceUser * 100) / 100
             const finalChargeUserRounded = Math.round(finalCharge * 100) / 100
             
             return new Response(JSON.stringify({ 
@@ -507,7 +513,10 @@ serve(async (req) => {
         
         // Calculate current balance in user currency for friendly error message
         let currentBalanceUser = user.balance;
-        // The balance is already in user currency based on the schema and list_users output
+        if (user.currency && user.currency !== 'USD') {
+            currentBalanceUser = user.balance * exchangeRate * (1 + (spreadPct / 100));
+        }
+        
         const currentBalanceRounded = Math.round(currentBalanceUser * 100) / 100;
         const finalChargeUserRounded = Math.round(finalCharge * 100) / 100;
 
