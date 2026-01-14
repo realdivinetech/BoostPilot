@@ -1302,10 +1302,10 @@ export default function MiniAppContent() {
       }
 
       const userCurrency = user?.currency || 'USD';
-      const userBalanceInUserCurrency = user?.balance || 0;
+      const userBalanceInUserCurrency = Number(user?.balance) || 0;
       const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
 
-      if (userBalanceInUserCurrency < costInUserCurrency) {
+      if (userBalanceInUserCurrency < (costInUserCurrency - 0.000001)) {
         const formattedCost = formatPrice(costInUserCurrency, userCurrency);
         const formattedBalance = formatPrice(userBalanceInUserCurrency, userCurrency);
         setValidationError(`Insufficient balance. Cost: ${formattedCost}, Balance: ${formattedBalance}`);
@@ -2035,9 +2035,9 @@ export default function MiniAppContent() {
       }
     }
 
-    const userBalanceInUserCurrency = user.balance;
+    const userBalanceInUserCurrency = Number(user.balance) || 0;
     const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
-    return userBalanceInUserCurrency >= costInUserCurrency;
+    return userBalanceInUserCurrency >= (costInUserCurrency - 0.000001); // Small epsilon for float comparison
   }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted, appliedPromo]);
 
   const canSeeProviders = useMemo(() => {
