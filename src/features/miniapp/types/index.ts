@@ -10,6 +10,9 @@ export interface User {
   currency: string;
   role?: string | null;
   email?: string | null;
+  terms_accepted?: boolean;
+  ndpr_consent?: boolean;
+  consent_date?: string | null;
 }
 
 export interface Platform {

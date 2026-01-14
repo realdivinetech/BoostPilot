@@ -58,10 +58,31 @@ export async function updateReferralConfig(config: any) {
   const { user, role } = await getAdminContext();
 
   if (!user || !canAccess(role, 'fx')) { // Using 'fx' permission for referral config as well
+    console.error(`[AUDIT] Unauthorized referral config update attempt by ${user?.email || 'unknown'}`);
     throw new Error('Unauthorized');
   }
 
   const admin = createAdminClient();
+  
+  // Log the change for audit trail
+  const auditLog = {
+    admin_email: user.email,
+    action: 'update_referral_config',
+    changes: JSON.stringify(config),
+    timestamp: new Date().toISOString(),
+    ip_address: null
+  };
+  
+  // Insert audit log (blocking to ensure audit trail reliability)
+  const { error: auditError } = await admin
+    .from('audit_logs')
+    .insert(auditLog);
+  
+  if (auditError) {
+    console.error('[AUDIT] Failed to log referral config change:', auditError);
+    // Continue with the update but warn about audit failure
+  }
+  
   const { error } = await admin
     .from('settings')
     .upsert({ 
@@ -75,6 +96,8 @@ export async function updateReferralConfig(config: any) {
     throw new Error(error.message);
   }
 
+  console.log(`[AUDIT] Referral config updated by ${user.email}`);
+  
   revalidatePath('/admin/referrals');
   revalidatePath('/api/miniapp/user/referrals');
   return { success: true };

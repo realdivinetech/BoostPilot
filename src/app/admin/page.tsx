@@ -92,10 +92,19 @@ export default async function Home() {
  
    let usersCount = usersRes.count ?? 0;
    let ordersCount = ordersRes.count ?? 0;
+   
+   // Helper function to safely get FX rate
+   const getFxRate = (currency: string, rates: any[]): number => {
+     if (currency === 'USD') return 1;
+     const rate = (rates || []).find((r: any) => r.target_currency === currency)?.rate;
+     // Only use rate if it's a valid number > 0
+     return (typeof rate === 'number' && rate > 0) ? rate : 1;
+   };
+   
    let totalUsersBalance = (usersDataRes.data || []).reduce((sum, u) => {
      const balance = Number(u.balance || 0);
      if (u.currency === 'USD' || !u.currency) return sum + balance;
-     const rate = (fxRatesRes.data || []).find((r: any) => r.target_currency === u.currency)?.rate || 1;
+     const rate = getFxRate(u.currency, fxRatesRes.data || []);
      return sum + (balance / rate);
    }, 0);
    let fxRates = fxRatesRes.data || [];
@@ -113,14 +122,14 @@ export default async function Home() {
     const currency = (t as any).currency || 'USD';
     if (!localCharge) return sum;
     if (currency === 'USD') return sum + localCharge;
-    const rate = (fxRates || []).find((r: any) => r.target_currency === currency)?.rate || 1;
+    const rate = getFxRate(currency, fxRates);
     return sum + (localCharge / rate);
   }, 0);
   
   const totalDeposits = (finalDeposits || []).reduce((sum, tx) => {
     const amount = Number(tx.amount || 0);
     if (tx.currency === 'USD' || !tx.currency) return sum + amount;
-    const rate = (fxRates || []).find(r => r.target_currency === tx.currency)?.rate || 1;
+    const rate = getFxRate(tx.currency, fxRates);
     return sum + (amount / rate);
   }, 0);
 
@@ -151,13 +160,13 @@ export default async function Home() {
             const currency = it.currency || 'USD';
             if (!localCharge) return sum;
             if (currency === 'USD') return sum + localCharge;
-            const rate = (fxRates || []).find((r: any) => r.target_currency === currency)?.rate || 1;
+            const rate = getFxRate(currency, fxRates);
             return sum + (localCharge / rate);
           }
           
           const amount = Number(it.amount || 0);
           if (it.currency === 'USD' || !it.currency) return sum + amount;
-          const rate = (fxRates || []).find(r => r.target_currency === it.currency)?.rate || 1;
+          const rate = getFxRate(it.currency, fxRates);
           return sum + (amount / rate);
         }
         return sum;

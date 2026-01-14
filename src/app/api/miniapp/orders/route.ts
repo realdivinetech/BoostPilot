@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json();
-  const { serviceId, link, quantity, promo_code, runs, interval, details } = body;
+  const { serviceId, link, quantity, promo_code, runs, interval, details, termsAccepted } = body;
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
@@ -51,6 +51,19 @@ export async function POST(req: NextRequest) {
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  }
+
+  // Update terms acceptance if provided and not already accepted
+  if (termsAccepted && !dbUser.terms_accepted) {
+    console.log('[Order API] Updating user terms acceptance for:', dbUser.id);
+    await adminSupabase
+      .from('users')
+      .update({ 
+        terms_accepted: true, 
+        ndpr_consent: true, 
+        consent_date: new Date().toISOString() 
+      })
+      .eq('id', dbUser.id);
   }
 
   console.log('[Order API] Received request:', {

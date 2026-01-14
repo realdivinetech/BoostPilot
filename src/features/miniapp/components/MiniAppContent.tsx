@@ -227,6 +227,8 @@ export default function MiniAppContent() {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [lastOrder, setLastOrder] = useState<any>(null);
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [isUpdatingConsent, setIsUpdatingConsent] = useState(false);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
@@ -377,6 +379,7 @@ export default function MiniAppContent() {
         }
 
         setUser(data.user);
+        setTermsAccepted(!!data.user?.terms_accepted);
         setAnnouncements(data.announcements);
         setPromos(data.promos);
         setDbPlatforms(data.platforms || []);
@@ -922,6 +925,9 @@ export default function MiniAppContent() {
         (payload) => {
           console.log('MiniApp: User profile update received:', payload.new);
           setUser(prev => prev ? { ...prev, ...payload.new } : (payload.new as User));
+          if (payload.new.terms_accepted !== undefined) {
+            setTermsAccepted(payload.new.terms_accepted);
+          }
         }
       )
       .subscribe();
@@ -1314,7 +1320,8 @@ export default function MiniAppContent() {
           runs: orderFormData.runs > 0 ? orderFormData.runs : undefined,
           interval: orderFormData.interval > 0 ? orderFormData.interval : undefined,
           details: orderFormData.details,
-          idempotencyKey
+          idempotencyKey,
+          termsAccepted
         })
       });
 
@@ -1427,6 +1434,43 @@ export default function MiniAppContent() {
       handleCurrencyChange('USD');
     }
   }, [user, handleCurrencyChange, isUpdatingCurrency]);
+
+  const handleUpdateConsent = async (accepted: boolean) => {
+    if (!user || isUpdatingConsent) return;
+    
+    // Optimistic update
+    setTermsAccepted(accepted);
+    setIsUpdatingConsent(true);
+    
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/user', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ 
+          terms_accepted: accepted,
+          ndpr_consent: accepted // Assume NDPR consent is tied to terms for now
+        })
+      });
+
+      if (!res.ok) {
+        // Rollback on error
+        setTermsAccepted(!accepted);
+        const data = await res.json();
+        console.error('Failed to update consent:', data.error);
+      } else {
+        triggerHaptic('success');
+      }
+    } catch (error) {
+      console.error('Consent update error:', error);
+      setTermsAccepted(!accepted);
+    } finally {
+      setIsUpdatingConsent(false);
+    }
+  };
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     // Check if action already in progress
@@ -1958,7 +2002,7 @@ export default function MiniAppContent() {
        (orderFormData.quantity || (selectedService.type || '').toLowerCase().includes('comments'))
      );
 
-     if (!hasRequiredFields) return false;
+     if (!hasRequiredFields || !termsAccepted) return false;
 
      // Balance check
      const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
@@ -1970,7 +2014,7 @@ export default function MiniAppContent() {
      
      const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
      return user.balance >= costInUserCurrency;
-   }, [selectedService, orderFormData, isLinkValid, user, getPrice]);
+   }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted]);
 
   const canSeeProviders = useMemo(() => {
     if (!user || !user.role) return false;
@@ -2096,6 +2140,8 @@ export default function MiniAppContent() {
             appliedPromo={appliedPromo}
             isValidatingPromo={isValidatingPromo}
             setAppliedPromo={setAppliedPromo}
+            termsAccepted={termsAccepted}
+            setTermsAccepted={handleUpdateConsent}
           />
         );
       case 'orders':

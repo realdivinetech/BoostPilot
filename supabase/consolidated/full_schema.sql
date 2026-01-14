@@ -440,12 +440,12 @@ DECLARE
   v_min_order NUMERIC := 0;
   v_reward_ref TEXT;
 BEGIN
-  -- 1. Calculate total spent only from completed orders
+  -- 1. Calculate total spent from orders that are not cancelled, failed, or refunded
   SELECT COALESCE(SUM(charge_usd), 0), COUNT(*)
   INTO v_total_spent_usd, v_order_count
   FROM public.orders
   WHERE user_id = NEW.user_id 
-    AND status = 'completed';
+    AND status NOT IN ('cancelled', 'failed', 'refunded');
 
   -- 2. Determine loyalty tier based on total spent
   v_new_tier := CASE 
@@ -454,7 +454,7 @@ BEGIN
       ELSE 'bronze'::public.user_loyalty_tier
   END;
 
-  -- 3. Update user stats
+  -- 3. Update user stats and tier
   UPDATE public.users
   SET 
     total_spent_usd = v_total_spent_usd,
@@ -660,7 +660,6 @@ CREATE TABLE public.services (
     has_cancel BOOLEAN DEFAULT FALSE,
     has_drip BOOLEAN DEFAULT FALSE,
     popularity INTEGER DEFAULT 0,
-    icon TEXT,
     sort_order INTEGER DEFAULT 0,
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
@@ -688,6 +687,9 @@ CREATE TABLE public.users (
     photo_url TEXT,
     total_spent_usd NUMERIC(15, 6) DEFAULT 0.00,
     order_count INTEGER DEFAULT 0,
+    terms_accepted BOOLEAN DEFAULT FALSE,
+    ndpr_consent BOOLEAN DEFAULT FALSE,
+    consent_date TIMESTAMPTZ,
     updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -1116,6 +1118,46 @@ SELECT cron.schedule(
       )
     $$
 );
+
+-- ---------------------------------------------------------
+-- 10. Real-time & Synchronization Enhancements
+-- ---------------------------------------------------------
+
+-- Set REPLICA IDENTITY FULL for all tables that use real-time sync
+ALTER TABLE public.platforms REPLICA IDENTITY FULL;
+ALTER TABLE public.categories REPLICA IDENTITY FULL;
+ALTER TABLE public.services REPLICA IDENTITY FULL;
+ALTER TABLE public.announcements REPLICA IDENTITY FULL;
+ALTER TABLE public.orders REPLICA IDENTITY FULL;
+ALTER TABLE public.users REPLICA IDENTITY FULL;
+ALTER TABLE public.transactions REPLICA IDENTITY FULL;
+ALTER TABLE public.notifications REPLICA IDENTITY FULL;
+
+-- Create a function to trigger the sync_orders edge function immediately on notification
+CREATE OR REPLACE FUNCTION public.trigger_sync_orders_notification()
+RETURNS TRIGGER AS $$
+BEGIN
+    PERFORM
+      net.http_post(
+        url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/sync_orders',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
+        ),
+        body := jsonb_build_object('notification_id', NEW.id)
+      );
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Create the trigger on the notifications table
+DROP TRIGGER IF EXISTS trigger_notification_immediate_sync ON public.notifications;
+CREATE TRIGGER trigger_notification_immediate_sync
+    AFTER INSERT ON public.notifications
+    FOR EACH ROW
+    WHEN (NEW.status = 'queued')
+    EXECUTE FUNCTION public.trigger_sync_orders_notification();
+
 
 -- Schedule health refresh every hour
 DO $$

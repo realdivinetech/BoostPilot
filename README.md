@@ -7,6 +7,7 @@ BoostPilot is a professional, private Social Media Marketing (SMM) automation pl
 BoostPilot is built with a modern, distributed architecture:
 
 -   **Frontend (Next.js 14)**:
+    -   **Public Website**: `/` - Official landing page, service catalog, and legal documentation.
     -   **Admin Dashboard**: `/admin` - Management interface for services, users, orders, and system settings.
     -   **Telegram Mini App (TWA)**: `/miniapp` - Responsive, tab-based mobile interface for end-users.
 -   **Backend (Supabase)**:
@@ -16,9 +17,25 @@ BoostPilot is built with a modern, distributed architecture:
 -   **Bot (Python)**:
     -   Telegram Bot for onboarding, deep-linking to the Mini App, and basic user notifications.
 
+### 4. Configuration
+1.  Update `src/config/site.ts` with your brand details, bot links, and legal entity info.
+
+### 5. Deployment
+-   **Vercel (Recommended)**: Connect your repository to Vercel. It will automatically detect Next.js and apply optimized build settings.
+-   **Manual Build**: `npm run build` followed by `npm run start`.
+-   **SEO**: Ensure `NEXT_PUBLIC_SITE_URL` is set in your environment for sitemap generation.
+
 ---
 
 ## ✨ Key Features
+
+### 🌐 Public Website
+-   **Modern Landing Page**: High-conversion design with hero, stats, and trust signals.
+-   **Service Catalog**: Public-facing view of service categories and pricing.
+-   **How It Works**: Clear step-by-step guide for new users.
+-   **Legal Compliance**: NDPR-compliant Privacy Policy, Terms, Refund Policy, and Disclaimer.
+-   **Consent UX**: Global privacy banner and checkout consent checkbox.
+-   **SEO Optimized**: Meta tags, robots.txt, and sitemap.ts integration.
 
 ### 📱 Telegram Mini App (TWA)
 -   **Modern UI**: Sleek, dark/light theme support with smooth transitions.
