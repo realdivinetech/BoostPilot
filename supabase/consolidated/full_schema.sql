@@ -275,7 +275,8 @@ CREATE OR REPLACE FUNCTION public.create_order_atomic(
     p_details JSONB,
     p_promo_code TEXT,
     p_discount_amount NUMERIC,
-    p_drip JSONB
+    p_drip JSONB,
+    p_schedule_at TIMESTAMPTZ DEFAULT NULL
 ) RETURNS UUID AS $body$
 DECLARE
     v_order_id UUID;
@@ -303,11 +304,12 @@ BEGIN
     -- 4. Create Order Record
     INSERT INTO public.orders (
         user_id, service_id, link, quantity, status, cost, charge, charge_usd, currency,
-        promo_code, discount_amount, drip, details, remaining, refill_expiry
+        promo_code, discount_amount, drip, details, remaining, refill_expiry, schedule_at
     ) VALUES (
         p_user_id, p_service_id, p_link, p_quantity, 'pending', p_cost, p_charge, p_charge_usd,
         COALESCE(p_currency, v_user_currency, 'USD'), p_promo_code, p_discount_amount, p_drip, p_details,
-        p_quantity, CASE WHEN v_has_refill AND v_refill_days > 0 THEN NOW() + (v_refill_days || ' days')::INTERVAL ELSE NULL END
+        p_quantity, CASE WHEN v_has_refill AND v_refill_days > 0 THEN NOW() + (v_refill_days || ' days')::INTERVAL ELSE NULL END,
+        p_schedule_at
     ) RETURNING id INTO v_order_id;
 
     -- 5. Create Transaction Record

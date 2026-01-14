@@ -662,6 +662,15 @@ export default function MiniAppContent() {
 
             if (isNowCompleted && !wasCompleted) {
               setTotalCompletedOrders(prev => prev + 1);
+              // When an order completes, also fetch user stats to ensure total_spent_usd is up to date
+              // Debounce to avoid multiple fetches if several orders complete at once
+              if (debouncedFetchInitialDataRef.current) {
+                clearTimeout(debouncedFetchInitialDataRef.current);
+              }
+              debouncedFetchInitialDataRef.current = setTimeout(() => {
+                fetchInitialData(true); // Sync user stats after 2s delay
+                debouncedFetchInitialDataRef.current = null;
+              }, 2000);
             }
             // Decrement if it was completed but changed to something else
             else if (!isNowCompleted && wasCompleted) {

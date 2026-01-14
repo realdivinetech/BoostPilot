@@ -56,6 +56,8 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
   const [newStatus, setNewStatus] = useState('');
+  const [newStartCount, setNewStartCount] = useState<number | ''>('');
+  const [newRemains, setNewRemains] = useState<number | ''>('');
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -76,6 +78,8 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
   const handleOpenEdit = (order: Order) => {
     setCurrentOrder(order);
     setNewStatus(order.status);
+    setNewStartCount(order.start_count ?? '');
+    setNewRemains(order.remaining ?? '');
     setIsModalOpen(true);
   };
 
@@ -84,7 +88,12 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
     if (!currentOrder) return;
     setLoading(true);
     try {
-      const result = await updateOrderStatus(currentOrder.id, newStatus);
+      const result = await updateOrderStatus(
+        currentOrder.id, 
+        newStatus, 
+        newRemains === '' ? null : Number(newRemains),
+        newStartCount === '' ? null : Number(newStartCount)
+      );
       if (result?.success) {
         setIsModalOpen(false);
         (window as any)?.bpToast?.show?.('Order status updated', 'success');
@@ -190,10 +199,10 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">ID / Date</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Service / Details</TableHead>
                 {(role === 'owner' || role === 'admin') && (
-                  <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden lg:table-cell">User / Provider</TableHead>
+                  <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">User / Provider</TableHead>
                 )}
-                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden md:table-cell">Qty / Start</TableHead>
-                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6 hidden sm:table-cell">Charge / Remains</TableHead>
+                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Qty / Start</TableHead>
+                <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Charge / Remains</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest whitespace-nowrap h-12 px-6">Status</TableHead>
                 <TableHead className="font-black uppercase text-[12px] tracking-widest text-right h-12 px-6">Actions</TableHead>
               </TableRow>
@@ -206,11 +215,11 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                       <span className="font-mono text-[13px] font-bold text-muted-foreground" title={order.id}>
                         #{order.id.slice(0, 8)}
                       </span>
-                      <div className="flex flex-col gap-0.5">
-                        <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest bg-muted/50 px-2 py-0.5 rounded w-fit">
+                      <div className="flex flex-col gap-1">
+                        <span className="text-[11px] text-muted-foreground font-black uppercase tracking-tight">
                           {new Date(order.created_at).toLocaleDateString()}
                         </span>
-                        <span className="text-[9px] text-muted-foreground/40 uppercase font-black tracking-widest px-2 py-0.5">
+                        <span className="text-[10px] text-muted-foreground/50 font-bold">
                           {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
                         </span>
                       </div>
@@ -218,38 +227,23 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                   </TableCell>
                   <TableCell className="px-6 py-5">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[15px] font-black text-primary group-hover:text-blue-500 transition-colors" title={order.services?.name || `Service #${order.service_id}`}>
-                        <span className="opacity-40 mr-1.5 font-mono text-[12px]">ID: {order.service_id}</span>
+                      <span className="text-[14px] font-black text-primary group-hover:text-blue-500 transition-colors" title={order.services?.name || `Service #${order.service_id}`}>
+                        <span className="opacity-40 mr-1.5 font-mono text-[11px]">#{order.service_id}</span>
                         {order.services?.name || 'Unknown Service'}
                       </span>
                       <a 
                         href={order.link} 
                         target="_blank" 
                         rel="noopener noreferrer"
-                        className="text-[12px] text-blue-500 font-bold hover:underline cursor-pointer w-fit" 
+                        className="text-[12px] text-blue-500 font-bold hover:underline cursor-pointer w-fit break-all line-clamp-1" 
                         title={order.link}
                       >
                         {order.link}
                       </a>
-                      
-                      {/* Mobile Details */}
-                      <div className="flex flex-wrap items-center gap-2 mt-1 lg:hidden">
-                        <span className="text-[11px] font-black text-blue-600/90 bg-blue-500/5 px-1.5 py-0.5 rounded border border-blue-500/10">@{getUsername(order)}</span>
-                        {order.services?.providers?.name && (
-                          <span className="text-[11px] font-black text-purple-600/90 bg-purple-500/5 px-1.5 py-0.5 rounded border border-purple-500/10">{order.services.providers.name}</span>
-                        )}
-                        <div className="md:hidden flex items-center gap-1 text-[11px] font-bold text-muted-foreground/60">
-                          <span>{order.quantity.toLocaleString()}</span>
-                          <span className="opacity-40 uppercase text-[9px] font-black">Qty</span>
-                        </div>
-                        <div className="sm:hidden flex items-center gap-1 text-[11px] font-bold text-green-600 dark:text-green-400">
-                          <span>{getAmountInAdminCurrency(order)}</span>
-                        </div>
-                      </div>
                     </div>
                   </TableCell>
                   {(role === 'owner' || role === 'admin') && (
-                    <TableCell className="whitespace-nowrap px-6 py-5 hidden lg:table-cell">
+                    <TableCell className="whitespace-nowrap px-6 py-5">
                       <div className="flex flex-col gap-1.5">
                         <span className="font-black text-[14px] text-blue-600/90">@{getUsername(order)}</span>
                         <div className="flex flex-col gap-0.5">
@@ -265,7 +259,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                       </div>
                     </TableCell>
                   )}
-                  <TableCell className="whitespace-nowrap px-6 py-5 hidden md:table-cell">
+                  <TableCell className="whitespace-nowrap px-6 py-5">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-black text-[14px]">{order.quantity.toLocaleString()}</span>
                       <span className="text-[11px] text-muted-foreground/60 uppercase font-black tracking-widest">
@@ -273,7 +267,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                       </span>
                     </div>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap px-6 py-5 hidden sm:table-cell">
+                  <TableCell className="whitespace-nowrap px-6 py-5">
                     <div className="flex flex-col gap-1.5">
                       <span className="font-black text-[14px] text-green-600 dark:text-green-400">
                         {getAmountInAdminCurrency(order)}
@@ -288,14 +282,17 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="px-6 py-5">
+                  <TableCell 
+                    className="px-6 py-5 cursor-pointer group/status"
+                    onClick={() => handleOpenEdit(order)}
+                  >
                     <div className="flex flex-col gap-1.5">
                       <Badge variant={
                         order.status === 'completed' ? 'default' : 
                         ['processing', 'in_progress', 'refilling', 'partial'].includes(order.status) ? 'secondary' : 
                         order.status === 'pending' ? 'outline' : 
                         ['cancelled', 'failed'].includes(order.status) ? 'destructive' : 'outline'
-                      } className={`uppercase text-[10px] font-black px-2 py-0.5 h-5.5 tracking-tighter shadow-sm border-none ${
+                      } className={`uppercase text-[10px] font-black px-2.5 py-1 h-6 tracking-tighter shadow-sm border-none transition-all group-hover/status:scale-105 group-hover/status:ring-2 group-hover/status:ring-blue-500/50 ${
                         order.status === 'completed' ? 'bg-emerald-500 hover:bg-emerald-600' :
                         order.status === 'pending' ? 'border border-muted-foreground/20' :
                         ['processing', 'in_progress', 'refilling', 'partial'].includes(order.status) ? 'bg-blue-500/10 text-blue-500 hover:bg-blue-500/20' : ''
@@ -360,6 +357,30 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                   </div>
                 </div>
               </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2.5">
+                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Start Count</label>
+                  <input
+                    type="number"
+                    value={newStartCount}
+                    onChange={(e) => setNewStartCount(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                    placeholder="0"
+                  />
+                </div>
+                <div className="space-y-2.5">
+                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Remains</label>
+                  <input
+                    type="number"
+                    value={newRemains}
+                    onChange={(e) => setNewRemains(e.target.value === '' ? '' : Number(e.target.value))}
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+
               <div className="pt-4 flex gap-3">
                 <Button 
                   type="button" 

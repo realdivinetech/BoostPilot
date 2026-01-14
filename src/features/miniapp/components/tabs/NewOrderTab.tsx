@@ -1264,28 +1264,30 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 </div>
               )}
 
-              {/* Terms Consent Checkbox */}
-              <div className="flex items-start gap-2.5 px-1 py-1">
-                <div 
-                  className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
-                    termsAccepted 
-                      ? 'bg-blue-600 border-blue-600' 
-                      : theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
-                  }`}
-                  onClick={() => {
-                    setTermsAccepted(!termsAccepted);
-                    triggerHaptic('selection');
-                  }}
-                >
-                  {termsAccepted && <Zap className="w-2.5 h-2.5 text-white fill-current" />}
+              {/* Terms Consent Checkbox - Only show if not already accepted */}
+              {!user?.terms_accepted && (
+                <div className="flex items-start gap-2.5 px-1 py-1 animate-in fade-in slide-in-from-bottom-2 duration-500">
+                  <div 
+                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                      termsAccepted 
+                        ? 'bg-blue-600 border-blue-600' 
+                        : theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+                    }`}
+                    onClick={() => {
+                      setTermsAccepted(!termsAccepted);
+                      triggerHaptic('selection');
+                    }}
+                  >
+                    {termsAccepted && <Zap className="w-2.5 h-2.5 text-white fill-current" />}
+                  </div>
+                  <p className={`text-[8px] font-medium leading-tight ${theme === 'dark' ? 'text-white/40' : 'text-gray-500'}`}>
+                    I agree that using this service constitutes acceptance of the{" "}
+                    <a href="/terms" target="_blank" className="text-blue-500 hover:underline">Terms of Service</a>{" "}
+                    and{" "}
+                    <a href="/privacy" target="_blank" className="text-blue-500 hover:underline">Privacy Policy</a>.
+                  </p>
                 </div>
-                <p className={`text-[8px] font-medium leading-tight ${theme === 'dark' ? 'text-white/40' : 'text-gray-500'}`}>
-                  I agree that using this service constitutes acceptance of the{" "}
-                  <a href="/terms" target="_blank" className="text-blue-500 hover:underline">Terms of Service</a>{" "}
-                  and{" "}
-                  <a href="/privacy" target="_blank" className="text-blue-500 hover:underline">Privacy Policy</a>.
-                </p>
-              </div>
+              )}
 
               <button
                 onClick={() => handlePlaceOrder()}

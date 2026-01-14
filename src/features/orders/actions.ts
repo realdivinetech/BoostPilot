@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { sendTelegramMessage } from '@/lib/telegram';
 
-export async function updateOrderStatus(id: string, status: string) {
+export async function updateOrderStatus(id: string, status: string, remains?: number | null, startCount?: number | null) {
   try {
     const { user: adminUser, role } = await getAdminContext();
     if (!canAccess(role, 'orders')) throw new Error('Unauthorized');
@@ -21,15 +21,16 @@ export async function updateOrderStatus(id: string, status: string) {
 
     if (orderError || !order) throw new Error('Order not found');
 
-    // Only update if status changed
-    if (order.status === status) return { success: true, message: 'Status already up to date' };
-
     // Use atomic RPC for status update and refund
     let refundAmount = 0;
+    
+    // Calculate refund based on potentially NEW remains if status is partial
+    const effectiveRemains = remains !== undefined ? remains : order.remaining;
+
     if (['failed', 'cancelled', 'refunded', 'partial'].includes(status)) {
-      if (status === 'partial' && order.remaining !== undefined && order.quantity > 0) {
+      if (status === 'partial' && effectiveRemains !== undefined && effectiveRemains !== null && order.quantity > 0) {
         const unitPrice = Number(order.charge || 0) / order.quantity;
-        refundAmount = Math.floor(order.remaining * unitPrice * 100) / 100;
+        refundAmount = Math.floor(Number(effectiveRemains) * unitPrice * 100) / 100;
       } else {
         refundAmount = Number(order.charge || 0);
       }
@@ -38,8 +39,8 @@ export async function updateOrderStatus(id: string, status: string) {
     const { error: rpcError } = await admin.rpc('sync_order_status', {
       p_order_id: id,
       p_new_status: status,
-      p_remains: order.remaining,
-      p_start_count: order.start_count,
+      p_remains: effectiveRemains ?? order.remaining,
+      p_start_count: startCount ?? order.start_count,
       p_refund_amount: refundAmount,
       p_refund_reason: `Manual Status Override: ${status}`,
       p_is_manual_override: true
