@@ -2290,7 +2290,7 @@ export default function MiniAppContent() {
           </div>
 
           <div className="flex items-center gap-2 min-w-0 justify-end flex-1">
-            <div 
+            <div
               onClick={() => {
                 setShowBalanceMenu(true);
                 triggerHaptic('medium');
@@ -2302,8 +2302,7 @@ export default function MiniAppContent() {
                 {(() => {
                   const bal = user?.balance || 0;
                   const curr = user?.currency || 'USD';
-                  const convertedBalance = getPrice(bal, 'USD', true);
-                  return formatPrice(convertedBalance.amount, convertedBalance.currency, true);
+                  return formatPrice(bal, curr, true);
                 })()}
               </span>
             </div>
