@@ -236,6 +236,57 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 
 COMMENT ON FUNCTION public.sync_order_status IS 'Atomic update for order status, counts, and refunds. Automatically adjusts charge_usd for GMV accuracy.';
 
+-- Helper function to safely call the sync function with hardcoded fallbacks
+CREATE OR REPLACE FUNCTION public.trigger_order_sync_v4(p_url text DEFAULT NULL, p_key text DEFAULT NULL)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_url text := p_url;
+  v_key text := p_key;
+BEGIN
+  -- Fallback for this instance if not provided
+  v_url := COALESCE(v_url, 'https://slhabalxiecobkzbkiqd.supabase.co');
+  v_key := COALESCE(v_key, 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGFiYWx4aWVjb2JremJraXFkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzAwNDkzMSwiZXhwIjoyMDgyNTgwOTMxfQ.HzfZ0uYvxbw7SxQAH9htLcrUEXbA3pNI-zEi3BpkuAA');
+
+  PERFORM net.http_post(
+    url := v_url || '/functions/v1/sync_orders',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := '{}'
+  );
+END;
+$$;
+
+-- Diagnostic RPC to check cron status
+CREATE OR REPLACE FUNCTION public.get_sync_diagnostics()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+AS $$
+DECLARE
+  v_cron_job record;
+  v_last_run record;
+BEGIN
+  SELECT * INTO v_cron_job FROM cron.job WHERE jobname = 'sync-orders-every-minute';
+  SELECT * INTO v_last_run FROM cron.job_run_details WHERE jobid = v_cron_job.jobid ORDER BY start_time DESC LIMIT 1;
+  
+  RETURN jsonb_build_object(
+    'job_exists', v_cron_job.jobid IS NOT NULL,
+    'schedule', v_cron_job.schedule,
+    'last_run_status', v_last_run.status,
+    'last_run_time', v_last_run.start_time,
+    'last_run_error', v_last_run.return_message,
+    'pg_net_enabled', (SELECT count(*) > 0 FROM pg_extension WHERE extname = 'pg_net'),
+    'pg_cron_enabled', (SELECT count(*) > 0 FROM pg_extension WHERE extname = 'pg_cron'),
+    'function_version', 'v4'
+  );
+END;
+$$;
+
 -- GMV Statistics View
 CREATE OR REPLACE VIEW public.gmv_stats AS
 SELECT 
@@ -351,7 +402,7 @@ BEGIN
     INTO v_avg_completion_time, v_success_rate, v_sample_size
     FROM recent_orders;
 
-    IF v_sample_size < 5 THEN v_health_status := 'UNKNOWN';
+    IF v_sample_size < 5 THEN v_health_status := 'Unknown';
     ELSIF v_success_rate = 100 THEN v_health_status := 'GOOD';
     ELSIF v_success_rate >= 60 THEN v_health_status := 'FAIR';
     ELSE v_health_status := 'POOR';
@@ -386,7 +437,7 @@ BEGIN
         health_status = CASE 
             WHEN health_status = 'POOR' THEN 'READY'
             WHEN health_status = 'FAIR' THEN 'GOOD'
-            WHEN health_status = 'UNKNOWN' THEN 'NEW'
+            WHEN health_status = 'Unknown' THEN 'NEW'
             ELSE health_status
         END,
         health_metrics = jsonb_set(
@@ -397,7 +448,7 @@ BEGIN
     WHERE 
         (health_metrics->>'last_updated' IS NULL OR 
          (NOW() - (health_metrics->>'last_updated')::TIMESTAMPTZ) > INTERVAL '12 hours')
-        AND health_status IN ('POOR', 'FAIR', 'UNKNOWN');
+        AND health_status IN ('POOR', 'FAIR', 'Unknown');
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -431,92 +482,103 @@ DROP FUNCTION IF EXISTS public.update_user_loyalty_and_stats() CASCADE;
 CREATE OR REPLACE FUNCTION public.update_user_loyalty_and_stats()
 RETURNS TRIGGER AS $$
 DECLARE
-  v_total_spent_usd NUMERIC(15, 6);
-  v_order_count INTEGER;
-  v_new_tier public.user_loyalty_tier;
-  v_referred_by UUID;
-  v_bonus_type TEXT;
-  v_bonus_value NUMERIC;
-  v_referral_config JSONB;
-  v_bonus_amount_usd NUMERIC;
-  v_min_order NUMERIC := 0;
-  v_reward_ref TEXT;
+    v_total_spent_usd NUMERIC(15, 6);
+    v_order_count INTEGER;
+    v_new_tier public.user_loyalty_tier;
+    v_referred_by UUID;
+    v_bonus_type TEXT;
+    v_bonus_value NUMERIC;
+    v_referral_config JSONB;
+    v_bonus_amount_usd NUMERIC;
+    v_min_order NUMERIC := 0;
+    v_reward_ref TEXT;
 BEGIN
-  -- 1. Calculate total spent from orders that are not cancelled, failed, or refunded
-  SELECT COALESCE(SUM(charge_usd), 0), COUNT(*)
-  INTO v_total_spent_usd, v_order_count
-  FROM public.orders
-  WHERE user_id = NEW.user_id 
-    AND status NOT IN ('cancelled', 'failed', 'refunded');
+    -- Calculate total spent in USD using the pre-calculated charge_usd from orders
+    -- We include all orders that are not cancelled, failed, or refunded to avoid 0.00 display issues.
+    SELECT COALESCE(SUM(charge_usd), 0), COUNT(*)
+    INTO v_total_spent_usd, v_order_count
+    FROM public.orders
+    WHERE user_id = NEW.user_id 
+      AND status NOT IN ('cancelled', 'failed', 'refunded');
 
-  -- 2. Determine loyalty tier based on total spent
-  v_new_tier := CASE 
-      WHEN v_total_spent_usd >= 1000 THEN 'gold'::public.user_loyalty_tier
-      WHEN v_total_spent_usd >= 250 THEN 'silver'::public.user_loyalty_tier
-      ELSE 'bronze'::public.user_loyalty_tier
-  END;
+    -- Determine new tier based on USD spent
+    v_new_tier := CASE 
+        WHEN v_total_spent_usd >= 1000 THEN 'gold'::public.user_loyalty_tier
+        WHEN v_total_spent_usd >= 250 THEN 'silver'::public.user_loyalty_tier
+        ELSE 'bronze'::public.user_loyalty_tier
+    END;
 
-  -- 3. Update user stats and tier
-  UPDATE public.users
-  SET 
-    total_spent_usd = v_total_spent_usd,
-    spent_balance = v_total_spent_usd,
-    order_count = v_order_count,
-    loyalty_tier = v_new_tier,
-    updated_at = NOW()
-  WHERE id = NEW.user_id;
+    -- Update user stats and tier
+    UPDATE public.users
+    SET 
+        total_spent_usd = v_total_spent_usd,
+        spent_balance = v_total_spent_usd,
+        order_count = v_order_count,
+        loyalty_tier = v_new_tier,
+        updated_at = NOW()
+    WHERE id = NEW.user_id;
 
-  -- 4. Referral Bonus Logic (Awarded when order becomes completed or partial)
-  IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('completed', 'partial')) THEN
-      -- Get who referred this user
-      SELECT referred_by INTO v_referred_by FROM public.users WHERE id = NEW.user_id;
+    -- Referral Bonus Logic (Awarded when order becomes completed or partial)
+    IF (TG_OP = 'UPDATE' AND OLD.status <> NEW.status AND NEW.status IN ('completed', 'partial')) THEN
+        -- Get who referred this user
+        SELECT referred_by INTO v_referred_by FROM public.users WHERE id = NEW.user_id;
 
-      IF v_referred_by IS NOT NULL THEN
-          -- Check if bonus already awarded for this order to prevent duplicates
-          v_reward_ref := 'REF-' || NEW.user_id || '-' || NEW.id;
-          IF NOT EXISTS (SELECT 1 FROM public.transactions WHERE reference = v_reward_ref AND type = 'reward') THEN
-              -- Try to get referral config
-              SELECT bonus_type, bonus_value INTO v_bonus_type, v_bonus_value
-              FROM public.referrals 
-              WHERE owner_user_id = v_referred_by AND active = true 
-              LIMIT 1;
+        IF v_referred_by IS NOT NULL THEN
+            -- Check if bonus already awarded for this order to prevent duplicates
+            v_reward_ref := 'REF-' || NEW.user_id || '-' || NEW.id;
+            IF NOT EXISTS (SELECT 1 FROM public.transactions WHERE reference = v_reward_ref AND type = 'reward') THEN
+                -- Try to get user-specific referral config
+                SELECT bonus_type, bonus_value INTO v_bonus_type, v_bonus_value
+                FROM public.referrals 
+                WHERE owner_user_id = v_referred_by AND active = true 
+                LIMIT 1;
 
-              -- Fallback to global config
-              IF v_bonus_type IS NULL THEN
-                  SELECT value INTO v_referral_config FROM public.settings WHERE key = 'referral_config';
-                  IF v_referral_config IS NOT NULL THEN
-                      v_bonus_type := v_referral_config->>'bonus_type';
-                      v_bonus_value := (v_referral_config->>'bonus_value')::NUMERIC;
-                      IF v_referral_config ? 'min_order_for_bonus' THEN
-                          v_min_order := (v_referral_config->>'min_order_for_bonus')::NUMERIC;
-                      END IF;
-                  END IF;
-              END IF;
+                -- Fallback to global config if not found
+                IF v_bonus_type IS NULL THEN
+                    SELECT value INTO v_referral_config FROM public.settings WHERE key = 'referral_config';
+                    IF v_referral_config IS NOT NULL THEN
+                        v_bonus_type := v_referral_config->>'bonus_type';
+                        v_bonus_value := (v_referral_config->>'bonus_value')::NUMERIC;
+                        IF v_referral_config ? 'min_order_for_bonus' THEN
+                            v_min_order := (v_referral_config->>'min_order_for_bonus')::NUMERIC;
+                        END IF;
+                    END IF;
+                END IF;
 
-              IF v_bonus_value > 0 AND NEW.charge_usd >= v_min_order THEN
-                  IF v_bonus_type = 'percentage' THEN
-                      v_bonus_amount_usd := (v_bonus_value / 100) * NEW.charge_usd;
-                  ELSE
-                      -- Fixed bonus: only on first order
-                      IF (v_total_spent_usd - NEW.charge_usd) <= 0 THEN
-                          v_bonus_amount_usd := v_bonus_value;
-                      ELSE
-                          v_bonus_amount_usd := 0;
-                      END IF;
-                  END IF;
+                IF v_bonus_value > 0 AND NEW.charge_usd >= v_min_order THEN
+                    IF v_bonus_type = 'percentage' THEN
+                        v_bonus_amount_usd := (v_bonus_value / 100) * NEW.charge_usd;
+                    ELSE
+                        -- For fixed bonus, award on first qualifying order
+                        IF (v_total_spent_usd - NEW.charge_usd) <= 0 THEN
+                            v_bonus_amount_usd := v_bonus_value;
+                        ELSE
+                            v_bonus_amount_usd := 0;
+                        END IF;
+                    END IF;
 
-                  IF v_bonus_amount_usd > 0 THEN
-                      UPDATE public.users SET balance = balance + v_bonus_amount_usd WHERE id = v_referred_by;
-                      INSERT INTO public.transactions (user_id, type, amount, currency, status, reference, metadata)
-                      VALUES (v_referred_by, 'reward', v_bonus_amount_usd, 'USD', 'success', v_reward_ref, 
-                        jsonb_build_object('reason', 'Referral Commission', 'referee_id', NEW.user_id, 'order_id', NEW.id));
-                  END IF;
-              END IF;
-          END IF;
-      END IF;
-  END IF;
+                    IF v_bonus_amount_usd > 0 THEN
+                        -- Award Bonus
+                        UPDATE public.users SET balance = balance + v_bonus_amount_usd WHERE id = v_referred_by;
 
-  RETURN NEW;
+                        -- Log Transaction
+                        INSERT INTO public.transactions (user_id, type, amount, currency, status, reference, metadata)
+                        VALUES (
+                            v_referred_by, 
+                            'reward', 
+                            v_bonus_amount_usd, 
+                            'USD', 
+                            'success', 
+                            v_reward_ref,
+                            jsonb_build_object('reason', 'Referral Commission', 'referee_id', NEW.user_id, 'order_id', NEW.id, 'order_charge_usd', NEW.charge_usd)
+                        );
+                    END IF;
+                END IF;
+            END IF;
+        END IF;
+    END IF;
+
+    RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
@@ -664,8 +726,11 @@ CREATE TABLE public.services (
     popularity INTEGER DEFAULT 0,
     sort_order INTEGER DEFAULT 0,
     updated_at TIMESTAMPTZ DEFAULT NOW(),
-    created_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT services_provider_id_service_id_unique UNIQUE (provider_id, provider_service_id)
 );
+
+COMMENT ON CONSTRAINT services_provider_id_service_id_unique ON public.services IS 'Ensures that each provider service ID is unique per provider, enabling reliable upserts during bulk imports.';
 
 -- Users
 CREATE TABLE public.users (
@@ -706,6 +771,7 @@ CREATE TABLE public.transactions (
     reference TEXT,
     status public.transaction_status DEFAULT 'pending',
     metadata JSONB DEFAULT '{}'::jsonb,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -766,6 +832,7 @@ CREATE TABLE public.promos (
     current_uses INTEGER DEFAULT 0,
     is_active BOOLEAN DEFAULT TRUE,
     expires_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -852,7 +919,7 @@ CREATE INDEX IF NOT EXISTS idx_idempotency_key ON public.idempotency_keys(key);
 CREATE TABLE public.provider_balances (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     provider_id INTEGER REFERENCES public.providers(id) ON DELETE CASCADE,
-    balance NUMERIC(15, 2) NOT NULL,
+    balance NUMERIC(15, 6) NOT NULL,
     currency TEXT NOT NULL DEFAULT 'USD',
     fetched_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -879,6 +946,7 @@ CREATE TABLE public.tickets (
     subject TEXT NOT NULL,
     status public.ticket_status DEFAULT 'open',
     priority TEXT DEFAULT 'normal',
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -888,6 +956,7 @@ CREATE TABLE public.ticket_messages (
     ticket_id UUID REFERENCES public.tickets(id) ON DELETE CASCADE,
     sender public.ticket_sender NOT NULL,
     message TEXT NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -964,6 +1033,36 @@ CREATE TRIGGER update_services_updated_at
     FOR EACH ROW
     EXECUTE FUNCTION public.update_updated_at_column();
 
+CREATE TRIGGER update_users_updated_at
+    BEFORE UPDATE ON public.users
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_transactions_updated_at
+    BEFORE UPDATE ON public.transactions
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_providers_updated_at
+    BEFORE UPDATE ON public.providers
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_announcements_updated_at
+    BEFORE UPDATE ON public.announcements
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_tickets_updated_at
+    BEFORE UPDATE ON public.tickets
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
+CREATE TRIGGER update_ticket_messages_updated_at
+    BEFORE UPDATE ON public.ticket_messages
+    FOR EACH ROW
+    EXECUTE FUNCTION public.update_updated_at_column();
+
 CREATE TRIGGER on_order_change_update_stats
     AFTER INSERT OR UPDATE OF status, charge_usd ON public.orders
     FOR EACH ROW
@@ -1004,7 +1103,7 @@ ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 
 -- Admin Roles Policies (Non-recursive)
-CREATE POLICY "admin_roles_select" ON public.admin_roles FOR SELECT TO authenticated USING (LOWER(email) = LOWER(auth.jwt() ->> 'email') OR public.check_is_admin());
+CREATE POLICY "admin_roles_select_own" ON public.admin_roles FOR SELECT TO authenticated USING (LOWER(email) = LOWER(auth.jwt() ->> 'email') OR public.check_is_admin());
 CREATE POLICY "admin_roles_insert" ON public.admin_roles FOR INSERT TO authenticated WITH CHECK (public.check_is_owner());
 CREATE POLICY "admin_roles_update" ON public.admin_roles FOR UPDATE TO authenticated USING (public.check_is_owner()) WITH CHECK (public.check_is_owner());
 CREATE POLICY "admin_roles_delete" ON public.admin_roles FOR DELETE TO authenticated USING (public.check_is_owner());
@@ -1029,9 +1128,9 @@ CREATE POLICY "Users can create orders" ON public.orders FOR INSERT WITH CHECK (
 CREATE POLICY "Admins can manage orders" ON public.orders FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Settings & FX Rates Policies
-CREATE POLICY "settings_select" ON public.settings FOR SELECT USING (true);
+CREATE POLICY "settings_select" ON public.settings FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY "settings_manage" ON public.settings FOR ALL TO authenticated USING (public.check_is_admin());
-CREATE POLICY "fx_rates_select" ON public.fx_rates FOR SELECT USING (true);
+CREATE POLICY "fx_rates_select" ON public.fx_rates FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY "fx_rates_manage" ON public.fx_rates FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Referrals Policies
@@ -1039,17 +1138,18 @@ CREATE POLICY "Users can view own referrals" ON public.referrals FOR SELECT USIN
 CREATE POLICY "Admins can manage referrals" ON public.referrals FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Media Library Policies
-CREATE POLICY "Public can view media" ON public.media_library FOR SELECT USING (true);
+CREATE POLICY "Public can view media" ON public.media_library FOR SELECT TO anon, authenticated USING (true);
 CREATE POLICY "Admins can manage media" ON public.media_library FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Other Admin-only Tables
 CREATE POLICY "Admins manage providers" ON public.providers FOR ALL TO authenticated USING (public.check_is_admin());
+CREATE POLICY "Public can view active promos" ON public.promos FOR SELECT TO anon, authenticated USING (is_active = true);
 CREATE POLICY "Admins manage promos" ON public.promos FOR ALL TO authenticated USING (public.check_is_admin());
 CREATE POLICY "Admins view audit logs" ON public.audit_logs FOR SELECT TO authenticated USING (public.check_is_admin());
 CREATE POLICY "Admins view provider balances" ON public.provider_balances FOR SELECT TO authenticated USING (public.check_is_admin());
 
 -- Announcements Policies
-CREATE POLICY "Public can view active announcements" ON public.announcements FOR SELECT USING (is_active = true);
+CREATE POLICY "Public can view active announcements" ON public.announcements FOR SELECT TO anon, authenticated USING (is_active = true);
 CREATE POLICY "Admins can manage announcements" ON public.announcements FOR ALL TO authenticated USING (public.check_is_admin());
 
 -- Tickets & Messages Policies
@@ -1108,17 +1208,7 @@ ON CONFLICT (target_currency) DO NOTHING;
 SELECT cron.schedule(
     'sync-orders-every-minute',
     '* * * * *',
-    $$
-    SELECT
-      net.http_post(
-        url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/sync_orders',
-        headers := jsonb_build_object(
-          'Content-Type', 'application/json',
-          'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
-        ),
-        body := '{}'
-      )
-    $$
+    $$ SELECT public.trigger_order_sync_v4(); $$
 );
 
 -- ---------------------------------------------------------
@@ -1138,13 +1228,24 @@ ALTER TABLE public.notifications REPLICA IDENTITY FULL;
 -- Create a function to trigger the sync_orders edge function immediately on notification
 CREATE OR REPLACE FUNCTION public.trigger_sync_orders_notification()
 RETURNS TRIGGER AS $$
+DECLARE
+  v_url text;
+  v_key text;
 BEGIN
+    -- Try to get from vault, fallback to hardcoded if necessary
+    v_url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL');
+    v_key := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY');
+
+    -- Fallbacks
+    v_url := COALESCE(v_url, 'https://slhabalxiecobkzbkiqd.supabase.co');
+    v_key := COALESCE(v_key, 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGFiYWx4aWVjb2JremJraXFkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzAwNDkzMSwiZXhwIjoyMDgyNTgwOTMxfQ.HzfZ0uYvxbw7SxQAH9htLcrUEXbA3pNI-zEi3BpkuAA');
+
     PERFORM
       net.http_post(
-        url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/sync_orders',
+        url := v_url || '/functions/v1/sync_orders',
         headers := jsonb_build_object(
           'Content-Type', 'application/json',
-          'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
+          'Authorization', 'Bearer ' || v_key
         ),
         body := jsonb_build_object('notification_id', NEW.id)
       );
@@ -1196,6 +1297,23 @@ SELECT cron.schedule(
     SELECT
       net.http_post(
         url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/sync_balances',
+        headers := jsonb_build_object(
+          'Content-Type', 'application/json',
+          'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
+        ),
+        body := '{}'
+      )
+    $$
+);
+
+-- Schedule the pending payments check to run every 5 minutes
+SELECT cron.schedule(
+    'check-pending-payments-every-5-minutes',
+    '*/5 * * * *',
+    $$
+    SELECT
+      net.http_post(
+        url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL') || '/functions/v1/check_pending_payments',
         headers := jsonb_build_object(
           'Content-Type', 'application/json',
           'Authorization', 'Bearer ' || (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY')
