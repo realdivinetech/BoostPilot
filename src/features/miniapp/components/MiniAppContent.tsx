@@ -1302,7 +1302,7 @@ export default function MiniAppContent() {
       }
 
       const userCurrency = user?.currency || 'USD';
-      const userBalanceInUserCurrency = Number(user?.balance) || 0;
+      const userBalanceInUserCurrency = getPrice(Number(user?.balance) || 0, 'USD', false).amount;
       const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
 
       if (userBalanceInUserCurrency < (costInUserCurrency - 0.000001)) {
@@ -1721,18 +1721,18 @@ export default function MiniAppContent() {
     }
   };
 
-  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD', includeSpread: boolean = false) => {
+  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD', includeSpread: boolean = false, allowUSDfallback: boolean = false) => {
     if (!user) return { amount, currency: fromCurrency };
     const targetCurrency = user.currency || 'USD';
-    
+
     // Ensure amount is a number to prevent precision issues or NaN comparisons
     const numericAmount = Number(amount) || 0;
-    
+
     // If currencies are the same, return as is to avoid spread application or rounding issues
     if (fromCurrency === targetCurrency) return { amount: numericAmount, currency: targetCurrency };
 
     const rates = Array.isArray(fxRates) && fxRates.length > 0 ? fxRates : [];
-    
+
     // 1. Convert source to USD
     let amountInUSD = numericAmount;
     if (fromCurrency !== 'USD') {
@@ -1747,18 +1747,21 @@ export default function MiniAppContent() {
 
     // 2. Convert USD to target
     if (targetCurrency === 'USD') return { amount: amountInUSD, currency: 'USD' };
-    
+
     const targetRate = rates.find((r: any) => r && r.target_currency === targetCurrency);
     if (!targetRate || !targetRate.rate || typeof targetRate.rate !== 'number' || targetRate.rate <= 0) {
-      // If we can't find a valid rate for the target currency, and it's not USD, 
-      // we return a very high amount to prevent accidental orders if this is used for balance check
-      console.warn(`Missing or invalid FX rate for ${targetCurrency}:`, targetRate, 'Rates available:', rates.length);
-      return { 
-        amount: targetCurrency === 'USD' ? amountInUSD : amountInUSD * 999999, 
-        currency: targetCurrency 
-      };
+      if (allowUSDfallback) {
+        return { amount: amountInUSD, currency: 'USD' };
+      } else {
+        // Prevent accidental orders if this is used for balance check
+        console.warn(`Missing or invalid FX rate for ${targetCurrency}:`, targetRate, 'Rates available:', rates.length);
+        return {
+          amount: targetCurrency === 'USD' ? amountInUSD : amountInUSD * 999999,
+          currency: targetCurrency
+        };
+      }
     }
-    
+
     const spreadMultiplier = includeSpread ? (1 + ((targetRate.spread_pct || 0) / 100)) : 1;
     const converted = amountInUSD * targetRate.rate * spreadMultiplier;
     return { amount: converted, currency: targetCurrency };
@@ -2012,7 +2015,7 @@ export default function MiniAppContent() {
 
      const fieldLabel = selectedService?.field_labels?.link || 'Target Link';
      const hasRequiredFields = !!(
-       orderFormData.link && 
+       orderFormData.link &&
        isLinkValid(orderFormData.link, fieldLabel) &&
        (orderFormData.quantity || (selectedService.type || '').toLowerCase().includes('comments'))
      );
@@ -2020,12 +2023,12 @@ export default function MiniAppContent() {
      if (!hasRequiredFields || !termsAccepted) return false;
 
     const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
-    const qty = (selectedService.type || '').toLowerCase().includes('comments') 
+    const qty = (selectedService.type || '').toLowerCase().includes('comments')
       ? (orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim()).length || 0)
       : (orderFormData.quantity || 0);
     const baseCostUSD = (rate / 1000) * qty;
     let estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
-     
+
     // Apply promo discount to estimate if present
     if (appliedPromo) {
       if (appliedPromo.type === 'percent') {
@@ -2035,7 +2038,7 @@ export default function MiniAppContent() {
       }
     }
 
-    const userBalanceInUserCurrency = Number(user.balance) || 0;
+    const userBalanceInUserCurrency = getPrice(Number(user.balance) || 0, 'USD', false).amount;
     const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
     return userBalanceInUserCurrency >= (costInUserCurrency - 0.000001);
   }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted, appliedPromo]);
@@ -2300,7 +2303,7 @@ export default function MiniAppContent() {
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground leading-none">
                 {(() => {
-                  const price = getPrice(Number(user?.balance) || 0, 'USD', false);
+                  const price = getPrice(Number(user?.balance) || 0, 'USD', false, true);
                   return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>

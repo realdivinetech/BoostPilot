@@ -155,6 +155,25 @@ serve(async (req: Request) => {
             throw rpcError;
         }
 
+        // Compute display amount in user's currency for notification purposes
+        let convertedDisplayAmount = amountUSD;
+        try {
+          const userCurrency = transaction.users?.currency || 'USD';
+          if (userCurrency !== 'USD') {
+            const { data: fx } = await supabaseClient
+              .from('fx_rates')
+              .select('rate, spread_pct')
+              .eq('target_currency', userCurrency)
+              .single();
+            if (fx && fx.rate && fx.rate > 0) {
+              const spread = fx.spread_pct || 0;
+              convertedDisplayAmount = amountUSD * fx.rate * (1 + (spread / 100));
+            }
+          }
+        } catch (convErr) {
+          console.warn('[Webhook] Failed to compute converted display amount:', convErr);
+        }
+
         // 1. Queue Deposit Notification
         await supabaseClient.from('notifications').insert({
           user_id,
@@ -162,7 +181,7 @@ serve(async (req: Request) => {
           payload: { 
             amount: amountUSD, 
             currency: 'USD',
-            converted_amount: finalAmount,
+            converted_amount: convertedDisplayAmount,
             reference, 
             gateway: 'heleket'
           },
