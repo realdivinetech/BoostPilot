@@ -559,7 +559,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   })();
 
   const costInUserCurrency = getPrice(calculatedCost, 'USD', true).amount;
-  const hasEnoughBalance = (user?.balance || 0) >= costInUserCurrency;
+  // Note: user.balance is stored in USD, convert both to user currency for fair comparison
+  const userBalanceInUserCurrency = getPrice(user?.balance || 0, 'USD', false).amount;
+  const hasEnoughBalance = userBalanceInUserCurrency >= costInUserCurrency;
 
   if (loading) {
     return <ServicesSkeleton theme={theme} />;
@@ -753,13 +755,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             e.stopPropagation();
                             toggleFavorite(service.id);
                           }}
-                          className={`p-1 rounded-md transition-all active:scale-75 ${
+                          className={`p-2.5 rounded-xl transition-all active:scale-75 ${
                             favorites.includes(service.id) 
-                              ? 'bg-red-500/10 text-red-500' 
-                              : 'hover:bg-red-500/5 text-foreground/20 hover:text-red-500/40'
+                              ? 'bg-red-500/20 text-red-500' 
+                              : 'bg-white/5 text-foreground/20 hover:text-red-500/40'
                           }`}
                         >
-                          <Heart className={`w-2 h-2 ${favorites.includes(service.id) ? 'fill-current' : ''}`} />
+                          <Heart className={`w-4 h-4 ${favorites.includes(service.id) ? 'fill-current' : ''}`} />
                         </button>
                       </div>
                     </div>
@@ -1022,13 +1024,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                               e.stopPropagation();
                               toggleFavorite(service.id);
                             }}
-                            className={`p-1.5 rounded-md transition-all active:scale-75 ${
+                            className={`p-2.5 rounded-xl transition-all active:scale-75 ${
                               favorites.includes(service.id) 
-                                ? 'bg-red-500/10 text-red-500' 
-                                : 'hover:bg-red-500/5 text-foreground/20 hover:text-red-500/40'
+                                ? 'bg-red-500/20 text-red-500 shadow-[0_0_10px_rgba(239,68,68,0.2)]' 
+                                : 'bg-white/5 text-foreground/20 hover:text-red-500/40'
                             }`}
                           >
-                            <Heart className={`w-2.5 h-2.5 ${favorites.includes(service.id) ? 'fill-current' : ''}`} />
+                            <Heart className={`w-4 h-4 ${favorites.includes(service.id) ? 'fill-current' : ''}`} />
                           </button>
                         </div>
                         
@@ -1077,13 +1079,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     e.stopPropagation();
                     toggleFavorite(selectedService.id);
                   }}
-                  className={`ml-1 p-1 rounded-md transition-all active:scale-75 ${
+                  className={`ml-1 p-2 rounded-xl transition-all active:scale-75 ${
                     favorites.includes(selectedService.id) 
-                      ? 'bg-red-500/10 text-red-500' 
+                      ? 'bg-red-500/20 text-red-500 shadow-[0_0_10px_rgba(239,68,68,0.2)]' 
                       : 'bg-white/5 text-white/20 hover:text-red-500/40'
                   }`}
                 >
-                  <Heart className={`w-2.5 h-2.5 ${favorites.includes(selectedService.id) ? 'fill-current' : ''}`} />
+                  <Heart className={`w-4 h-4 ${favorites.includes(selectedService.id) ? 'fill-current' : ''}`} />
                 </button>
 
                 {(() => {

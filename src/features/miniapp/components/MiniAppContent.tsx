@@ -1284,14 +1284,17 @@ export default function MiniAppContent() {
       let estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
 
       // Check balance on frontend before calling API
-      const userBalance = user?.balance || 0;
+      // Note: user.balance is stored in USD in the database
+      const userBalanceUSD = user?.balance || 0;
       const userCurrency = user?.currency || 'USD';
+      
+      // Convert both to user currency for fair comparison
+      const userBalanceInUserCurrency = getPrice(userBalanceUSD, 'USD', false).amount;
       const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
 
-      if (userBalance < costInUserCurrency) {
-        const price = getPrice(estimatedCostUSD, 'USD', true);
-        const formattedCost = formatPrice(price.amount, price.currency);
-        const formattedBalance = formatPrice(userBalance, userCurrency);
+      if (userBalanceInUserCurrency < costInUserCurrency) {
+        const formattedCost = formatPrice(costInUserCurrency, userCurrency);
+        const formattedBalance = formatPrice(userBalanceInUserCurrency, userCurrency);
         setValidationError(`Insufficient balance. Cost: ${formattedCost}, Balance: ${formattedBalance}`);
         triggerHaptic('error');
         return;
@@ -2012,8 +2015,10 @@ export default function MiniAppContent() {
      const baseCostUSD = (rate / 1000) * qty;
      const estimatedCostUSD = orderFormData.runs > 0 ? baseCostUSD * orderFormData.runs : baseCostUSD;
      
+     // Note: user.balance is stored in USD, convert both to user currency for fair comparison
+     const userBalanceInUserCurrency = getPrice(user.balance, 'USD', false).amount;
      const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
-     return user.balance >= costInUserCurrency;
+     return userBalanceInUserCurrency >= costInUserCurrency;
    }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted]);
 
   const canSeeProviders = useMemo(() => {

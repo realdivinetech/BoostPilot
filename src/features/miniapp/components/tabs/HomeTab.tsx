@@ -168,7 +168,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 }}
                 className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-xl transition-all border cursor-pointer group active:scale-[0.98] w-[240px] flex-shrink-0 hover:scale-[1.02]`}
               >
-                <div className="flex justify-between items-start mb-3">
+                <div className="flex justify-between items-start mb-3 gap-2">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                     theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200 shadow-sm'
                   }`}>
@@ -177,7 +177,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       className="w-6 h-6" 
                     />
                   </div>
-                  <Badge className={`uppercase text-[7px] font-black tracking-widest px-1.5 py-0.5 rounded-full ${
+                  <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-1 rounded-full flex items-center gap-1 shrink-0 ${
                     (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
                     ['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
                     (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
@@ -186,22 +186,22 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   }`}>
                     {(() => {
                       const s = (order.status || '').toLowerCase();
-                      if (s === 'completed') return <CheckCircle2 className="w-2 h-2" />;
-                      if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2 h-2" />;
-                      if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2 h-2" />;
-                      if (s === 'partial') return <RotateCcw className="w-2 h-2" />;
-                      return <HelpCircle className="w-2 h-2" />;
+                      if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
+                      if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
+                      if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
+                      if (s === 'partial') return <RotateCcw className="w-2.5 h-2.5" />;
+                      return <HelpCircle className="w-2.5 h-2.5" />;
                     })()}
-                    {order.status || 'unknown'}
+                    <span>{order.status || 'unknown'}</span>
                   </Badge>
                 </div>
-                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase mb-0.5 flex items-center gap-1.5`}>
+                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase mb-1.5 flex items-start gap-1.5 line-clamp-3 leading-tight`}>
                   {order.services?.name || 'Unknown Service'}
                   {(() => {
                     const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
                     if (!svc?.health_status) return null;
                     return (
-                      <span className={`w-1 h-1 rounded-full flex-shrink-0 ${
+                      <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1 ${
                         svc.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
                         svc.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
                         'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
@@ -209,7 +209,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     );
                   })()}
                 </h4>
-                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} font-bold mb-3`}>{order.link || 'No link'}</p>
+                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} font-bold mb-3 break-all line-clamp-1 opacity-60`}>{order.link || 'No link'}</p>
                 <div className={`flex items-center justify-between pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
                   <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/80' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
                   <span className="text-[10px] font-black text-blue-400">{(() => {
