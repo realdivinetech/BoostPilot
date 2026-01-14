@@ -1302,12 +1302,13 @@ export default function MiniAppContent() {
       }
 
       const userCurrency = user?.currency || 'USD';
-      const userBalanceInUserCurrency = Number(user?.balance) || 0;
+      const userBalanceUSD = Number(user?.balance) || 0;
       const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
 
-      if (userBalanceInUserCurrency < (costInUserCurrency - 0.000001)) {
+      if (userBalanceUSD < (estimatedCostUSD - 0.000001)) {
         const formattedCost = formatPrice(costInUserCurrency, userCurrency);
-        const formattedBalance = formatPrice(userBalanceInUserCurrency, userCurrency);
+        const balanceDisplay = getPrice(userBalanceUSD, 'USD', false);
+        const formattedBalance = formatPrice(balanceDisplay.amount, balanceDisplay.currency);
         setValidationError(`Insufficient balance. Cost: ${formattedCost}, Balance: ${formattedBalance}`);
         triggerHaptic('error');
         return;
@@ -2035,10 +2036,9 @@ export default function MiniAppContent() {
       }
     }
 
-    const userBalanceInUserCurrency = Number(user.balance) || 0;
-    const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
-    return userBalanceInUserCurrency >= (costInUserCurrency - 0.000001); // Small epsilon for float comparison
-  }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted, appliedPromo]);
+    const userBalanceUSD = Number(user.balance) || 0;
+    return userBalanceUSD >= (estimatedCostUSD - 0.000001);
+  }, [selectedService, orderFormData, isLinkValid, user, termsAccepted, appliedPromo]);
 
   const canSeeProviders = useMemo(() => {
     if (!user || !user.role) return false;
@@ -2409,9 +2409,8 @@ export default function MiniAppContent() {
                   <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 block mb-2">Current Balance</span>
                   <div className={`text-2xl sm:text-3xl font-black break-all ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                     {(() => {
-                      const bal = user?.balance || 0;
-                      const curr = user?.currency || 'USD';
-                      return formatPrice(bal, curr, true);
+                      const price = getPrice(Number(user?.balance) || 0, 'USD', false);
+                      return formatPrice(price.amount, price.currency, true);
                     })()}
                   </div>
                 </div>

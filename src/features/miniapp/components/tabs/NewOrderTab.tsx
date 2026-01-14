@@ -559,9 +559,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   })();
 
   const costInUserCurrency = getPrice(calculatedCost, 'USD', true).amount;
-  // user.balance is already stored in user's local currency thanks to the atomic RPC
-  const userBalanceInUserCurrency = Number(user?.balance) || 0;
-  const hasEnoughBalance = userBalanceInUserCurrency >= (costInUserCurrency - 0.000001);
+  const userBalanceUSD = Number(user?.balance) || 0;
+  const hasEnoughBalance = userBalanceUSD >= (calculatedCost - 0.000001);
 
   if (loading) {
     return <ServicesSkeleton theme={theme} />;
