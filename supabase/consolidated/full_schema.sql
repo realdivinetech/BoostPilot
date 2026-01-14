@@ -339,7 +339,6 @@ BEGIN
     -- 1. Check and Lock User Balance
     SELECT balance, currency INTO v_user_balance, v_user_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
 
-    -- Use p_charge (user currency) for balance check
     IF v_user_balance < p_charge THEN
         RAISE EXCEPTION 'INSUFFICIENT_BALANCE';
     END IF;
@@ -349,7 +348,6 @@ BEGIN
     FROM public.services
     WHERE id = p_service_id;
 
-    -- 3. Deduct Balance (User Currency)
     UPDATE public.users SET balance = balance - p_charge WHERE id = p_user_id;
 
     -- 4. Create Order Record
@@ -1232,23 +1230,33 @@ DECLARE
   v_url text;
   v_key text;
 BEGIN
-    -- Try to get from vault, fallback to hardcoded if necessary
-    v_url := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_URL');
-    v_key := (SELECT value FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY');
+    v_url := NULL;
+    v_key := NULL;
+    BEGIN
+        SELECT secret INTO v_url FROM vault.secrets WHERE name = 'SUPABASE_URL';
+    EXCEPTION WHEN OTHERS THEN
+        v_url := NULL;
+    END;
+    BEGIN
+        SELECT secret INTO v_key FROM vault.secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY';
+    EXCEPTION WHEN OTHERS THEN
+        v_key := NULL;
+    END;
 
-    -- Fallbacks
-    v_url := COALESCE(v_url, 'https://slhabalxiecobkzbkiqd.supabase.co');
-    v_key := COALESCE(v_key, 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGFiYWx4aWVjb2JremJraXFkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzAwNDkzMSwiZXhwIjoyMDgyNTgwOTMxfQ.HzfZ0uYvxbw7SxQAH9htLcrUEXbA3pNI-zEi3BpkuAA');
-
-    PERFORM
-      net.http_post(
-        url := v_url || '/functions/v1/sync_orders',
-        headers := jsonb_build_object(
-          'Content-Type', 'application/json',
-          'Authorization', 'Bearer ' || v_key
-        ),
-        body := jsonb_build_object('notification_id', NEW.id)
-      );
+    IF v_url IS NOT NULL AND v_key IS NOT NULL THEN
+        BEGIN
+            PERFORM net.http_post(
+                url := v_url || '/functions/v1/sync_orders',
+                headers := jsonb_build_object(
+                    'Content-Type', 'application/json',
+                    'Authorization', 'Bearer ' || v_key
+                ),
+                body := jsonb_build_object('notification_id', NEW.id)
+            );
+        EXCEPTION WHEN OTHERS THEN
+            NULL;
+        END;
+    END IF;
     RETURN NEW;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;

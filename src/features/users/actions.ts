@@ -18,7 +18,7 @@ export async function updateUser(id: string, data: any) {
     const admin = createAdminClient();
     
     console.log(`[AdminAction] Starting updateUser for ${id}`, data);
-    const { data: existingUser, error: fetchErr } = await admin.from('users').select('balance, loyalty_tier').eq('id', id).single();
+    const { data: existingUser, error: fetchErr } = await admin.from('users').select('balance, loyalty_tier, currency').eq('id', id).single();
     if (fetchErr) {
       console.error(`[AdminAction] Error fetching existing user ${id}:`, fetchErr);
       throw new Error('User not found');
@@ -48,8 +48,8 @@ export async function updateUser(id: string, data: any) {
       const { error: txError } = await admin.from('transactions').insert({
         user_id: id,
         type: 'adjustment',
-        amount: balanceDiff, // Use signed amount for correct history display
-        currency: 'USD',
+        amount: balanceDiff,
+        currency: (sanitizedData.currency || existingUser?.currency || 'USD'),
         status: 'success',
         reference: `ADMIN-ADJ-${Date.now()}`,
         metadata: {

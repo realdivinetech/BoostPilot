@@ -286,8 +286,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <p className={`text-[9px] font-black uppercase tracking-[0.3em] mb-2 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Current Balance</p>
             <div className="text-3xl font-black text-foreground">
               {(() => {
-                const price = getPrice(user?.balance || 0, 'USD', false);
-                return formatPrice(price.amount, price.currency, true);
+                const bal = user?.balance || 0;
+                const curr = user?.currency || 'USD';
+                return formatPrice(bal, curr, true);
               })()}
             </div>
           </div>
