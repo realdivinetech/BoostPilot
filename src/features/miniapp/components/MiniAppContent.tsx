@@ -2300,9 +2300,8 @@ export default function MiniAppContent() {
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground leading-none">
                 {(() => {
-                  const bal = user?.balance || 0;
-                  const curr = user?.currency || 'USD';
-                  return formatPrice(bal, curr, true);
+                  const price = getPrice(Number(user?.balance) || 0, 'USD', false);
+                  return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>
             </div>
