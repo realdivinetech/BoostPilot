@@ -230,6 +230,9 @@ export default function MiniAppContent() {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isUpdatingConsent, setIsUpdatingConsent] = useState(false);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
+  const [currencyError, setCurrencyError] = useState<string | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
+  const [invoiceError, setInvoiceError] = useState<string | null>(null);
   const [showTicketModal, setShowTicketModal] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<any>(null);
   const [isCreatingTicket, setIsCreatingTicket] = useState(false);
@@ -663,14 +666,14 @@ export default function MiniAppContent() {
             if (isNowCompleted && !wasCompleted) {
               setTotalCompletedOrders(prev => prev + 1);
               // When an order completes, also fetch user stats to ensure total_spent_usd is up to date
-              // Debounce to avoid multiple fetches if several orders complete at once
               if (debouncedFetchInitialDataRef.current) {
                 clearTimeout(debouncedFetchInitialDataRef.current);
               }
               debouncedFetchInitialDataRef.current = setTimeout(() => {
-                fetchInitialData(true); // Sync user stats after short delay
+                console.log('MiniApp: Order completed, refreshing user stats');
+                fetchInitialData(true);
                 debouncedFetchInitialDataRef.current = null;
-              }, 500);
+              }, 100);
             }
             // Decrement if it was completed but changed to something else
             else if (!isNowCompleted && wasCompleted) {
@@ -699,6 +702,11 @@ export default function MiniAppContent() {
       )
       .subscribe((status) => {
         console.log(`MiniApp: Orders channel status for user ${user.id}:`, status);
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('MiniApp: Orders subscription error, triggering refresh');
+          triggerHaptic('error');
+          fetchInitialData(true);
+        }
       });
 
     // User specific transactions
@@ -720,15 +728,17 @@ export default function MiniAppContent() {
               if (prev.some(tx => tx.id === newTx.id)) return prev;
               return [newTx, ...prev];
             });
-            // Update balance if transaction is success - debounce to avoid multiple fetches
+            // Update balance if transaction is success - use minimal debounce for faster response
             if (newTx.status === 'success') {
+              console.log('MiniApp: Transaction received:', newTx.type, '- ensuring balance in sync');
               if (debouncedFetchInitialDataRef.current) {
                 clearTimeout(debouncedFetchInitialDataRef.current);
               }
               debouncedFetchInitialDataRef.current = setTimeout(() => {
-                fetchInitialData(true); // Sync balance after short delay
+                console.log('MiniApp: Syncing balance after transaction success');
+                fetchInitialData(true);
                 debouncedFetchInitialDataRef.current = null;
-              }, 200);
+              }, 50);
               if (newTx.type === 'add_fund') {
                 triggerHaptic('success');
               }
@@ -740,13 +750,15 @@ export default function MiniAppContent() {
               tx.id === updatedTx.id ? { ...tx, ...updatedTx } : tx
             ));
             if (updatedTx.status === 'success' && (!oldTx || oldTx.status !== 'success')) {
+              console.log('MiniApp: Transaction status changed to success, syncing balance');
               if (debouncedFetchInitialDataRef.current) {
                 clearTimeout(debouncedFetchInitialDataRef.current);
               }
               debouncedFetchInitialDataRef.current = setTimeout(() => {
+                console.log('MiniApp: Refreshing user balance after transaction status change');
                 fetchInitialData(true);
                 debouncedFetchInitialDataRef.current = null;
-              }, 200);
+              }, 50);
               triggerHaptic('success');
             }
           } else if (payload.eventType === 'DELETE') {
@@ -756,6 +768,11 @@ export default function MiniAppContent() {
       )
       .subscribe((status) => {
         console.log(`MiniApp: Transactions channel status for user ${user.id}:`, status);
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('MiniApp: Transactions subscription error, triggering refresh');
+          triggerHaptic('error');
+          fetchInitialData(true);
+        }
       });
 
     // Global announcements
@@ -920,7 +937,7 @@ export default function MiniAppContent() {
         console.log('MiniApp: Categories channel status:', status);
       });
 
-    // User specific balance/profile updates
+    // User specific balance/profile updates - CRITICAL for order deductions
     const userChannel = supabase
       .channel(`user-profile-${user.id}`)
       .on(
@@ -932,14 +949,34 @@ export default function MiniAppContent() {
           filter: `id=eq.${user.id}`
         },
         (payload) => {
-          console.log('MiniApp: User profile update received:', payload.new);
-          setUser(prev => prev ? { ...prev, ...payload.new } : (payload.new as User));
+          console.log('MiniApp: User profile update received - balance:', {
+            newBalance: payload.new.balance,
+            oldBalance: payload.old?.balance,
+            changed: payload.new.balance !== payload.old?.balance
+          });
+          
+          setUser(prev => {
+            if (!prev) return (payload.new as User);
+            const updated = { ...prev, ...payload.new };
+            if (updated.balance !== prev.balance) {
+              console.log('MiniApp: Balance synced via real-time:', prev.balance, '=>', updated.balance);
+            }
+            return updated;
+          });
+          
           if (payload.new.terms_accepted !== undefined) {
             setTermsAccepted(payload.new.terms_accepted);
           }
         }
       )
-      .subscribe();
+      .subscribe((status) => {
+        console.log(`MiniApp: User profile channel status:`, status);
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.error('MiniApp: User profile subscription error, triggering refresh');
+          triggerHaptic('error');
+          fetchInitialData(true);
+        }
+      });
 
     // Tickets real-time updates
     const ticketsChannel = supabase
@@ -1016,6 +1053,13 @@ export default function MiniAppContent() {
 
     return () => {
       console.log('MiniApp: Unsubscribing from real-time updates');
+      
+      // Clear any pending debounce timers to prevent memory leaks
+      if (debouncedFetchInitialDataRef.current) {
+        clearTimeout(debouncedFetchInitialDataRef.current);
+        debouncedFetchInitialDataRef.current = null;
+      }
+      
       supabase.removeChannel(ordersChannel);
       supabase.removeChannel(announcementsChannel);
       supabase.removeChannel(servicesChannel);
@@ -1228,6 +1272,7 @@ export default function MiniAppContent() {
     if (!code) return;
 
     setIsValidatingPromo(true);
+    setPromoError(null);
     try {
       const WebApp = await getWebApp();
       
@@ -1251,19 +1296,23 @@ export default function MiniAppContent() {
         const data = await res.json();
         if (res.ok) {
           setAppliedPromo(data.promo);
+          setPromoError(null);
           triggerHaptic('success');
         } else {
-          alert(data.error || 'Invalid promo code');
+          const errorMsg = data.error || 'Invalid promo code';
+          setPromoError(errorMsg);
           triggerHaptic('error');
+          console.error('Promo validation failed:', errorMsg);
         }
       } catch (error: any) {
         clearTimeout(timeoutId);
+        let errorMsg = 'Failed to validate promo';
         if (error.name === 'AbortError') {
-          alert('Promo validation took too long. Please try again.');
-        } else {
-          alert('Failed to validate promo');
+          errorMsg = 'Promo validation took too long. Please try again.';
         }
+        setPromoError(errorMsg);
         triggerHaptic('error');
+        console.error('Promo validation error:', error);
       }
     } catch (error) {
       alert('Failed to validate promo');
@@ -1386,10 +1435,10 @@ export default function MiniAppContent() {
         });
         setAppliedPromo(null);
 
-        // fetchData(true) is still good to ensure full state sync, 
-        // but real-time will handle the immediate balance and order update
-        fetchData(true); 
+        // CRITICAL: Immediately update balance and order state, then sync with server
+        // This ensures UI updates instantly while real-time subscriptions handle server state
         
+        // 1. Update local state with the new order immediately
         setOrders(prev => {
           const exists = prev.some(o => o.id === orderId);
           if (exists) return prev;
@@ -1402,7 +1451,7 @@ export default function MiniAppContent() {
             quantity: orderFormData.quantity,
             status: 'pending',
             charge: finalPrice.amount,
-            charge_usd: null,
+            charge_usd: data.charge_usd || finalPrice.amount,
             currency: finalPrice.currency,
             start_count: 0,
             remaining: orderFormData.quantity,
@@ -1412,6 +1461,33 @@ export default function MiniAppContent() {
           };
           return [newOrder, ...prev];
         });
+        
+        // 2. Immediately update user balance locally (optimistic update)
+        setUser(prev => {
+          if (!prev) return null;
+          return {
+            ...prev,
+            balance: Math.max(0, prev.balance - (data.charge_usd || finalPrice.amount))
+          };
+        });
+        
+        // 3. Create a local transaction entry
+        const newTx: any = {
+          id: crypto.randomUUID(),
+          user_id: user?.id,
+          type: 'order_charge',
+          amount: -finalPrice.amount,
+          currency: finalPrice.currency,
+          reference: orderId,
+          status: 'success',
+          metadata: { order_id: orderId, service_id: selectedService.id },
+          created_at: new Date().toISOString()
+        };
+        setTransactions(prev => [newTx, ...prev]);
+        
+        // 4. Sync with server immediately
+        fetchInitialData(true);
+        
         handleTabChange('orders');
       } else {
         const errorMessage = data.error || data.message || 'Failed to place order';
@@ -1442,6 +1518,7 @@ export default function MiniAppContent() {
   const handleCurrencyChange = useCallback(async (currency: string) => {
     if (!user || isUpdatingCurrency) return;
     setIsUpdatingCurrency(true);
+    setCurrencyError(null);
     try {
       const WebApp = await getWebApp();
       
@@ -1481,10 +1558,16 @@ export default function MiniAppContent() {
           fetchData();
         }, 300);
       } else {
+        const errorMsg = currencyData.error || 'Failed to update currency';
+        setCurrencyError(errorMsg);
         triggerHaptic('error');
+        console.error('Currency change failed:', errorMsg);
       }
-    } catch (error) {
+    } catch (error: any) {
+      const errorMsg = error.message || 'Error updating currency. Please try again.';
+      setCurrencyError(errorMsg);
       console.error('Currency update error:', error);
+      triggerHaptic('error');
     } finally {
       setIsUpdatingCurrency(false);
     }
@@ -1672,6 +1755,7 @@ export default function MiniAppContent() {
   const handleCreateInvoice = async () => {
     if (isCreatingInvoice || paymentAmount <= 0) return;
     setIsCreatingInvoice(true);
+    setInvoiceError(null);
     triggerHaptic('medium');
 
     try {
@@ -1699,13 +1783,16 @@ export default function MiniAppContent() {
         // Refresh transactions to show the new pending one
         fetchData();
       } else {
+        const errorMsg = data.error || 'Failed to create payment invoice';
+        setInvoiceError(errorMsg);
         triggerHaptic('error');
-        alert(data.error || 'Failed to create payment invoice');
+        console.error('Invoice creation failed:', errorMsg);
       }
-    } catch (error) {
+    } catch (error: any) {
+      const errorMsg = error.message || 'An unexpected error occurred. Please try again.';
+      setInvoiceError(errorMsg);
       console.error('Payment creation error:', error);
       triggerHaptic('error');
-      alert('An unexpected error occurred. Please try again.');
     } finally {
       setIsCreatingInvoice(false);
     }
