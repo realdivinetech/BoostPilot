@@ -67,14 +67,18 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
 
   const getConvertedBalance = (user: User) => {
     if (user.currency === 'USD') return user.balance;
-    const rate = fxRates.find(r => r.target_currency === user.currency)?.rate || 1;
-    return user.balance * rate;
+    const rateData = fxRates.find(r => r.target_currency === user.currency);
+    if (!rateData) return user.balance;
+    const spreadMultiplier = 1 + (Number(rateData.spread_pct || 0) / 100);
+    return user.balance * rateData.rate * spreadMultiplier;
   };
 
   const getAmountInAdminCurrency = (amountUSD: number) => {
     if (adminCurrency === 'USD') return amountUSD;
-    const targetRate = fxRates.find(r => r.target_currency === adminCurrency)?.rate || 1;
-    return amountUSD * targetRate;
+    const rateData = fxRates.find(r => r.target_currency === adminCurrency);
+    if (!rateData) return amountUSD;
+    const spreadMultiplier = 1 + (Number(rateData.spread_pct || 0) / 100);
+    return amountUSD * rateData.rate * spreadMultiplier;
   };
 
   const handleApplyAdjustment = () => {
@@ -144,9 +148,12 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
       const currentCurrency = formData.currency || currentUser.currency || 'USD';
       
       if (currentCurrency !== 'USD') {
-        const rate = fxRates.find(r => r.target_currency === currentCurrency)?.rate || 1;
-        const balanceUSD = (formData.balance || 0) / rate;
-        dataToSave.balance = parseFloat(balanceUSD.toFixed(2));
+        const rateData = fxRates.find(r => r.target_currency === currentCurrency);
+        const rate = rateData?.rate || 1;
+        const spread = Number(rateData?.spread_pct || 0) / 100;
+        const effectiveRate = rate * (1 + spread);
+        const balanceUSD = (formData.balance || 0) / effectiveRate;
+        dataToSave.balance = parseFloat(balanceUSD.toFixed(6)); // More precision for USD canonical
       }
 
       await updateUser(currentUser.id, dataToSave);

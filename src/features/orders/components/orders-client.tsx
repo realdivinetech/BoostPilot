@@ -43,6 +43,7 @@ interface Order {
 interface FXRate {
   target_currency: string;
   rate: number;
+  spread_pct?: number;
 }
 
 interface OrdersClientProps {
@@ -123,9 +124,11 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
       return order.charge || 0;
     }
 
-    // 3. If currency is something else, convert charge back to USD
-    const rate = fxRates.find(r => r.target_currency === order.currency)?.rate || 1;
-    return (order.charge || 0) / rate;
+    // 3. If currency is something else, convert charge back to USD using spread-adjusted rate
+    const rateData = fxRates.find(r => r.target_currency === order.currency);
+    const rate = rateData?.rate || 1;
+    const spread = Number(rateData?.spread_pct || 0) / 100;
+    return (order.charge || 0) / (rate * (1 + spread));
   };
 
   const getDisplayCharge = (order: Order) => {
@@ -143,8 +146,10 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
     const amountUSD = getUSDCharge(order);
     if (adminCurrency === 'USD') return `$${amountUSD.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     
-    const targetRate = fxRates.find(r => r.target_currency === adminCurrency)?.rate || 1;
-    const amountInCurrency = amountUSD * targetRate;
+    const rateData = fxRates.find(r => r.target_currency === adminCurrency);
+    const rate = rateData?.rate || 1;
+    const spread = Number(rateData?.spread_pct || 0) / 100;
+    const amountInCurrency = amountUSD * rate * (1 + spread);
     
     // Simple symbol mapping
     const symbols: Record<string, string> = { 'NGN': '₦', 'EUR': '€', 'GBP': '£' };

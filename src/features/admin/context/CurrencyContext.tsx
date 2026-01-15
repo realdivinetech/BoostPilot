@@ -51,11 +51,16 @@ export function CurrencyProvider({ children, initialFxRates = [] }: { children: 
     if (currency !== 'USD') {
       const targetRate = fxRates.find(r => r.target_currency === currency);
       if (targetRate) {
-        finalAmount = amountInUsd * targetRate.rate;
+        // Apply spread when converting from USD to target currency
+        const spreadMultiplier = 1 + (Number(targetRate.spread_pct || 0) / 100);
+        finalAmount = amountInUsd * targetRate.rate * spreadMultiplier;
       } else if (currency === 'NGN') {
         // Fallback for NGN if not in rates
         const ngnRate = fxRates.find(r => r.target_currency === 'NGN');
-        if (ngnRate) finalAmount = amountInUsd * ngnRate.rate;
+        if (ngnRate) {
+          const spreadMultiplier = 1 + (Number(ngnRate.spread_pct || 0) / 100);
+          finalAmount = amountInUsd * ngnRate.rate * spreadMultiplier;
+        }
       }
     }
 

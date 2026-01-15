@@ -93,20 +93,18 @@ export default async function Home() {
    let usersCount = usersRes.count ?? 0;
    let ordersCount = ordersRes.count ?? 0;
    
-   // Helper function to safely get FX rate
-   const getFxRate = (currency: string, rates: any[]): number => {
+   // Helper function to safely get FX rate and spread
+   const getEffectiveRate = (currency: string, rates: any[]): number => {
      if (currency === 'USD') return 1;
-     const rate = (rates || []).find((r: any) => r.target_currency === currency)?.rate;
-     // Only use rate if it's a valid number > 0
-     return (typeof rate === 'number' && rate > 0) ? rate : 1;
+     const rateData = (rates || []).find((r: any) => r.target_currency === currency);
+     if (!rateData || typeof rateData.rate !== 'number' || rateData.rate <= 0) return 1;
+     const spread = Number(rateData.spread_pct || 0) / 100;
+     return rateData.rate * (1 + spread);
    };
    
    let totalUsersBalance = (usersDataRes.data || []).reduce((sum, u) => {
-     const balance = Number(u.balance || 0);
-     if (u.currency === 'USD' || !u.currency) return sum + balance;
-     const rate = getFxRate(u.currency, fxRatesRes.data || []);
-     return sum + (balance / rate);
-   }, 0);
+    return sum + Number(u.balance || 0);
+  }, 0);
    let fxRates = fxRatesRes.data || [];
    let finalDeposits = depositsRes.data || [];
    let finalCharges = chargesRes.data || [];
@@ -122,15 +120,21 @@ export default async function Home() {
     const currency = (t as any).currency || 'USD';
     if (!localCharge) return sum;
     if (currency === 'USD') return sum + localCharge;
-    const rate = getFxRate(currency, fxRates);
-    return sum + (localCharge / rate);
+    const effectiveRate = getEffectiveRate(currency, fxRates);
+    return sum + (localCharge / effectiveRate);
   }, 0);
   
   const totalDeposits = (finalDeposits || []).reduce((sum, tx) => {
+    // Prefer metadata.payment_amount_usd if it exists (canonical USD)
+    const metaAmountUsd = (tx.metadata as any)?.payment_amount_usd;
+    if (metaAmountUsd !== undefined && metaAmountUsd !== null) {
+      return sum + Number(metaAmountUsd);
+    }
+
     const amount = Number(tx.amount || 0);
     if (tx.currency === 'USD' || !tx.currency) return sum + amount;
-    const rate = getFxRate(tx.currency, fxRates);
-    return sum + (amount / rate);
+    const effectiveRate = getEffectiveRate(tx.currency, fxRates);
+    return sum + (amount / effectiveRate);
   }, 0);
 
   function lastNDays(n: number) {
@@ -160,14 +164,20 @@ export default async function Home() {
             const currency = it.currency || 'USD';
             if (!localCharge) return sum;
             if (currency === 'USD') return sum + localCharge;
-            const rate = getFxRate(currency, fxRates);
-            return sum + (localCharge / rate);
+            const effectiveRate = getEffectiveRate(currency, fxRates);
+            return sum + (localCharge / effectiveRate);
           }
           
+          // For deposits
+          const metaAmountUsd = (it.metadata as any)?.payment_amount_usd;
+          if (metaAmountUsd !== undefined && metaAmountUsd !== null) {
+            return sum + Number(metaAmountUsd);
+          }
+
           const amount = Number(it.amount || 0);
           if (it.currency === 'USD' || !it.currency) return sum + amount;
-          const rate = getFxRate(it.currency, fxRates);
-          return sum + (amount / rate);
+          const effectiveRate = getEffectiveRate(it.currency, fxRates);
+          return sum + (amount / effectiveRate);
         }
         return sum;
       }, 0);

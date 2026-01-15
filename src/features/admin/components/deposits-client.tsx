@@ -152,11 +152,16 @@ export default function DepositsClient({ initialTransactions }: DepositsClientPr
                 <TableCell className="px-6 py-4">
                   <div className="flex flex-col">
                     <span className="font-black text-[16px] text-blue-600 dark:text-blue-400">
-                      {t.currency} {t.amount}
+                      {t.currency} {Number(t.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </span>
-                    {(t.metadata as any)?.user_currency && (t.metadata as any)?.user_currency !== 'USD' && (
+                    {(t.metadata as any)?.payment_amount_usd !== undefined && (
+                      <span className="text-[10px] font-bold text-green-600 dark:text-green-400 uppercase">
+                        ~ ${Number((t.metadata as any).payment_amount_usd).toFixed(2)} USD
+                      </span>
+                    )}
+                    {t.currency === 'USD' && (t.metadata as any)?.amount_user_currency && (t.metadata as any)?.user_currency !== 'USD' && (
                       <span className="text-[10px] font-bold text-muted-foreground/60 uppercase">
-                        ~ {(t.metadata as any).amount_user_currency?.toFixed(2)} {(t.metadata as any).user_currency}
+                        ({(t.metadata as any).amount_user_currency?.toFixed(2)} {(t.metadata as any).user_currency})
                       </span>
                     )}
                   </div>
