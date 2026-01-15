@@ -1373,6 +1373,30 @@ export default function MiniAppContent() {
         // fetchData(true) is still good to ensure full state sync, 
         // but real-time will handle the immediate balance and order update
         fetchData(true); 
+        
+        setOrders(prev => {
+          const exists = prev.some(o => o.id === orderId);
+          if (exists) return prev;
+          const newOrder: any = {
+            id: orderId,
+            user_id: user?.id,
+            service_id: selectedService.id,
+            services: selectedService,
+            link: orderFormData.link || orderFormData.details?.username || '',
+            quantity: orderFormData.quantity,
+            status: 'pending',
+            charge: finalPrice.amount,
+            charge_usd: null,
+            currency: finalPrice.currency,
+            start_count: 0,
+            remaining: orderFormData.quantity,
+            created_at: new Date().toISOString(),
+            refill_status: 'none',
+            refill_expiry: null
+          };
+          return [newOrder, ...prev];
+        });
+        handleTabChange('orders');
       } else {
         const errorMessage = data.error || data.message || 'Failed to place order';
         

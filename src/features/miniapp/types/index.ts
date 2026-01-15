@@ -7,7 +7,9 @@ export interface User {
   photo_url: string;
   balance: number;
   spent_balance: number;
+  total_spent_usd: number;
   currency: string;
+  loyalty_tier: string;
   role?: string | null;
   email?: string | null;
   terms_accepted?: boolean;
