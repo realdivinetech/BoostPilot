@@ -44,8 +44,11 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw_balance = float(user_data.get('balance', 0))
     user_currency = user_data.get('currency', 'USD')
     
-    # Balance in database is already in user_currency
-    balance = raw_balance
+    # Balance in database is USD canonical. Convert to user_currency for display.
+    if user_currency != 'USD':
+        balance, _ = get_price(raw_balance, user_currency, include_spread=False)
+    else:
+        balance = raw_balance
     currency = user_currency
     
     # Fetch Last 3 Transactions

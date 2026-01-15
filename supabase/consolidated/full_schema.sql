@@ -309,11 +309,13 @@ DECLARE
     v_user_currency TEXT;
     v_refill_days INTEGER;
     v_has_refill BOOLEAN;
+    -- Epsilon-aware balance check
+    v_epsilon NUMERIC := 0.000001;
 BEGIN
     -- 1. Check and Lock User Balance
     SELECT balance, currency INTO v_user_balance, v_user_currency FROM public.users WHERE id = p_user_id FOR UPDATE;
 
-    IF v_user_balance < p_charge THEN
+    IF v_user_balance < (p_charge_usd - v_epsilon) THEN
         RAISE EXCEPTION 'INSUFFICIENT_BALANCE';
     END IF;
 
@@ -322,7 +324,8 @@ BEGIN
     FROM public.services
     WHERE id = p_service_id;
 
-    UPDATE public.users SET balance = balance - p_charge WHERE id = p_user_id;
+    -- 3. Deduct Balance (USD Canonical)
+    UPDATE public.users SET balance = balance - p_charge_usd, updated_at = NOW() WHERE id = p_user_id;
 
     -- 4. Create Order Record
     INSERT INTO public.orders (
@@ -341,7 +344,14 @@ BEGIN
     ) VALUES (
         p_user_id, 'order_charge', -p_charge, COALESCE(p_currency, v_user_currency, 'USD'),
         v_order_id::TEXT, 'success',
-        jsonb_build_object('order_id', v_order_id, 'service_id', p_service_id, 'quantity', p_quantity, 'charge_usd', p_charge_usd)
+        jsonb_build_object(
+            'order_id', v_order_id, 
+            'service_id', p_service_id, 
+            'quantity', p_quantity, 
+            'charge_usd', p_charge_usd,
+            'original_balance_usd', v_user_balance,
+            'new_balance_usd', v_user_balance - p_charge_usd
+        )
     );
 
     RETURN v_order_id;
@@ -467,7 +477,27 @@ DECLARE
 BEGIN
     -- Calculate total spent in USD using the pre-calculated charge_usd from orders
     -- We include all orders that are not cancelled, failed, or refunded to avoid 0.00 display issues.
-    SELECT COALESCE(SUM(charge_usd), 0), COUNT(*)
+    SELECT 
+        COALESCE(SUM(charge_usd), 0) - (
+            SELECT COALESCE(SUM(
+                CASE 
+                    WHEN t.currency = 'USD' OR t.currency IS NULL THEN t.amount
+                    ELSE t.amount / COALESCE((SELECT rate FROM public.fx_rates WHERE target_currency = t.currency LIMIT 1), 1)
+                END
+            ), 0)
+            FROM public.transactions t
+            WHERE t.user_id = NEW.user_id 
+              AND t.type = 'refund'
+              AND (t.metadata->>'order_id') IS NOT NULL
+              AND EXISTS (
+                SELECT 1 
+                FROM public.orders o2 
+                WHERE o2.id::text = t.metadata->>'order_id' 
+                  AND o2.user_id = NEW.user_id
+                  AND o2.status NOT IN ('cancelled', 'failed', 'refunded')
+              )
+        ),
+        COUNT(*)
     INTO v_total_spent_usd, v_order_count
     FROM public.orders
     WHERE user_id = NEW.user_id 
