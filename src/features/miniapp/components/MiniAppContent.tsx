@@ -413,6 +413,9 @@ export default function MiniAppContent() {
         lastFetchedRef.current['home'] = nowFetch;
         lastFetchedRef.current['services'] = nowFetch;
         lastFetchedRef.current['orders'] = nowFetch;
+        
+        // Use API's totalCompletedOrders which reflects ALL completed orders in DB, not just fetched orders
+        setTotalCompletedOrders(data.totalCompletedOrders || 0);
         setFavorites(data.favorites || []);
 
         console.log('MiniApp: Data state updated:', {
@@ -539,7 +542,24 @@ export default function MiniAppContent() {
               setReferralConfig(data.config);
             }
             if (url.includes('/gateways')) setGateways(data);
-            if (url.includes('/transactions')) setTransactions(data);
+            if (url.includes('/transactions')) {
+              setTransactions(prev => {
+                // Merge API transactions with existing ones, avoiding duplicates by ID
+                const txMap = new Map(prev.map(t => [t.id, t]));
+                (data || []).forEach((t: any) => {
+                  if (!txMap.has(t.id)) {
+                    txMap.set(t.id, t);
+                  } else {
+                    // Merge updates but preserve locally updated data if newer
+                    const existing = txMap.get(t.id)!;
+                    txMap.set(t.id, { ...existing, ...t });
+                  }
+                });
+                // Sort by created_at DESC to keep newest first
+                return Array.from(txMap.values())
+                  .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+              });
+            }
           } catch (parseError) {
             console.error(`MiniApp: Failed to parse response from ${url}:`, parseError);
           }
@@ -1130,13 +1150,7 @@ export default function MiniAppContent() {
     return () => clearInterval(interval);
   }, [user?.id, fetchData]);
 
-  // Sync totalCompletedOrders from actual orders state
-  // This ensures the counter matches reality and survives API response overwrites
-  useEffect(() => {
-    const completedCount = orders.filter(o => isCompleted((o.status || '').toLowerCase())).length;
-    setTotalCompletedOrders(completedCount);
-    console.log(`MiniApp: Synced totalCompletedOrders from orders: ${completedCount} completed`);
-  }, [orders]);
+
 
   const handleTabChange = useCallback((tab: string, pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {

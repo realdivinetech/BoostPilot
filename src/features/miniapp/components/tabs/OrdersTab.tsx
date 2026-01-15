@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { FileText, Wallet, Plus, Minus, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck, Clock, CheckCircle2, XCircle, HelpCircle, RefreshCcw, ChevronLeft, ChevronRight } from 'lucide-react';
+import { FileText, Wallet, Plus, Minus, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck, Clock, CheckCircle2, XCircle, HelpCircle, RefreshCcw, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice, formatDateTimeUTC1 } from '../../utils';
 import { ServiceIcon } from '../ServiceIcon';
@@ -48,25 +48,55 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(50);
   const [txFilter, setTxFilter] = useState<'all' | 'add_fund' | 'order_charge' | 'refund' | 'adjustment'>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  // Reset page when filter changes
+  // Reset page when filter or search changes
   React.useEffect(() => {
     setCurrentPage(1);
-  }, [orderFilter, txFilter]);
+  }, [orderFilter, txFilter, searchQuery]);
 
   const filteredTransactions = useMemo(() => {
-    if (txFilter === 'all') return transactions;
-    return transactions.filter(tx => tx.type === txFilter);
-  }, [transactions, txFilter]);
+    let results = txFilter === 'all' ? transactions : transactions.filter(tx => tx.type === txFilter);
+    
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      results = results.filter(tx => {
+        return (
+          String(tx.id || '').toLowerCase().includes(query) ||
+          String(tx.amount || '').includes(query) ||
+          String(tx.type || '').toLowerCase().includes(query) ||
+          String(tx.reference || '').toLowerCase().includes(query) ||
+          String(tx.status || '').toLowerCase().includes(query)
+        );
+      });
+    }
+    
+    return results;
+  }, [transactions, txFilter, searchQuery]);
+
+  const searchedOrders = useMemo(() => {
+    if (!searchQuery.trim()) return filteredOrders;
+    
+    const query = searchQuery.toLowerCase();
+    return filteredOrders.filter(order => {
+      return (
+        String(order.id || '').toLowerCase().includes(query) ||
+        String(order.services?.name || '').toLowerCase().includes(query) ||
+        String(order.link || '').toLowerCase().includes(query) ||
+        String(order.status || '').toLowerCase().includes(query) ||
+        String(order.charge || '').includes(query)
+      );
+    });
+  }, [filteredOrders, searchQuery]);
 
   const paginatedOrders = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
-    return filteredOrders.slice(start, start + pageSize);
-  }, [filteredOrders, currentPage, pageSize]);
+    return searchedOrders.slice(start, start + pageSize);
+  }, [searchedOrders, currentPage, pageSize]);
 
   const totalPages = Math.ceil(
     historyView === 'orders' 
-      ? filteredOrders.length / pageSize 
+      ? searchedOrders.length / pageSize 
       : filteredTransactions.length / pageSize
   );
 
@@ -167,6 +197,32 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               ))}
             </div>
           )}
+
+          {/* Search Bar */}
+          <div className={`flex items-center gap-2 px-3 py-2 rounded-2xl border transition-all ${
+            theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-200'
+          }`}>
+            <Search className={`w-4 h-4 shrink-0 ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`} />
+            <input
+              type="text"
+              placeholder={`Search ${historyView === 'orders' ? 'orders by ID, service, status...' : 'transactions by ID, amount...'}`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className={`flex-1 bg-transparent outline-none text-[13px] font-bold placeholder-opacity-60 ${
+                theme === 'dark' ? 'text-white placeholder-white/30' : 'text-gray-900 placeholder-gray-400'
+              }`}
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className={`p-1 rounded-lg transition-colors ${
+                  theme === 'dark' ? 'hover:bg-white/10' : 'hover:bg-gray-100'
+                }`}
+              >
+                <X className={`w-4 h-4 ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`} />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

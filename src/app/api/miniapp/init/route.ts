@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
       .select('id, service_id, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
-      .limit(100),
+      .limit(200),
     adminSupabase
       .from('favorites')
       .select('service_id')
@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
       .select('id, type, amount, currency, reference, status, metadata, created_at')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
-      .limit(50)
+      .limit(500)
   ]);
 
   // Sensitive or specific queries that still need admin client

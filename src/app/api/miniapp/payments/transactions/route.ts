@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
       .select('id, type, amount, currency, reference, status, metadata, created_at')
       .eq('user_id', user.id)
       .order('created_at', { ascending: false })
-      .limit(50);
+      .limit(500);
 
     if (error) throw error;
 
