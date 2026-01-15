@@ -480,6 +480,33 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate field boundaries (A1)
+    if (!formData.name || formData.name.trim().length === 0) {
+      (window as any)?.bpToast?.show?.('Service name is required', 'error');
+      return;
+    }
+    if (formData.name.length > 200) {
+      (window as any)?.bpToast?.show?.('Service name must be 200 characters or less', 'error');
+      return;
+    }
+    if (formData.rate_per_1000_base < 0) {
+      (window as any)?.bpToast?.show?.('Rate must be non-negative', 'error');
+      return;
+    }
+    if (formData.rate_per_1000_base > 999999999) {
+      (window as any)?.bpToast?.show?.('Rate exceeds maximum limit', 'error');
+      return;
+    }
+    if (formData.min_qty < 1 || formData.max_qty < 1) {
+      (window as any)?.bpToast?.show?.('Min and Max quantities must be at least 1', 'error');
+      return;
+    }
+    if (formData.min_qty > formData.max_qty) {
+      (window as any)?.bpToast?.show?.('Min quantity cannot exceed Max quantity', 'error');
+      return;
+    }
+    
     setLoading(true);
     try {
       if (currentService) {
@@ -500,6 +527,21 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const handlePlatformSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate field boundaries (A2)
+    if (!platformFormData.name || platformFormData.name.trim().length === 0) {
+      (window as any)?.bpToast?.show?.('Platform name is required', 'error');
+      return;
+    }
+    if (platformFormData.name.length > 100) {
+      (window as any)?.bpToast?.show?.('Platform name must be 100 characters or less', 'error');
+      return;
+    }
+    if (platformFormData.markup_pct < 0 || platformFormData.markup_pct > 100) {
+      (window as any)?.bpToast?.show?.('Markup percentage must be between 0 and 100', 'error');
+      return;
+    }
+    
     setLoading(true);
     try {
       if (currentPlatform) {
@@ -518,6 +560,21 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const handleCategorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate field boundaries
+    if (!categoryFormData.name || categoryFormData.name.trim().length === 0) {
+      (window as any)?.bpToast?.show?.('Category name is required', 'error');
+      return;
+    }
+    if (categoryFormData.name.length > 100) {
+      (window as any)?.bpToast?.show?.('Category name must be 100 characters or less', 'error');
+      return;
+    }
+    if (categoryFormData.markup_pct < 0 || categoryFormData.markup_pct > 100) {
+      (window as any)?.bpToast?.show?.('Markup percentage must be between 0 and 100', 'error');
+      return;
+    }
+    
     setLoading(true);
     try {
       if (currentCategory) {

@@ -662,8 +662,15 @@ async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYP
     if not service:
         return ConversationHandler.END
     
-    if qty < service['min_qty'] or qty > service['max_qty']:
-        await update.message.reply_text(f"❌ Quantity must be between {service['min_qty']} and {service['max_qty']}. Try again.")
+    min_qty = int(service.get('min_qty', 1))
+    max_qty = int(service.get('max_qty', 1000000))
+    
+    if qty < min_qty or qty > max_qty:
+        await update.message.reply_text(f"❌ Quantity must be between {min_qty} and {max_qty}. Try again.")
+        return ENTER_QUANTITY
+    
+    if qty <= 0:
+        await update.message.reply_text("❌ Quantity must be greater than 0. Try again.")
         return ENTER_QUANTITY
         
     user_data['quantity'] = qty
