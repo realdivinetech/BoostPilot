@@ -396,8 +396,7 @@ export default function MiniAppContent() {
             if (!orderMap.has(o.id)) {
               orderMap.set(o.id, o);
             } else {
-              // Merge if existing (keep real-time updates if they are newer/more detailed)
-              orderMap.set(o.id, { ...o, ...orderMap.get(o.id) });
+              orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o });
             }
           });
           return Array.from(orderMap.values())
@@ -582,6 +581,7 @@ export default function MiniAppContent() {
       // are all fetched in a single optimized request now.
       console.log('MiniApp: Fetching core data...');
       await fetchInitialData(true);
+      await fetchTabSpecificData('orders', true);
 
       // If the current tab requires additional data (e.g. support or account), fetch that too
       if (activeTab === 'support' || activeTab === 'account') {
@@ -668,9 +668,9 @@ export default function MiniAppContent() {
                 clearTimeout(debouncedFetchInitialDataRef.current);
               }
               debouncedFetchInitialDataRef.current = setTimeout(() => {
-                fetchInitialData(true); // Sync user stats after 2s delay
+                fetchInitialData(true); // Sync user stats after short delay
                 debouncedFetchInitialDataRef.current = null;
-              }, 2000);
+              }, 500);
             }
             // Decrement if it was completed but changed to something else
             else if (!isNowCompleted && wasCompleted) {
@@ -726,9 +726,9 @@ export default function MiniAppContent() {
                 clearTimeout(debouncedFetchInitialDataRef.current);
               }
               debouncedFetchInitialDataRef.current = setTimeout(() => {
-                fetchInitialData(true); // Sync balance after 1s delay
+                fetchInitialData(true); // Sync balance after short delay
                 debouncedFetchInitialDataRef.current = null;
-              }, 1000);
+              }, 200);
               if (newTx.type === 'add_fund') {
                 triggerHaptic('success');
               }
@@ -746,7 +746,7 @@ export default function MiniAppContent() {
               debouncedFetchInitialDataRef.current = setTimeout(() => {
                 fetchInitialData(true);
                 debouncedFetchInitialDataRef.current = null;
-              }, 1000);
+              }, 200);
               triggerHaptic('success');
             }
           } else if (payload.eventType === 'DELETE') {
@@ -1344,6 +1344,22 @@ export default function MiniAppContent() {
         const finalPrice = data.charge 
           ? { amount: data.charge, currency: data.currency || user?.currency || 'USD' }
           : getPrice(estimatedCostUSD, 'USD');
+
+        // Optimistic balance deduction for immediate UI feedback
+        try {
+          const chargeCurrency = finalPrice.currency || (user?.currency || 'USD');
+          const chargeAmount = Number(finalPrice.amount) || 0;
+          let chargeUSD = chargeAmount;
+          if (chargeCurrency !== 'USD') {
+            const rate = Array.isArray(fxRates) ? fxRates.find((r: any) => r?.target_currency === chargeCurrency) : null;
+            if (rate && typeof rate.rate === 'number' && rate.rate > 0) {
+              chargeUSD = chargeAmount / rate.rate;
+            }
+          }
+          if (chargeUSD > 0 && user) {
+            setUser(prev => prev ? { ...prev, balance: Math.max(0, (Number(prev.balance) || 0) - chargeUSD) } : prev);
+          }
+        } catch {}
 
         // Set last order for success modal
         setLastOrder({
