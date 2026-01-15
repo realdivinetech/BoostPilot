@@ -413,26 +413,6 @@ export default function MiniAppContent() {
         lastFetchedRef.current['home'] = nowFetch;
         lastFetchedRef.current['services'] = nowFetch;
         lastFetchedRef.current['orders'] = nowFetch;
-        
-        // CRITICAL: Use API's totalCompletedOrders count which counts ALL completed orders in DB, not just the limited fetched set
-        // If API indicates a mismatch (DB count vs fetched completed orders), request a larger orders fetch to reconcile UI
-        setTotalCompletedOrders(data.totalCompletedOrders || 0);
-        if (data.completedOrderCountMismatch) {
-          console.warn('MiniApp: Detected completed order mismatch; fetching full order list for reconciliation');
-          try {
-            const resAll = await fetch('/api/miniapp/orders?limit=1000', { headers: { 'x-telegram-init-data': WebApp?.initData || '' } });
-            if (resAll.ok) {
-              const allOrders = await resAll.json();
-              setOrders(prev => {
-                const orderMap = new Map(prev.map(o => [o.id, o]));
-                (allOrders || []).forEach((o: Order) => orderMap.set(o.id, o));
-                return Array.from(orderMap.values()).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-              });
-            }
-          } catch (e) {
-            console.error('MiniApp: Failed to fetch full orders for reconciliation:', e);
-          }
-        }
         setFavorites(data.favorites || []);
 
         console.log('MiniApp: Data state updated:', {
@@ -697,31 +677,6 @@ export default function MiniAppContent() {
                 oldStatus: oldOrder?.status,
                 newStatus: updatedOrder.status
               });
-
-              // Determine if status changed regarding completion
-              const currentStatus = (updatedOrder.status || '').toLowerCase();
-              const oldStatus = (oldOrder?.status || '').toLowerCase();
-              
-              const isNowCompleted = isCompleted(currentStatus);
-              const wasCompleted = isCompleted(oldStatus);
-
-              // Update total completed orders BEFORE state changes
-              if (isNowCompleted && !wasCompleted) {
-                console.log(`MiniApp: Order ${updatedOrder.id} completed, incrementing counter`);
-                setTotalCompletedOrders(prev => prev + 1);
-                // When an order completes, also fetch user stats to ensure total_spent_usd is up to date
-                if (debouncedFetchInitialDataRef.current) {
-                  clearTimeout(debouncedFetchInitialDataRef.current);
-                }
-                debouncedFetchInitialDataRef.current = setTimeout(() => {
-                  console.log('MiniApp: Order completed, refreshing user stats');
-                  fetchInitialData(true);
-                  debouncedFetchInitialDataRef.current = null;
-                }, 100);
-              } else if (!isNowCompleted && wasCompleted) {
-                console.log(`MiniApp: Order ${updatedOrder.id} un-completed, decrementing counter`);
-                setTotalCompletedOrders(prev => Math.max(0, prev - 1));
-              }
               
               return prev.map(o => 
                 o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
@@ -1174,6 +1129,14 @@ export default function MiniAppContent() {
 
     return () => clearInterval(interval);
   }, [user?.id, fetchData]);
+
+  // Sync totalCompletedOrders from actual orders state
+  // This ensures the counter matches reality and survives API response overwrites
+  useEffect(() => {
+    const completedCount = orders.filter(o => isCompleted((o.status || '').toLowerCase())).length;
+    setTotalCompletedOrders(completedCount);
+    console.log(`MiniApp: Synced totalCompletedOrders from orders: ${completedCount} completed`);
+  }, [orders]);
 
   const handleTabChange = useCallback((tab: string, pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {
