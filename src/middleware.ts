@@ -18,12 +18,21 @@ export async function middleware(req: NextRequest) {
   }
 
   if (
+    pathname === '/' ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/auth') ||
     pathname.startsWith('/api') ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/favicon') ||
-    pathname === '/access-denied'
+    pathname === '/access-denied' ||
+    pathname.startsWith('/about') ||
+    pathname.startsWith('/contact') ||
+    pathname.startsWith('/disclaimer') ||
+    pathname.startsWith('/how-it-works') ||
+    pathname.startsWith('/privacy') ||
+    pathname.startsWith('/refunds') ||
+    pathname.startsWith('/services') ||
+    pathname.startsWith('/terms')
   ) {
     return NextResponse.next()
   }

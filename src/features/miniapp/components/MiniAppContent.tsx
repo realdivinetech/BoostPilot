@@ -244,6 +244,8 @@ export default function MiniAppContent() {
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'in_progress' | 'completed' | 'partial' | 'canceled' | 'refills'>('all');
   const [navHistory, setNavHistory] = useState<string[]>([]);
   const [orderActionsInProgress, setOrderActionsInProgress] = useState<Set<string>>(new Set());
+  const [isCheckingPayment, setIsCheckingPayment] = useState(false);
+  const [orderActionError, setOrderActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (selectedServiceId && services.length > 0) {
@@ -296,6 +298,10 @@ export default function MiniAppContent() {
     }
     // Clear validation error when switching tabs
     setValidationError(null);
+    setCurrencyError(null);
+    setPromoError(null);
+    setInvoiceError(null);
+    setOrderActionError(null);
   }, [activeTab]);
 
   const getWebApp = useCallback(async () => {
@@ -329,7 +335,6 @@ export default function MiniAppContent() {
 
   const fetchInitialData = useCallback(async (silent = false) => {
     try {
-      console.log('MiniApp: fetchInitialData started');
       if (!silent) setLoading(true);
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
@@ -337,7 +342,6 @@ export default function MiniAppContent() {
       const timestamp = Date.now();
 
       const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { headers });
-      console.log('MiniApp: init response status:', res.status);
       
       if (res.status === 401) {
         console.warn('MiniApp: Unauthorized access, redirecting to open-in-telegram');
@@ -347,28 +351,6 @@ export default function MiniAppContent() {
 
       if (res.ok) {
         const data = await res.json();
-        console.log('MiniApp: init data raw response:', {
-          hasPlatforms: !!data.platforms,
-          hasCategories: !!data.categories,
-          hasServices: !!data.services,
-          platformsCount: data.platforms?.length,
-          categoriesCount: data.categories?.length,
-          servicesCount: data.services?.length,
-          firstService: data.services?.[0] ? {
-            id: data.services[0].id,
-            name: data.services[0].name,
-            platform_id: data.services[0].platform_id,
-            category_id: data.services[0].category_id
-          } : 'none'
-        });
-        console.log('MiniApp: Initial data received:', {
-          user: !!data.user,
-          platforms: data.platforms?.length,
-          categories: data.categories?.length,
-          services: data.services?.length,
-          orders: data.orders?.length,
-          favorites: data.favorites?.length
-        });
         
         if (data.services && data.services.length > 0) {
           const s = data.services[0];
@@ -482,12 +464,10 @@ export default function MiniAppContent() {
       for (let i = 0; i < responses.length; i++) {
         const res = responses[i];
         const url = currentEndpoints[i];
-        console.log(`MiniApp: tab ${tab} response ${url} status:`, res.status);
         if (res.ok) {
           try {
             const data = await res.json();
             if (url.includes('/services')) {
-              console.log('MiniApp: fetched services:', data.length);
               setServices(prev => {
                 const svcMap = new Map(prev.map(s => [s.id, s]));
                 data.forEach((s: Service) => {
@@ -640,8 +620,8 @@ export default function MiniAppContent() {
               return [newOrder, ...prev];
             });
 
-            // Update total completed orders if inserted as completed
-            if (newOrder.status === 'completed' || (newOrder.status as any) === 'complete') {
+            // Update total completed orders if inserted as completed or partial
+            if (['completed', 'complete', 'partial'].includes(newOrder.status)) {
               setTotalCompletedOrders(prev => prev + 1);
             }
 
@@ -659,9 +639,9 @@ export default function MiniAppContent() {
               o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
             ));
 
-            // Update total completed orders if status changed to completed
-            const isNowCompleted = updatedOrder.status === 'completed' || (updatedOrder.status as any) === 'complete';
-            const wasCompleted = oldOrder && (oldOrder.status === 'completed' || (oldOrder.status as any) === 'complete');
+            // Update total completed orders if status changed to completed or partial
+            const isNowCompleted = ['completed', 'complete', 'partial'].includes(updatedOrder.status);
+            const wasCompleted = oldOrder && ['completed', 'complete', 'partial'].includes(oldOrder.status);
 
             if (isNowCompleted && !wasCompleted) {
               setTotalCompletedOrders(prev => prev + 1);
@@ -693,8 +673,8 @@ export default function MiniAppContent() {
             console.log(`MiniApp: Deleting order ${deletedOrderId} from state`);
             setOrders(prev => prev.filter(o => o.id !== deletedOrderId));
 
-            // Decrement total completed orders if the deleted order was completed
-            if (deletedOrder && (deletedOrder.status === 'completed' || (deletedOrder.status as any) === 'complete')) {
+            // Decrement total completed orders if the deleted order was completed or partial
+            if (deletedOrder && ['completed', 'complete', 'partial'].includes(deletedOrder.status)) {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
           }
@@ -1619,6 +1599,7 @@ export default function MiniAppContent() {
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
     // Check if action already in progress
     if (orderActionsInProgress.has(orderId)) return;
+    setOrderActionError(null);
     
     try {
       const WebApp = await getWebApp();
@@ -1643,6 +1624,7 @@ export default function MiniAppContent() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result?.success === false) {
         const msg = result?.error || result?.message || 'Action failed';
+        setOrderActionError(msg);
         throw new Error(msg);
       }
 
@@ -1654,11 +1636,15 @@ export default function MiniAppContent() {
       }
     } catch (err: any) {
       triggerHaptic('error');
+      const errMsg = err.message || 'Order action failed';
+      if (!orderActionError) {
+        setOrderActionError(errMsg);
+      }
       const WebApp = await getWebApp();
       if (WebApp && WebApp.showAlert) {
-        WebApp.showAlert(err.message);
+        WebApp.showAlert(errMsg);
       } else {
-        alert(err.message);
+        alert(errMsg);
       }
     } finally {
       // Mark as no longer in progress
@@ -1799,6 +1785,8 @@ export default function MiniAppContent() {
   };
 
   const handleCheckPaymentStatus = async (transactionId: string) => {
+    if (isCheckingPayment) return;
+    setIsCheckingPayment(true);
     try {
       const WebApp = await getWebApp();
       triggerHaptic('medium');
@@ -1845,6 +1833,8 @@ export default function MiniAppContent() {
     } catch (error) {
       console.error('Payment check error:', error);
       triggerHaptic('error');
+    } finally {
+      setIsCheckingPayment(false);
     }
   };
 

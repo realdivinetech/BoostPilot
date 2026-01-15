@@ -81,7 +81,7 @@ export async function GET(req: NextRequest) {
       .from('orders')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', dbUser.id)
-      .eq('status', 'completed'),
+      .in('status', ['completed', 'partial']),
     adminSupabase
       .from('transactions')
       .select('id, type, amount, currency, reference, status, metadata, created_at')
@@ -99,7 +99,7 @@ export async function GET(req: NextRequest) {
       .maybeSingle(),
     adminSupabase
       .from('users')
-      .select('balance, total_spent_usd, spent_balance, loyalty_tier')
+      .select('balance, total_spent_usd, spent_balance, loyalty_tier, order_count')
       .eq('id', dbUser.id)
       .single()
   ]);

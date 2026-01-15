@@ -133,7 +133,8 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         text=f"💬 **New Reply on Ticket #{str(reply_ticket_id)[:8]}**\nUser: @{user.username or 'unknown'}\nMessage: {message}",
                         parse_mode='Markdown'
                     )
-                except Exception: pass
+                except Exception as e:
+                    logger.error(f"Failed to notify admin of ticket reply: {e}")
                 
         except Exception as e:
             logger.error(f"Error sending reply: {e}")

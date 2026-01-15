@@ -238,6 +238,14 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     # Convert for payment display (though Heleket uses USD, we show user's currency too)
     amount_converted, currency = get_price(amount_usd, user_currency)
     
+    # Validate conversion succeeded
+    if not currency or currency != user_currency:
+        logger.error(f"Currency conversion failed for user {user.id} to {user_currency}")
+        text = "❌ Currency conversion failed. Please try again or contact support."
+        if query: await query.edit_message_text(text)
+        elif update.message: await update.message.reply_text(text)
+        return ConversationHandler.END
+    
     # Heleket uses USD for funding as per requirements
     order_id = str(uuid.uuid4())
     
