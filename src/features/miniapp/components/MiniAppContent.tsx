@@ -2415,10 +2415,10 @@ export default function MiniAppContent() {
             loading={loadingStates.referrals && !referralStats}
             user={user}
             referralStats={referralStats}
-              referralLink={referralLink}
-              referralLeaderboard={referralLeaderboard}
-              referralConfig={referralConfig}
-              notificationsEnabled={notificationsEnabled}
+            referralLink={referralLink}
+            referralLeaderboard={referralLeaderboard}
+            referralConfig={referralConfig}
+            notificationsEnabled={notificationsEnabled}
             setNotificationsEnabled={setNotificationsEnabled}
             selectedLanguage={selectedLanguage}
             setSelectedLanguage={setSelectedLanguage}
@@ -2452,7 +2452,7 @@ export default function MiniAppContent() {
         return (
           <SupportTab 
             theme={theme}
-            loading={loadingStates.tickets && tickets.length === 0}
+            loading={loadingStates.tickets || (tickets.length === 0 && !loadingStates.tickets)}
             tickets={tickets}
             setShowTicketModal={setShowTicketModal}
             setSelectedTicket={setSelectedTicket}
