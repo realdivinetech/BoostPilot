@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   // Use admin client for orders (bypassing RLS since miniapp users don't have Supabase session)
   const { data: orders, error } = await adminSupabase
     .from('orders')
-    .select('id, service_id, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry, services(id, name, has_refill, has_cancel)')
+    .select('id, service_id, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry')
     .eq('user_id', dbUser.id)
     .order('created_at', { ascending: false })
     .limit(100);
