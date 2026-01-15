@@ -620,6 +620,9 @@ export default function MiniAppContent() {
       fetchInitialData(true);
     }, 45000);
 
+    // Simple throttle ref to prevent spamming full refreshes
+    const immediateSyncRef: { current: null | number } = { current: null };
+
     // User specific orders
     const ordersChannel = supabase
       .channel(`user-orders-${user.id}`)
@@ -661,6 +664,14 @@ export default function MiniAppContent() {
               triggerHaptic('success');
             } else if (['cancelled', 'failed', 'refunded'].includes(status)) {
               triggerHaptic('warning');
+            }
+            // Force an immediate background sync to ensure UI/state matches DB
+            if (!immediateSyncRef.current) {
+              immediateSyncRef.current = window.setTimeout(() => {
+                console.log('MiniApp: Forced sync after order INSERT');
+                fetchInitialData(true);
+                immediateSyncRef.current = null;
+              }, 50);
             }
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
@@ -707,6 +718,14 @@ export default function MiniAppContent() {
                 triggerHaptic('warning');
               }
             }
+            // Force a short sync after updates to capture any derived changes
+            if (!immediateSyncRef.current) {
+              immediateSyncRef.current = window.setTimeout(() => {
+                console.log('MiniApp: Forced sync after order UPDATE');
+                fetchInitialData(true);
+                immediateSyncRef.current = null;
+              }, 100);
+            }
           } else if (payload.eventType === 'DELETE') {
             const deletedOrderId = payload.old.id;
             const deletedOrder = ordersRef.current.find(o => o.id === deletedOrderId);
@@ -718,6 +737,13 @@ export default function MiniAppContent() {
             const deletedStatus = (deletedOrder?.status || '').toLowerCase();
             if (isCompleted(deletedStatus)) {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
+            }
+            if (!immediateSyncRef.current) {
+              immediateSyncRef.current = window.setTimeout(() => {
+                console.log('MiniApp: Forced sync after order DELETE');
+                fetchInitialData(true);
+                immediateSyncRef.current = null;
+              }, 100);
             }
           }
         }
@@ -758,17 +784,13 @@ export default function MiniAppContent() {
               if (prev.some(tx => tx.id === newTx.id)) return prev;
               return [newTx, ...prev];
             });
-            // Update balance if transaction is success - use minimal debounce for faster response
+            // Update balance if transaction is success - perform immediate sync and short retry
             if (newTx.status === 'success') {
               console.log('MiniApp: Transaction received:', newTx.type, '- ensuring balance in sync');
-              if (debouncedFetchInitialDataRef.current) {
-                clearTimeout(debouncedFetchInitialDataRef.current);
-              }
-              debouncedFetchInitialDataRef.current = setTimeout(() => {
-                console.log('MiniApp: Syncing balance after transaction success');
-                fetchInitialData(true);
-                debouncedFetchInitialDataRef.current = null;
-              }, 50);
+              // Immediate sync
+              fetchInitialData(true);
+              // Retry after brief delay in case of race
+              setTimeout(() => fetchInitialData(true), 500);
               if (newTx.type === 'add_fund') {
                 triggerHaptic('success');
               }
