@@ -400,9 +400,25 @@ export default function MiniAppContent() {
         lastFetchedRef.current['services'] = nowFetch;
         lastFetchedRef.current['orders'] = nowFetch;
         
-        // CRITICAL: Use API's totalCompletedOrders count which counts ALL completed orders in DB, not just the 100 fetched
-        // The API query uses .count('exact') on the entire orders table, not limited to 100
+        // CRITICAL: Use API's totalCompletedOrders count which counts ALL completed orders in DB, not just the limited fetched set
+        // If API indicates a mismatch (DB count vs fetched completed orders), request a larger orders fetch to reconcile UI
         setTotalCompletedOrders(data.totalCompletedOrders || 0);
+        if (data.completedOrderCountMismatch) {
+          console.warn('MiniApp: Detected completed order mismatch; fetching full order list for reconciliation');
+          try {
+            const resAll = await fetch('/api/miniapp/orders?limit=1000', { headers: { 'x-telegram-init-data': WebApp?.initData || '' } });
+            if (resAll.ok) {
+              const allOrders = await resAll.json();
+              setOrders(prev => {
+                const orderMap = new Map(prev.map(o => [o.id, o]));
+                (allOrders || []).forEach((o: Order) => orderMap.set(o.id, o));
+                return Array.from(orderMap.values()).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+              });
+            }
+          } catch (e) {
+            console.error('MiniApp: Failed to fetch full orders for reconciliation:', e);
+          }
+        }
         setFavorites(data.favorites || []);
 
         console.log('MiniApp: Data state updated:', {

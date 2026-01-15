@@ -100,6 +100,11 @@ export async function GET(req: NextRequest) {
 
   const totalCompletedOrders = userBalanceRes.data?.completed_order_count || 0;
 
+  // Count how many of the fetched orders are completed-like (for diagnostic/mismatch detection)
+  const fetchedOrders = ordersRes.data || [];
+  const completedStatuses = ['completed', 'complete', 'partial', 'finished', 'done'];
+  const completedOrdersFetchedCount = (fetchedOrders.filter((o: any) => completedStatuses.includes(((o.status || '') as string).toLowerCase())) || []).length;
+
   console.log('Init API Data Counts:', {
     announcements: announcementsRes.data?.length || 0,
     promos: promosRes.data?.length || 0,
@@ -109,6 +114,7 @@ export async function GET(req: NextRequest) {
     orders: ordersRes.data?.length || 0,
     favorites: favoritesRes.data?.length || 0,
     totalCompletedOrders,
+    completedOrdersFetchedCount,
     balanceFetched: !!userBalanceRes.data,
     userStats: userBalanceRes.data
   });
@@ -177,6 +183,9 @@ export async function GET(req: NextRequest) {
     orders: ordersRes.data || [],
     transactions: transactionsRes.data || [],
     totalCompletedOrders,
+    completedOrdersFetchedCount,
+    // Diagnostic: whether DB cached count mismatches the count in fetched orders
+    completedOrderCountMismatch: typeof userBalanceRes.data?.completed_order_count === 'number' && userBalanceRes.data.completed_order_count !== completedOrdersFetchedCount,
     favorites: (favoritesRes.data || []).map(f => f.service_id)
   });
 }

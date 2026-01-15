@@ -21,13 +21,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
   }
 
+  // Allow client to request a larger limit when needed for diagnostics
+  const url = new URL(req.url);
+  const limitParam = url.searchParams.get('limit');
+  const limit = Math.min(1000, Math.max(10, Number(limitParam) || 100));
+
   // Use admin client for orders (bypassing RLS since miniapp users don't have Supabase session)
   const { data: orders, error } = await adminSupabase
     .from('orders')
     .select('id, service_id, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry')
     .eq('user_id', dbUser.id)
     .order('created_at', { ascending: false })
-    .limit(100);
+    .limit(limit);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
