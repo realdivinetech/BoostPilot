@@ -78,10 +78,10 @@ export async function GET(req: NextRequest) {
       .select('service_id')
       .eq('user_id', dbUser.id),
     adminSupabase
-      .from('orders')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', dbUser.id)
-      .in('status', ['completed', 'partial']),
+          .from('orders')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', dbUser.id)
+          .in('status', ['completed', 'complete', 'partial', 'finished', 'done']),
     adminSupabase
       .from('transactions')
       .select('id, type, amount, currency, reference, status, metadata, created_at')

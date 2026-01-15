@@ -621,7 +621,8 @@ export default function MiniAppContent() {
             });
 
             // Update total completed orders if inserted as completed or partial
-            if (['completed', 'complete', 'partial'].includes(newOrder.status)) {
+            const status = (newOrder.status || '').toLowerCase();
+            if (['completed', 'complete', 'partial', 'finished', 'done'].includes(status)) {
               setTotalCompletedOrders(prev => prev + 1);
             }
 
@@ -640,8 +641,11 @@ export default function MiniAppContent() {
             ));
 
             // Update total completed orders if status changed to completed or partial
-            const isNowCompleted = ['completed', 'complete', 'partial'].includes(updatedOrder.status);
-            const wasCompleted = oldOrder && ['completed', 'complete', 'partial'].includes(oldOrder.status);
+            const currentStatus = (updatedOrder.status || '').toLowerCase();
+            const oldStatus = (oldOrder?.status || '').toLowerCase();
+            
+            const isNowCompleted = ['completed', 'complete', 'partial', 'finished', 'done'].includes(currentStatus);
+            const wasCompleted = ['completed', 'complete', 'partial', 'finished', 'done'].includes(oldStatus);
 
             if (isNowCompleted && !wasCompleted) {
               setTotalCompletedOrders(prev => prev + 1);
@@ -674,7 +678,8 @@ export default function MiniAppContent() {
             setOrders(prev => prev.filter(o => o.id !== deletedOrderId));
 
             // Decrement total completed orders if the deleted order was completed or partial
-            if (deletedOrder && ['completed', 'complete', 'partial'].includes(deletedOrder.status)) {
+            const deletedStatus = (deletedOrder?.status || '').toLowerCase();
+            if (['completed', 'complete', 'partial', 'finished', 'done'].includes(deletedStatus)) {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
           }
