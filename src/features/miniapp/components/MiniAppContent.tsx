@@ -377,7 +377,21 @@ export default function MiniAppContent() {
         setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
         setServices(data.services || []);
-        setTransactions(data.transactions || []);
+        setTransactions(prev => {
+          // Merge new transactions with existing ones, avoiding duplicates by ID
+          const txMap = new Map(prev.map(t => [t.id, t]));
+          (data.transactions || []).forEach((t: any) => {
+            // If transaction doesn't exist, add it. If it does, merge updates
+            if (!txMap.has(t.id)) {
+              txMap.set(t.id, t);
+            } else {
+              const existing = txMap.get(t.id)!;
+              txMap.set(t.id, { ...existing, ...t });
+            }
+          });
+          return Array.from(txMap.values())
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        });
         
         // Merge orders to avoid losing real-time updates that might have arrived during fetch
         const initialOrders = data.orders || [];
@@ -675,49 +689,61 @@ export default function MiniAppContent() {
             }
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
-            const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
             
-            console.log(`MiniApp: Updating order ${updatedOrder.id} in state`, {
-              oldStatus: oldOrder?.status,
-              newStatus: updatedOrder.status
+            setOrders(prev => {
+              const oldOrder = prev.find(o => o.id === updatedOrder.id);
+              
+              console.log(`MiniApp: Updating order ${updatedOrder.id} in state`, {
+                oldStatus: oldOrder?.status,
+                newStatus: updatedOrder.status
+              });
+
+              // Determine if status changed regarding completion
+              const currentStatus = (updatedOrder.status || '').toLowerCase();
+              const oldStatus = (oldOrder?.status || '').toLowerCase();
+              
+              const isNowCompleted = isCompleted(currentStatus);
+              const wasCompleted = isCompleted(oldStatus);
+
+              // Update total completed orders BEFORE state changes
+              if (isNowCompleted && !wasCompleted) {
+                console.log(`MiniApp: Order ${updatedOrder.id} completed, incrementing counter`);
+                setTotalCompletedOrders(prev => prev + 1);
+                // When an order completes, also fetch user stats to ensure total_spent_usd is up to date
+                if (debouncedFetchInitialDataRef.current) {
+                  clearTimeout(debouncedFetchInitialDataRef.current);
+                }
+                debouncedFetchInitialDataRef.current = setTimeout(() => {
+                  console.log('MiniApp: Order completed, refreshing user stats');
+                  fetchInitialData(true);
+                  debouncedFetchInitialDataRef.current = null;
+                }, 100);
+              } else if (!isNowCompleted && wasCompleted) {
+                console.log(`MiniApp: Order ${updatedOrder.id} un-completed, decrementing counter`);
+                setTotalCompletedOrders(prev => Math.max(0, prev - 1));
+              }
+              
+              return prev.map(o => 
+                o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
+              );
             });
-
-            setOrders(prev => prev.map(o => 
-              o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
-            ));
-
-            // Update total completed orders if status changed to a completed-like status
-            const currentStatus = (updatedOrder.status || '').toLowerCase();
-            const oldStatus = (oldOrder?.status || '').toLowerCase();
             
-            const isNowCompleted = isCompleted(currentStatus);
-            const wasCompleted = isCompleted(oldStatus);
-
-            if (isNowCompleted && !wasCompleted) {
-              setTotalCompletedOrders(prev => prev + 1);
-              // When an order completes, also fetch user stats to ensure total_spent_usd is up to date
-              if (debouncedFetchInitialDataRef.current) {
-                clearTimeout(debouncedFetchInitialDataRef.current);
+            // Get old order to trigger notifications (check after state updates)
+            // Use a timeout to ensure ordersRef is updated
+            setTimeout(() => {
+              const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
+              const currentStatus = (updatedOrder.status || '').toLowerCase();
+              
+              // Show notification if status changed to final state
+              if (oldOrder && oldOrder.status !== updatedOrder.status) {
+                if (isCompleted(currentStatus)) {
+                  triggerHaptic('success');
+                } else if (['cancelled', 'failed', 'refunded'].includes(currentStatus)) {
+                  triggerHaptic('warning');
+                }
               }
-              debouncedFetchInitialDataRef.current = setTimeout(() => {
-                console.log('MiniApp: Order completed, refreshing user stats');
-                fetchInitialData(true);
-                debouncedFetchInitialDataRef.current = null;
-              }, 100);
-            }
-            // Decrement if it was completed but changed to something else
-            else if (!isNowCompleted && wasCompleted) {
-              setTotalCompletedOrders(prev => Math.max(0, prev - 1));
-            }
+            }, 0);
             
-            // Show notification if status changed to final state
-            if (oldOrder && oldOrder.status !== updatedOrder.status) {
-              if (isCompleted(currentStatus)) {
-                triggerHaptic('success');
-              } else if (['cancelled', 'failed', 'refunded'].includes(currentStatus)) {
-                triggerHaptic('warning');
-              }
-            }
             // Force a short sync after updates to capture any derived changes
             if (!immediateSyncRef.current) {
               immediateSyncRef.current = window.setTimeout(() => {
@@ -782,7 +808,9 @@ export default function MiniAppContent() {
               }
               // Otherwise, avoid exact id duplicates and prepend
               if (prev.some(tx => tx.id === newTx.id)) return prev;
-              return [newTx, ...prev];
+              const updated = [newTx, ...prev];
+              // Sort by created_at DESC to keep newest first
+              return updated.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
             });
             // Update balance if transaction is success - perform immediate sync and short retry
             if (newTx.status === 'success') {
@@ -2452,7 +2480,7 @@ export default function MiniAppContent() {
         return (
           <SupportTab 
             theme={theme}
-            loading={loadingStates.tickets || (tickets.length === 0 && !loadingStates.tickets)}
+            loading={loadingStates.tickets}
             tickets={tickets}
             setShowTicketModal={setShowTicketModal}
             setSelectedTicket={setSelectedTicket}
