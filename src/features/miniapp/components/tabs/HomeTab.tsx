@@ -182,7 +182,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     ['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
                     (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                     (order.status || '').toLowerCase() === 'awaiting' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
-                    'bg-red-500/10 text-red-500 border border-red-500/20'
+                    ['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes((order.status || '').toLowerCase()) ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
+                    'bg-gray-500/10 text-gray-500 border border-gray-500/20'
                   }`}>
                     {(() => {
                       const s = (order.status || '').toLowerCase();

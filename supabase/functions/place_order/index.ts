@@ -465,6 +465,7 @@ serve(async (req) => {
                 quantity: quantity
             })),
             charge: finalChargeRounded,
+            charge_usd: finalCostUSDRounded,
             currency: user.currency || 'USD',
             total_runs: runs,
             interval_minutes: interval
@@ -713,6 +714,7 @@ serve(async (req) => {
                 },
                 provider_order_id: providerOrderId,
                 charge: finalChargeRounded,
+                charge_usd: finalCostUSDRounded,
                 currency: user.currency || 'USD'
             };
 

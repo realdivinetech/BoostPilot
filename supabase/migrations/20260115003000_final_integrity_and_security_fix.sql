@@ -221,6 +221,7 @@ FOR EACH ROW EXECUTE FUNCTION public.update_user_loyalty_and_stats();
 
 -- Ensure balance doesn't drop significantly below zero (epsilon handled in function)
 ALTER TABLE public.users DROP CONSTRAINT IF EXISTS chk_user_balance_positive;
+ALTER TABLE public.users DROP CONSTRAINT IF EXISTS chk_user_balance_min;
 ALTER TABLE public.users ADD CONSTRAINT chk_user_balance_min CHECK (balance >= -0.0001);
 
 -- Services integrity

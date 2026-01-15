@@ -33,7 +33,6 @@ export async function GET(req: NextRequest) {
     servicesRes,
     ordersRes,
     favoritesRes,
-    totalCompletedOrdersRes,
     transactionsRes
   ] = await Promise.all([
     adminSupabase
@@ -78,11 +77,6 @@ export async function GET(req: NextRequest) {
       .select('service_id')
       .eq('user_id', dbUser.id),
     adminSupabase
-          .from('orders')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', dbUser.id)
-          .in('status', ['completed', 'complete', 'partial', 'finished', 'done']),
-    adminSupabase
       .from('transactions')
       .select('id, type, amount, currency, reference, status, metadata, created_at')
       .eq('user_id', dbUser.id)
@@ -99,10 +93,12 @@ export async function GET(req: NextRequest) {
       .maybeSingle(),
     adminSupabase
       .from('users')
-      .select('balance, total_spent_usd, spent_balance, loyalty_tier, order_count')
+      .select('balance, total_spent_usd, spent_balance, loyalty_tier, completed_order_count')
       .eq('id', dbUser.id)
       .single()
   ]);
+
+  const totalCompletedOrders = userBalanceRes.data?.completed_order_count || 0;
 
   console.log('Init API Data Counts:', {
     announcements: announcementsRes.data?.length || 0,
@@ -112,7 +108,7 @@ export async function GET(req: NextRequest) {
     services: servicesRes.data?.length || 0,
     orders: ordersRes.data?.length || 0,
     favorites: favoritesRes.data?.length || 0,
-    totalCompletedOrders: totalCompletedOrdersRes.count || 0,
+    totalCompletedOrders,
     balanceFetched: !!userBalanceRes.data,
     userStats: userBalanceRes.data
   });
@@ -126,7 +122,7 @@ export async function GET(req: NextRequest) {
     services: servicesRes.error,
     orders: ordersRes.error,
     favorites: favoritesRes.error,
-    totalCompletedOrders: totalCompletedOrdersRes.error
+    userBalance: userBalanceRes.error
   };
 
   const hasErrors = Object.values(errors).some(e => e !== null);
@@ -180,7 +176,7 @@ export async function GET(req: NextRequest) {
     services: enhancedServices,
     orders: ordersRes.data || [],
     transactions: transactionsRes.data || [],
-    totalCompletedOrders: totalCompletedOrdersRes.count || 0,
+    totalCompletedOrders,
     favorites: (favoritesRes.data || []).map(f => f.service_id)
   });
 }

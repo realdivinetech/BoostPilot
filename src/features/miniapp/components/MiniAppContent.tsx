@@ -394,6 +394,8 @@ export default function MiniAppContent() {
         lastFetchedRef.current['services'] = nowFetch;
         lastFetchedRef.current['orders'] = nowFetch;
         
+        // CRITICAL: Use API's totalCompletedOrders count which counts ALL completed orders in DB, not just the 100 fetched
+        // The API query uses .count('exact') on the entire orders table, not limited to 100
         setTotalCompletedOrders(data.totalCompletedOrders || 0);
         setFavorites(data.favorites || []);
 
@@ -589,6 +591,12 @@ export default function MiniAppContent() {
 
     const supabase = createClient();
     console.log('MiniApp: Subscribing to real-time updates');
+    
+    // Set up periodic sync to ensure data is always up-to-date (every 45 seconds)
+    const syncInterval = setInterval(() => {
+      console.log('MiniApp: Periodic data sync triggered');
+      fetchInitialData(true);
+    }, 45000);
 
     // User specific orders
     const ordersChannel = supabase
@@ -626,7 +634,10 @@ export default function MiniAppContent() {
               setTotalCompletedOrders(prev => prev + 1);
             }
 
-            triggerHaptic('light');
+            // Show notification for final statuses
+            if (['completed', 'cancelled', 'failed', 'refunded', 'partial'].includes(status)) {
+              triggerHaptic('success');
+            }
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
             const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
@@ -664,9 +675,9 @@ export default function MiniAppContent() {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
             
-            // Show notification if status changed to completed/cancelled
+            // Show notification if status changed to completed/cancelled/refunded
             if (oldOrder && oldOrder.status !== updatedOrder.status) {
-              if (['completed', 'cancelled', 'failed', 'partial'].includes(updatedOrder.status)) {
+              if (['completed', 'cancelled', 'failed', 'refunded', 'partial'].includes(currentStatus)) {
                 triggerHaptic('success');
               }
             }
@@ -688,9 +699,12 @@ export default function MiniAppContent() {
       .subscribe((status) => {
         console.log(`MiniApp: Orders channel status for user ${user.id}:`, status);
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          console.error('MiniApp: Orders subscription error, triggering refresh');
+          console.error('MiniApp: Orders subscription error, triggering full refresh');
           triggerHaptic('error');
+          // Force immediate full data refresh on subscription errors
           fetchInitialData(true);
+          // Schedule another refresh in case data is stale
+          setTimeout(() => fetchInitialData(true), 2000);
         }
       });
 
@@ -754,9 +768,12 @@ export default function MiniAppContent() {
       .subscribe((status) => {
         console.log(`MiniApp: Transactions channel status for user ${user.id}:`, status);
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-          console.error('MiniApp: Transactions subscription error, triggering refresh');
+          console.error('MiniApp: Transactions subscription error, triggering full refresh');
           triggerHaptic('error');
+          // Critical: Force immediate refresh of user data including balance
           fetchInitialData(true);
+          // Schedule another refresh to ensure balance is synced
+          setTimeout(() => fetchInitialData(true), 2000);
         }
       });
 
@@ -1038,6 +1055,9 @@ export default function MiniAppContent() {
 
     return () => {
       console.log('MiniApp: Unsubscribing from real-time updates');
+      
+      // Clear periodic sync interval
+      clearInterval(syncInterval);
       
       // Clear any pending debounce timers to prevent memory leaks
       if (debouncedFetchInitialDataRef.current) {
@@ -1470,8 +1490,20 @@ export default function MiniAppContent() {
         };
         setTransactions(prev => [newTx, ...prev]);
         
-        // 4. Sync with server immediately
-        fetchInitialData(true);
+        // 4. Sync with server immediately (CRITICAL: this ensures balance deduction is persisted)
+        console.log('MiniApp: Order placed, syncing with server...');
+        try {
+          await fetchInitialData(true);
+          console.log('MiniApp: Balance and order synced with server');
+        } catch (syncError) {
+          console.error('MiniApp: Sync error after order placement:', syncError);
+          // Retry sync after brief delay
+          setTimeout(() => {
+            console.log('MiniApp: Retrying sync...');
+            fetchInitialData(true);
+          }, 500);
+        }
+        
         
         handleTabChange('orders');
       } else {
