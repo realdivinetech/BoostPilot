@@ -377,7 +377,21 @@ export default function MiniAppContent() {
         setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
         setServices(data.services || []);
-        setTransactions(data.transactions || []);
+        setTransactions(prev => {
+          // Merge new transactions with existing ones, avoiding duplicates by ID
+          const txMap = new Map(prev.map(t => [t.id, t]));
+          (data.transactions || []).forEach((t: any) => {
+            // If transaction doesn't exist, add it. If it does, merge updates
+            if (!txMap.has(t.id)) {
+              txMap.set(t.id, t);
+            } else {
+              const existing = txMap.get(t.id)!;
+              txMap.set(t.id, { ...existing, ...t });
+            }
+          });
+          return Array.from(txMap.values())
+            .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+        });
         
         // Merge orders to avoid losing real-time updates that might have arrived during fetch
         const initialOrders = data.orders || [];
@@ -1531,20 +1545,6 @@ export default function MiniAppContent() {
             balance: Math.max(0, prev.balance - deductUsd)
           };
         });
-        
-        // 3. Create a local transaction entry
-        const newTx: any = {
-          id: crypto.randomUUID(),
-          user_id: user?.id,
-          type: 'order_charge',
-          amount: -finalPrice.amount,
-          currency: finalPrice.currency,
-          reference: orderId,
-          status: 'success',
-          metadata: { order_id: orderId, service_id: selectedService.id },
-          created_at: new Date().toISOString()
-        };
-        setTransactions(prev => [newTx, ...prev]);
         
         // 4. Sync with server immediately (CRITICAL: this ensures balance deduction is persisted)
         console.log('MiniApp: Order placed, syncing with server...');
