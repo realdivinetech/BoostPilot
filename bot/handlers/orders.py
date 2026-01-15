@@ -576,13 +576,14 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     link_desc = field_descriptions.get('link', '')
 
     price_str = format_price(price_val, price_curr)
+    desc_line = f"ℹ️ {link_desc}\n" if link_desc else ""
     text = (
         f"✅ **Selected Service:**\n{service['name']}\n\n"
         f"💰 **Price:** {price_str} per 1000\n"
         f"📉 **Min:** {service['min_qty']} | 📈 **Max:** {service['max_qty']}\n\n"
         f"{('🛈 ' + service['eta_hint']) if service.get('eta_hint') else ''}\n"
         f"{('📝 ' + service['description']) if service.get('description') else ''}\n"
-        f"{('ℹ️ ' + link_desc + '\n') if link_desc else ''}"
+        f"{desc_line}"
         f"🔗 **Please enter the {link_label} for this order:**"
     )
     
@@ -1053,7 +1054,8 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         logger.error(f"Order failed: {e}")
         # Clear conversation state on error to prevent user being stuck
-        context.user_data.clear()
+        if context.user_data is not None:
+            context.user_data.clear()
         if query.message:
             keyboard = [[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]
             await query.edit_message_text(

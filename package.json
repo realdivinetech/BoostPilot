@@ -12,7 +12,8 @@
     "test:ui": "vitest --ui",
     "lint": "next lint",
     "lint:ci": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "pyright": "pyright bot/"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.8",

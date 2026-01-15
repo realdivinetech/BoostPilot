@@ -68,8 +68,8 @@ export default async function Home() {
        .order('created_at', { ascending: false })
        .limit(10000),
      adminSupabase.from('transactions')
-       .select('amount, currency, created_at, status')
-       .eq('type', 'add_fund')
+      .select('amount, currency, created_at, status, metadata')
+      .eq('type', 'add_fund')
        .eq('status', 'success')
        .gte('created_at', fourteenDaysAgo.toISOString())
        .order('created_at', { ascending: false })

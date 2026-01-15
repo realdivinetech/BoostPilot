@@ -1,0 +1,15 @@
+{
+  "include": [
+    "bot"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/__pycache__"
+  ],
+  "executionEnvironments": [
+    {
+      "root": "bot",
+      "pythonVersion": "3.10"
+    }
+  ]
+}

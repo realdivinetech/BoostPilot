@@ -37,6 +37,7 @@ interface User {
 interface FXRate {
   target_currency: string;
   rate: number;
+  spread_pct?: number;
 }
 
 interface UsersClientProps {
