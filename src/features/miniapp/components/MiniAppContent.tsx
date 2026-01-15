@@ -1560,20 +1560,6 @@ export default function MiniAppContent() {
           };
         });
         
-        // 3. Create a local transaction entry
-        const newTx: any = {
-          id: crypto.randomUUID(),
-          user_id: user?.id,
-          type: 'order_charge',
-          amount: -finalPrice.amount,
-          currency: finalPrice.currency,
-          reference: orderId,
-          status: 'success',
-          metadata: { order_id: orderId, service_id: selectedService.id },
-          created_at: new Date().toISOString()
-        };
-        setTransactions(prev => [newTx, ...prev]);
-        
         // 4. Sync with server immediately (CRITICAL: this ensures balance deduction is persisted)
         console.log('MiniApp: Order placed, syncing with server...');
         try {
