@@ -1,4 +1,4 @@
--- Migration: Add completed_order_count to users table
+-- Migration: Add completed_order_count to users table (Corrected Version)
 -- Date: 2026-01-15
 -- Purpose: Maintain accurate completed order count in users table for quick access
 
@@ -6,6 +6,7 @@
 ALTER TABLE public.users ADD COLUMN IF NOT EXISTS completed_order_count INTEGER DEFAULT 0;
 
 -- 2. Populate initial counts from orders table
+-- Using only valid enum values: completed, partial
 UPDATE public.users
 SET completed_order_count = (
   SELECT COUNT(*)
@@ -30,6 +31,23 @@ BEGIN
   
   -- If order status is being updated
   ELSIF TG_OP = 'UPDATE' THEN
+    -- If the order changed owners, adjust both users accordingly
+    IF OLD.user_id IS DISTINCT FROM NEW.user_id THEN
+      IF OLD.status IN ('completed', 'partial') THEN
+        UPDATE public.users
+        SET completed_order_count = GREATEST(0, completed_order_count - 1),
+            updated_at = NOW()
+        WHERE id = OLD.user_id;
+      END IF;
+      IF NEW.status IN ('completed', 'partial') THEN
+        UPDATE public.users
+        SET completed_order_count = completed_order_count + 1,
+            updated_at = NOW()
+        WHERE id = NEW.user_id;
+      END IF;
+      RETURN NEW;
+    END IF;
+
     -- Check if status changed to completed
     IF NEW.status IN ('completed', 'partial') 
        AND OLD.status NOT IN ('completed', 'partial') THEN

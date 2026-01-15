@@ -133,7 +133,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         : 'bg-white border-gray-200 text-gray-500 shadow-sm'
                   }`}
                 >
-                  {f.replace('_', ' ')}
+                  {f === 'canceled' ? 'failed/canceled' : f.replace('_', ' ')}
                 </button>
               ))}
             </div>
@@ -238,7 +238,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                               ['pending', 'processing', 'in_progress', 'inprogress', 'refilling', 'cancelling', 'canceling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20 shadow-[0_0_8px_rgba(59,130,246,0.1)]' : 
                               (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
                               (order.status || '').toLowerCase() === 'awaiting' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
-                              'bg-red-500/10 text-red-500 border border-red-500/20'}
+                              ['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes((order.status || '').toLowerCase()) ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
+                              'bg-gray-500/10 text-gray-500 border border-gray-500/20'}
                           `}>
                             {(() => {
                               const s = (order.status || '').toLowerCase();

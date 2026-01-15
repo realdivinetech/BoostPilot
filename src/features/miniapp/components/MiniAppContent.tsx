@@ -630,13 +630,15 @@ export default function MiniAppContent() {
 
             // Update total completed orders if inserted as completed or partial
             const status = (newOrder.status || '').toLowerCase();
-            if (['completed', 'complete', 'partial', 'finished', 'done'].includes(status)) {
+            if (['completed', 'partial'].includes(status)) {
               setTotalCompletedOrders(prev => prev + 1);
             }
 
             // Show notification for final statuses
-            if (['completed', 'cancelled', 'failed', 'refunded', 'partial'].includes(status)) {
+            if (['completed', 'partial'].includes(status)) {
               triggerHaptic('success');
+            } else if (['cancelled', 'failed', 'refunded'].includes(status)) {
+              triggerHaptic('warning');
             }
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
@@ -655,8 +657,8 @@ export default function MiniAppContent() {
             const currentStatus = (updatedOrder.status || '').toLowerCase();
             const oldStatus = (oldOrder?.status || '').toLowerCase();
             
-            const isNowCompleted = ['completed', 'complete', 'partial', 'finished', 'done'].includes(currentStatus);
-            const wasCompleted = ['completed', 'complete', 'partial', 'finished', 'done'].includes(oldStatus);
+            const isNowCompleted = ['completed', 'partial'].includes(currentStatus);
+            const wasCompleted = ['completed', 'partial'].includes(oldStatus);
 
             if (isNowCompleted && !wasCompleted) {
               setTotalCompletedOrders(prev => prev + 1);
@@ -675,10 +677,12 @@ export default function MiniAppContent() {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
             
-            // Show notification if status changed to completed/cancelled/refunded
+            // Show notification if status changed to final state
             if (oldOrder && oldOrder.status !== updatedOrder.status) {
-              if (['completed', 'cancelled', 'failed', 'refunded', 'partial'].includes(currentStatus)) {
+              if (['completed', 'partial'].includes(currentStatus)) {
                 triggerHaptic('success');
+              } else if (['cancelled', 'failed', 'refunded'].includes(currentStatus)) {
+                triggerHaptic('warning');
               }
             }
           } else if (payload.eventType === 'DELETE') {
@@ -690,7 +694,7 @@ export default function MiniAppContent() {
 
             // Decrement total completed orders if the deleted order was completed or partial
             const deletedStatus = (deletedOrder?.status || '').toLowerCase();
-            if (['completed', 'complete', 'partial', 'finished', 'done'].includes(deletedStatus)) {
+            if (['completed', 'partial'].includes(deletedStatus)) {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
           }
@@ -1965,11 +1969,16 @@ export default function MiniAppContent() {
     if (orderFilter === 'all') return normalizedOrders;
     if (orderFilter === 'refills') return normalizedOrders.filter(o => o.refill_status && o.refill_status !== 'none' && o.refill_status !== 'null');
     return normalizedOrders.filter(o => {
-      const status = o.status;
+      const status = (o.status || '').toLowerCase();
       const filter = orderFilter.toLowerCase();
-      if (filter === 'completed') return status === 'completed';
-      if (filter === 'in_progress') return status === 'processing';
-      if (filter === 'canceled') return status === 'cancelled';
+      
+      if (filter === 'completed') return ['completed', 'partial'].includes(status);
+      if (filter === 'in_progress') return ['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(status);
+      if (filter === 'canceled') return ['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(status);
+      if (filter === 'pending') return status === 'pending';
+      if (filter === 'processing') return status === 'processing';
+      if (filter === 'partial') return status === 'partial';
+      
       return status === filter;
     });
   }, [normalizedOrders, orderFilter]);
