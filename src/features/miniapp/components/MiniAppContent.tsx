@@ -177,6 +177,12 @@ const ServicesSkeleton = () => (
   </div>
 );
 
+// Helper: canonical completed status checker
+const COMPLETED_STATUSES = new Set(['completed', 'complete', 'partial', 'finished', 'done']);
+function isCompleted(status?: string | null) {
+  return COMPLETED_STATUSES.has((status || '').toLowerCase());
+}
+
 export default function MiniAppContent() {
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
@@ -628,14 +634,14 @@ export default function MiniAppContent() {
               return [newOrder, ...prev];
             });
 
-            // Update total completed orders if inserted as completed or partial
+            // Update total completed orders if inserted as completed-like status
             const status = (newOrder.status || '').toLowerCase();
-            if (['completed', 'partial'].includes(status)) {
+            if (isCompleted(status)) {
               setTotalCompletedOrders(prev => prev + 1);
             }
 
             // Show notification for final statuses
-            if (['completed', 'partial'].includes(status)) {
+            if (isCompleted(status)) {
               triggerHaptic('success');
             } else if (['cancelled', 'failed', 'refunded'].includes(status)) {
               triggerHaptic('warning');
@@ -653,12 +659,12 @@ export default function MiniAppContent() {
               o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
             ));
 
-            // Update total completed orders if status changed to completed or partial
+            // Update total completed orders if status changed to a completed-like status
             const currentStatus = (updatedOrder.status || '').toLowerCase();
             const oldStatus = (oldOrder?.status || '').toLowerCase();
             
-            const isNowCompleted = ['completed', 'partial'].includes(currentStatus);
-            const wasCompleted = ['completed', 'partial'].includes(oldStatus);
+            const isNowCompleted = isCompleted(currentStatus);
+            const wasCompleted = isCompleted(oldStatus);
 
             if (isNowCompleted && !wasCompleted) {
               setTotalCompletedOrders(prev => prev + 1);
@@ -679,7 +685,7 @@ export default function MiniAppContent() {
             
             // Show notification if status changed to final state
             if (oldOrder && oldOrder.status !== updatedOrder.status) {
-              if (['completed', 'partial'].includes(currentStatus)) {
+              if (isCompleted(currentStatus)) {
                 triggerHaptic('success');
               } else if (['cancelled', 'failed', 'refunded'].includes(currentStatus)) {
                 triggerHaptic('warning');
@@ -692,9 +698,9 @@ export default function MiniAppContent() {
             console.log(`MiniApp: Deleting order ${deletedOrderId} from state`);
             setOrders(prev => prev.filter(o => o.id !== deletedOrderId));
 
-            // Decrement total completed orders if the deleted order was completed or partial
+            // Decrement total completed orders if the deleted order was a completed-like status
             const deletedStatus = (deletedOrder?.status || '').toLowerCase();
-            if (['completed', 'partial'].includes(deletedStatus)) {
+            if (isCompleted(deletedStatus)) {
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
           }
@@ -728,6 +734,11 @@ export default function MiniAppContent() {
           if (payload.eventType === 'INSERT') {
             const newTx = payload.new as any;
             setTransactions(prev => {
+              // If an optimistic transaction exists for the same reference, merge/replace it
+              if (prev.some(tx => tx.reference === newTx.reference)) {
+                return prev.map(tx => tx.reference === newTx.reference ? { ...tx, ...newTx } : tx);
+              }
+              // Otherwise, avoid exact id duplicates and prepend
               if (prev.some(tx => tx.id === newTx.id)) return prev;
               return [newTx, ...prev];
             });
@@ -970,6 +981,11 @@ export default function MiniAppContent() {
             return updated;
           });
           
+          // If the completed order count was changed server-side, use DB's authoritative value
+          if (payload.new.completed_order_count !== undefined && payload.new.completed_order_count !== payload.old?.completed_order_count) {
+            setTotalCompletedOrders(payload.new.completed_order_count || 0);
+          }
+
           if (payload.new.terms_accepted !== undefined) {
             setTermsAccepted(payload.new.terms_accepted);
           }
@@ -1403,21 +1419,7 @@ export default function MiniAppContent() {
           ? { amount: data.charge, currency: data.currency || user?.currency || 'USD' }
           : getPrice(estimatedCostUSD, 'USD');
 
-        // Optimistic balance deduction for immediate UI feedback
-        try {
-          const chargeCurrency = finalPrice.currency || (user?.currency || 'USD');
-          const chargeAmount = Number(finalPrice.amount) || 0;
-          let chargeUSD = chargeAmount;
-          if (chargeCurrency !== 'USD') {
-            const rate = Array.isArray(fxRates) ? fxRates.find((r: any) => r?.target_currency === chargeCurrency) : null;
-            if (rate && typeof rate.rate === 'number' && rate.rate > 0) {
-              chargeUSD = chargeAmount / rate.rate;
-            }
-          }
-          if (chargeUSD > 0 && user) {
-            setUser(prev => prev ? { ...prev, balance: Math.max(0, (Number(prev.balance) || 0) - chargeUSD) } : prev);
-          }
-        } catch {}
+
 
         // Set last order for success modal
         setLastOrder({
@@ -1471,12 +1473,24 @@ export default function MiniAppContent() {
           return [newOrder, ...prev];
         });
         
-        // 2. Immediately update user balance locally (optimistic update)
+        // 2. Immediately update user balance locally (authoritative, USD)
+        const deductUsd = data.charge_usd ? Number(data.charge_usd) : (() => {
+          const currency = finalPrice.currency || (user?.currency || 'USD');
+          const amt = Number(finalPrice.amount) || 0;
+          if (currency !== 'USD') {
+            const rate = Array.isArray(fxRates) ? fxRates.find((r: any) => r?.target_currency === currency) : null;
+            if (rate && typeof rate.rate === 'number' && rate.rate > 0) {
+              return amt / rate.rate;
+            }
+          }
+          return amt;
+        })();
+
         setUser(prev => {
           if (!prev) return null;
           return {
             ...prev,
-            balance: Math.max(0, prev.balance - (data.charge_usd || finalPrice.amount))
+            balance: Math.max(0, prev.balance - deductUsd)
           };
         });
         
@@ -1951,7 +1965,7 @@ export default function MiniAppContent() {
         // Normalize common status variations
         if (['in_progress', 'inprogress', 'processing'].includes(status)) status = 'processing';
         if (['canceled', 'cancelled'].includes(status)) status = 'cancelled';
-        if (['completed', 'complete'].includes(status)) status = 'completed';
+        if (['completed', 'complete', 'done', 'finished'].includes(status)) status = 'completed';
         
         // Always try to find latest service info to ensure names/icons are up to date
         let orderWithService = { ...o, status };
@@ -1972,7 +1986,7 @@ export default function MiniAppContent() {
       const status = (o.status || '').toLowerCase();
       const filter = orderFilter.toLowerCase();
       
-      if (filter === 'completed') return ['completed', 'partial'].includes(status);
+      if (filter === 'completed') return isCompleted(status);
       if (filter === 'in_progress') return ['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(status);
       if (filter === 'canceled') return ['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(status);
       if (filter === 'pending') return status === 'pending';
