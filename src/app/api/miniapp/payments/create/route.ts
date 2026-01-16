@@ -4,6 +4,8 @@ import { getOrCreateUser } from '@/lib/supabase/user';
 import crypto from 'crypto';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const runtime = 'nodejs';
 
 const HELEKET_API_KEY = process.env.HELEKET_API_KEY;
 const HELEKET_SHOP_ID = process.env.HELEKET_SHOP_ID;
@@ -89,7 +91,8 @@ export async function POST(req: NextRequest) {
         'Content-Type': 'application/json',
         'sign': sign
       },
-      body: compactPayload
+      body: compactPayload,
+      cache: 'no-store'
     });
 
     const result = await response.json();

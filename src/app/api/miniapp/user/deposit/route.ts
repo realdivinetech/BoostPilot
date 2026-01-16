@@ -3,6 +3,8 @@ import { getTelegramUser, sendTelegramMessage } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
   const tgUser = getTelegramUser(req);

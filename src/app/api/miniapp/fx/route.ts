@@ -4,6 +4,8 @@ import { createClient } from '@/lib/supabase/server';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
   const telegramUser = getTelegramUser(req);
@@ -40,5 +42,11 @@ export async function GET(req: NextRequest) {
     }
   });
 
-  return NextResponse.json(rates);
+  return NextResponse.json(rates, {
+    headers: {
+      'Cache-Control': 'no-store, max-age=0, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    }
+  });
 }
