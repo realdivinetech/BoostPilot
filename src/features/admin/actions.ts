@@ -105,23 +105,6 @@ export async function updateGatewaysConfig(config: any) {
   revalidatePath('/api/miniapp/payments/gateways');
   return { success: true };
 }
-    .upsert({ 
-      key: 'gateways', 
-      value: config,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'key' });
-
-  if (error) {
-    console.error('Update Gateways Error:', error);
-    throw new Error(error.message);
-  }
-
-  console.log(`[AUDIT] Gateway config updated by ${user.email}`);
-  
-  revalidatePath('/admin/gateways');
-  revalidatePath('/api/miniapp/payments/gateways');
-  return { success: true };
-}
 
 export async function updateReferralConfig(config: any) {
   const { user, role } = await getAdminContext();

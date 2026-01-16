@@ -48,8 +48,8 @@ export async function addRole(formData: FormData) {
     throw new Error('Unauthorized')
   }
   
-  const email = validateEmail(formData.get('email') || '');
-  const role = validateRole(formData.get('role') || '');
+  const email = validateEmail(String(formData.get('email') || ''));
+  const role = validateRole(String(formData.get('role') || ''));
   const password = String(formData.get('password') || '').trim();
   
   const admin = createAdminClient();
@@ -96,7 +96,7 @@ export async function removeRole(formData: FormData) {
     throw new Error('Unauthorized')
   }
   
-  const email = validateEmail(formData.get('email') || '');
+  const email = validateEmail(String(formData.get('email') || ''));
   
   const admin = createAdminClient()
   const { error } = await admin
@@ -115,7 +115,7 @@ export async function updateSelfPassword(formData: FormData) {
     throw new Error('Unauthorized')
   }
   
-  const newPassword = validatePassword(formData.get('new_password') || '');
+  const newPassword = validatePassword(String(formData.get('new_password') || ''));
   
   const supabase = createClient()
   const { error } = await supabase.auth.updateUser({ password: newPassword } as any)
@@ -131,8 +131,8 @@ export async function updatePasswordByEmail(formData: FormData) {
     throw new Error('Unauthorized')
   }
   
-  const email = validateEmail(formData.get('email') || '');
-  const newPassword = validatePassword(formData.get('new_password') || '');
+  const email = validateEmail(String(formData.get('email') || ''));
+  const newPassword = validatePassword(String(formData.get('new_password') || ''));
   
   const admin = createAdminClient()
   let page = 1
@@ -158,3 +158,4 @@ export async function updatePasswordByEmail(formData: FormData) {
     throw new Error(updErr.message)
   }
   revalidatePath('/admin/roles')
+}

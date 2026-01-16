@@ -106,7 +106,23 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   const setShowAnnouncements = setShowAnnouncementsProp ? setShowAnnouncementsProp : setShowAnnouncementsLocal;
   
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
-  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);  const [selectedDepositCurrency, setSelectedDepositCurrency] = React.useState<string>('USD');
+  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
+  const [selectedDepositCurrency, setSelectedDepositCurrency] = React.useState<string>('USD');
+
+  const allowedCurrenciesMemo = React.useMemo(() => allowedCurrencies, [allowedCurrencies]);
+
+  React.useEffect(() => {
+    if (selectedGateway && gateways) {
+      const gateway = gateways.find(g => g.id === selectedGateway);
+      if (gateway) {
+        const currencies = gateway.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+        if (currencies.length === 1) {
+          setSelectedDepositCurrency(currencies[0]);
+        }
+      }
+    }
+  }, [selectedGateway, gateways]);
+
   if (loading) {
     return <AccountSkeleton theme={theme} />;
   }
@@ -340,23 +356,12 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 const isSelected = selectedGateway === gateway.id;
                 const allowedCurrencies = gateway.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
                 
-                // Auto-select currency if only one available for this gateway
-                React.useEffect(() => {
-                  if (isSelected && allowedCurrencies.length === 1) {
-                    setSelectedDepositCurrency(allowedCurrencies[0]);
-                  }
-                }, [isSelected, allowedCurrencies]);
-                
                 return (
                   <div key={gateway.id} className="space-y-3">
                     <button
                       onClick={() => {
                         setSelectedGateway(gateway.id);
                         triggerHaptic('selection');
-                        // Auto-select if only one currency
-                        if (allowedCurrencies.length === 1) {
-                          setSelectedDepositCurrency(allowedCurrencies[0]);
-                        }
                       }}
                       className={`w-full p-4 rounded-xl border transition-all flex items-center justify-between group ${
                         isSelected
