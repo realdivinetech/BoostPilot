@@ -71,11 +71,12 @@ export async function updateGatewaysConfig(config: any) {
   
   // Log the change for audit trail
   const auditLog = {
-    admin_email: user.email,
+    actor_type: 'admin',
+    actor_id: user.id,
     action: 'update_gateways_config',
-    changes: JSON.stringify(sanitizedConfig),
-    timestamp: new Date().toISOString(),
-    ip_address: null
+    entity_type: 'settings',
+    entity_id: 'gateways',
+    after_state: sanitizedConfig,
   };
   
   const { error: auditError } = await admin
@@ -90,8 +91,7 @@ export async function updateGatewaysConfig(config: any) {
     .from('settings')
     .upsert({ 
       key: 'gateways', 
-      value: sanitizedConfig,
-      updated_at: new Date().toISOString()
+      value: sanitizedConfig
     }, { onConflict: 'key' });
 
   if (error) {
@@ -102,7 +102,6 @@ export async function updateGatewaysConfig(config: any) {
   console.log(`[AUDIT] Gateway config updated by ${user.email}`);
   
   revalidatePath('/admin/gateways');
-  revalidatePath('/api/miniapp/payments/gateways');
   return { success: true };
 }
 
@@ -152,11 +151,12 @@ export async function updateReferralConfig(config: any) {
   
   // Log the change for audit trail
   const auditLog = {
-    admin_email: user.email,
+    actor_type: 'admin',
+    actor_id: user.id,
     action: 'update_referral_config',
-    changes: JSON.stringify(sanitizedConfig),
-    timestamp: new Date().toISOString(),
-    ip_address: null
+    entity_type: 'settings',
+    entity_id: 'referral_config',
+    after_state: sanitizedConfig,
   };
   
   const { error: auditError } = await admin

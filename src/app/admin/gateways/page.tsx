@@ -21,7 +21,7 @@ export default async function GatewaysPage() {
     .from('settings')
     .select('value')
     .eq('key', 'gateways')
-    .single();
+    .maybeSingle();
 
   const initialConfig = settings?.value || {
     heleket: {
