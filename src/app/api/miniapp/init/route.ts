@@ -100,13 +100,14 @@ export async function GET(req: NextRequest) {
       .single()
   ]);
 
-  const totalCompletedOrders = userBalanceRes.data?.completed_order_count || 0;
-
-  // Count how many of the fetched orders are fulfilled (completed or partial)
-  // NOTE: Includes both 'completed' (fully fulfilled) and 'partial' (partially fulfilled, remainder refunded) statuses
   const fetchedOrders = ordersRes.data || [];
   const fulfilledStatuses = ['completed', 'partial'];
   const completedOrdersFetchedCount = (fetchedOrders.filter((o: any) => fulfilledStatuses.includes(((o.status || '') as string).toLowerCase())) || []).length;
+
+  // Use the larger of the two counts as a safety measure for UI display
+  // completed_order_count is the official total from DB (cached in users table)
+  // completedOrdersFetchedCount is what we just found in the last 200 orders
+  const totalCompletedOrders = Math.max(userBalanceRes.data?.completed_order_count || 0, completedOrdersFetchedCount);
 
   console.log('Init API Data Counts:', {
     announcements: announcementsRes.data?.length || 0,

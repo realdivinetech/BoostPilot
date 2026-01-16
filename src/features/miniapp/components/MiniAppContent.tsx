@@ -347,7 +347,10 @@ export default function MiniAppContent() {
       const headers = { 'x-telegram-init-data': initData };
       const timestamp = Date.now();
 
-      const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { headers });
+      const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { 
+        headers,
+        cache: 'no-store'
+      });
       
       if (res.status === 401) {
         console.warn('MiniApp: Unauthorized access, redirecting to open-in-telegram');
@@ -481,7 +484,10 @@ export default function MiniAppContent() {
       if (currentEndpoints.length === 0) return;
 
       const responses = await Promise.all(
-        currentEndpoints.map(url => fetch(`${url}?t=${timestamp}`, { headers }))
+        currentEndpoints.map(url => fetch(`${url}?t=${timestamp}`, { 
+          headers,
+          cache: 'no-store'
+        }))
       );
 
       for (let i = 0; i < responses.length; i++) {
