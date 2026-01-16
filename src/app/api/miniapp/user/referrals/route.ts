@@ -71,6 +71,12 @@ export async function GET(req: NextRequest) {
       link: referralLink,
       leaderboard: leaderboard,
       config: setting?.value || defaultConfig
+    }, {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
+      }
     });
   } catch (error) {
     console.error('Referral data fetch error:', error);

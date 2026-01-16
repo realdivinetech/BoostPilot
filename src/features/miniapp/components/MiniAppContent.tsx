@@ -437,7 +437,9 @@ export default function MiniAppContent() {
   const fetchTabSpecificData = useCallback(async (tab: string, silent = false) => {
     // Avoid redundant fetches within 30 seconds
     const now = Date.now();
-    if (lastFetchedRef.current[tab] && now - lastFetchedRef.current[tab] < 30000 && silent) {
+    // Use a shorter throttle for critical data like gateways/account (5 seconds)
+    const throttleTime = (tab === 'account' || tab === 'home') ? 5000 : 30000;
+    if (lastFetchedRef.current[tab] && now - lastFetchedRef.current[tab] < throttleTime && silent) {
       console.log(`MiniApp: skipping redundant fetch for ${tab}`);
       return;
     }

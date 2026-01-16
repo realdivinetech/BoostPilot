@@ -32,7 +32,13 @@ export async function GET(req: NextRequest) {
         allowed_currencies: config.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'],
       }));
 
-    return NextResponse.json(gateways);
+    return NextResponse.json(gateways, {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
+      }
+    });
   } catch (error: any) {
     console.error('Fetch Gateways Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });

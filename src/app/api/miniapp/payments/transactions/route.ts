@@ -33,7 +33,13 @@ export async function GET(req: NextRequest) {
 
     if (error) throw error;
 
-    return NextResponse.json(transactions);
+    return NextResponse.json(transactions, {
+      headers: {
+        'Cache-Control': 'no-store, max-age=0, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
+      }
+    });
   } catch (error: any) {
     console.error('Fetch Transactions Error:', error);
     return NextResponse.json({ error: error.message }, { status: 500 });
