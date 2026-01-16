@@ -9,6 +9,16 @@ export async function replyToTicket(ticketId: string, message: string) {
   const { role } = await getAdminContext();
   if (!canAccess(role, 'tickets')) throw new Error('Unauthorized');
 
+  // Validate message
+  if (!message || typeof message !== 'string' || message.trim().length === 0) {
+    throw new Error('Message cannot be empty');
+  }
+  
+  const trimmedMessage = String(message).trim();
+  if (trimmedMessage.length > 5000) {
+    throw new Error('Message must be 5000 characters or less');
+  }
+
   const admin = createAdminClient();
   
   // Get ticket and user details
@@ -24,7 +34,7 @@ export async function replyToTicket(ticketId: string, message: string) {
   const { error: msgError } = await admin.from('ticket_messages').insert({
     ticket_id: ticketId,
     sender: 'admin',
-    message
+    message: trimmedMessage
   });
   if (msgError) throw msgError;
 
@@ -46,7 +56,7 @@ export async function replyToTicket(ticketId: string, message: string) {
     if (user?.telegram_id) {
       const text = `🎫 **New Ticket Reply**\n\n` +
                    `Subject: ${ticket.subject}\n\n` +
-                   `Message: ${message.length > 100 ? message.substring(0, 100) + '...' : message}\n\n` +
+                   `Message: ${trimmedMessage.length > 100 ? trimmedMessage.substring(0, 100) + '...' : trimmedMessage}\n\n` +
                    `Reply back in the Mini App!`;
 
       await sendTelegramMessage(user.telegram_id, text);

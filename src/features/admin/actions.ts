@@ -13,29 +13,98 @@ export async function updateGatewaysConfig(config: any) {
     throw new Error('Unauthorized');
   }
 
+  // Validate config structure
+  if (!config || typeof config !== 'object') {
+    throw new Error('Invalid gateway config: must be an object');
+  }
+
+  // Validate and sanitize each gateway config
+  const sanitizedConfig: any = {};
+  const VALID_CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR'];
+  
+  for (const [id, gateway] of Object.entries(config)) {
+    if (!gateway || typeof gateway !== 'object') {
+      throw new Error(`Invalid gateway config for ${id}: must be an object`);
+    }
+    
+    const gw = gateway as any;
+    
+    // Validate required fields
+    if (typeof gw.enabled !== 'boolean') {
+      throw new Error(`Invalid gateway config for ${id}: enabled must be boolean`);
+    }
+    if (typeof gw.name !== 'string' || gw.name.trim().length === 0) {
+      throw new Error(`Invalid gateway config for ${id}: name must be non-empty string`);
+    }
+
+    // Validate and sanitize markup_pct
+    let markupPct = 0;
+    if (gw.markup_pct !== undefined && gw.markup_pct !== null) {
+      markupPct = Number(gw.markup_pct);
+      if (isNaN(markupPct) || markupPct < 0 || markupPct > 100) {
+        throw new Error(`Gateway ${id}: markup percentage must be between 0 and 100`);
+      }
+    }
+
+    // Validate and sanitize allowed_currencies
+    let allowedCurrencies = ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+    if (gw.allowed_currencies && Array.isArray(gw.allowed_currencies)) {
+      allowedCurrencies = gw.allowed_currencies
+        .filter((c: any) => typeof c === 'string' && VALID_CURRENCIES.includes(c.toUpperCase()))
+        .map((c: any) => c.toUpperCase());
+      
+      if (allowedCurrencies.length === 0) {
+        throw new Error(`Gateway ${id}: must have at least one valid allowed currency`);
+      }
+    }
+
+    sanitizedConfig[id] = {
+      enabled: gw.enabled,
+      name: String(gw.name).trim().substring(0, 100),
+      markup_pct: markupPct,
+      allowed_currencies: allowedCurrencies,
+      config: gw.config || {}
+    };
+  }
+
   const admin = createAdminClient();
   
   // Log the change for audit trail
   const auditLog = {
     admin_email: user.email,
     action: 'update_gateways_config',
-    changes: JSON.stringify(config),
+    changes: JSON.stringify(sanitizedConfig),
     timestamp: new Date().toISOString(),
-    ip_address: null // Can be captured from request headers if needed
+    ip_address: null
   };
   
-  // Insert audit log (blocking to ensure audit trail reliability)
   const { error: auditError } = await admin
     .from('audit_logs')
     .insert(auditLog);
   
   if (auditError) {
     console.error('[AUDIT] Failed to log gateway config change:', auditError);
-    // Continue with the update but warn about audit failure
   }
   
   const { error } = await admin
     .from('settings')
+    .upsert({ 
+      key: 'gateways', 
+      value: sanitizedConfig,
+      updated_at: new Date().toISOString()
+    }, { onConflict: 'key' });
+
+  if (error) {
+    console.error('Update Gateways Error:', error);
+    throw new Error(error.message);
+  }
+
+  console.log(`[AUDIT] Gateway config updated by ${user.email}`);
+  
+  revalidatePath('/admin/gateways');
+  revalidatePath('/api/miniapp/payments/gateways');
+  return { success: true };
+}
     .upsert({ 
       key: 'gateways', 
       value: config,
@@ -57,10 +126,44 @@ export async function updateGatewaysConfig(config: any) {
 export async function updateReferralConfig(config: any) {
   const { user, role } = await getAdminContext();
 
-  if (!user || !canAccess(role, 'fx')) { // Using 'fx' permission for referral config as well
+  if (!user || !canAccess(role, 'fx')) {
     console.error(`[AUDIT] Unauthorized referral config update attempt by ${user?.email || 'unknown'}`);
     throw new Error('Unauthorized');
   }
+
+  // Validate config structure
+  if (!config || typeof config !== 'object') {
+    throw new Error('Invalid referral config: must be an object');
+  }
+
+  // Validate numeric fields
+  const commission = Number(config.commission_pct);
+  if (isNaN(commission) || commission < 0 || commission > 100) {
+    throw new Error('Commission percentage must be between 0 and 100');
+  }
+
+  const bonusType = String(config.bonus_type || '').trim().toLowerCase();
+  if (!['percentage', 'fixed'].includes(bonusType)) {
+    throw new Error('Bonus type must be "percentage" or "fixed"');
+  }
+
+  const bonusValue = Number(config.bonus_value);
+  if (isNaN(bonusValue) || bonusValue < 0) {
+    throw new Error('Bonus value must be non-negative');
+  }
+
+  const minOrder = Number(config.min_order_for_bonus);
+  if (isNaN(minOrder) || minOrder < 0) {
+    throw new Error('Minimum order for bonus must be non-negative');
+  }
+
+  // Sanitized config
+  const sanitizedConfig = {
+    commission_pct: commission,
+    bonus_type: bonusType,
+    bonus_value: bonusValue,
+    min_order_for_bonus: minOrder
+  };
 
   const admin = createAdminClient();
   
@@ -68,26 +171,24 @@ export async function updateReferralConfig(config: any) {
   const auditLog = {
     admin_email: user.email,
     action: 'update_referral_config',
-    changes: JSON.stringify(config),
+    changes: JSON.stringify(sanitizedConfig),
     timestamp: new Date().toISOString(),
     ip_address: null
   };
   
-  // Insert audit log (blocking to ensure audit trail reliability)
   const { error: auditError } = await admin
     .from('audit_logs')
     .insert(auditLog);
   
   if (auditError) {
     console.error('[AUDIT] Failed to log referral config change:', auditError);
-    // Continue with the update but warn about audit failure
   }
   
   const { error } = await admin
     .from('settings')
     .upsert({ 
       key: 'referral_config', 
-      value: config,
+      value: sanitizedConfig,
       description: 'Global referral program configuration'
     }, { onConflict: 'key' });
 

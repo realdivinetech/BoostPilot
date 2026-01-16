@@ -2436,6 +2436,7 @@ export default function MiniAppContent() {
             setPaymentAmount={setPaymentAmount}
             selectedGateway={selectedGateway}
             setSelectedGateway={setSelectedGateway}
+            gateways={gateways}
             isCreatingInvoice={isCreatingInvoice}
             handleCreateInvoice={handleCreateInvoice}
             handleCheckPaymentStatus={handleCheckPaymentStatus}

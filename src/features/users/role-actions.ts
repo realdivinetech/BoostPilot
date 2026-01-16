@@ -5,32 +5,85 @@ import { revalidatePath } from 'next/cache'
 import { getAdminContext, AdminRole } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 
+const VALID_ADMIN_ROLES: AdminRole[] = ['owner', 'admin', 'moderator'];
+
+function validateEmail(email: string): string {
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const trimmedEmail = String(email).trim().toLowerCase();
+  if (!emailRegex.test(trimmedEmail)) {
+    throw new Error('Invalid email format');
+  }
+  if (trimmedEmail.length > 255) {
+    throw new Error('Email too long');
+  }
+  return trimmedEmail;
+}
+
+function validateRole(role: any): AdminRole {
+  const trimmedRole = String(role).trim().toLowerCase();
+  if (!VALID_ADMIN_ROLES.includes(trimmedRole as AdminRole)) {
+    throw new Error(`Invalid role. Must be one of: ${VALID_ADMIN_ROLES.join(', ')}`);
+  }
+  return trimmedRole as AdminRole;
+}
+
+function validatePassword(password: string): string {
+  const pass = String(password).trim();
+  if (pass.length < 8) {
+    throw new Error('Password must be at least 8 characters');
+  }
+  if (pass.length > 128) {
+    throw new Error('Password too long');
+  }
+  // Require mix of uppercase, lowercase, and numbers
+  if (!/[A-Z]/.test(pass) || !/[a-z]/.test(pass) || !/[0-9]/.test(pass)) {
+    throw new Error('Password must contain uppercase, lowercase, and numbers');
+  }
+  return pass;
+}
+
 export async function addRole(formData: FormData) {
   const { role: currentRole } = await getAdminContext()
   if (currentRole !== 'owner') {
     throw new Error('Unauthorized')
   }
-  const email = String(formData.get('email') || '').trim().toLowerCase()
-  const role = String(formData.get('role') || '').trim() as AdminRole
-  const password = String(formData.get('password') || '')
-  if (!email || !role) {
-    throw new Error('Missing email or role')
+  
+  const email = validateEmail(formData.get('email') || '');
+  const role = validateRole(formData.get('role') || '');
+  const password = String(formData.get('password') || '').trim();
+  
+  const admin = createAdminClient();
+  
+  // Check if user already exists
+  const { data: existing } = await admin
+    .from('admin_roles')
+    .select('email')
+    .eq('email', email)
+    .single();
+  
+  if (existing) {
+    throw new Error('Admin user already exists with this email');
   }
-  const admin = createAdminClient()
+  
   const { error } = await admin
     .from('admin_roles')
-    .upsert({ email, role }, { onConflict: 'email' })
+    .insert({ email, role });
   if (error) {
     throw new Error(error.message)
   }
 
   if (password) {
+    // Validate password strength before sending to Auth
+    const validatedPassword = validatePassword(password);
+    
     const { error: createErr } = await admin.auth.admin.createUser({
       email,
-      password,
+      password: validatedPassword,
       email_confirm: true,
     } as any)
     if (createErr && !String(createErr.message || '').includes('already registered')) {
+      // Rollback admin_roles insertion if auth user creation failed
+      await admin.from('admin_roles').delete().eq('email', email);
       throw new Error(createErr.message)
     }
   }
@@ -42,10 +95,9 @@ export async function removeRole(formData: FormData) {
   if (currentRole !== 'owner') {
     throw new Error('Unauthorized')
   }
-  const email = String(formData.get('email') || '').trim().toLowerCase()
-  if (!email) {
-    throw new Error('Missing email')
-  }
+  
+  const email = validateEmail(formData.get('email') || '');
+  
   const admin = createAdminClient()
   const { error } = await admin
     .from('admin_roles')
@@ -62,10 +114,9 @@ export async function updateSelfPassword(formData: FormData) {
   if (!user) {
     throw new Error('Unauthorized')
   }
-  const newPassword = String(formData.get('new_password') || '')
-  if (!newPassword || newPassword.length < 6) {
-    throw new Error('Password must be at least 6 characters')
-  }
+  
+  const newPassword = validatePassword(formData.get('new_password') || '');
+  
   const supabase = createClient()
   const { error } = await supabase.auth.updateUser({ password: newPassword } as any)
   if (error) {
@@ -79,11 +130,10 @@ export async function updatePasswordByEmail(formData: FormData) {
   if (currentRole !== 'owner') {
     throw new Error('Unauthorized')
   }
-  const email = String(formData.get('email') || '').trim().toLowerCase()
-  const newPassword = String(formData.get('new_password') || '')
-  if (!email || !newPassword || newPassword.length < 6) {
-    throw new Error('Missing email or password (min 6 chars)')
-  }
+  
+  const email = validateEmail(formData.get('email') || '');
+  const newPassword = validatePassword(formData.get('new_password') || '');
+  
   const admin = createAdminClient()
   let page = 1
   const perPage = 200
@@ -107,5 +157,4 @@ export async function updatePasswordByEmail(formData: FormData) {
   if (updErr) {
     throw new Error(updErr.message)
   }
-  revalidatePath('/roles')
-}
+  revalidatePath('/admin/roles')

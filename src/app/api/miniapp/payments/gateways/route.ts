@@ -27,7 +27,9 @@ export async function GET(req: NextRequest) {
         id,
         name: config.name || id.charAt(0).toUpperCase() + id.slice(1),
         enabled: config.enabled,
+        markup_pct: config.markup_pct || 0,
         description: config.description || 'Secure crypto payments',
+        allowed_currencies: config.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'],
       }));
 
     return NextResponse.json(gateways);

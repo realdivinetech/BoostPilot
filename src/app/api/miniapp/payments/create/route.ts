@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Check if gateway is enabled - using admin client (bypassing RLS)
+    // Check if gateway is enabled and get markup - using admin client (bypassing RLS)
     const { data: settings } = await adminSupabase
       .from('settings')
       .select('value')
@@ -50,6 +50,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payment gateway is currently disabled' }, { status: 403 });
     }
 
+    // Calculate final amount with gateway markup
+    const gatewayMarkup = gatewaysConfig.heleket?.markup_pct || 0;
+    const markupMultiplier = 1 + (gatewayMarkup / 100);
+    const finalAmountUSD = parseFloat(amountUSD) * markupMultiplier;
+
     // Determine the best merchant ID to use (Heleket requires a valid UUID)
     const merchantId = HELEKET_MERCHANT_ID || HELEKET_SHOP_ID;
 
@@ -59,7 +64,7 @@ export async function POST(req: NextRequest) {
     }
 
     const orderId = crypto.randomUUID();
-    const amtStr = parseFloat(amountUSD).toFixed(2);
+    const amtStr = finalAmountUSD.toFixed(2);
     
     const data = {
       amount: amtStr,
@@ -67,7 +72,7 @@ export async function POST(req: NextRequest) {
       order_id: orderId,
       is_payment_multiple: true,
       lifetime: 3600,
-      additional_data: `Add funds to BoostPilot wallet - User ${tgUser.id}`,
+      additional_data: `Add funds to BoostPilot wallet - User ${tgUser.id} (Original: $${parseFloat(amountUSD).toFixed(2)}, Markup: ${gatewayMarkup}%)`,
       url_callback: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined
     };
 

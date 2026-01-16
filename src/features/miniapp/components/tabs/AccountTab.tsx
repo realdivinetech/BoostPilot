@@ -49,6 +49,7 @@ interface AccountTabProps {
   setPaymentAmount: (amount: number) => void;
   selectedGateway: string;
   setSelectedGateway: (gateway: string) => void;
+  gateways?: any[];
   isCreatingInvoice: boolean;
   handleCreateInvoice: () => void;
   handleCheckPaymentStatus: (transactionId: string) => void;
@@ -87,6 +88,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   setPaymentAmount,
   selectedGateway,
   setSelectedGateway,
+  gateways = [],
   isCreatingInvoice,
   handleCreateInvoice,
   handleCheckPaymentStatus,
@@ -104,8 +106,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   const setShowAnnouncements = setShowAnnouncementsProp ? setShowAnnouncementsProp : setShowAnnouncementsLocal;
   
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
-  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
-
+  const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);  const [selectedDepositCurrency, setSelectedDepositCurrency] = React.useState<string>('USD');
   if (loading) {
     return <AccountSkeleton theme={theme} />;
   }
@@ -334,41 +335,120 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         <div className="space-y-4">
           <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Select Payment Gateway</label>
           <div className="space-y-3">
-            <button
-              onClick={() => {
-                setSelectedGateway('heleket');
-                triggerHaptic('selection');
-              }}
-              className={`w-full p-4 rounded-xl border transition-all flex items-center justify-between group ${
-                selectedGateway === 'heleket'
-                  ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20'
-                  : `bg-muted/50 border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-muted`
-              }`}
-            >
-              <div className="flex items-center gap-4">
-                <div className={`w-9 h-9 rounded-2xl flex items-center justify-center ${
-                  selectedGateway === 'heleket' ? 'bg-white/20' : 'bg-muted'
-                }`}>
-                  <Zap className={`w-4 h-4 ${selectedGateway === 'heleket' ? 'text-white' : (theme === 'dark' ? 'text-blue-400' : 'text-primary')}`} />
-                </div>
-                <div className="text-left">
-                  <span className="text-xs font-black uppercase tracking-tight block">Heleket Pay</span>
-                  <span className="text-[8px] font-black uppercase tracking-widest opacity-80">Crypto • Instant • Low Fee</span>
-                </div>
+            {gateways && gateways.length > 0 ? (
+              gateways.map(gateway => {
+                const isSelected = selectedGateway === gateway.id;
+                const allowedCurrencies = gateway.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+                
+                // Auto-select currency if only one available for this gateway
+                React.useEffect(() => {
+                  if (isSelected && allowedCurrencies.length === 1) {
+                    setSelectedDepositCurrency(allowedCurrencies[0]);
+                  }
+                }, [isSelected, allowedCurrencies]);
+                
+                return (
+                  <div key={gateway.id} className="space-y-3">
+                    <button
+                      onClick={() => {
+                        setSelectedGateway(gateway.id);
+                        triggerHaptic('selection');
+                        // Auto-select if only one currency
+                        if (allowedCurrencies.length === 1) {
+                          setSelectedDepositCurrency(allowedCurrencies[0]);
+                        }
+                      }}
+                      className={`w-full p-4 rounded-xl border transition-all flex items-center justify-between group ${
+                        isSelected
+                          ? theme === 'dark' ? 'bg-blue-600/30 border-blue-500/50 text-blue-100' : 'bg-blue-50 border-blue-300 text-blue-900'
+                          : theme === 'dark' ? 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 flex-1 min-w-0">
+                        <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                          isSelected 
+                            ? theme === 'dark' ? 'bg-blue-500/40' : 'bg-blue-200'
+                            : theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+                        }`}>
+                          <Zap className={`w-4 h-4 ${
+                            isSelected 
+                              ? theme === 'dark' ? 'text-blue-200' : 'text-blue-600'
+                              : theme === 'dark' ? 'text-blue-400' : 'text-blue-500'
+                          }`} />
+                        </div>
+                        <div className="text-left min-w-0">
+                          <span className="text-xs font-black uppercase tracking-tight block truncate">{gateway.name}</span>
+                          <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">{allowedCurrencies.join(', ')} • {gateway.markup_pct}% fee</span>
+                        </div>
+                      </div>
+                      
+                      {/* Markup Fee Display */}
+                      {paymentAmount > 0 && (
+                        <div className={`text-right shrink-0 ml-2 px-3 py-1.5 rounded-lg ${
+                          isSelected
+                            ? theme === 'dark' ? 'bg-blue-500/30' : 'bg-blue-100'
+                            : theme === 'dark' ? 'bg-white/10' : 'bg-gray-100'
+                        }`}>
+                          <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">Fee</span>
+                          <span className="text-xs font-black">+${(paymentAmount * gateway.markup_pct / 100).toFixed(2)}</span>
+                        </div>
+                      )}
+                      
+                      <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
+                        isSelected 
+                          ? theme === 'dark' ? 'border-blue-300 bg-blue-600' : 'border-blue-600 bg-blue-500'
+                          : theme === 'dark' ? 'border-white/30' : 'border-gray-400'
+                      }`}>
+                        {isSelected && <div className={`w-1.5 h-1.5 rounded-full ${theme === 'dark' ? 'bg-white' : 'bg-white'}`} />}
+                      </div>
+                    </button>
+
+                    {/* Deposit Currency Selection (only show if gateway selected and multiple currencies) */}
+                    {isSelected && allowedCurrencies.length > 1 && (
+                      <div className="ml-1 space-y-2">
+                        <label className={`text-[8px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/50' : 'text-gray-400'}`}>Deposit Currency</label>
+                        <div className="flex gap-2 flex-wrap">
+                          {allowedCurrencies.map(currency => (
+                            <button
+                              key={currency}
+                              onClick={() => {
+                                setSelectedDepositCurrency(currency);
+                                triggerHaptic('selection');
+                              }}
+                              className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all border ${
+                                selectedDepositCurrency === currency
+                                  ? theme === 'dark' ? 'bg-emerald-500/30 border-emerald-500/50 text-emerald-100' : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+                                  : theme === 'dark' ? 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                              }`}
+                            >
+                              {currency}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            ) : (
+              <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 text-[11px] font-black uppercase tracking-widest">
+                ⚠️ No payment gateways available
               </div>
-              <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${
-                selectedGateway === 'heleket' ? 'border-white bg-white text-primary' : 'border-current opacity-40'
-              }`}>
-                {selectedGateway === 'heleket' && <div className="w-1.5 h-1.5 bg-primary rounded-full" />}
-              </div>
-            </button>
+            )}
           </div>
         </div>
 
-        <div className="pt-4">
+        <div className="pt-4 space-y-4">
+          {/* Only show error if no gateway is available */}
+          {gateways && gateways.length === 0 && (
+            <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 text-[11px] font-black uppercase tracking-widest">
+              ⚠️ No payment gateway available. Please try again later.
+            </div>
+          )}
+
           <button 
             onClick={handleCreateInvoice}
-            disabled={isCreatingInvoice || paymentAmount < 1}
+            disabled={isCreatingInvoice || paymentAmount < 1 || !selectedGateway}
             className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
           >
             {isCreatingInvoice ? (
@@ -383,7 +463,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               </>
             )}
           </button>
-          <p className={`text-[8px] font-black uppercase tracking-[0.2em] mt-4 opacity-60 text-center`}>
+          <p className={`text-[8px] font-black uppercase tracking-[0.2em] opacity-60 text-center`}>
             You will be redirected to the secure payment portal
           </p>
         </div>
