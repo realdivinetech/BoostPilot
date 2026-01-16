@@ -432,7 +432,7 @@ export default function MiniAppContent() {
         setIsInitialLoading(false);
       }
     }
-  }, [getWebApp, router]);
+  }, [getWebApp, router, setUser, setServices, setOrders, setTransactions, setAnnouncements, setPromos, setDbPlatforms, setDbCategories, setFxRates, setTotalCompletedOrders, setTermsAccepted, setFavorites]);
 
   const fetchTabSpecificData = useCallback(async (tab: string, silent = false) => {
     // Avoid redundant fetches within 30 seconds
@@ -590,7 +590,7 @@ export default function MiniAppContent() {
         return newState;
       });
     }
-  }, [getWebApp]);
+  }, [getWebApp, setFavorites, setTickets, setReferralStats, setReferralLink, setReferralLeaderboard, setReferralConfig, setGateways, setTransactions, setServices, setOrders, setLoadingStates]);
 
   const fetchData = useCallback(async (silent = false) => {
     console.log('MiniApp: fetchData called, activeTab:', activeTab);
@@ -1136,7 +1136,7 @@ export default function MiniAppContent() {
       supabase.removeChannel(ticketsChannel);
       supabase.removeChannel(messagesChannel);
     };
-  }, [user?.id, triggerHaptic, selectedTicket, fetchInitialData]);
+  }, [user?.id, triggerHaptic, selectedTicket, fetchInitialData, setOrders, setTransactions, setAnnouncements, setTickets, setUser, setDbPlatforms, setDbCategories, setServices]);
 
   // Polling fallback - refresh data every 60 seconds as a safety net
   useEffect(() => {
@@ -1956,8 +1956,10 @@ export default function MiniAppContent() {
       } else {
         // Prevent accidental orders if this is used for balance check
         console.warn(`Missing or invalid FX rate for ${targetCurrency}:`, targetRate, 'Rates available:', rates.length);
+        // Return a very high amount to fail balance checks gracefully (prevents unintended orders)
+        // This should be caught by the UI and show "rates unavailable" error
         return {
-          amount: targetCurrency === 'USD' ? amountInUSD : amountInUSD * 999999,
+          amount: Number.MAX_SAFE_INTEGER,
           currency: targetCurrency
         };
       }
@@ -2220,10 +2222,18 @@ export default function MiniAppContent() {
      if (!selectedService || !user) return false;
 
      const fieldLabel = selectedService?.field_labels?.link || 'Target Link';
+     
+     // For comments services, validate that at least one comment is provided
+     const isCommentsService = (selectedService.type || '').toLowerCase().includes('comments');
+     const hasValidComments = isCommentsService 
+       ? (orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim()).length || 0) > 0
+       : true;
+     
      const hasRequiredFields = !!(
        orderFormData.link &&
        isLinkValid(orderFormData.link, fieldLabel) &&
-       (orderFormData.quantity || (selectedService.type || '').toLowerCase().includes('comments'))
+       (orderFormData.quantity || isCommentsService) &&
+       hasValidComments
      );
 
      if (!hasRequiredFields || !termsAccepted) return false;
@@ -2245,7 +2255,7 @@ export default function MiniAppContent() {
     }
 
     const userBalanceInUserCurrency = getPrice(Number(user.balance) || 0, 'USD', false).amount;
-    const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
+    const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', false).amount;
     return userBalanceInUserCurrency >= (costInUserCurrency - 0.000001);
   }, [selectedService, orderFormData, isLinkValid, user, getPrice, termsAccepted, appliedPromo]);
 
@@ -2688,7 +2698,10 @@ export default function MiniAppContent() {
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <div 
             className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300"
-            onClick={() => setShowSuccessModal(false)}
+            onClick={() => {
+              setShowSuccessModal(false);
+              setLastOrder(null);
+            }}
           />
           <div className={`relative w-full max-w-sm overflow-hidden rounded-3xl border shadow-2xl animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
@@ -2696,7 +2709,10 @@ export default function MiniAppContent() {
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
             
             <button 
-              onClick={() => setShowSuccessModal(false)}
+              onClick={() => {
+                setShowSuccessModal(false);
+                setLastOrder(null);
+              }}
               className={`absolute top-4 right-4 p-2 rounded-full transition-colors ${
                 theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
               }`}
@@ -2776,6 +2792,7 @@ export default function MiniAppContent() {
                 <button
                   onClick={() => {
                     setShowSuccessModal(false);
+                    setLastOrder(null);
                     handleTabChange('orders');
                   }}
                   className="w-full h-12 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-600/20"
@@ -2784,7 +2801,10 @@ export default function MiniAppContent() {
                   View History
                 </button>
                 <button
-                  onClick={() => setShowSuccessModal(false)}
+                  onClick={() => {
+                    setShowSuccessModal(false);
+                    setLastOrder(null);
+                  }}
                   className={`w-full h-12 rounded-2xl text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 ${
                     theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-900'
                   }`}

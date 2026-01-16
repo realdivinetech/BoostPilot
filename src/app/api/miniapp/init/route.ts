@@ -100,10 +100,11 @@ export async function GET(req: NextRequest) {
 
   const totalCompletedOrders = userBalanceRes.data?.completed_order_count || 0;
 
-  // Count how many of the fetched orders are completed-like (for diagnostic/mismatch detection)
+  // Count how many of the fetched orders are fulfilled (completed or partial)
+  // NOTE: Includes both 'completed' (fully fulfilled) and 'partial' (partially fulfilled, remainder refunded) statuses
   const fetchedOrders = ordersRes.data || [];
-  const completedStatuses = ['completed', 'complete', 'partial', 'finished', 'done'];
-  const completedOrdersFetchedCount = (fetchedOrders.filter((o: any) => completedStatuses.includes(((o.status || '') as string).toLowerCase())) || []).length;
+  const fulfilledStatuses = ['completed', 'partial'];
+  const completedOrdersFetchedCount = (fetchedOrders.filter((o: any) => fulfilledStatuses.includes(((o.status || '') as string).toLowerCase())) || []).length;
 
   console.log('Init API Data Counts:', {
     announcements: announcementsRes.data?.length || 0,

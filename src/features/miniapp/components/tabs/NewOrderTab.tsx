@@ -640,7 +640,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 name={platform.name}
                 size="xs"
                 theme="transparent"
-                version={platform.updated_at || platform.created_at}
+                version={platform.id}
               />
               <span className="">{platform.name}</span>
             </button>
@@ -710,7 +710,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       name={service.name}
                       size="sm"
                       theme={theme}
-                      version={service.updated_at || service.created_at}
+                      version={service.id}
                     />
                     <div className="flex-1 text-left min-w-0 flex flex-col gap-1">
                       <div className="flex items-center justify-between gap-2">
@@ -875,7 +875,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       name={selectedService?.name}
                       size="sm"
                       theme="transparent"
-                      version={selectedService?.updated_at || selectedService?.created_at}
+                      version={selectedService?.id}
                     />
                   </div>
                   <div className="flex-1 min-w-0 text-left flex flex-col gap-0.5">
@@ -960,7 +960,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       name={service.name}
                       size="sm"
                       theme="transparent"
-                      version={service.updated_at || service.created_at}
+                      version={service.id}
                     />
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col gap-1.5">
@@ -1060,7 +1060,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               name={selectedService.name}
               size="sm"
               theme={theme}
-              version={selectedService.updated_at || selectedService.created_at}
+              version={selectedService.id}
             />
             <div className="space-y-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-1.5">

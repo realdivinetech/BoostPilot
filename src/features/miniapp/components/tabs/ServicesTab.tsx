@@ -166,7 +166,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                name={platform.name}
                size="xs"
                theme="transparent"
-               version={platform.updated_at || platform.created_at}
+               version={platform.id}
              />
             <span>{platform.name}</span>
           </button>
@@ -260,7 +260,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     name={service.name}
                     size="sm"
                     theme={theme}
-                    version={service.updated_at || service.created_at}
+                    version={service.id}
                   />
                 </div>
 
