@@ -188,5 +188,11 @@ export async function GET(req: NextRequest) {
     // Diagnostic: whether DB cached count mismatches the count in fetched orders
     completedOrderCountMismatch: typeof userBalanceRes.data?.completed_order_count === 'number' && userBalanceRes.data.completed_order_count !== completedOrdersFetchedCount,
     favorites: (favoritesRes.data || []).map(f => f.service_id)
+  }, {
+    headers: {
+      'Cache-Control': 'no-store, max-age=0, must-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    }
   });
 }

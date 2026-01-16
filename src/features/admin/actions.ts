@@ -102,6 +102,7 @@ export async function updateGatewaysConfig(config: any) {
   console.log(`[AUDIT] Gateway config updated by ${user.email}`);
   
   revalidatePath('/admin/gateways');
+  revalidatePath('/api/miniapp/payments/gateways');
   return { success: true };
 }
 
