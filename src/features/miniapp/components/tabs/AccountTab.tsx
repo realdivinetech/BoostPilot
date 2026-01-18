@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
+import { TonPaymentComponent } from '../TonPaymentComponent';
 
 interface AccountTabProps {
   theme: 'dark' | 'light';
@@ -346,6 +347,22 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             />
           </div>
         </div>
+
+        {/* TON Direct Payment Option */}
+        <TonPaymentComponent
+          theme={theme}
+          paymentAmount={paymentAmount}
+          onPaymentSuccess={(amountUsd) => {
+            triggerHaptic('success');
+            // Refresh user balance and transactions
+            handleAddFunds();
+            setTimeout(() => setShowAddFundsForm(false), 2000);
+          }}
+          onPaymentError={(error) => {
+            console.error('TON payment error:', error);
+          }}
+          triggerHaptic={triggerHaptic}
+        />
 
         {/* Gateway Selection */}
         <div className="space-y-4">

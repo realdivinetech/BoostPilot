@@ -1,0 +1,11 @@
+{
+  "url": "https://YOUR_MINIAPP_URL",
+  "name": "BoostPilot",
+  "description": "Social Media Marketing Platform with Crypto Payments",
+  "termsOfUseUrl": "https://YOUR_DOMAIN.com/terms",
+  "privacyPolicyUrl": "https://YOUR_DOMAIN.com/privacy",
+  "icons": [
+    "https://YOUR_DOMAIN.com/icons/icon-192.png",
+    "https://YOUR_DOMAIN.com/icons/icon-1024.png"
+  ]
+}
