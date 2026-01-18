@@ -10,8 +10,8 @@ export const siteConfig = {
   },
   contact: {
     email: "support@boostpilot.com",
-    phone: "+234 000 000 0000",
-    address: "Lagos, Nigeria",
+    phone: "+234 8142558892",
+    address: "Ondo, Nigeria",
   },
   legal: {
     entity: "BoostPilot Technologies Ltd", // Replace with actual legal entity name
