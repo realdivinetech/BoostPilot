@@ -282,6 +282,3 @@ COMMENT ON TABLE crypto_payments IS 'Tracks all cryptocurrency payment transacti
 COMMENT ON TABLE crypto_payment_settings IS 'Admin configuration for cryptocurrency payment networks';
 COMMENT ON TABLE crypto_price_cache IS 'Cache for cryptocurrency prices to reduce API calls';
 COMMENT ON FUNCTION process_crypto_payment IS 'Process verified crypto payment and credit user balance';
-
--- Notify about migration
-SELECT notification('Crypto payment support added successfully. Configure settings in crypto_payment_settings table.');
