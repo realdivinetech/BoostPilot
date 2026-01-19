@@ -48,22 +48,34 @@ async function verifySolanaTransaction(txHash: string): Promise<any | null> {
       return null;
     }
 
-    // Verify recipient
-    const postTokenBalances = tx.meta?.postTokenBalances || [];
-    const foundPayment = postTokenBalances.some((balance: any) => 
-      balance.owner === SOL_WALLET_ADDRESS
-    );
+    const transaction = tx.transaction;
 
-    if (!foundPayment) {
-      return null;
+    // Verify recipient and extract native SOL transfer amount
+    // Look for System.transfer instruction to our wallet
+    let transferAmount = 0;
+    const instructions = transaction.message.instructions;
+
+    for (const instruction of instructions) {
+      // Check if it's a System.transfer instruction (native SOL transfer)
+      if (instruction.program === 'system' && instruction.parsed?.type === 'transfer') {
+        const parsed = instruction.parsed;
+        
+        // Verify destination is our wallet
+        if (parsed.info?.destination === SOL_WALLET_ADDRESS) {
+          transferAmount += parsed.info?.lamports || 0;
+        }
+      }
     }
 
-    // Extract amount
-    const amount = tx.meta?.postBalances?.reduce((sum: number, balance: number) => sum + balance, 0) || 0;
+    if (transferAmount === 0) {
+      return null; // No transfer to our wallet found
+    }
 
     return {
       hash: txHash,
-      amount: (amount / 1e9).toString(), // Convert lamports to SOL
+      amount: (transferAmount / 1e9).toString(), // Convert lamports to SOL
+      from: transaction.message.accountKeys[0]?.pubkey, // First signer is sender
+      to: SOL_WALLET_ADDRESS,
       status: 'ok'
     };
   } catch (error) {

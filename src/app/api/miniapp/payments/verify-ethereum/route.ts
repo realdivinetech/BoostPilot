@@ -53,7 +53,7 @@ async function verifyEthereumTransaction(
     }
 
     // Get transaction receipt
-    const url = `${config.explorer}?module=transaction&action=gettxreceiptbyhas&txhash=${txHash}&apikey=${config.apiKey}`;
+    const url = `${config.explorer}?module=transaction&action=gettxreceiptbyhash&txhash=${txHash}&apikey=${config.apiKey}`;
     const response = await fetch(url);
     const data = await response.json();
 
