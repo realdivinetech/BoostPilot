@@ -1,0 +1,15 @@
+{
+  "url": "https://boost-pilot-three.vercel.app",
+  "name": "BoostPilot",
+  "description": "Your ultimate social growth automation platform. Boost your presence on TikTok, Instagram, YouTube, and more with instant, automated SMM services. Now accepting TON crypto payments!",
+  "termsOfUseUrl": "https://boost-pilot-three.vercel.app/terms",
+  "privacyPolicyUrl": "https://boost-pilot-three.vercel.app/privacy",
+  "supportUrl": "https://boost-pilot-three.vercel.app/support",
+  "contactEmail": "support@boostpilot.com",
+  "icons": [
+    {
+      "src": "https://boost-pilot-three.vercel.app/og-image.jpg",
+      "sizes": "1200x630"
+    }
+  ]
+}
