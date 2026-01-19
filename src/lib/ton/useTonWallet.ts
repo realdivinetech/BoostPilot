@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import TonConnect from '@tonconnect/ui';
+import { TonConnectUI } from '@tonconnect/ui';
 
 export interface TonWalletConnection {
   address: string | null;
@@ -10,11 +10,11 @@ export interface TonWalletConnection {
 
 const TON_CONNECT_MANIFEST_URL = process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || 'https://ton-connect.github.io/manifest.json';
 
-let tonConnectUI: TonConnect | null = null;
+let tonConnectUI: TonConnectUI | null = null;
 
 export const getTonConnectUI = () => {
   if (!tonConnectUI) {
-    tonConnectUI = new TonConnect({
+    tonConnectUI = new TonConnectUI({
       manifestUrl: TON_CONNECT_MANIFEST_URL,
       buttonRootId: 'ton-connect-button'
     });
@@ -51,7 +51,7 @@ export const useTonWallet = () => {
         const unsubscribe = ui.onStatusChange(account => {
           if (account) {
             setWallet({
-              address: account.address,
+              address: account.account?.address || '',
               isConnected: true,
               isLoading: false,
               wallet: ui.wallet

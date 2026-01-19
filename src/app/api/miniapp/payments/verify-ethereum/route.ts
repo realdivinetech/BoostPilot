@@ -103,7 +103,7 @@ async function getTokenPrice(symbol: string): Promise<number> {
   try {
     const id = symbolMap[symbol] || symbol;
     const response = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${id}&vs_currencies=usd`);
-    const data = await response.json();
+    const data = await response.json() as Record<string, { usd: number }>;
     return Object.values(data)[0]?.usd || 1000;
   } catch (error) {
     console.error('Price fetch error:', error);

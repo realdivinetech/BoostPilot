@@ -83,12 +83,13 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
 
       // Send transaction
       const result = await wallet.sendTransaction(transaction);
-      setTxHash(result);
+      const txHash = typeof result === 'string' ? result : (result as any).boc || '';
+      setTxHash(txHash);
       setTxStatus('pending');
       triggerHaptic('success');
 
       // Poll for transaction verification
-      verifyTransaction(result);
+      verifyTransaction(txHash);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Payment failed';
       onPaymentError(message);

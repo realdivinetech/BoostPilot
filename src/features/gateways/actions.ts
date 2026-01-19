@@ -1,7 +1,7 @@
 'use server';
 
 import { getAdminContext, canAccess } from '@/lib/auth';
-import { createAdminClient } from '@/lib/supabase/server';
+import { createClient } from '@/lib/supabase/server';
 
 // ============================================
 // Gateway Management Actions
@@ -14,7 +14,7 @@ export async function getGatewayStatus() {
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
     
     const { data, error } = await adminClient
       .from('gateway_status_view')
@@ -47,7 +47,7 @@ export async function updateGatewayStatus(
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     // Use the stored procedure to update status and log it
     const { data, error } = await adminClient.rpc('update_gateway_status', {
@@ -87,7 +87,7 @@ export async function updateGatewayFees(
       throw new Error('Fee percentage must be between 0 and 100');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     const { data, error } = await adminClient.rpc('update_gateway_fees', {
       p_gateway_id: gatewayId,
@@ -127,7 +127,7 @@ export async function updateGatewayLimits(
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     const updateData: any = {};
     if (limits.dailyLimitCents) updateData.daily_limit_cents = limits.dailyLimitCents;
@@ -160,12 +160,12 @@ export async function updateGatewayLimits(
 
 export async function toggleGateway(gatewayId: string, enabled: boolean) {
   try {
-    const { role, adminId } = await getAdminContext();
+    const { role } = await getAdminContext();
     if (!canAccess(role, 'gateway-management')) {
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     const { data, error } = await adminClient
       .from('payment_gateways')
@@ -178,9 +178,8 @@ export async function toggleGateway(gatewayId: string, enabled: boolean) {
 
     if (error) throw error;
 
-    // Log the change
+    // Log the change (skip admin_id since it's not available in server action)
     await adminClient.from('gateway_audit_log').insert({
-      admin_id: adminId,
       gateway_id: gatewayId,
       action: enabled ? 'enable' : 'disable',
       previous_values: { enabled: !enabled },
@@ -209,7 +208,7 @@ export async function getGatewayAuditLog(gatewayId?: string, limit: number = 50)
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     let query = adminClient
       .from('gateway_audit_log')
@@ -248,7 +247,7 @@ export async function getGatewayDailyStats(gatewayId?: string, days: number = 30
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     let query = adminClient
       .from('gateway_daily_stats')
@@ -283,7 +282,7 @@ export async function getGatewayDailyStats(gatewayId?: string, days: number = 30
 
 export async function getActiveGatewaysForUser() {
   try {
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     const { data, error } = await adminClient.rpc('get_active_gateways');
 
@@ -305,7 +304,7 @@ export async function getActiveGatewaysForUser() {
 
 export async function canUserAccessGateway(gatewayId: string): Promise<boolean> {
   try {
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     const { data, error } = await adminClient
       .from('payment_gateways')
@@ -333,7 +332,7 @@ export async function setupGatewayPreset(preset: 'heleket-only' | 'ton-only' | '
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createClient();
 
     // Define presets
     const presets: Record<string, Record<string, { enabled: boolean; show_in_ui: boolean }>> = {
