@@ -8,26 +8,17 @@ export interface TonWalletConnection {
   wallet: any;
 }
 
-// Use the local manifest for development, production URL for deployed
-const getManifestUrl = () => {
-  if (typeof window !== 'undefined') {
-    const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    if (isDev) {
-      return `http://${window.location.hostname}:${window.location.port || 3000}/tonconnect-manifest.json`;
-    }
-  }
-  return process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || '/tonconnect-manifest.json';
-};
-
 let tonConnectUI: TonConnectUI | null = null;
 
 export const getTonConnectUI = () => {
   if (!tonConnectUI) {
     try {
+      // Use API route for manifest - more reliable than static file
+      const manifestUrl = '/api/tonconnect-manifest';
       tonConnectUI = new TonConnectUI({
-        manifestUrl: getManifestUrl(),
+        manifestUrl: manifestUrl,
       });
-      console.log('TonConnect initialized with manifest:', getManifestUrl());
+      console.log('TonConnect initialized with manifest URL:', manifestUrl);
     } catch (error) {
       console.error('Failed to initialize TonConnect:', error);
     }
