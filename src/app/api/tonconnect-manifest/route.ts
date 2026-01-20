@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
-  // Use the production URL as default, or environment variable if provided
-  // We trim to ensure no accidental backticks or spaces from env files
+ay  // Use the production URL as default, or environment variable if provided
+  // We strip any accidental backticks or quotes that might be in the env file
   const productionUrl = 'https://boost-pilot-three.vercel.app';
-  let origin = (process.env.NEXT_PUBLIC_APP_URL || productionUrl).trim();
+  let origin = (process.env.NEXT_PUBLIC_APP_URL || productionUrl).replace(/[`'"]/g, '').trim();
 
   // Try to detect the actual request origin for local development
   const host = req.headers.get('host');

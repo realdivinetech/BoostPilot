@@ -14,7 +14,8 @@ export const getTonConnectUI = () => {
   if (!tonConnectUI) {
     try {
       // Determine manifest URL - prioritize environment variable, then fallback to relative path
-      let manifestUrl = (process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || '/tonconnect-manifest.json').trim();
+      // Strip any accidental backticks or quotes
+      let manifestUrl = (process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || '/tonconnect-manifest.json').replace(/[`'"]/g, '').trim();
       
       // For client-side development on localhost, we might need to handle it specially
       // but generally the manifest must be publicly accessible for TON wallets to work
