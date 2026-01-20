@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { getAvailableGateways } from '../../actions';
+import { getAvailableGateways } from '../actions';
 import { Wallet, AlertCircle, Loader2 } from 'lucide-react';
 
 interface GatewayOption {
