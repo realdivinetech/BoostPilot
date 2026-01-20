@@ -1,17 +1,20 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // Get the origin from the request to support both localhost and production
+  const origin = req.headers.get('origin') || req.headers.get('referer')?.split('/').slice(0, 3).join('/') || 'https://boost-pilot-three.vercel.app';
+  
   const manifest = {
-    url: process.env.NEXT_PUBLIC_APP_URL || 'https://boost-pilot-three.vercel.app',
+    url: origin,
     name: 'BoostPilot',
     description: 'Your ultimate social growth automation platform. Boost your presence on TikTok, Instagram, YouTube, and more with instant, automated SMM services. Now accepting TON crypto payments!',
-    termsOfUseUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://boost-pilot-three.vercel.app'}/terms`,
-    privacyPolicyUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://boost-pilot-three.vercel.app'}/privacy`,
-    supportUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'https://boost-pilot-three.vercel.app'}/support`,
+    termsOfUseUrl: `${origin}/terms`,
+    privacyPolicyUrl: `${origin}/privacy`,
+    supportUrl: `${origin}/support`,
     contactEmail: 'support@boostpilot.com',
     icons: [
       {
-        src: `${process.env.NEXT_PUBLIC_APP_URL || 'https://boost-pilot-three.vercel.app'}/og-image.jpg`,
+        src: `${origin}/og-image.jpg`,
         sizes: '1200x630'
       }
     ]
@@ -23,6 +26,7 @@ export async function GET() {
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Content-Type': 'application/json',
+      'Cache-Control': 'public, max-age=3600',
     },
   });
 }
@@ -36,3 +40,4 @@ export async function OPTIONS() {
     },
   });
 }
+

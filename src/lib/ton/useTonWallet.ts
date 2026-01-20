@@ -13,8 +13,8 @@ let tonConnectUI: TonConnectUI | null = null;
 export const getTonConnectUI = () => {
   if (!tonConnectUI) {
     try {
-      // Use static file which is always publicly accessible
-      const manifestUrl = '/tonconnect-manifest.json';
+      // Use API route which dynamically detects the current domain
+      const manifestUrl = '/api/tonconnect-manifest';
       tonConnectUI = new TonConnectUI({
         manifestUrl: manifestUrl,
       });
