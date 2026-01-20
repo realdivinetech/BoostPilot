@@ -13,8 +13,18 @@ let tonConnectUI: TonConnectUI | null = null;
 export const getTonConnectUI = () => {
   if (!tonConnectUI) {
     try {
-      // Use API route which dynamically detects the current domain
-      const manifestUrl = '/api/tonconnect-manifest';
+      // Determine manifest URL - can be relative or absolute
+      let manifestUrl = '/api/tonconnect-manifest';
+      
+      // For client-side, we could help by adding the current origin as a hint
+      if (typeof window !== 'undefined') {
+        const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        if (isDev) {
+          // For localhost, be explicit about the full URL to help with origin detection
+          manifestUrl = `http://${window.location.hostname}:${window.location.port || 3000}/api/tonconnect-manifest`;
+        }
+      }
+      
       tonConnectUI = new TonConnectUI({
         manifestUrl: manifestUrl,
       });

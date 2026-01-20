@@ -1,8 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
-  // Get the origin from the request to support both localhost and production
-  const origin = req.headers.get('origin') || req.headers.get('referer')?.split('/').slice(0, 3).join('/') || 'https://boost-pilot-three.vercel.app';
+  // Extract origin from request - try multiple sources
+  let origin = 'https://boost-pilot-three.vercel.app';
+  
+  // Try origin header first
+  const originHeader = req.headers.get('origin');
+  if (originHeader) {
+    origin = originHeader;
+    console.log('Using origin header:', origin);
+  } else {
+    // Try referer header as fallback
+    const referer = req.headers.get('referer');
+    if (referer) {
+      const refererUrl = new URL(referer);
+      origin = `${refererUrl.protocol}//${refererUrl.host}`;
+      console.log('Using referer header:', origin);
+    } else {
+      // Try host header for localhost
+      const host = req.headers.get('host');
+      if (host && (host.includes('localhost') || host.includes('127.0.0.1'))) {
+        const protocol = req.headers.get('x-forwarded-proto') || 'http';
+        origin = `${protocol}://${host}`;
+        console.log('Using host header:', origin);
+      }
+    }
+  }
+  
+  console.log('Final manifest origin:', origin);
   
   const manifest = {
     url: origin,
@@ -26,7 +51,7 @@ export async function GET(req: NextRequest) {
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Content-Type': 'application/json',
-      'Cache-Control': 'public, max-age=3600',
+      'Cache-Control': 'no-cache, no-store, must-revalidate',
     },
   });
 }
