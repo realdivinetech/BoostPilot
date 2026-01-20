@@ -1,34 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
-  // Extract origin from request - try multiple sources
-  let origin = process.env.NEXT_PUBLIC_APP_URL || 'https://boost-pilot-three.vercel.app';
-  
-  // Try origin header first
-  const originHeader = req.headers.get('origin');
-  if (originHeader) {
-    origin = originHeader;
-    console.log('Using origin header:', origin);
-  } else {
-    // Try referer header as fallback
-    const referer = req.headers.get('referer');
-    if (referer) {
-      const refererUrl = new URL(referer);
-      origin = `${refererUrl.protocol}//${refererUrl.host}`;
-      console.log('Using referer header:', origin);
-    } else {
-      // Try host header for localhost
-      const host = req.headers.get('host');
-      if (host && (host.includes('localhost') || host.includes('127.0.0.1'))) {
-        const protocol = req.headers.get('x-forwarded-proto') || 'http';
-        origin = `${protocol}://${host}`;
-        console.log('Using host header:', origin);
-      }
-    }
+  // Use the production URL as default, or environment variable if provided
+  // We trim to ensure no accidental backticks or spaces from env files
+  const productionUrl = 'https://boost-pilot-three.vercel.app';
+  let origin = (process.env.NEXT_PUBLIC_APP_URL || productionUrl).trim();
+
+  // Try to detect the actual request origin for local development
+  const host = req.headers.get('host');
+  if (host && (host.includes('localhost') || host.includes('127.0.0.1'))) {
+    const protocol = req.headers.get('x-forwarded-proto') || 'http';
+    origin = `${protocol}://${host}`;
   }
-  
-  console.log('Final manifest origin:', origin);
-  
+
   const manifest = {
     url: origin,
     name: 'BoostPilot',
@@ -45,19 +29,18 @@ export async function GET(req: NextRequest) {
     ]
   };
 
-  return NextResponse.json(manifest, {
+  return new NextResponse(JSON.stringify(manifest), {
     headers: {
+      'Content-Type': 'application/json',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type',
-      'Content-Type': 'application/json',
       'Cache-Control': 'no-cache, no-store, must-revalidate',
     },
   });
 }
 
 export async function OPTIONS() {
-  return NextResponse.json(null, {
+  return new NextResponse(null, {
     headers: {
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
@@ -65,4 +48,3 @@ export async function OPTIONS() {
     },
   });
 }
-
