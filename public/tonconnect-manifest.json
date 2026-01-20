@@ -8,8 +8,8 @@
   "contactEmail": "support@boostpilot.com",
   "icons": [
     {
-      "src": "https://boost-pilot-three.vercel.app/og-image.jpg",
-      "sizes": "1200x630"
+      "src": "https://raw.githubusercontent.com/ton-community/tutorials/main/03-client/test/public/ton-logo.png",
+      "sizes": "256x256"
     }
   ]
 }

@@ -13,15 +13,17 @@ let tonConnectUI: TonConnectUI | null = null;
 export const getTonConnectUI = () => {
   if (!tonConnectUI) {
     try {
-      // Determine manifest URL - can be relative or absolute
-      let manifestUrl = '/api/tonconnect-manifest';
+      // Determine manifest URL - prioritize environment variable, then fallback to relative path
+      let manifestUrl = process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || '/tonconnect-manifest.json';
       
-      // For client-side, we could help by adding the current origin as a hint
+      // For client-side development on localhost, we might need to handle it specially
+      // but generally the manifest must be publicly accessible for TON wallets to work
       if (typeof window !== 'undefined') {
         const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        if (isDev) {
-          // For localhost, be explicit about the full URL to help with origin detection
-          manifestUrl = `http://${window.location.hostname}:${window.location.port || 3000}/api/tonconnect-manifest`;
+        if (isDev && !process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST) {
+          // If no manifest URL provided in dev, try to use the local one but warn
+          manifestUrl = `${window.location.protocol}//${window.location.host}/tonconnect-manifest.json`;
+          console.warn('TonConnect: Using local manifest URL in development. This may fail if the wallet cannot reach your local machine.');
         }
       }
       

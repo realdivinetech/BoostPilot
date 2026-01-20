@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(req: NextRequest) {
   // Extract origin from request - try multiple sources
-  let origin = 'https://boost-pilot-three.vercel.app';
+  let origin = process.env.NEXT_PUBLIC_APP_URL || 'https://boost-pilot-three.vercel.app';
   
   // Try origin header first
   const originHeader = req.headers.get('origin');
@@ -39,8 +39,8 @@ export async function GET(req: NextRequest) {
     contactEmail: 'support@boostpilot.com',
     icons: [
       {
-        src: `${origin}/og-image.jpg`,
-        sizes: '1200x630'
+        src: 'https://raw.githubusercontent.com/ton-community/tutorials/main/03-client/test/public/ton-logo.png',
+        sizes: '256x256'
       }
     ]
   };
