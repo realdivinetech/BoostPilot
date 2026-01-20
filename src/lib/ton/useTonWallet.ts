@@ -13,24 +13,14 @@ let tonConnectUI: TonConnectUI | null = null;
 export const getTonConnectUI = () => {
   if (!tonConnectUI) {
     try {
-      // Determine manifest URL - prioritize environment variable, then fallback to relative path
-      // Strip any accidental backticks or quotes
-      let manifestUrl = (process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || '/tonconnect-manifest.json').replace(/[`'"]/g, '').trim();
+      // Use the static manifest URL for production to avoid any dynamic backtick issues
+      let manifestUrl = 'https://boost-pilot-three.vercel.app/tonconnect-manifest.json';
       
-      // Ensure manifestUrl is absolute (TON Connect requires absolute URLs)
-      if (manifestUrl.startsWith('/')) {
-        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://boost-pilot-three.vercel.app';
-        manifestUrl = `${origin}${manifestUrl}`;
-      }
-      
-      // For client-side development on localhost, we might need to handle it specially
-      // but generally the manifest must be publicly accessible for TON wallets to work
+      // For local development, allow fallback
       if (typeof window !== 'undefined') {
         const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-        if (isDev && !process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST) {
-          // If no manifest URL provided in dev, try to use the local one but warn
+        if (isDev) {
           manifestUrl = `${window.location.protocol}//${window.location.host}/tonconnect-manifest.json`;
-          console.warn('TonConnect: Using local manifest URL in development. This may fail if the wallet cannot reach your local machine.');
         }
       }
       

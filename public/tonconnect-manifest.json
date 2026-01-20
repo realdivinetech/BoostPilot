@@ -2,14 +2,9 @@
   "url": "https://boost-pilot-three.vercel.app",
   "name": "BoostPilot",
   "description": "Your ultimate social growth automation platform. Boost your presence on TikTok, Instagram, YouTube, and more with instant, automated SMM services. Now accepting TON crypto payments!",
+  "iconUrl": "https://raw.githubusercontent.com/ton-community/tutorials/main/03-client/test/public/ton-logo.png",
   "termsOfUseUrl": "https://boost-pilot-three.vercel.app/terms",
   "privacyPolicyUrl": "https://boost-pilot-three.vercel.app/privacy",
   "supportUrl": "https://boost-pilot-three.vercel.app/support",
-  "contactEmail": "support@boostpilot.com",
-  "icons": [
-    {
-      "src": "https://raw.githubusercontent.com/ton-community/tutorials/main/03-client/test/public/ton-logo.png",
-      "sizes": "256x256"
-    }
-  ]
+  "contactEmail": "support@boostpilot.com"
 }
