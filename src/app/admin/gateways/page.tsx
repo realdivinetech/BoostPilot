@@ -24,7 +24,7 @@ export default async function GatewaysPage() {
     .order('display_order');
 
   return (
-    <AdminPageShell title="Payment Gateways" description="Manage payment methods and crypto networks">
+    <AdminPageShell title="Payment Gateways" subtitle="Manage payment methods and crypto networks">
       <div className="grid gap-6">
         {/* Gateway Status Overview */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
