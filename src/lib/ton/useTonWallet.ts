@@ -17,6 +17,12 @@ export const getTonConnectUI = () => {
       // Strip any accidental backticks or quotes
       let manifestUrl = (process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || '/tonconnect-manifest.json').replace(/[`'"]/g, '').trim();
       
+      // Ensure manifestUrl is absolute (TON Connect requires absolute URLs)
+      if (manifestUrl.startsWith('/')) {
+        const origin = typeof window !== 'undefined' ? window.location.origin : 'https://boost-pilot-three.vercel.app';
+        manifestUrl = `${origin}${manifestUrl}`;
+      }
+      
       // For client-side development on localhost, we might need to handle it specially
       // but generally the manifest must be publicly accessible for TON wallets to work
       if (typeof window !== 'undefined') {

@@ -29,7 +29,10 @@ export async function GET(req: NextRequest) {
     ]
   };
 
-  return new NextResponse(JSON.stringify(manifest), {
+  // Forcefully remove any backticks from the final JSON string to prevent the "App Manifest Error"
+  const manifestJson = JSON.stringify(manifest).replace(/`/g, '');
+
+  return new NextResponse(manifestJson, {
     headers: {
       'Content-Type': 'application/json',
       'Access-Control-Allow-Origin': '*',
