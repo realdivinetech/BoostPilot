@@ -8,16 +8,29 @@ export interface TonWalletConnection {
   wallet: any;
 }
 
-const TON_CONNECT_MANIFEST_URL = process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || 'https://ton-connect.github.io/manifest.json';
+// Use the local manifest for development, production URL for deployed
+const getManifestUrl = () => {
+  if (typeof window !== 'undefined') {
+    const isDev = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (isDev) {
+      return `http://${window.location.hostname}:${window.location.port || 3000}/tonconnect-manifest.json`;
+    }
+  }
+  return process.env.NEXT_PUBLIC_TON_CONNECT_MANIFEST || '/tonconnect-manifest.json';
+};
 
 let tonConnectUI: TonConnectUI | null = null;
 
 export const getTonConnectUI = () => {
   if (!tonConnectUI) {
-    tonConnectUI = new TonConnectUI({
-      manifestUrl: TON_CONNECT_MANIFEST_URL,
-      buttonRootId: 'ton-connect-button'
-    });
+    try {
+      tonConnectUI = new TonConnectUI({
+        manifestUrl: getManifestUrl(),
+      });
+      console.log('TonConnect initialized with manifest:', getManifestUrl());
+    } catch (error) {
+      console.error('Failed to initialize TonConnect:', error);
+    }
   }
   return tonConnectUI;
 };
@@ -34,6 +47,9 @@ export const useTonWallet = () => {
     const initTonConnect = async () => {
       try {
         const ui = getTonConnectUI();
+        if (!ui) {
+          throw new Error('Failed to initialize TonConnect');
+        }
         
         // Restore connection if previously connected
         if (ui.account) {
@@ -84,12 +100,22 @@ export const useTonWallet = () => {
   const connect = useCallback(async () => {
     try {
       const ui = getTonConnectUI();
-      await ui.connectWallet();
+      if (!ui) {
+        throw new Error('TonConnect not initialized');
+      }
+      console.log('Attempting to connect wallet...');
+      const result = await ui.connectWallet();
+      console.log('Wallet connection result:', result);
+      return result;
     } catch (error) {
-      if (error instanceof Error && error.message === 'Wallet connection was closed') {
-        console.log('Wallet connection was closed by user');
+      console.error('Connection error:', error);
+      if (error instanceof Error) {
+        if (error.message === 'Wallet connection was closed') {
+          console.log('Wallet connection was closed by user');
+        } else {
+          throw error;
+        }
       } else {
-        console.error('Connection error:', error);
         throw error;
       }
     }
@@ -98,7 +124,10 @@ export const useTonWallet = () => {
   const disconnect = useCallback(async () => {
     try {
       const ui = getTonConnectUI();
-      await ui.disconnect();
+      if (ui) {
+        await ui.disconnect();
+        console.log('Wallet disconnected');
+      }
     } catch (error) {
       console.error('Disconnect error:', error);
     }
@@ -107,10 +136,12 @@ export const useTonWallet = () => {
   const sendTransaction = useCallback(async (transaction: any) => {
     try {
       const ui = getTonConnectUI();
-      if (!ui.account) {
+      if (!ui || !ui.account) {
         throw new Error('Wallet not connected');
       }
+      console.log('Sending transaction:', transaction);
       const result = await ui.sendTransaction(transaction);
+      console.log('Transaction result:', result);
       return result;
     } catch (error) {
       console.error('Transaction error:', error);

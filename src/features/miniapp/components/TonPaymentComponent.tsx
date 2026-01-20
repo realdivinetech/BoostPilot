@@ -47,9 +47,12 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
     try {
       setLoading(true);
       triggerHaptic('selection');
+      console.log('Starting wallet connection...');
       await wallet.connect();
+      console.log('Wallet connection completed');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to connect wallet';
+      console.error('Connection failed:', message);
       onPaymentError(message);
       triggerHaptic('error');
     } finally {
