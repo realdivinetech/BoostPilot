@@ -4,10 +4,11 @@ Ensures consistent error handling and logging across all handlers
 """
 
 import logging
+import traceback
 from typing import Optional, Callable, Any
 from telegram import Update
 from telegram.ext import ContextTypes, ConversationHandler
-from database import supabase
+from database import supabase, safe_db_execute
 
 logger = logging.getLogger(__name__)
 
@@ -30,10 +31,10 @@ async def safe_db_query(query_fn: Callable, *args, **kwargs) -> Optional[Any]:
     try:
         result = query_fn(*args, **kwargs)
         if hasattr(result, 'execute'):
-            result = result.execute()
+            result = safe_db_execute(result)
         return result
     except Exception as e:
-        logger.error(f'Database query failed: {e}', exc_info=True)
+        logger.error(f'Database query failed: {e}\n{traceback.format_exc()}')
         return None
 
 
@@ -41,18 +42,25 @@ async def safe_reply(update: Update, text: str, parse_mode: str = 'Markdown', **
     """Safely send a reply, handling both messages and callback queries"""
     try:
         if update.callback_query:
-            await update.callback_query.answer()
+            try:
+                await update.callback_query.answer()
+            except Exception:
+                pass
             await update.callback_query.edit_message_text(text, parse_mode=parse_mode, **kwargs)
         elif update.message:
             await update.message.reply_text(text, parse_mode=parse_mode, **kwargs)
     except Exception as e:
-        logger.error(f'Failed to send reply: {e}', exc_info=True)
+        logger.error(f'Failed to send reply: {e}\n{traceback.format_exc()}')
 
 
 def get_user_id(update: Update) -> Optional[int]:
     """Safely get user ID from update"""
     try:
-        return update.effective_user.id if update.effective_user else None
+        if update.effective_user:
+            return update.effective_user.id
+        if update.callback_query and update.callback_query.from_user:
+            return update.callback_query.from_user.id
+        return None
     except Exception as e:
         logger.error(f'Failed to get user ID: {e}')
         return None
@@ -61,17 +69,16 @@ def get_user_id(update: Update) -> Optional[int]:
 async def get_db_user(telegram_id: int) -> Optional[dict]:
     """Fetch user from database with error handling"""
     try:
-        response = supabase.table("users") \
+        response = safe_db_execute(supabase.table("users") \
             .select("*") \
             .eq("telegram_id", telegram_id) \
-            .maybe_single() \
-            .execute()
+            .maybe_single())
         
-        if response and response.data:
+        if response and hasattr(response, 'data') and response.data:
             return response.data
         return None
     except Exception as e:
-        logger.error(f'Failed to fetch user {telegram_id}: {e}')
+        logger.error(f'Failed to fetch user {telegram_id}: {e}\n{traceback.format_exc()}')
         return None
 
 
@@ -102,12 +109,35 @@ def handler_error_wrapper(handler_fn: Callable) -> Callable:
         try:
             return await handler_fn(update, context)
         except Exception as e:
-            logger.error(f'Handler {handler_fn.__name__} failed: {e}', exc_info=True)
-            await safe_reply(update, 
-                "⚠️ An error occurred. Please try again later.\n"
-                "If the problem persists, contact support.",
-                parse_mode='Markdown'
-            )
+            user_id = "Unknown"
+            try:
+                if update and update.effective_user:
+                    user_id = update.effective_user.id
+                elif update and update.callback_query:
+                    user_id = update.callback_query.from_user.id
+            except Exception:
+                pass
+                
+            handler_name = handler_fn.__name__
+            error_trace = traceback.format_exc()
+            logger.error(f'Handler {handler_name} failed for user {user_id}: {e}\n{error_trace}')
+            
+            # If it's a callback query, we should at least answer it so the loading spinner stops
+            if update and update.callback_query:
+                try:
+                    await update.callback_query.answer()
+                except Exception:
+                    pass
+
+            try:
+                await safe_reply(update, 
+                    "⚠️ An error occurred. Please try again later.\n"
+                    "If the problem persists, contact support.",
+                    parse_mode='Markdown'
+                )
+            except Exception as reply_err:
+                logger.error(f"Failed to send error reply: {reply_err}")
+
             return ConversationHandler.END
     
     return wrapped

@@ -1,7 +1,7 @@
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CallbackQueryHandler, MessageHandler, filters, CommandHandler
-from database import supabase
+from database import supabase, safe_db_execute
 from handlers.error_handler import handler_error_wrapper, safe_reply
 from config import ADMIN_TELEGRAM_ID
 
@@ -107,14 +107,14 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if reply_ticket_id:
         # It's a reply
         try:
-            supabase.table("ticket_messages").insert({
+            safe_db_execute(supabase.table("ticket_messages").insert({
                 "ticket_id": reply_ticket_id,
                 "sender": "user",
                 "message": message
-            }).execute()
+            }))
             
             # Re-open if closed
-            supabase.table("tickets").update({"status": "open"}).eq("id", reply_ticket_id).execute()
+            safe_db_execute(supabase.table("tickets").update({"status": "open"}).eq("id", reply_ticket_id))
             
             user_data.pop('reply_ticket_id', None)
             
@@ -149,7 +149,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # New Ticket Flow
     subject = user_data.get('ticket_subject', 'No Subject')
     try:
-        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+        user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
         if not user_res or not user_res.data:
             await update.message.reply_text("❌ Error: Profile not found. Please /start again.")
             return ConversationHandler.END
@@ -160,12 +160,12 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return ConversationHandler.END
             
         # Create Ticket
-        ticket_res = supabase.table("tickets").insert({
+        ticket_res = safe_db_execute(supabase.table("tickets").insert({
             "user_id": user_uuid,
             "subject": subject,
             "status": "open",
             "priority": "normal"
-        }).execute()
+        }))
         
         if ticket_res and ticket_res.data and isinstance(ticket_res.data, list) and len(ticket_res.data) > 0:
             ticket_id = ticket_res.data[0].get('id')
@@ -173,11 +173,11 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 await update.message.reply_text("❌ Failed to retrieve ticket ID.")
                 return ConversationHandler.END
             # Create First Message
-            supabase.table("ticket_messages").insert({
+            safe_db_execute(supabase.table("ticket_messages").insert({
                 "ticket_id": ticket_id,
                 "sender": "user",
                 "message": message
-            }).execute()
+            }))
             
             keyboard = [
                 [InlineKeyboardButton("📂 My Tickets", callback_data="ticket_list")],
@@ -228,7 +228,7 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     try:
         # Get User DB ID
-        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+        user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
         user_db_id = (user_res.data or {}).get('id') if user_res and user_res.data else None
         
         if not user_db_id:
@@ -237,11 +237,10 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
             elif update.message: await update.message.reply_text(msg)
             return
 
-        tickets_res = supabase.table("tickets") \
+        tickets_res = safe_db_execute(supabase.table("tickets") \
             .select("id, subject, status, created_at") \
             .eq("user_id", user_db_id) \
-            .order("created_at", desc=True) \
-            .execute()
+            .order("created_at", desc=True))
         
         if not tickets_res or not tickets_res.data:
             text = (
@@ -307,7 +306,7 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Fetch ticket and messages
     try:
-        ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).maybe_single().execute()
+        ticket_res = safe_db_execute(supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).maybe_single())
     except Exception as e:
         logger.error(f"Database error fetching ticket: {e}")
         msg = "❌ An error occurred while fetching the ticket."
@@ -398,7 +397,7 @@ async def ticket_close(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     ticket_id = query.data.split("_")[-1]
-    supabase.table("tickets").update({"status": "closed"}).eq("id", ticket_id).execute()
+    safe_db_execute(supabase.table("tickets").update({"status": "closed"}).eq("id", ticket_id))
     
     await query.answer("Ticket closed.")
     await ticket_view(update, context)

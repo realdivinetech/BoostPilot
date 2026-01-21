@@ -1,6 +1,6 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase
+from database import supabase, safe_db_execute
 from postgrest.types import CountMethod
 from handlers.error_handler import handler_error_wrapper, safe_reply
 import logging
@@ -71,7 +71,7 @@ async def process_promo_redemption(user, code: str):
 
     try:
         # 1. Fetch promo
-        promo_res = supabase.table("promos").select("*").eq("code", code).maybe_single().execute()
+        promo_res = safe_db_execute(supabase.table("promos").select("*").eq("code", code).maybe_single())
         if not promo_res or not promo_res.data:
             return "❌ **Invalid promo code.**"
         
@@ -95,20 +95,20 @@ async def process_promo_redemption(user, code: str):
 
         # 2. Check Global Max Uses
         if promo.get('max_uses'):
-            usage_count_res = supabase.table("promo_usages").select("id", count=CountMethod.exact).eq("promo_id", promo['id']).execute()
+            usage_count_res = safe_db_execute(supabase.table("promo_usages").select("id", count=CountMethod.exact).eq("promo_id", promo['id']))
             count = getattr(usage_count_res, 'count', 0)
             if count is not None and count >= promo['max_uses']:
                 return "❌ **This promo code has reached its maximum usage limit.**"
 
         # 3. Check Per User Limit
         # Get user ID from telegram_id
-        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+        user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
         if not user_res or not user_res.data:
             return "❌ **Please start the bot with /start first.**"
         
         user_db_id = user_res.data['id']
         
-        user_usage_res = supabase.table("promo_usages").select("id", count=CountMethod.exact).eq("promo_id", promo['id']).eq("user_id", user_db_id).execute()
+        user_usage_res = safe_db_execute(supabase.table("promo_usages").select("id", count=CountMethod.exact).eq("promo_id", promo['id']).eq("user_id", user_db_id))
         user_count = getattr(user_usage_res, 'count', 0)
         limit = promo.get('per_user_limit', 1)
         if user_count is not None and user_count >= limit:
@@ -118,16 +118,16 @@ async def process_promo_redemption(user, code: str):
         if promo['type'] == 'fixed':
             amount = promo['discount_value']
             # Call increment_balance RPC
-            supabase.rpc("increment_balance", {"p_user_id": user_db_id, "p_amount": amount}).execute()
+            safe_db_execute(supabase.rpc("increment_balance", {"p_user_id": user_db_id, "p_amount": amount}))
             
             # Log usage
-            supabase.table("promo_usages").insert({
+            safe_db_execute(supabase.table("promo_usages").insert({
                 "promo_code": code,
                 "user_id": user_db_id
-            }).execute()
+            }))
             
             # Log transaction
-            supabase.table("transactions").insert({
+            safe_db_execute(supabase.table("transactions").insert({
                 "user_id": user_db_id,
                 "type": "reward",
                 "amount": amount,
@@ -135,7 +135,7 @@ async def process_promo_redemption(user, code: str):
                 "status": "success",
                 "metadata": {"promo_code": code},
                 "reference": f"PROMO-{code}"
-            }).execute()
+            }))
             
             return f"✅ **Success!** `${amount:,.2f}` has been added to your balance."
             
@@ -148,6 +148,7 @@ async def process_promo_redemption(user, code: str):
         logger.error(f"Error in process_promo_redemption: {e}")
         return "❌ **An error occurred while processing your request.**"
 
+@handler_error_wrapper
 async def promo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /promo <code> - Redeem a promo code
@@ -170,6 +171,7 @@ async def promo_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if update.message:
         await update.message.reply_text(result_text, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Show referral stats, link, and leaderboard.
@@ -178,7 +180,7 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not user: return
 
     try:
-        user_res = supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single().execute()
+        user_res = safe_db_execute(supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single())
         if not user_res or not user_res.data:
             if update.message:
                 await update.message.reply_text("User not found.")
@@ -188,17 +190,17 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         referral_code = u.get('referral_code', 'N/A')
         
         # Get user referral stats
-        ref_stats_res = supabase.table("user_referral_stats").select("*").eq("user_id", u['id']).maybe_single().execute()
+        ref_stats_res = safe_db_execute(supabase.table("user_referral_stats").select("*").eq("user_id", u['id']).maybe_single())
         ref_stats = ref_stats_res.data if ref_stats_res else {}
         if ref_stats is None: ref_stats = {}
         
         # Get total referral earnings
-        earn_res = supabase.table("transactions").select("amount").eq("user_id", u['id']).eq("type", "reward").eq("status", "success").execute()
+        earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", u['id']).eq("type", "reward").eq("status", "success"))
         total_earned_usd = sum(float(t['amount']) for t in earn_res.data or [])
         
         # Get leaderboard
         try:
-            leaderboard_res = supabase.rpc("get_referral_leaderboard", {"limit_count": 5}).execute()
+            leaderboard_res = safe_db_execute(supabase.rpc("get_referral_leaderboard", {"limit_count": 5}))
             leaderboard = leaderboard_res.data or []
         except Exception as e:
             logger.error(f"Error fetching referral leaderboard: {e}")

@@ -2,7 +2,7 @@ from logging import getLogger
 logger = getLogger(__name__)
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
-from database import supabase, get_price, safe_float
+from database import supabase, get_price, safe_float, safe_db_execute
 from handlers.error_handler import handler_error_wrapper, safe_reply
 import time
 from datetime import datetime
@@ -20,7 +20,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
     
-    res = supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single().execute()
+    res = safe_db_execute(supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single())
     if not res or not res.data:
         msg = "Profile not found. /start"
         if query:
@@ -35,11 +35,11 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_currency = user_data.get('currency', 'USD')
     
     # Get referral stats
-    ref_res = supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).maybe_single().execute()
+    ref_res = safe_db_execute(supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).maybe_single())
     ref_stats = ref_res.data if ref_res and ref_res.data else {}
     
     # Get total referral earnings
-    earn_res = supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success").execute()
+    earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success"))
     total_earned_usd = sum(safe_float(t.get('amount')) for t in (earn_res.data or []))
     
     # Balance in database is already in user_currency
@@ -49,6 +49,16 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Convert earnings for display (exclude spread)
     earnings, _ = get_price(total_earned_usd, user_currency, include_spread=False)
     
+    # Safe date parsing
+    created_at_raw = user_data.get('created_at')
+    try:
+        if created_at_raw:
+            member_since = datetime.fromisoformat(str(created_at_raw).replace('Z', '+00:00')).strftime('%b %d, %Y')
+        else:
+            member_since = datetime.now().strftime('%b %d, %Y')
+    except Exception:
+        member_since = "Recent"
+
     text = (
         f"👤 **Your Pilot Profile**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -56,7 +66,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"**Username:** @{user_data.get('username', 'Unknown')}\n"
         f"**Balance:** {currency} {balance:.2f}\n"
         f"**Loyalty Tier:** {str(user_data.get('loyalty_tier', 'basic')).upper()}\n"
-        f"**Member Since:** {datetime.fromisoformat(str(user_data.get('created_at', datetime.now().isoformat())).replace('Z', '+00:00')).strftime('%b %d, %Y')}\n\n"
+        f"**Member Since:** {member_since}\n\n"
         f"🤝 **Referral Stats**\n"
         f"• **Referrals:** {ref_stats.get('referral_count', 0)}\n"
         f"• **Total Earnings:** {currency} {earnings:.2f}\n"
@@ -218,25 +228,25 @@ async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TY
     
     try:
         # Get internal UUID for the user
-        user_res = supabase.table("users").select("id").eq("telegram_id", user_id).maybe_single().execute()
+        user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user_id).maybe_single())
         if user_res and user_res.data:
             user_db_id = user_res.data.get("id")
             if user_db_id:
                 # Use RPC function to safely convert balance and update currency
-                supabase.rpc("change_user_currency", {
+                safe_db_execute(supabase.rpc("change_user_currency", {
                     "p_user_id": user_db_id,
                     "p_new_currency": currency
-                }).execute()
+                }))
             else:
                 # Fallback if user ID not found
-                supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
+                safe_db_execute(supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id))
         else:
             # Fallback if user not found by ID (shouldn't happen)
-            supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
+            safe_db_execute(supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id))
     except Exception as e:
         logger.error(f"Error updating currency for user {user_id}: {e}")
         # Fallback to direct update if RPC fails
-        supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
+        safe_db_execute(supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id))
     
     await query.answer(f"Currency updated to {currency}!")
     await profile_command(update, context)

@@ -1,8 +1,31 @@
 from supabase import create_client, Client
 from config import SUPABASE_URL, SUPABASE_KEY
+import logging
 import time
+import traceback
+from typing import Optional, Any, Callable
+
+logger = logging.getLogger(__name__)
 
 supabase: Client = create_client(str(SUPABASE_URL or ""), str(SUPABASE_KEY or ""))
+
+def safe_db_execute(query_builder: Any) -> Any:
+    """
+    Execute a Supabase query with detailed logging and error handling.
+    """
+    try:
+        start_time = time.time()
+        res = query_builder.execute()
+        duration = time.time() - start_time
+        
+        # Log slow queries (e.g., > 1s)
+        if duration > 1.0:
+            logger.warning(f"Slow query detected: {duration:.2f}s")
+            
+        return res
+    except Exception as e:
+        logger.error(f"Database execution failed: {e}\n{traceback.format_exc()}")
+        raise # Re-raise to be caught by handler_error_wrapper
 
 # Simple cache for FX rates to avoid excessive DB calls
 _fx_cache = {}
@@ -15,12 +38,12 @@ def _get_fx_rate(target_currency: str):
     now = time.time()
     if now - _fx_cache_time > CACHE_TTL:
         try:
-            res = supabase.table("fx_rates").select("*").execute()
+            res = safe_db_execute(supabase.table("fx_rates").select("*"))
             if res.data:
                 _fx_cache = {r['target_currency']: r for r in res.data}
                 _fx_cache_time = now
         except Exception as e:
-            print(f"Error fetching FX rates: {e}")
+            logger.error(f"Error fetching FX rates: {e}")
             
     return _fx_cache.get(target_currency)
 
@@ -72,3 +95,18 @@ def convert_to_usd(amount: float, from_currency: str, include_spread: bool = Tru
         return amount / (rate * (1 + (spread_pct / 100)))
     except Exception:
         return amount
+
+def convert_currency(amount: float, from_currency: str, to_currency: str, include_spread: bool = True):
+    """
+    Converts amount from from_currency to to_currency.
+    """
+    if from_currency == to_currency:
+        return amount
+        
+    # Convert to USD first
+    usd_amount = convert_to_usd(amount, from_currency, include_spread)
+    
+    # Convert from USD to target
+    target_amount, _ = get_price(usd_amount, to_currency, include_spread)
+    
+    return target_amount

@@ -15,7 +15,7 @@ from telegram.ext import (
 )
 from typing import Optional
 from config import TELEGRAM_TOKEN, PORT, WEBHOOK_URL
-from database import supabase
+from database import supabase, safe_db_execute
 from handlers.onboarding import start_command
 from handlers.general import profile_command, help_command, menu_callback_handler
 from handlers.wallet import balance_command, add_funds_prompt, create_payment_link, wallet_conv_handler
@@ -130,7 +130,7 @@ async def webhook(request: Request):
                 try:
                     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
                     # Check if user exists first to avoid overwriting settings
-                    res = supabase.table("users").select("id, total_spent_usd, loyalty_tier").eq("telegram_id", user.id).execute()
+                    res = safe_db_execute(supabase.table("users").select("id, total_spent_usd, loyalty_tier").eq("telegram_id", user.id))
                     
                     user_data = {
                         "telegram_id": user.id,
@@ -156,14 +156,14 @@ async def webhook(request: Request):
                         if existing_user.get('loyalty_tier') != new_tier:
                             user_data["loyalty_tier"] = new_tier
                             
-                        supabase.table("users").update(user_data).eq("telegram_id", user.id).execute()
+                        safe_db_execute(supabase.table("users").update(user_data).eq("telegram_id", user.id))
                     else:
                         # Insert new user with default currency
                         user_data["currency"] = "USD"
                         user_data["loyalty_tier"] = "bronze"
                         # Generate a simple referral code if needed
                         user_data["referral_code"] = str(user.id)
-                        supabase.table("users").insert(user_data).execute()
+                        safe_db_execute(supabase.table("users").insert(user_data))
                 except Exception as db_err:
                     logger.error(f"Failed to update user info to database: {db_err}")
 

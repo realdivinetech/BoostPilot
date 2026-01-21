@@ -1,7 +1,7 @@
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase, get_price, safe_float
+from database import supabase, get_price, safe_float, safe_db_execute
 from config import BOT_INTERNAL_KEY
 from handlers.error_handler import handler_error_wrapper, safe_reply, get_user_id
 import json
@@ -68,11 +68,11 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logger.warning("services_list called without effective_user")
         return
 
-    res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", desc=False).execute()
+    res = safe_db_execute(supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", desc=False))
     platforms = res.data or []
     
     # Get count of services for each platform
-    svc_counts = supabase.table("services").select("platform_id").eq("is_active", True).execute()
+    svc_counts = safe_db_execute(supabase.table("services").select("platform_id").eq("is_active", True))
     counts = {}
     for svc in (svc_counts.data or []):
         if not isinstance(svc, dict):
@@ -121,17 +121,17 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     
     # Get platform name
-    plat_res = supabase.table("platforms").select("name").eq("id", platform_id).maybe_single().execute()
+    plat_res = safe_db_execute(supabase.table("platforms").select("name").eq("id", platform_id).maybe_single())
     platform_name = 'Unknown'
     if plat_res and plat_res.data and isinstance(plat_res.data, dict):
         platform_name = plat_res.data.get('name', 'Unknown')
     
     # Get categories for this platform
-    res = supabase.table("categories").select("id, name").eq("platform_id", platform_id).eq("is_active", True).order("sort_order", desc=False).execute()
+    res = safe_db_execute(supabase.table("categories").select("id, name").eq("platform_id", platform_id).eq("is_active", True).order("sort_order", desc=False))
     categories = res.data or []
     
     # Get count of services for each category
-    svc_counts = supabase.table("services").select("category_id").eq("platform_id", platform_id).eq("is_active", True).execute()
+    svc_counts = safe_db_execute(supabase.table("services").select("category_id").eq("platform_id", platform_id).eq("is_active", True))
     counts = {}
     for svc in (svc_counts.data or []):
         if not isinstance(svc, dict):
@@ -185,10 +185,10 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
             return
             
         # Get category name
-        cat_res = supabase.table("categories").select("name").eq("id", category_id).maybe_single().execute()
+        cat_res = safe_db_execute(supabase.table("categories").select("name").eq("id", category_id).maybe_single())
         category_label = cat_res.data.get('name', 'Unknown') if (cat_res and cat_res.data and isinstance(cat_res.data, dict)) else 'Unknown'
         
-        services_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True).execute()
+        services_res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True))
         services = services_res.data or []
     else:
         # Fallback for old style if any remains
@@ -196,12 +196,12 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
             category_name = data.split("_")[1]
         except IndexError:
             return
-        res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category_name).eq("is_active", True).execute()
+        res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category_name).eq("is_active", True))
         services = res.data or []
         category_label = category_name
     
     # Get user currency for price display
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single())
     user_currency = 'USD'
     if user_res and user_res.data and isinstance(user_res.data, dict):
         user_currency = user_res.data.get('currency', 'USD')
@@ -228,6 +228,7 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
     
     await query.edit_message_text(f"📂 **{category_label}**\nSelect a service:", reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def search_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -236,6 +237,7 @@ async def search_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.edit_message_text("🔎 Send a keyword to search services (e.g., followers, instagram):", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data="menu_services")]]))
     return SEARCH_QUERY
 
+@handler_error_wrapper
 async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return SEARCH_QUERY
@@ -248,11 +250,11 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(q) < 2:
         await update.message.reply_text("Please enter at least 2 characters.")
         return SEARCH_QUERY
-    res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("name", f"%{q}%").eq("is_active", True).limit(10).execute()
+    res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("name", f"%{q}%").eq("is_active", True).limit(10))
     data = res.data or []
     
     # Get user currency for price display
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single())
     user_currency = 'USD'
     if user_res and user_res.data and isinstance(user_res.data, dict):
         user_currency = user_res.data.get('currency', 'USD')
@@ -260,11 +262,11 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Also search categories and platforms if name yields too few
     if len(data) < 5:
         # Search categories
-        cat_ids_res = supabase.table("categories").select("id").ilike("name", f"%{q}%").execute()
+        cat_ids_res = safe_db_execute(supabase.table("categories").select("id").ilike("name", f"%{q}%"))
         cat_ids = [c['id'] for c in (cat_ids_res.data or []) if isinstance(c, dict) and 'id' in c]
         
         # Search platforms
-        plat_ids_res = supabase.table("platforms").select("id").ilike("name", f"%{q}%").execute()
+        plat_ids_res = safe_db_execute(supabase.table("platforms").select("id").ilike("name", f"%{q}%"))
         plat_ids = [p['id'] for p in (plat_ids_res.data or []) if isinstance(p, dict) and 'id' in p]
         
         if cat_ids or plat_ids:
@@ -277,7 +279,7 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 filter_clauses.append(f"platform_id.in.({','.join(map(str, plat_ids))})")
             
             if filter_clauses:
-                extra_res = svc_query.or_(",".join(filter_clauses)).limit(10).execute()
+                extra_res = safe_db_execute(svc_query.or_(",".join(filter_clauses)).limit(10))
                 ids = {d['id'] for d in (data or []) if isinstance(d, dict) and 'id' in d}
                 for s in (extra_res.data or []):
                     if isinstance(s, dict) and s.get('id') not in ids:
@@ -311,6 +313,7 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Order Tracking ---
 
+@handler_error_wrapper
 async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /orders command. Shows recent orders.
@@ -324,7 +327,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer()
 
     # Get User DB ID
-    user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
     user_data = user_res.data if user_res else None
     if not user_data or not isinstance(user_data, dict):
         msg = "Please /start first."
@@ -337,12 +340,11 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     
     # Fetch last 5 orders
-    orders_res = supabase.table("orders") \
+    orders_res = safe_db_execute(supabase.table("orders") \
         .select("id, service_id, link, quantity, status, charge, charge_usd, currency, created_at, services(name)") \
         .eq("user_id", user_db_id) \
         .order("created_at", desc=True) \
-        .limit(5) \
-        .execute()
+        .limit(5))
         
     header = (
         "📦 **Your Orders**\n"
@@ -351,8 +353,8 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if not orders_res.data:
         text = header + "_You haven't placed any orders yet. Start growing today!_"
-        keyboard = [[InlineKeyboardButton("� Browse Services", callback_data="menu_services")]]
-        keyboard.append([InlineKeyboardButton("� Back to Menu", callback_data="menu_start")])
+        keyboard = [[InlineKeyboardButton("🛍 Browse Services", callback_data="menu_services")]]
+        keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
         reply_markup = InlineKeyboardMarkup(keyboard)
         if query: 
             await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
@@ -360,7 +362,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     else:
         # Get user currency for display conversion
-        user_res_curr = supabase.table("users").select("currency").eq("id", user_db_id).maybe_single().execute()
+        user_res_curr = safe_db_execute(supabase.table("users").select("currency").eq("id", user_db_id).maybe_single())
         user_currency = (user_res_curr.data or {}).get('currency', 'USD') if user_res_curr and user_res_curr.data else 'USD'
 
         order_list_text = header
@@ -415,6 +417,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         elif update.message:
             await update.message.reply_text(order_list_text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -429,24 +432,25 @@ async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user:
         return
         
-    user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
     user_id = user_res.data.get('id') if user_res and user_res.data else None
     if not user_id:
         if query.message:
             await query.edit_message_text("Please /start first.")
         return
         
-    exists = supabase.table("favorites").select("id").eq("user_id", user_id).eq("service_id", service_id).maybe_single().execute()
+    exists = safe_db_execute(supabase.table("favorites").select("id").eq("user_id", user_id).eq("service_id", service_id).maybe_single())
     try:
         if exists and exists.data:
-            supabase.table("favorites").delete().eq("user_id", user_id).eq("service_id", service_id).execute()
+            safe_db_execute(supabase.table("favorites").delete().eq("user_id", user_id).eq("service_id", service_id))
             await query.answer("Removed from favorites", show_alert=False)
         else:
-            supabase.table("favorites").insert({"user_id": user_id, "service_id": service_id}).execute()
+            safe_db_execute(supabase.table("favorites").insert({"user_id": user_id, "service_id": service_id}))
             await query.answer("Added to favorites", show_alert=False)
     except Exception:
         await query.answer("Could not update favorites", show_alert=False)
 
+@handler_error_wrapper
 async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -458,7 +462,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     order_id = query.data.split("_")[1]
     # Fetch order
-    res = supabase.table("orders").select("*").eq("id", order_id).maybe_single().execute()
+    res = safe_db_execute(supabase.table("orders").select("*").eq("id", order_id).maybe_single())
     order = res.data if res else None
     if not order:
         if query.message:
@@ -475,7 +479,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_data['quantity'] = order['quantity']
     
     # Fetch service with hierarchy
-    sres = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", order['service_id']).maybe_single().execute()
+    sres = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", order['service_id']).maybe_single())
     service = sres.data if sres else None
     if not service:
         if query.message:
@@ -489,7 +493,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
         
     user_tg = user.id
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single())
     user_currency = (user_res.data or {}).get('currency', 'USD') if user_res and user_res.data else 'USD'
     
     base_rate = float(service.get('rate_per_1000_base', 0))
@@ -521,6 +525,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # --- Order Wizard ---
 
+@handler_error_wrapper
 async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Triggered when a service is selected (svc_ID).
@@ -532,30 +537,30 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if not query.data:
         return ConversationHandler.END
-        
+    
     service_id = query.data.split("_")[1]
     user_data = context.user_data
     if user_data is None:
         return ConversationHandler.END
-        
+    
     user_data['service_id'] = service_id
     
     # Fetch service details with hierarchy
-    res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).maybe_single().execute()
+    res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).maybe_single())
     service = res.data if res else None
     if not service:
         if query.message:
             await query.edit_message_text("❌ Service not found.")
         return ConversationHandler.END
-        
+    
     user_data['service'] = service
     # Fetch user currency and fx rate
     user = update.effective_user
     if not user:
         return ConversationHandler.END
-        
+    
     user_tg = user.id
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single())
     user_currency = (user_res.data or {}).get('currency', 'USD') if user_res and user_res.data else 'USD'
     user_data['currency'] = user_currency
     
@@ -595,6 +600,7 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return ENTER_LINK
 
+@handler_error_wrapper
 async def order_link_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return ENTER_LINK
@@ -643,6 +649,7 @@ async def order_link_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=reply_markup)
     return ENTER_QUANTITY
 
+@handler_error_wrapper
 async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return ENTER_QUANTITY
@@ -784,6 +791,7 @@ async def order_promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     return ENTER_PROMO
 
+@handler_error_wrapper
 async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return ENTER_PROMO
@@ -798,10 +806,9 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from datetime import datetime, timezone
     now = datetime.now(timezone.utc).isoformat()
     
-    promo_res = supabase.table("promos").select("*")\
+    promo_res = safe_db_execute(supabase.table("promos").select("*")\
         .eq("code", promo_code)\
-        .eq("is_active", True)\
-        .execute()
+        .eq("is_active", True))
     
     # Filter by expiration in Python to be safe with timezone/logic
     valid_promos = []
@@ -868,6 +875,7 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
+@handler_error_wrapper
 async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if query:
@@ -893,7 +901,7 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if promo_code:
         from datetime import datetime, timezone
         now = datetime.now(timezone.utc).isoformat()
-        promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("is_active", True).maybe_single().execute()
+        promo_res = safe_db_execute(supabase.table("promos").select("*").eq("code", promo_code).eq("is_active", True).maybe_single())
         if promo_res and promo_res.data:
             promo = promo_res.data
             expires = promo.get('expires_at')
@@ -929,6 +937,7 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
+@handler_error_wrapper
 async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -956,7 +965,7 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
     user_id_tg = user.id
     # Get UUID
-    user_res = supabase.table("users").select("id").eq("telegram_id", user_id_tg).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user_id_tg).maybe_single())
     if not user_res or not user_res.data:
         await query.edit_message_text("❌ Error: User profile not found.")
         return ConversationHandler.END
@@ -1113,6 +1122,7 @@ search_conv_handler = ConversationHandler(
     per_message=False
 )
 
+@handler_error_wrapper
 async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Shows the user's favorite services.
@@ -1126,7 +1136,7 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     user_tg = user.id
-    user_res = supabase.table("users").select("id").eq("telegram_id", user_tg).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user_tg).maybe_single())
     user_id = user_res.data['id'] if user_res and user_res.data else None
     if not user_id:
         if query and query.message:
@@ -1136,10 +1146,10 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     # Fetch favorites joined with services and related markup data
-    res = supabase.table("favorites").select("service_id, services(*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*))").eq("user_id", user_id).execute()
+    res = safe_db_execute(supabase.table("favorites").select("service_id, services(*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*))").eq("user_id", user_id))
     
     # Get user currency for price display
-    user_res_curr = supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single().execute()
+    user_res_curr = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single())
     user_currency = user_res_curr.data.get('currency', 'USD') if user_res_curr and user_res_curr.data else 'USD'
 
     if not res or not res.data:

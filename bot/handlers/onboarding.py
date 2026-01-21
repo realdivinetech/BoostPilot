@@ -1,6 +1,6 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
-from database import supabase
+from database import supabase, safe_db_execute
 from handlers.error_handler import handler_error_wrapper, safe_reply
 import logging
 from datetime import datetime, timezone
@@ -39,7 +39,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             if not is_deep_link:
                 try:
-                    ref_res = supabase.table("users").select("id").eq("referral_code", start_param).maybe_single().execute()
+                    ref_res = safe_db_execute(supabase.table("users").select("id").eq("referral_code", start_param).maybe_single())
                     if ref_res and ref_res.data:
                         ref_user = ref_res.data
                         if isinstance(ref_user, dict):
@@ -57,7 +57,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         }
         
         # Check if user exists to handle first-time welcome vs return
-        existing_user_res = supabase.table("users").select("id, total_spent_usd, loyalty_tier, referred_by").eq("telegram_id", telegram_id).maybe_single().execute()
+        existing_user_res = safe_db_execute(supabase.table("users").select("id, total_spent_usd, loyalty_tier, referred_by").eq("telegram_id", telegram_id).maybe_single())
         is_new_user = not (existing_user_res and existing_user_res.data)
 
         if is_new_user:
@@ -67,7 +67,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 data["referred_by"] = referrer_id
             
             # Use insert for new users to ensure defaults are respected
-            supabase.table("users").insert(data).execute()
+            safe_db_execute(supabase.table("users").insert(data))
             logger.info(f"New user created: {telegram_id} ({username})")
             
             welcome_text = (
@@ -101,7 +101,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 data["referred_by"] = referrer_id
 
             # Use update to preserve currency and other settings
-            supabase.table("users").update(data).eq("telegram_id", telegram_id).execute()
+            safe_db_execute(supabase.table("users").update(data).eq("telegram_id", telegram_id))
             logger.info(f"User returned: {telegram_id} ({username})")
             welcome_text = (
                 f"👋 **Welcome back, {first_name}!** 🚀\n"

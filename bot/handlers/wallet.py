@@ -1,7 +1,7 @@
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase, get_price, safe_float
+from database import supabase, get_price, safe_float, safe_db_execute, convert_currency
 from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
 from handlers.error_handler import handler_error_wrapper, safe_reply
@@ -30,7 +30,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer()
     
     # Fetch User Balance
-    response = supabase.table("users").select("balance, currency, id, loyalty_tier").eq("telegram_id", user.id).maybe_single().execute()
+    response = safe_db_execute(supabase.table("users").select("balance, currency, id, loyalty_tier").eq("telegram_id", user.id).maybe_single())
     if not response or not response.data:
         msg = "Please start the bot first with /start"
         if query:
@@ -52,12 +52,11 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     currency = user_currency
     
     # Fetch Last 3 Transactions
-    tx_res = supabase.table("transactions") \
+    tx_res = safe_db_execute(supabase.table("transactions") \
         .select("type, amount, status, created_at, currency") \
         .eq("user_id", db_user_id) \
         .order("created_at", desc=True) \
-        .limit(3) \
-        .execute()
+        .limit(3))
         
     tx_lines = []
     for tx in (tx_res.data or []):
@@ -116,7 +115,7 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user:
         return
         
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single())
     user_currency = user_res.data.get('currency', 'USD') if (user_res and user_res.data) else 'USD'
     
     # Base USD amounts
@@ -179,11 +178,7 @@ async def handle_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYP
         await update.message.reply_text("Please enter a valid number (e.g., 25.50).")
         return ENTER_AMOUNT
         
-    if amount_usd < 1:
-        await update.message.reply_text("Minimum deposit is $1. Please try again.")
-        return ENTER_AMOUNT
-        
-    # Generate Link
+    # Generate Link (Limits will be checked inside generate_payment_link_logic)
     return await generate_payment_link_logic(update, context, amount_usd)
 
 @handler_error_wrapper
@@ -218,10 +213,15 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     if not user:
         return ConversationHandler.END
     
-    # Check if gateway is enabled
-    settings_res = supabase.table("settings").select("value").eq("key", "gateways").maybe_single().execute()
+    # Check if gateway is enabled and get limits
+    settings_res = safe_db_execute(supabase.table("settings").select("value").eq("key", "gateways").maybe_single())
     gateways_config = settings_res.data.get('value', {}) if (settings_res and settings_res.data and isinstance(settings_res.data, dict)) else {}
-    if not gateways_config.get('heleket', {}).get('enabled', True):
+    
+    # We are using Heleket for now
+    gateway_name = 'heleket'
+    config = gateways_config.get(gateway_name, {})
+    
+    if not config.get('enabled', True):
         text = "❌ Payment gateway is currently disabled. Please try again later."
         if query:
             await query.edit_message_text(text, parse_mode='Markdown')
@@ -229,8 +229,36 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
             await update.message.reply_text(text, parse_mode='Markdown')
         return ConversationHandler.END
 
+    # Check Gateway Limits
+    min_limit = config.get('min_deposit')
+    max_limit = config.get('max_deposit')
+    limit_currency = config.get('limit_currency', 'USD')
+    
+    # Convert input amount_usd to limit_currency for comparison
+    amount_in_limit_currency = convert_currency(amount_usd, 'USD', limit_currency)
+    
+    if min_limit is not None and amount_in_limit_currency < min_limit:
+        text = (
+            f"❌ **Amount too low.**\n\n"
+            f"Minimum deposit for this gateway is **{limit_currency} {min_limit:,.2f}**.\n"
+            f"Your amount: **{limit_currency} {amount_in_limit_currency:,.2f}**"
+        )
+        if query: await query.edit_message_text(text, parse_mode='Markdown')
+        elif update.message: await update.message.reply_text(text, parse_mode='Markdown')
+        return ConversationHandler.END
+
+    if max_limit is not None and amount_in_limit_currency > max_limit:
+        text = (
+            f"❌ **Amount too high.**\n\n"
+            f"Maximum deposit for this gateway is **{limit_currency} {max_limit:,.2f}**.\n"
+            f"Your amount: **{limit_currency} {amount_in_limit_currency:,.2f}**"
+        )
+        if query: await query.edit_message_text(text, parse_mode='Markdown')
+        elif update.message: await update.message.reply_text(text, parse_mode='Markdown')
+        return ConversationHandler.END
+
     # Get user currency
-    user_res = supabase.table("users").select("currency, id").eq("telegram_id", user.id).maybe_single().execute()
+    user_res = safe_db_execute(supabase.table("users").select("currency, id").eq("telegram_id", user.id).maybe_single())
     if not user_res or not user_res.data:
         text = "Please start the bot first."
         if query: await query.edit_message_text(text)
@@ -266,9 +294,10 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
         url_callback=callback_url
     )
     
-    if "error" in invoice:
-        logger.error(f"Heleket error: {invoice['error']}")
-        msg = "❌ Failed to generate payment link. Please try again later."
+    if invoice.get("status") == "error" or "error" in invoice:
+        error_msg = invoice.get("message") or invoice.get("error") or "Unknown error"
+        logger.error(f"Heleket error: {error_msg}")
+        msg = f"❌ Failed to generate payment link: {error_msg}"
         if query:
             await query.edit_message_text(msg)
         elif update.message:
@@ -278,7 +307,7 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     # RECORD PENDING TRANSACTION
     # This is critical so the webhook can find it later
     try:
-        supabase.table("transactions").insert({
+        safe_db_execute(supabase.table("transactions").insert({
             "user_id": db_user_id,
             "type": "add_fund",
             "amount": amount_usd,
@@ -291,7 +320,7 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
                 "user_currency": user_currency,
                 "amount_user_currency": amount_converted
             }
-        }).execute()
+        }))
     except Exception as e:
         logger.error(f"Failed to record pending transaction: {e}")
         text = "❌ Failed to initialize deposit in our database. Please try again or contact support."
