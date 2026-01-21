@@ -30,8 +30,8 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer()
     
     # Fetch User Balance
-    response = supabase.table("users").select("balance, currency, id, loyalty_tier").eq("telegram_id", user.id).execute()
-    if not response.data or not isinstance(response.data, list) or len(response.data) == 0:
+    response = supabase.table("users").select("balance, currency, id, loyalty_tier").eq("telegram_id", user.id).maybe_single().execute()
+    if not response or not response.data:
         msg = "Please start the bot first with /start"
         if query:
             await query.edit_message_text(msg)
@@ -39,7 +39,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(msg)
         return
         
-    user_data = response.data[0]
+    user_data = response.data
     db_user_id = user_data.get('id')
     raw_balance = safe_float(user_data.get('balance'))
     user_currency = user_data.get('currency', 'USD')
@@ -103,6 +103,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Shows options to add funds.
@@ -115,8 +116,8 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user:
         return
         
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).execute()
-    user_currency = user_res.data[0].get('currency', 'USD') if (user_res.data and len(user_res.data) > 0) else 'USD'
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single().execute()
+    user_currency = user_res.data.get('currency', 'USD') if (user_res and user_res.data) else 'USD'
     
     # Base USD amounts
     amounts_usd = [10, 25, 50, 100]
@@ -149,6 +150,7 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def prompt_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Asks user to enter a custom amount in USD.
@@ -165,6 +167,7 @@ async def prompt_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYP
     )
     return ENTER_AMOUNT
 
+@handler_error_wrapper
 async def handle_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return ENTER_AMOUNT
@@ -183,6 +186,7 @@ async def handle_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYP
     # Generate Link
     return await generate_payment_link_logic(update, context, amount_usd)
 
+@handler_error_wrapper
 async def create_payment_link(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Generates a payment link from button click.
@@ -206,6 +210,7 @@ async def create_payment_link(update: Update, context: ContextTypes.DEFAULT_TYPE
         
     return await generate_payment_link_logic(update, context, amount_usd)
 
+@handler_error_wrapper
 async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFAULT_TYPE, amount_usd: float):
     # Determine if we are replying to message or editing query
     query = update.callback_query
@@ -318,6 +323,7 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     
     return ConversationHandler.END
 
+@handler_error_wrapper
 async def cancel_payment(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if query:

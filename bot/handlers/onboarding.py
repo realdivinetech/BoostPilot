@@ -39,9 +39,9 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             if not is_deep_link:
                 try:
-                    ref_res = supabase.table("users").select("id").eq("referral_code", start_param).execute()
-                    if ref_res.data and len(ref_res.data) > 0:
-                        ref_user = ref_res.data[0]
+                    ref_res = supabase.table("users").select("id").eq("referral_code", start_param).maybe_single().execute()
+                    if ref_res and ref_res.data:
+                        ref_user = ref_res.data
                         if isinstance(ref_user, dict):
                             referrer_id = ref_user.get('id')
                 except Exception as e:
@@ -57,8 +57,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         }
         
         # Check if user exists to handle first-time welcome vs return
-        existing_user_res = supabase.table("users").select("id, total_spent_usd, loyalty_tier, referred_by").eq("telegram_id", telegram_id).execute()
-        is_new_user = not existing_user_res.data
+        existing_user_res = supabase.table("users").select("id, total_spent_usd, loyalty_tier, referred_by").eq("telegram_id", telegram_id).maybe_single().execute()
+        is_new_user = not (existing_user_res and existing_user_res.data)
 
         if is_new_user:
             data["currency"] = "USD"
@@ -83,8 +83,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             # For returning users, update tier based on spend
-            user_data_list = existing_user_res.data
-            user_rec = user_data_list[0] if user_data_list and len(user_data_list) > 0 else {}
+            user_rec = existing_user_res.data if existing_user_res and existing_user_res.data else {}
             total_spent = float(user_rec.get('total_spent_usd') or 0)
             
             if total_spent >= 500:

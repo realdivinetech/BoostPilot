@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 # Conversation States
 SUBJECT, MESSAGE = range(2)
 
+@handler_error_wrapper
 async def ticket_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     Shows the main Ticket menu: Create Ticket | My Tickets
@@ -35,6 +36,7 @@ async def ticket_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def ticket_create_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry point for ticket creation wizard."""
     query = update.callback_query
@@ -61,6 +63,7 @@ async def ticket_create_entry(update: Update, context: ContextTypes.DEFAULT_TYPE
         
     return SUBJECT
 
+@handler_error_wrapper
 async def enter_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return SUBJECT
@@ -86,6 +89,7 @@ async def enter_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     return MESSAGE
 
+@handler_error_wrapper
 async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return MESSAGE
@@ -150,8 +154,11 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text("❌ Error: Profile not found. Please /start again.")
             return ConversationHandler.END
             
-        user_uuid = user_res.data['id']
-        
+        user_uuid = user_res.data.get('id')
+        if not user_uuid:
+            await update.message.reply_text("❌ Error: User ID not found.")
+            return ConversationHandler.END
+            
         # Create Ticket
         ticket_res = supabase.table("tickets").insert({
             "user_id": user_uuid,
@@ -160,8 +167,11 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             "priority": "normal"
         }).execute()
         
-        if ticket_res.data and isinstance(ticket_res.data, list) and len(ticket_res.data) > 0:
-            ticket_id = ticket_res.data[0]['id']
+        if ticket_res and ticket_res.data and isinstance(ticket_res.data, list) and len(ticket_res.data) > 0:
+            ticket_id = ticket_res.data[0].get('id')
+            if not ticket_id:
+                await update.message.reply_text("❌ Failed to retrieve ticket ID.")
+                return ConversationHandler.END
             # Create First Message
             supabase.table("ticket_messages").insert({
                 "ticket_id": ticket_id,
@@ -205,37 +215,35 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     return ConversationHandler.END
 
-async def ticket_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Cancel ticket creation."""
-    query = update.callback_query
-    if query:
-        await query.answer()
-        await ticket_menu(update, context)
-    elif update.message:
-        await update.message.reply_text("❌ Ticket creation canceled.")
-    return ConversationHandler.END
-
+@handler_error_wrapper
 async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Show list of user's tickets."""
+    """Lists tickets for the user."""
     query = update.callback_query
     if query:
         await query.answer()
-        
+    
     user = update.effective_user
     if not user:
         return
-    
+        
     try:
+        # Get User DB ID
         user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
-        if not user_res or not user_res.data:
+        user_db_id = (user_res.data or {}).get('id') if user_res and user_res.data else None
+        
+        if not user_db_id:
+            msg = "Please /start first."
+            if query: await query.edit_message_text(msg)
+            elif update.message: await update.message.reply_text(msg)
             return
+
+        tickets_res = supabase.table("tickets") \
+            .select("id, subject, status, created_at") \
+            .eq("user_id", user_db_id) \
+            .order("created_at", desc=True) \
+            .execute()
         
-        user_uuid = user_res.data['id']
-        
-        # Fetch tickets
-        tickets_res = supabase.table("tickets").select("*").eq("user_id", user_uuid).order("created_at", desc=True).limit(5).execute()
-        
-        if not tickets_res.data:
+        if not tickets_res or not tickets_res.data:
             text = (
                 "📂 **My Tickets**\n"
                 "━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -271,7 +279,9 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
     except Exception as e:
         logger.error(f"Error listing tickets: {e}")
+        await safe_reply(update, "❌ An error occurred while listing your tickets. Please try again later.")
 
+@handler_error_wrapper
 async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """View ticket details and messages."""
     query = update.callback_query
@@ -296,7 +306,15 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_data['view_ticket_id'] = ticket_id
     
     # Fetch ticket and messages
-    ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).maybe_single().execute()
+    try:
+        ticket_res = supabase.table("tickets").select("*, ticket_messages(*)").eq("id", ticket_id).maybe_single().execute()
+    except Exception as e:
+        logger.error(f"Database error fetching ticket: {e}")
+        msg = "❌ An error occurred while fetching the ticket."
+        if query: await query.edit_message_text(msg)
+        elif update.message: await update.message.reply_text(msg)
+        return
+
     if not ticket_res or not ticket_res.data:
         msg = "❌ Ticket not found."
         if query: await query.edit_message_text(msg)
@@ -304,7 +322,7 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     ticket = ticket_res.data
-    messages = sorted(ticket.get('ticket_messages', []) or [], key=lambda x: x.get('created_at', ''))
+    messages = sorted(ticket.get('ticket_messages', []) or [], key=lambda x: x.get('created_at') or '')
     
     status_emoji = "🟢" if ticket.get('status') == 'open' else "🔴" if ticket.get('status') == 'closed' else "🟡"
     text = (
@@ -346,6 +364,7 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def ticket_reply_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry for replying to a ticket."""
     query = update.callback_query
@@ -367,6 +386,7 @@ async def ticket_reply_entry(update: Update, context: ContextTypes.DEFAULT_TYPE)
     )
     return MESSAGE # Reuse MESSAGE state from creation flow if appropriate or define REPLY
 
+@handler_error_wrapper
 async def ticket_close(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Close a ticket."""
     query = update.callback_query
@@ -382,6 +402,18 @@ async def ticket_close(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     await query.answer("Ticket closed.")
     await ticket_view(update, context)
+
+@handler_error_wrapper
+async def ticket_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Cancel ticket creation."""
+    query = update.callback_query
+    if query:
+        await query.answer()
+        await ticket_menu(update, context)
+    elif update.message:
+        await update.message.reply_text("❌ Ticket creation canceled.")
+        await ticket_menu(update, context)
+    return ConversationHandler.END
         
 def get_ticket_handler():
     return ConversationHandler(

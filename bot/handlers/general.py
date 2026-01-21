@@ -20,8 +20,8 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if query:
         await query.answer()
     
-    res = supabase.table("users").select("*").eq("telegram_id", user.id).execute()
-    if not res.data or not isinstance(res.data, list) or len(res.data) == 0:
+    res = supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single().execute()
+    if not res or not res.data:
         msg = "Profile not found. /start"
         if query:
             await query.edit_message_text(msg)
@@ -29,7 +29,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.reply_text(msg)
         return
     
-    user_data = res.data[0]
+    user_data = res.data
     db_user_id = user_data.get('id')
     raw_balance = safe_float(user_data.get('balance'))
     user_currency = user_data.get('currency', 'USD')
@@ -220,12 +220,16 @@ async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TY
         # Get internal UUID for the user
         user_res = supabase.table("users").select("id").eq("telegram_id", user_id).maybe_single().execute()
         if user_res and user_res.data:
-            user_db_id = user_res.data["id"]
-            # Use RPC function to safely convert balance and update currency
-            supabase.rpc("change_user_currency", {
-                "p_user_id": user_db_id,
-                "p_new_currency": currency
-            }).execute()
+            user_db_id = user_res.data.get("id")
+            if user_db_id:
+                # Use RPC function to safely convert balance and update currency
+                supabase.rpc("change_user_currency", {
+                    "p_user_id": user_db_id,
+                    "p_new_currency": currency
+                }).execute()
+            else:
+                # Fallback if user ID not found
+                supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()
         else:
             # Fallback if user not found by ID (shouldn't happen)
             supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id).execute()

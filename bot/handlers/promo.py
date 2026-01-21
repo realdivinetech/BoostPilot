@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 # States for Promo Conversation
 PROMO_CODE = 0
 
+@handler_error_wrapper
 async def promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry point for promo conversation via callback."""
     query = update.callback_query
@@ -28,6 +29,7 @@ async def promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
     return PROMO_CODE
 
+@handler_error_wrapper
 async def promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle promo code input."""
     if not update.message or not update.message.text:
@@ -47,6 +49,7 @@ async def promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(result_text, reply_markup=reply_markup, parse_mode='Markdown')
     return ConversationHandler.END
 
+@handler_error_wrapper
 async def promo_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Cancel promo flow."""
     query = update.callback_query

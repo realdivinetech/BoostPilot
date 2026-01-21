@@ -601,7 +601,7 @@ export default function MiniAppContent() {
   }, [getWebApp, setFavorites, setTickets, setReferralStats, setReferralLink, setReferralLeaderboard, setReferralConfig, setGateways, setTransactions, setServices, setOrders, setLoadingStates]);
 
   const fetchData = useCallback(async (silent = false) => {
-    console.log('MiniApp: fetchData called, activeTab:', activeTab);
+    console.log('MiniApp: fetchData called');
     
     try {
       if (!silent) setLoading(true);
@@ -610,7 +610,6 @@ export default function MiniAppContent() {
       // are all fetched in a single optimized request now.
       console.log('MiniApp: Fetching core data...');
       await fetchInitialData(true);
-      await fetchTabSpecificData('orders', true);
 
       // If the current tab requires additional data (e.g. support or account), fetch that too
       if (activeTab === 'support' || activeTab === 'account') {
@@ -1067,9 +1066,12 @@ export default function MiniAppContent() {
             triggerHaptic('light');
           } else if (payload.eventType === 'UPDATE') {
             setTickets(prev => prev.map(t => t.id === payload.new.id ? { ...t, ...payload.new } : t));
-            if (selectedTicket?.id === payload.new.id) {
-              setSelectedTicket((prev: any) => prev ? { ...prev, ...payload.new } : null);
-            }
+            setSelectedTicket((prev: any) => {
+              if (prev?.id === payload.new.id) {
+                return { ...prev, ...payload.new };
+              }
+              return prev;
+            });
           } else if (payload.eventType === 'DELETE') {
             setTickets(prev => prev.filter(t => t.id !== payload.old.id));
           }
@@ -1175,7 +1177,11 @@ export default function MiniAppContent() {
     }
   }, [activeTab, triggerHaptic, fetchTabSpecificData]);
 
+  const hasInitializedRef = useRef(false);
+
   useEffect(() => {
+    if (hasInitializedRef.current || !user?.id) return;
+    
     const initWebApp = async () => {
       try {
         const WebApp = await getWebApp();
@@ -1209,7 +1215,8 @@ export default function MiniAppContent() {
           }
         }
 
-        fetchData();
+        await fetchData();
+        hasInitializedRef.current = true;
       } catch (err) {
         console.error('Error initializing WebApp:', err);
         router.push('/miniapp/open-in-telegram');
@@ -1830,8 +1837,24 @@ export default function MiniAppContent() {
     }
   };
 
-  const handleCreateInvoice = async () => {
-    if (isCreatingInvoice || paymentAmount <= 0) return;
+  const paymentAmountUSD = useMemo(() => {
+    if (!user?.currency || user.currency === 'USD') return paymentAmount;
+    const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
+    return paymentAmount / rate;
+  }, [paymentAmount, user?.currency, fxRates]);
+
+  const handleCreateInvoice = async (amountOverride?: number, currencyOverride?: string) => {
+    const finalAmount = amountOverride !== undefined ? amountOverride : paymentAmount;
+    const finalCurrency = currencyOverride || user?.currency || 'USD';
+
+    // Calculate USD value for validation
+    let finalAmountUSD = finalAmount;
+    if (finalCurrency !== 'USD') {
+      const rate = fxRates.find((r: any) => r.target_currency === finalCurrency)?.rate || 1;
+      finalAmountUSD = finalAmount / rate;
+    }
+
+    if (isCreatingInvoice || finalAmountUSD < 0.1 || !selectedGateway) return;
     setIsCreatingInvoice(true);
     setInvoiceError(null);
     triggerHaptic('medium');
@@ -1845,26 +1868,40 @@ export default function MiniAppContent() {
           'x-telegram-init-data': WebApp?.initData || ''
         },
         body: JSON.stringify({ 
-          amountUSD: paymentAmount,
+          amount: finalAmount,
+          currency: finalCurrency,
           gateway: selectedGateway
         })
       });
 
       const data = await res.json();
-      if (res.ok && data.success) {
+      if (res.ok && data.success && data.paymentUrl) {
         triggerHaptic('success');
-        if (WebApp && WebApp.openLink) {
-          WebApp.openLink(data.paymentUrl);
-        } else {
-          window.open(data.paymentUrl, '_blank');
+        console.log('Redirecting to payment URL:', data.paymentUrl);
+        
+        // Use a small delay before redirecting to allow state to settle
+        setTimeout(() => {
+          if (WebApp && WebApp.openLink) {
+            console.log('Opening link via WebApp.openLink');
+            (WebApp as any).openLink(data.paymentUrl, { try_browser: true });
+          } else {
+            console.log('Opening link via window.open');
+            window.open(data.paymentUrl, '_blank');
+          }
+        }, 100);
+
+        // Show a helpful alert in case the browser blocks the popup
+        if (WebApp && WebApp.showAlert) {
+          WebApp.showAlert('Redirecting to secure payment portal. If the page does not open automatically, please check your browser settings or try again.');
         }
+
         // Refresh transactions to show the new pending one
         fetchData();
       } else {
         const errorMsg = data.error || 'Failed to create payment invoice';
         setInvoiceError(errorMsg);
         triggerHaptic('error');
-        console.error('Invoice creation failed:', errorMsg);
+        console.error('Invoice creation failed:', errorMsg, data);
       }
     } catch (error: any) {
       const errorMsg = error.message || 'An unexpected error occurred. Please try again.';
@@ -2456,6 +2493,8 @@ export default function MiniAppContent() {
             announcements={announcements}
             showAnnouncements={showAnnouncements}
             setShowAnnouncements={setShowAnnouncements}
+            currencyError={currencyError}
+            invoiceError={invoiceError}
           />
         );
       case 'support':

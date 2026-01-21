@@ -53,7 +53,7 @@ interface AccountTabProps {
   setSelectedGateway: (gateway: string) => void;
   gateways?: any[];
   isCreatingInvoice: boolean;
-  handleCreateInvoice: () => void;
+  handleCreateInvoice: (amount?: number, currency?: string) => void;
   handleCheckPaymentStatus: (transactionId: string) => void;
   showAddFundsForm: boolean;
   setShowAddFundsForm: (show: boolean) => void;
@@ -63,6 +63,8 @@ interface AccountTabProps {
   announcements?: any[];
   showAnnouncements?: boolean;
   setShowAnnouncements?: (show: boolean) => void;
+  currencyError?: string | null;
+  invoiceError?: string | null;
 }
 
 export const AccountTab: React.FC<AccountTabProps> = ({
@@ -102,7 +104,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   setHistoryView,
   announcements = [],
   showAnnouncements: showAnnouncementsProp = false,
-  setShowAnnouncements: setShowAnnouncementsProp
+  setShowAnnouncements: setShowAnnouncementsProp,
+  currencyError,
+  invoiceError
 }) => {
   const [showAnnouncementsLocal, setShowAnnouncementsLocal] = React.useState(false);
   const showAnnouncements = setShowAnnouncementsProp ? showAnnouncementsProp : showAnnouncementsLocal;
@@ -119,12 +123,19 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       const gateway = gateways.find(g => g.id === selectedGateway);
       if (gateway) {
         const currencies = gateway.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
-        if (currencies.length === 1) {
+        // If current selected currency is not in this gateway's allowed list, pick the first one
+        if (!currencies.includes(selectedDepositCurrency)) {
           setSelectedDepositCurrency(currencies[0]);
         }
       }
     }
-  }, [selectedGateway, gateways]);
+  }, [selectedGateway, gateways, selectedDepositCurrency]);
+
+  const paymentAmountUSD = React.useMemo(() => {
+    if (!user?.currency || user.currency === 'USD') return paymentAmount;
+    const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
+    return paymentAmount / rate;
+  }, [paymentAmount, user?.currency, fxRates]);
 
   if (loading) {
     return <AccountSkeleton theme={theme} />;
@@ -320,32 +331,39 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         {/* Amount Selection */}
         <div className="space-y-6">
           <div className="grid grid-cols-3 gap-3">
-            {[5, 10, 20, 50, 100, 250].map(amount => (
-              <button
-                key={amount}
-                onClick={() => {
-                  setPaymentAmount(amount);
-                  triggerHaptic('selection');
-                }}
-                className={`py-3 rounded-2xl text-[10px] font-black transition-all border ${
-                  paymentAmount === amount 
-                    ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
-                    : `bg-muted/50 border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-muted shadow-sm`
-                }`}
-              >
-                {formatPrice(amount, 'USD', true)}
-              </button>
-            ))}
+            {[5, 10, 20, 50, 100, 250].map(usdAmount => {
+              const displayPrice = getPrice(usdAmount, 'USD', false);
+              const isSelected = paymentAmount === displayPrice.amount;
+              
+              return (
+                <button
+                  key={usdAmount}
+                  onClick={() => {
+                    setPaymentAmount(displayPrice.amount);
+                    triggerHaptic('selection');
+                  }}
+                  className={`py-3 rounded-2xl text-[10px] font-black transition-all border ${
+                    isSelected 
+                      ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
+                      : `bg-muted/50 border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-muted shadow-sm`
+                  }`}
+                >
+                  {formatPrice(displayPrice.amount, displayPrice.currency, true)}
+                </button>
+              );
+            })}
           </div>
 
           <div className="relative">
-            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[9px] font-black text-primary">USD</span>
+            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[9px] font-black text-primary">
+              {user?.currency || 'USD'}
+            </span>
             <input 
               type="number"
               value={paymentAmount ?? ''}
               onChange={(e) => setPaymentAmount(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-              placeholder="Custom amount..."
-              className={`w-full pl-14 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}
+              placeholder={`Amount in ${user?.currency || 'USD'}...`}
+              className={`w-full pl-16 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}
             />
           </div>
         </div>
@@ -353,7 +371,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         {/* TON Direct Payment Option */}
         <TonPaymentComponent
           theme={theme}
-          paymentAmount={paymentAmount}
+          paymentAmount={paymentAmountUSD}
           onPaymentSuccess={(amountUsd) => {
             triggerHaptic('success');
             // Refresh user balance and transactions
@@ -414,7 +432,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                             : theme === 'dark' ? 'bg-white/10' : 'bg-gray-100'
                         }`}>
                           <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">Fee</span>
-                          <span className="text-xs font-black">+${(paymentAmount * gateway.markup_pct / 100).toFixed(2)}</span>
+                          <span className="text-xs font-black">
+                            +{formatPrice(paymentAmount * gateway.markup_pct / 100, user?.currency || 'USD', true)}
+                          </span>
                         </div>
                       )}
                       
@@ -428,11 +448,11 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                     </button>
 
                     {/* Deposit Currency Selection (only show if gateway selected and multiple currencies) */}
-                    {isSelected && allowedCurrencies.length > 1 && (
+                    {isSelected && (
                       <div className="ml-1 space-y-2">
                         <label className={`text-[8px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/50' : 'text-gray-400'}`}>Deposit Currency</label>
                         <div className="flex gap-2 flex-wrap">
-                          {allowedCurrencies.map(currency => (
+                          {allowedCurrencies.map((currency: string) => (
                             <button
                               key={currency}
                               onClick={() => {
@@ -467,15 +487,15 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           {paymentAmount > 0 && selectedGateway && (
             <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-blue-50/50 border-blue-100'} space-y-3`}>
               <div className="flex justify-between items-center">
-                <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Amount</span>
-                <span className="text-xs font-black text-foreground">{formatPrice(paymentAmount, 'USD', true)}</span>
+                <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Base Amount</span>
+                <span className="text-xs font-black text-foreground">{formatPrice(paymentAmountUSD, 'USD', true)}</span>
               </div>
               
               {(() => {
                 const gateway = gateways.find(g => g.id === selectedGateway);
                 if (!gateway) return null;
-                const markup = (paymentAmount * gateway.markup_pct / 100);
-                const totalUSD = paymentAmount + markup;
+                const markup = (paymentAmountUSD * gateway.markup_pct / 100);
+                const totalUSD = paymentAmountUSD + markup;
                 const converted = getPrice(totalUSD, 'USD', false, false, selectedDepositCurrency);
                 
                 return (
@@ -489,7 +509,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       <span className="text-[10px] font-black uppercase tracking-widest text-primary">Total to Pay</span>
                       <div className="text-right">
                         <div className="text-sm font-black text-foreground">{formatPrice(totalUSD, 'USD', true)}</div>
-                        {selectedDepositCurrency !== 'USD' && (
+                        {(selectedDepositCurrency !== 'USD' || (user?.currency && user.currency !== 'USD')) && (
                           <div className="text-[10px] font-black text-emerald-500">
                             ≈ {formatPrice(converted.amount, converted.currency, false)}
                           </div>
@@ -509,9 +529,18 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             </div>
           )}
 
+          {invoiceError && (
+            <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-red-500/5 border-red-500/20' : 'bg-red-50/50 border-red-100'}`}>
+              <p className="text-[10px] font-black text-red-500 uppercase tracking-widest text-center">{invoiceError}</p>
+            </div>
+          )}
+
           <button 
-            onClick={handleCreateInvoice}
-            disabled={isCreatingInvoice || paymentAmount < 1 || !selectedGateway}
+            onClick={() => {
+              const depositAmount = getPrice(paymentAmount, user?.currency || 'USD', false, false, selectedDepositCurrency).amount;
+              handleCreateInvoice(depositAmount, selectedDepositCurrency);
+            }}
+            disabled={isCreatingInvoice || paymentAmountUSD < 0.1 || !selectedGateway}
             className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
           >
             {isCreatingInvoice ? (
@@ -908,6 +937,44 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
                   <ChevronDown className="w-3 h-3" />
                 </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between group">
+              <div className="space-y-1">
+                <p className={`text-[10px] font-black uppercase tracking-tight transition-colors ${theme === 'dark' ? 'text-white group-hover:text-blue-400' : 'text-gray-900 group-hover:text-blue-600'}`}>Currency</p>
+                <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Display & Input Currency</p>
+              </div>
+              <div className="flex flex-col items-end gap-1">
+                <div className="relative">
+                  <select 
+                    value={user?.currency || 'USD'}
+                    onChange={(e) => {
+                      handleCurrencyChange(e.target.value);
+                      triggerHaptic('selection');
+                    }}
+                    disabled={isUpdatingCurrency}
+                    className={`appearance-none bg-transparent pl-4 pr-8 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all cursor-pointer ${
+                      theme === 'dark' 
+                        ? 'text-blue-400 border-white/5 hover:bg-white/5' 
+                        : 'text-blue-600 border-gray-100 hover:bg-gray-50'
+                    } ${isUpdatingCurrency ? 'opacity-50 cursor-wait' : ''}`}
+                  >
+                    {allowedCurrencies.map(curr => (
+                      <option key={curr} value={curr}>{curr}</option>
+                    ))}
+                  </select>
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                    {isUpdatingCurrency ? (
+                      <RefreshCcw className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3" />
+                    )}
+                  </div>
+                </div>
+                {currencyError && (
+                  <p className="text-[8px] font-black text-red-500 uppercase tracking-widest">{currencyError}</p>
+                )}
               </div>
             </div>
 

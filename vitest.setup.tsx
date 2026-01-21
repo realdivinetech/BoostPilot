@@ -73,7 +73,8 @@ vi.mock('@/components/ui/badge', () => ({
 }));
 
 vi.mock('next/image', () => ({
-  default: (props: any) => <img {...props} />,
+  // eslint-disable-next-line @next/next/no-img-element
+  default: (props: any) => <img alt="" {...props} />,
 }));
 
 // Mock lucide-react to save memory in tests while keeping class names for selectors

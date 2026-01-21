@@ -23,10 +23,11 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { amountUSD, gateway, currency } = await req.json();
-    const targetCurrency = currency || 'USD';
+    const { amount, currency, gateway } = await req.json();
+    const inputCurrency = currency || 'USD';
+    const targetCurrency = inputCurrency; // Gateway target currency defaults to input currency
 
-    if (!amountUSD || isNaN(amountUSD) || amountUSD < 1) {
+    if (!amount || isNaN(amount) || amount <= 0) {
       return NextResponse.json({ error: 'Invalid amount' }, { status: 400 });
     }
 
@@ -44,12 +45,34 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
+    // Convert input amount to USD if it's not in USD
+    let baseAmountUSD = parseFloat(amount);
+    let inputFxRate = 1.0;
+
+    if (inputCurrency !== 'USD') {
+      const { data: fxData } = await adminSupabase
+        .from('fx_rates')
+        .select('rate')
+        .eq('target_currency', inputCurrency)
+        .maybeSingle();
+
+      if (!fxData || !fxData.rate) {
+        return NextResponse.json({ error: `Exchange rate for ${inputCurrency} not available` }, { status: 500 });
+      }
+      inputFxRate = fxData.rate;
+      baseAmountUSD = baseAmountUSD / inputFxRate;
+    }
+
+    if (baseAmountUSD < 0.1) { // Minimum $0.10
+      return NextResponse.json({ error: 'Minimum deposit is $0.10 equivalent' }, { status: 400 });
+    }
+
     // Check if gateway is enabled and get markup - using admin client (bypassing RLS)
     const { data: settings } = await adminSupabase
       .from('settings')
       .select('value')
       .eq('key', 'gateways')
-      .single();
+      .maybeSingle();
     
     const gatewaysConfig = settings?.value || {};
     const config = gatewaysConfig[gateway] || {};
@@ -61,7 +84,6 @@ export async function POST(req: NextRequest) {
     // Calculate final amount with gateway markup
     const gatewayMarkup = config.markup_pct || 0;
     const markupMultiplier = 1 + (gatewayMarkup / 100);
-    const baseAmountUSD = parseFloat(amountUSD);
     const finalAmountUSD = baseAmountUSD * markupMultiplier;
 
     const orderId = crypto.randomUUID();

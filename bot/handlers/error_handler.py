@@ -64,10 +64,11 @@ async def get_db_user(telegram_id: int) -> Optional[dict]:
         response = supabase.table("users") \
             .select("*") \
             .eq("telegram_id", telegram_id) \
+            .maybe_single() \
             .execute()
         
-        if response.data and len(response.data) > 0:
-            return response.data[0]
+        if response and response.data:
+            return response.data
         return None
     except Exception as e:
         logger.error(f'Failed to fetch user {telegram_id}: {e}')

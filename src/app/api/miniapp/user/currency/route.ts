@@ -26,13 +26,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
     
-    // Validate currency against allowed list
-    const allowedCurrencies = [
-      'USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
-    ];
-    
-    if (!allowedCurrencies.includes(currency)) {
-      return NextResponse.json({ error: 'Invalid currency' }, { status: 400 });
+    // Validate currency against fx_rates table or USD
+    if (currency !== 'USD') {
+      const { data: fxRate, error: fxError } = await adminSupabase
+        .from('fx_rates')
+        .select('target_currency')
+        .eq('target_currency', currency)
+        .maybeSingle();
+
+      if (fxError || !fxRate) {
+        return NextResponse.json({ error: `Currency ${currency} is not currently supported for display.` }, { status: 400 });
+      }
     }
 
     const { data: result, error: rpcError } = await adminSupabase

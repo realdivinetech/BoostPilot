@@ -58,6 +58,7 @@ def format_price(amount: float, currency: str) -> str:
             return f"{currency} {amount:.2f}"
         return f"{currency} {amount:.4f}"
 
+@handler_error_wrapper
 async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /services command. Lists platforms from the database.
@@ -67,47 +68,43 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logger.warning("services_list called without effective_user")
         return
 
-    try:
-        res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", desc=False).execute()
-        platforms = res.data or []
-        
-        # Get count of services for each platform
-        svc_counts = supabase.table("services").select("platform_id").eq("is_active", True).execute()
-        counts = {}
-        for svc in (svc_counts.data or []):
-            if not isinstance(svc, dict):
-                continue
-            pid = svc.get('platform_id')
-            if pid:
-                counts[pid] = counts.get(pid, 0) + 1
+    res = supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", desc=False).execute()
+    platforms = res.data or []
+    
+    # Get count of services for each platform
+    svc_counts = supabase.table("services").select("platform_id").eq("is_active", True).execute()
+    counts = {}
+    for svc in (svc_counts.data or []):
+        if not isinstance(svc, dict):
+            continue
+        pid = svc.get('platform_id')
+        if pid:
+            counts[pid] = counts.get(pid, 0) + 1
 
-        keyboard = []
-        row = []
-        for plat in platforms:
-            if not isinstance(plat, dict):
-                continue
-            count = counts.get(plat.get('id'), 0)
-            label = f"📂 {plat.get('name', 'Unknown')} ({count})"
-            row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat.get('id')}"))
-            if len(row) == 2:
-                keyboard.append(row)
-                row = []
-        if row:
+    keyboard = []
+    row = []
+    for plat in platforms:
+        if not isinstance(plat, dict):
+            continue
+        count = counts.get(plat.get('id'), 0)
+        label = f"📂 {plat.get('name', 'Unknown')} ({count})"
+        row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat.get('id')}"))
+        if len(row) == 2:
             keyboard.append(row)
-        keyboard.append([InlineKeyboardButton("🔎 Search Services", callback_data="svc_search")])
-        keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
-        reply_markup = InlineKeyboardMarkup(keyboard)
-        text = "🛍 **Select a Platform:**"
-        
-        if update.callback_query:
-            await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-        elif update.message:
-            await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
-    except Exception as e:
-        logger.error(f"Error in services_list: {e}")
-        if update.message:
-            await update.message.reply_text("❌ Error fetching services. Please try again later.")
+            row = []
+    if row:
+        keyboard.append(row)
+    keyboard.append([InlineKeyboardButton("🔎 Search Services", callback_data="svc_search")])
+    keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
+    reply_markup = InlineKeyboardMarkup(keyboard)
+    text = "🛍 **Select a Platform:**"
+    
+    if update.callback_query:
+        await update.callback_query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    elif update.message:
+        await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -163,6 +160,7 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
     reply_markup = InlineKeyboardMarkup(keyboard)
     await query.edit_message_text(f"📂 **{platform_name}**\nSelect a category:", reply_markup=reply_markup, parse_mode='Markdown')
 
+@handler_error_wrapper
 async def show_services_in_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -432,13 +430,13 @@ async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
-    user_id = user_res.data['id'] if user_res and user_res.data else None
+    user_id = user_res.data.get('id') if user_res and user_res.data else None
     if not user_id:
         if query.message:
             await query.edit_message_text("Please /start first.")
         return
         
-    exists = supabase.table("favorites").select("id").eq("user_id", user_id).eq("service_id", service_id).execute()
+    exists = supabase.table("favorites").select("id").eq("user_id", user_id).eq("service_id", service_id).maybe_single().execute()
     try:
         if exists and exists.data:
             supabase.table("favorites").delete().eq("user_id", user_id).eq("service_id", service_id).execute()
@@ -895,9 +893,9 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if promo_code:
         from datetime import datetime, timezone
         now = datetime.now(timezone.utc).isoformat()
-        promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("is_active", True).execute()
-        if promo_res.data:
-            promo = promo_res.data[0]
+        promo_res = supabase.table("promos").select("*").eq("code", promo_code).eq("is_active", True).maybe_single().execute()
+        if promo_res and promo_res.data:
+            promo = promo_res.data
             expires = promo.get('expires_at')
             if not expires or expires >= now:
                 discount = (cost_usd * (promo['discount_value'] / 100)) if promo['type'] == 'percent' else min(cost_usd, promo['discount_value'])
