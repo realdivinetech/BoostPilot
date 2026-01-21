@@ -22,7 +22,7 @@ interface HomeTabProps {
   handleAddFunds: () => void;
   setSelectedService: (service: any) => void;
   setOrderFormData: (data: any) => void;
-  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
+  getPrice: (amount: number, fromCurrency?: string, includeSpread?: boolean, allowUSDfallback?: boolean, targetCurrencyOverride?: string) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   HomeSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
   setShowAnnouncements?: (show: boolean) => void;

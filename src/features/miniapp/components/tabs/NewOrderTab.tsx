@@ -54,7 +54,7 @@ interface NewOrderTabProps {
   canPlaceOrder: boolean;
   isOrdering: boolean;
   user: any;
-  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
+  getPrice: (amount: number, fromCurrency?: string, includeSpread?: boolean, allowUSDfallback?: boolean, targetCurrencyOverride?: string) => { amount: number; currency: string };
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   favorites: number[];
   toggleFavorite: (id: number) => void;

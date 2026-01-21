@@ -10,6 +10,8 @@ const HELEKET_API_KEY = process.env.HELEKET_API_KEY;
 const HELEKET_SHOP_ID = process.env.HELEKET_SHOP_ID;
 const HELEKET_MERCHANT_ID = process.env.HELEKET_MERCHANT_ID;
 const HELEKET_BASE_URL = "https://api.heleket.com/v1";
+const KORAPAY_SECRET_KEY = process.env.KORAPAY_SECRET_KEY;
+const KORAPAY_BASE_URL = "https://api.korapay.com/merchant/api/v1";
 
 export async function POST(req: NextRequest) {
   try {
@@ -52,64 +54,116 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invoice ID not found in metadata' }, { status: 400 });
     }
 
-    // 2. Check status with Heleket
-    const merchantId = HELEKET_MERCHANT_ID || HELEKET_SHOP_ID;
-    if (!HELEKET_API_KEY || !merchantId) {
-      return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
-    }
-
-    const data = { merchant_payment_uuid: invoiceId };
-    const compactPayload = JSON.stringify(data);
-    const b64Text = Buffer.from(compactPayload).toString('base64');
-    const sign = crypto.createHash('md5').update(b64Text + HELEKET_API_KEY).digest('hex');
-
-    // Try both endpoints as seen in the bot implementation
-    let result: any = null;
-    let success = false;
-
-    for (const ep of ["/payment/info", "/payment/information"]) {
-      try {
-        const response = await fetch(`${HELEKET_BASE_URL}${ep}`, {
-          method: 'POST',
-          headers: {
-            'merchant': merchantId,
-            'Content-Type': 'application/json',
-            'sign': sign
-          },
-          body: compactPayload,
-          cache: 'no-store'
-        });
-
-        if (response.ok) {
-          result = await response.json();
-          success = true;
-          break;
-        }
-      } catch (e) {
-        console.error(`Error checking Heleket status at ${ep}:`, e);
-      }
-    }
-
-    if (!success || !result) {
-      return NextResponse.json({ error: 'Failed to check status with provider' }, { status: 500 });
-    }
-
-    const heleketStatus = result.result?.status || result.status;
-    const isFinal = result.result?.is_final || result.is_final;
-    
-    // 3. Map Heleket status to our status
+    const gateway = transaction.metadata?.gateway || 'heleket';
     let finalStatus = 'pending';
-    if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
-      finalStatus = 'success';
-    } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
-      if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+    let providerResult: any = null;
+
+    if (gateway === 'heleket') {
+      // 2. Check status with Heleket
+      const merchantId = HELEKET_MERCHANT_ID || HELEKET_SHOP_ID;
+      if (!HELEKET_API_KEY || !merchantId) {
+        return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
+      }
+
+      const data = { merchant_payment_uuid: invoiceId };
+      const compactPayload = JSON.stringify(data);
+      const b64Text = Buffer.from(compactPayload).toString('base64');
+      const sign = crypto.createHash('md5').update(b64Text + HELEKET_API_KEY).digest('hex');
+
+      // Try both endpoints
+      let success = false;
+
+      for (const ep of ["/payment/info", "/payment/information"]) {
+        try {
+          const response = await fetch(`${HELEKET_BASE_URL}${ep}`, {
+            method: 'POST',
+            headers: {
+              'merchant': merchantId,
+              'Content-Type': 'application/json',
+              'sign': sign
+            },
+            body: compactPayload,
+            cache: 'no-store'
+          });
+
+          if (response.ok) {
+            providerResult = await response.json();
+            success = true;
+            break;
+          }
+        } catch (e) {
+          console.error(`Error checking Heleket status at ${ep}:`, e);
+        }
+      }
+
+      if (!success || !providerResult) {
+        return NextResponse.json({ error: 'Failed to check status with provider' }, { status: 500 });
+      }
+
+      const heleketStatus = providerResult.result?.status || providerResult.status;
+      const isFinal = providerResult.result?.is_final || providerResult.is_final;
+      
+      if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+        finalStatus = 'success';
+      } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
+        if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+          finalStatus = 'failed';
+        }
+      }
+    } else if (gateway === 'korapay') {
+      if (!KORAPAY_SECRET_KEY) {
+        return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
+      }
+
+      const response = await fetch(`${KORAPAY_BASE_URL}/charges/${invoiceId}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        cache: 'no-store'
+      });
+
+      if (!response.ok) {
+        console.error('Korapay API Error:', await response.text());
+        return NextResponse.json({ error: 'Failed to check status with Korapay' }, { status: 500 });
+      }
+
+      providerResult = await response.json();
+      const kData = providerResult.data;
+
+      if (kData.status === 'success') {
+        finalStatus = 'success';
+      } else if (['failed', 'cancelled', 'expired'].includes(kData.status)) {
         finalStatus = 'failed';
       }
     }
 
     // 4. Update transaction and balance if successful using admin client
     if (finalStatus === 'success' && transaction.status === 'pending') {
-      const amountUSD = parseFloat(result.result?.payment_amount_usd || result.payment_amount_usd || transaction.amount);
+      let amountUSD = transaction.amount;
+      
+      if (gateway === 'heleket') {
+        amountUSD = parseFloat(providerResult.result?.payment_amount_usd || providerResult.payment_amount_usd || transaction.amount);
+      } else if (gateway === 'korapay') {
+        const kData = providerResult.data;
+        const amountPaidLocal = kData.amount_paid || kData.amount;
+        const expectedAmountLocal = kData.amount;
+        
+        if (amountPaidLocal !== expectedAmountLocal) {
+          const fxRate = transaction.metadata?.fx_rate || 1.0;
+          // Fetch settings for markup
+          const { data: settings } = await adminSupabase
+            .from('settings')
+            .select('value')
+            .eq('key', 'gateways')
+            .single();
+          
+          const markupPct = settings?.value?.korapay?.markup_pct || 1.5;
+          const markupMultiplier = 1 + (markupPct / 100);
+          amountUSD = amountPaidLocal / (fxRate * markupMultiplier);
+        }
+      }
       
       // Update transaction using admin client
       await adminSupabase.from('transactions').update({
@@ -117,10 +171,9 @@ export async function POST(req: NextRequest) {
         amount: amountUSD,
         metadata: {
           ...transaction.metadata,
-          check_payload: result,
+          check_payload: providerResult,
           confirmed_at: new Date().toISOString(),
-          confirmed_via: 'manual_check',
-          heleket_status: heleketStatus
+          confirmed_via: 'manual_check'
         }
       }).eq('id', transaction.id);
 
@@ -140,9 +193,8 @@ export async function POST(req: NextRequest) {
         status: 'failed',
         metadata: {
           ...transaction.metadata,
-          check_payload: result,
-          failed_at: new Date().toISOString(),
-          heleket_status: heleketStatus
+          check_payload: providerResult,
+          failed_at: new Date().toISOString()
         }
       }).eq('id', transaction.id);
 

@@ -31,7 +31,7 @@ interface ServicesTabProps {
   toggleFavorite: (id: number) => void;
   setSelectedService: (service: any) => void;
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
-  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
+  getPrice: (amount: number, fromCurrency?: string, includeSpread?: boolean, allowUSDfallback?: boolean, targetCurrencyOverride?: string) => { amount: number; currency: string };
   canSeeProviders: boolean;
   ServicesSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
   handleTabChange: (tab: string) => void;

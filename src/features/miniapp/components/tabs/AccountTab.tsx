@@ -43,7 +43,8 @@ interface AccountTabProps {
   isUpdatingCurrency: boolean;
   handleAddFunds: () => void;
   handleTabChange: (tab: string) => void;
-  getPrice: (amount: number, currency?: string, includeSpread?: boolean) => { amount: number; currency: string };
+  getPrice: (amount: number, fromCurrency?: string, includeSpread?: boolean, allowUSDfallback?: boolean, targetCurrencyOverride?: string) => { amount: number; currency: string };
+  fxRates?: any[];
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
   AccountSkeleton: React.ComponentType<{ theme: 'dark' | 'light' }>;
   paymentAmount: number;
@@ -83,6 +84,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   handleAddFunds,
   handleTabChange,
   getPrice,
+  fxRates = [],
   triggerHaptic,
   AccountSkeleton,
   paymentAmount,
@@ -461,6 +463,45 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         </div>
 
         <div className="pt-4 space-y-4">
+          {/* Payment Summary */}
+          {paymentAmount > 0 && selectedGateway && (
+            <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-blue-50/50 border-blue-100'} space-y-3`}>
+              <div className="flex justify-between items-center">
+                <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Amount</span>
+                <span className="text-xs font-black text-foreground">{formatPrice(paymentAmount, 'USD', true)}</span>
+              </div>
+              
+              {(() => {
+                const gateway = gateways.find(g => g.id === selectedGateway);
+                if (!gateway) return null;
+                const markup = (paymentAmount * gateway.markup_pct / 100);
+                const totalUSD = paymentAmount + markup;
+                const converted = getPrice(totalUSD, 'USD', false, false, selectedDepositCurrency);
+                
+                return (
+                  <>
+                    <div className="flex justify-between items-center">
+                      <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Gateway Fee ({gateway.markup_pct}%)</span>
+                      <span className="text-xs font-black text-foreground">+{formatPrice(markup, 'USD', true)}</span>
+                    </div>
+                    <div className="h-px bg-border/50" />
+                    <div className="flex justify-between items-center">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-primary">Total to Pay</span>
+                      <div className="text-right">
+                        <div className="text-sm font-black text-foreground">{formatPrice(totalUSD, 'USD', true)}</div>
+                        {selectedDepositCurrency !== 'USD' && (
+                          <div className="text-[10px] font-black text-emerald-500">
+                            ≈ {formatPrice(converted.amount, converted.currency, false)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          )}
+
           {/* Only show error if no gateway is available */}
           {gateways && gateways.length === 0 && (
             <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-600 text-[11px] font-black uppercase tracking-widest">

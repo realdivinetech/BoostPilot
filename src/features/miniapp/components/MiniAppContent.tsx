@@ -1930,9 +1930,9 @@ export default function MiniAppContent() {
     }
   };
 
-  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD', includeSpread: boolean = false, allowUSDfallback: boolean = false) => {
+  const getPrice = useCallback((amount: number, fromCurrency: string = 'USD', includeSpread: boolean = false, allowUSDfallback: boolean = false, targetCurrencyOverride?: string) => {
     if (!user) return { amount, currency: fromCurrency };
-    const targetCurrency = user.currency || 'USD';
+    const targetCurrency = targetCurrencyOverride || user.currency || 'USD';
 
     // Ensure amount is a number to prevent precision issues or NaN comparisons
     const numericAmount = Number(amount) || 0;
