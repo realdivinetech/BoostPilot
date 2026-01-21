@@ -24,6 +24,15 @@ def _get_fx_rate(target_currency: str):
             
     return _fx_cache.get(target_currency)
 
+def safe_float(value, default=0.0):
+    """Safely convert a value to float, returning default if None or invalid."""
+    if value is None:
+        return default
+    try:
+        return float(value)
+    except (ValueError, TypeError):
+        return default
+
 def get_price(usd_amount: float, target_currency: str, include_spread: bool = True):
     """
     Converts USD amount to target currency using fx_rates table.

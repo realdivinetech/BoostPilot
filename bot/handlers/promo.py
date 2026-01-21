@@ -68,8 +68,8 @@ async def process_promo_redemption(user, code: str):
 
     try:
         # 1. Fetch promo
-        promo_res = supabase.table("promos").select("*").eq("code", code).single().execute()
-        if not promo_res.data:
+        promo_res = supabase.table("promos").select("*").eq("code", code).maybe_single().execute()
+        if not promo_res or not promo_res.data:
             return "❌ **Invalid promo code.**"
         
         promo = promo_res.data
@@ -99,8 +99,8 @@ async def process_promo_redemption(user, code: str):
 
         # 3. Check Per User Limit
         # Get user ID from telegram_id
-        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
-        if not user_res.data:
+        user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+        if not user_res or not user_res.data:
             return "❌ **Please start the bot with /start first.**"
         
         user_db_id = user_res.data['id']
@@ -175,8 +175,8 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not user: return
 
     try:
-        user_res = supabase.table("users").select("*").eq("telegram_id", user.id).single().execute()
-        if not user_res.data:
+        user_res = supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single().execute()
+        if not user_res or not user_res.data:
             if update.message:
                 await update.message.reply_text("User not found.")
             return
@@ -185,8 +185,9 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         referral_code = u.get('referral_code', 'N/A')
         
         # Get user referral stats
-        ref_stats_res = supabase.table("user_referral_stats").select("*").eq("user_id", u['id']).single().execute()
-        ref_stats = ref_stats_res.data or {}
+        ref_stats_res = supabase.table("user_referral_stats").select("*").eq("user_id", u['id']).maybe_single().execute()
+        ref_stats = ref_stats_res.data if ref_stats_res else {}
+        if ref_stats is None: ref_stats = {}
         
         # Get total referral earnings
         earn_res = supabase.table("transactions").select("amount").eq("user_id", u['id']).eq("type", "reward").eq("status", "success").execute()

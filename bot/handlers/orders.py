@@ -1,7 +1,7 @@
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase, get_price
+from database import supabase, get_price, safe_float
 from config import BOT_INTERNAL_KEY
 from handlers.error_handler import handler_error_wrapper, safe_reply, get_user_id
 import json
@@ -19,23 +19,23 @@ def get_effective_markup(service):
         return 0.0
         
     # 1. Service Level
-    if service.get('markup_pct') and float(service['markup_pct']) > 0:
-        return float(service['markup_pct'])
+    if service.get('markup_pct') and safe_float(service['markup_pct']) > 0:
+        return safe_float(service['markup_pct'])
     
     # 2. Category Level
     cat = service.get('categories')
-    if cat and cat.get('markup_pct') and float(cat['markup_pct']) > 0:
-        return float(cat['markup_pct'])
+    if cat and cat.get('markup_pct') and safe_float(cat['markup_pct']) > 0:
+        return safe_float(cat['markup_pct'])
         
     # 3. Platform Level
     plat = service.get('platforms')
-    if plat and plat.get('markup_pct') and float(plat['markup_pct']) > 0:
-        return float(plat['markup_pct'])
+    if plat and plat.get('markup_pct') and safe_float(plat['markup_pct']) > 0:
+        return safe_float(plat['markup_pct'])
         
     # 4. Provider Level
     prov = service.get('providers')
-    if prov and prov.get('markup_pct') and float(prov['markup_pct']) > 0:
-        return float(prov['markup_pct'])
+    if prov and prov.get('markup_pct') and safe_float(prov['markup_pct']) > 0:
+        return safe_float(prov['markup_pct'])
         
     return 0.0
 
@@ -124,9 +124,9 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     
     # Get platform name
-    plat_res = supabase.table("platforms").select("name").eq("id", platform_id).single().execute()
+    plat_res = supabase.table("platforms").select("name").eq("id", platform_id).maybe_single().execute()
     platform_name = 'Unknown'
-    if plat_res.data and isinstance(plat_res.data, dict):
+    if plat_res and plat_res.data and isinstance(plat_res.data, dict):
         platform_name = plat_res.data.get('name', 'Unknown')
     
     # Get categories for this platform
@@ -187,8 +187,8 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
             return
             
         # Get category name
-        cat_res = supabase.table("categories").select("name").eq("id", category_id).single().execute()
-        category_label = cat_res.data.get('name', 'Unknown') if (cat_res.data and isinstance(cat_res.data, dict)) else 'Unknown'
+        cat_res = supabase.table("categories").select("name").eq("id", category_id).maybe_single().execute()
+        category_label = cat_res.data.get('name', 'Unknown') if (cat_res and cat_res.data and isinstance(cat_res.data, dict)) else 'Unknown'
         
         services_res = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True).execute()
         services = services_res.data or []
@@ -203,16 +203,16 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         category_label = category_name
     
     # Get user currency for price display
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).single().execute()
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single().execute()
     user_currency = 'USD'
-    if user_res.data and isinstance(user_res.data, dict):
+    if user_res and user_res.data and isinstance(user_res.data, dict):
         user_currency = user_res.data.get('currency', 'USD')
     
     keyboard = []
     for service in (services or []):
         if not isinstance(service, dict):
             continue
-        base_price = float(service.get('rate_per_1000_base', 0))
+        base_price = safe_float(service.get('rate_per_1000_base'))
         markup = get_effective_markup(service)
         price_usd = base_price * (1 + (markup / 100))
         
@@ -254,9 +254,9 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = res.data or []
     
     # Get user currency for price display
-    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).single().execute()
+    user_res = supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single().execute()
     user_currency = 'USD'
-    if user_res.data and isinstance(user_res.data, dict):
+    if user_res and user_res.data and isinstance(user_res.data, dict):
         user_currency = user_res.data.get('currency', 'USD')
     
     # Also search categories and platforms if name yields too few
@@ -291,7 +291,7 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for svc in (data or []):
         if not isinstance(svc, dict):
             continue
-        base_price = float(svc.get('rate_per_1000_base', 0))
+        base_price = safe_float(svc.get('rate_per_1000_base'))
         markup = get_effective_markup(svc)
         price_usd = base_price * (1 + (markup / 100))
         
@@ -326,8 +326,8 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.answer()
 
     # Get User DB ID
-    user_res = supabase.table("users").select("id").eq("telegram_id", user.id).single().execute()
-    user_data = user_res.data
+    user_res = supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single().execute()
+    user_data = user_res.data if user_res else None
     if not user_data or not isinstance(user_data, dict):
         msg = "Please /start first."
         if query: await query.edit_message_text(msg)
@@ -384,9 +384,9 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             display_name = service_name
             
             # Convert charge to user currency for consistency
-            order_charge = float(order.get('charge') or 0)
+            order_charge = safe_float(order.get('charge'))
             order_currency = order.get('currency', 'USD')
-            order_charge_usd = float(order.get('charge_usd') or 0)
+            order_charge_usd = safe_float(order.get('charge_usd'))
             
             if order_currency == user_currency:
                 charge_val = order_charge

@@ -1,7 +1,7 @@
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase, get_price
+from database import supabase, get_price, safe_float
 from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
 from handlers.error_handler import handler_error_wrapper, safe_reply
@@ -41,7 +41,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     user_data = response.data[0]
     db_user_id = user_data.get('id')
-    raw_balance = float(user_data.get('balance', 0))
+    raw_balance = safe_float(user_data.get('balance'))
     user_currency = user_data.get('currency', 'USD')
     
     # Balance in database is USD canonical. Convert to user_currency for display.
@@ -61,7 +61,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     tx_lines = []
     for tx in (tx_res.data or []):
-        tx_amount = float(tx.get('amount', 0))
+        tx_amount = safe_float(tx.get('amount'))
         tx_currency = tx.get('currency', 'USD')
         
         # If transaction currency matches user currency, use as is

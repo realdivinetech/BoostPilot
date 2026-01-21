@@ -2,7 +2,7 @@ from logging import getLogger
 logger = getLogger(__name__)
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
-from database import supabase, get_price
+from database import supabase, get_price, safe_float
 from handlers.error_handler import handler_error_wrapper, safe_reply
 import time
 from datetime import datetime
@@ -31,7 +31,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     user_data = res.data[0]
     db_user_id = user_data.get('id')
-    raw_balance = float(user_data.get('balance', 0))
+    raw_balance = safe_float(user_data.get('balance'))
     user_currency = user_data.get('currency', 'USD')
     
     # Get referral stats
@@ -40,7 +40,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Get total referral earnings
     earn_res = supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success").execute()
-    total_earned_usd = sum(float(t.get('amount', 0)) for t in (earn_res.data or []))
+    total_earned_usd = sum(safe_float(t.get('amount')) for t in (earn_res.data or []))
     
     # Balance in database is already in user_currency
     balance = raw_balance
@@ -218,8 +218,8 @@ async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TY
     
     try:
         # Get internal UUID for the user
-        user_res = supabase.table("users").select("id").eq("telegram_id", user_id).single().execute()
-        if user_res.data:
+        user_res = supabase.table("users").select("id").eq("telegram_id", user_id).maybe_single().execute()
+        if user_res and user_res.data:
             user_db_id = user_res.data["id"]
             # Use RPC function to safely convert balance and update currency
             supabase.rpc("change_user_currency", {
