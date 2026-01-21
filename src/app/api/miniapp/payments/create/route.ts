@@ -81,6 +81,42 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payment gateway is currently disabled' }, { status: 403 });
     }
 
+    // Gateway-specific min/max validation
+    if (config.min_deposit || config.max_deposit) {
+      const limitCurrency = config.limit_currency || 'USD';
+      let limitFxRate = 1.0;
+
+      if (limitCurrency !== 'USD') {
+        const { data: limitFxData } = await adminSupabase
+          .from('fx_rates')
+          .select('rate')
+          .eq('target_currency', limitCurrency)
+          .maybeSingle();
+        
+        if (limitFxData?.rate) {
+          limitFxRate = limitFxData.rate;
+        }
+      }
+
+      if (config.min_deposit) {
+        const minUSD = config.min_deposit / limitFxRate;
+        if (baseAmountUSD < (minUSD - 0.0001)) {
+          return NextResponse.json({ 
+            error: `Minimum deposit for this gateway is ${config.min_deposit} ${limitCurrency}` 
+          }, { status: 400 });
+        }
+      }
+
+      if (config.max_deposit) {
+        const maxUSD = config.max_deposit / limitFxRate;
+        if (baseAmountUSD > (maxUSD + 0.0001)) {
+          return NextResponse.json({ 
+            error: `Maximum deposit for this gateway is ${config.max_deposit} ${limitCurrency}` 
+          }, { status: 400 });
+        }
+      }
+    }
+
     // Calculate final amount with gateway markup
     const gatewayMarkup = config.markup_pct || 0;
     const markupMultiplier = 1 + (gatewayMarkup / 100);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { updateGatewayFees, updateGatewayLimits, toggleGateway } from '../actions';
+import { updateGatewayFees, updateGatewayLimits, toggleGateway, updateGatewayDepositLimits } from '../actions';
 import { Switch } from '@/components/ui/switch';
 
 interface GatewayConfigModalProps {
@@ -12,6 +12,9 @@ interface GatewayConfigModalProps {
     display_name: string;
     fee_percentage: number;
     enabled: boolean;
+    min_deposit?: number;
+    max_deposit?: number;
+    limit_currency?: string;
   };
   onUpdate?: () => void;
 }
@@ -29,8 +32,11 @@ export default function GatewayConfigModal({
   const [fixedFeeCents, setFixedFeeCents] = useState(0);
   const [dailyLimit, setDailyLimit] = useState(0);
   const [monthlyLimit, setMonthlyLimit] = useState(0);
+  const [minDeposit, setMinDeposit] = useState(gateway.min_deposit || 0.1);
+  const [maxDeposit, setMaxDeposit] = useState(gateway.max_deposit || 10000);
+  const [limitCurrency, setLimitCurrency] = useState(gateway.limit_currency || 'USD');
   const [isEnabled, setIsEnabled] = useState(gateway.enabled);
-  const [activeTab, setActiveTab] = useState<'settings' | 'fees' | 'limits'>('settings');
+  const [activeTab, setActiveTab] = useState<'settings' | 'fees' | 'limits' | 'deposit'>('settings');
 
   const handleToggleGateway = async () => {
     setIsLoading(true);
@@ -102,6 +108,31 @@ export default function GatewayConfigModal({
     }
   };
 
+  const handleUpdateDepositLimits = async () => {
+    setIsLoading(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const result = await updateGatewayDepositLimits(
+        gateway.id,
+        minDeposit,
+        maxDeposit,
+        limitCurrency
+      );
+
+      if (!result.success) {
+        throw new Error(result.error);
+      }
+
+      setSuccess('Deposit limits updated successfully');
+      onUpdate?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update deposit limits');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -137,7 +168,7 @@ export default function GatewayConfigModal({
 
         {/* Tabs */}
         <div className="flex border-b border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 p-2 gap-1">
-          {['settings', 'fees', 'limits'].map((tab) => (
+          {['settings', 'fees', 'limits', 'deposit'].map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab as any)}
@@ -273,6 +304,74 @@ export default function GatewayConfigModal({
                 className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white py-2 rounded-lg font-medium transition-colors"
               >
                 {isLoading ? '⏳ Updating...' : '💾 Update Limits'}
+              </button>
+            </div>
+          )}
+
+          {/* Deposit Limits Tab */}
+          {activeTab === 'deposit' && (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  Limit Currency
+                </label>
+                <select
+                  value={limitCurrency}
+                  onChange={(e) => setLimitCurrency(e.target.value)}
+                  className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                >
+                  <option value="USD">USD - US Dollar</option>
+                  <option value="NGN">NGN - Nigerian Naira</option>
+                  <option value="EUR">EUR - Euro</option>
+                  <option value="GBP">GBP - British Pound</option>
+                  <option value="TON">TON - Toncoin</option>
+                </select>
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                  The currency in which the min/max limits are defined
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Min Deposit
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={minDeposit}
+                    onChange={(e) => setMinDeposit(parseFloat(e.target.value) || 0)}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Max Deposit
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={maxDeposit}
+                    onChange={(e) => setMaxDeposit(parseFloat(e.target.value) || 0)}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
+                  />
+                </div>
+              </div>
+
+              <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg border border-amber-200 dark:border-amber-800">
+                <p className="text-xs text-amber-800 dark:text-amber-300">
+                  <strong>Note:</strong> These limits will be automatically converted to the user&apos;s selected deposit currency during the payment process.
+                </p>
+              </div>
+
+              <button
+                onClick={handleUpdateDepositLimits}
+                disabled={isLoading}
+                className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white py-2 rounded-lg font-medium transition-colors"
+              >
+                {isLoading ? '⏳ Updating...' : '💾 Update Deposit Limits'}
               </button>
             </div>
           )}

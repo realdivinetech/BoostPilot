@@ -35,7 +35,8 @@ export async function GET(req: NextRequest) {
     servicesRes,
     ordersRes,
     favoritesRes,
-    transactionsRes
+    transactionsRes,
+    gatewaysRes
   ] = await Promise.all([
     adminSupabase
       .from('announcements')
@@ -83,7 +84,12 @@ export async function GET(req: NextRequest) {
       .select('id, type, amount, currency, reference, status, metadata, created_at')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
-      .limit(500)
+      .limit(500),
+    adminSupabase
+      .from('settings')
+      .select('value')
+      .eq('key', 'gateways')
+      .maybeSingle()
   ]);
 
   // Sensitive or specific queries that still need admin client
@@ -186,6 +192,7 @@ export async function GET(req: NextRequest) {
     services: enhancedServices,
     orders: ordersRes.data || [],
     transactions: transactionsRes.data || [],
+    gatewaysConfig: gatewaysRes?.data?.value || {},
     totalCompletedOrders,
     completedOrdersFetchedCount,
     // Diagnostic: whether DB cached count mismatches the count in fetched orders

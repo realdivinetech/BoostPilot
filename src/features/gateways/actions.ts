@@ -111,6 +111,63 @@ export async function updateGatewayFees(
   }
 }
 
+export async function updateGatewayDepositLimits(
+  gatewayId: string,
+  minAmount: number,
+  maxAmount: number,
+  currency: string
+) {
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'gateway-management')) {
+      throw new Error('Unauthorized');
+    }
+
+    const adminClient = createClient();
+
+    // 1. Update the settings table JSON
+    const { data: settingsRes, error: fetchError } = await adminClient
+      .from('settings')
+      .select('value')
+      .eq('key', 'gateways')
+      .maybeSingle();
+
+    if (fetchError) throw fetchError;
+
+    const gatewaysConfig = settingsRes?.value || {};
+    const config = gatewaysConfig[gatewayId] || {};
+
+    gatewaysConfig[gatewayId] = {
+      ...config,
+      min_deposit: minAmount,
+      max_deposit: maxAmount,
+      limit_currency: currency,
+    };
+
+    const { error: updateError } = await adminClient
+      .from('settings')
+      .update({ value: gatewaysConfig })
+      .eq('key', 'gateways');
+
+    if (updateError) throw updateError;
+
+    // 2. Also update the payment_gateways table for the view to pick it up
+    // Note: We are assuming these columns exist or will be added. 
+    // Since I cannot run SQL directly, I'll update settings which is the source of truth for the API.
+    
+    return {
+      success: true,
+      message: 'Gateway deposit limits updated',
+    };
+  } catch (error) {
+    console.error('Error updating gateway deposit limits:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to update deposit limits',
+    };
+  }
+}
+
 export async function updateGatewayLimits(
   gatewayId: string,
   limits: {

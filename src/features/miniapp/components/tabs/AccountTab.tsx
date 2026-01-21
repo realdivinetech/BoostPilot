@@ -52,6 +52,7 @@ interface AccountTabProps {
   selectedGateway: string;
   setSelectedGateway: (gateway: string) => void;
   gateways?: any[];
+  gatewaysConfig?: Record<string, any>;
   isCreatingInvoice: boolean;
   handleCreateInvoice: (amount?: number, currency?: string) => void;
   handleCheckPaymentStatus: (transactionId: string) => void;
@@ -94,6 +95,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   selectedGateway,
   setSelectedGateway,
   gateways = [],
+  gatewaysConfig = {},
   isCreatingInvoice,
   handleCreateInvoice,
   handleCheckPaymentStatus,
@@ -136,6 +138,37 @@ export const AccountTab: React.FC<AccountTabProps> = ({
     const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
     return paymentAmount / rate;
   }, [paymentAmount, user?.currency, fxRates]);
+
+  const selectedGatewayLimits = React.useMemo(() => {
+    if (!selectedGateway || !gatewaysConfig || !gatewaysConfig[selectedGateway]) return null;
+    const config = gatewaysConfig[selectedGateway];
+    if (!config.min_deposit && !config.max_deposit) return null;
+
+    const limitCurrency = config.limit_currency || 'USD';
+    let limitToUSDRate = 1;
+    if (limitCurrency !== 'USD') {
+      limitToUSDRate = fxRates.find((r: any) => r.target_currency === limitCurrency)?.rate || 1;
+    }
+
+    // Min/Max in USD
+    const minUSD = config.min_deposit ? config.min_deposit / limitToUSDRate : 0.1;
+    const maxUSD = config.max_deposit ? config.max_deposit / limitToUSDRate : Infinity;
+
+    // Convert to user's currency for display
+    const userCurrency = user?.currency || 'USD';
+    let usdToUserRate = 1;
+    if (userCurrency !== 'USD') {
+      usdToUserRate = fxRates.find((r: any) => r.target_currency === userCurrency)?.rate || 1;
+    }
+
+    return {
+      min: minUSD * usdToUserRate,
+      max: maxUSD * usdToUserRate,
+      minUSD,
+      maxUSD,
+      currency: userCurrency
+    };
+  }, [selectedGateway, gatewaysConfig, fxRates, user?.currency]);
 
   if (loading) {
     return <AccountSkeleton theme={theme} />;
@@ -392,6 +425,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               gateways.map(gateway => {
                 const isSelected = selectedGateway === gateway.id;
                 const allowedCurrencies = gateway.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+                const config = gatewaysConfig?.[gateway.id];
                 
                 return (
                   <div key={gateway.id} className="space-y-3">
@@ -420,7 +454,14 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                         </div>
                         <div className="text-left min-w-0">
                           <span className="text-xs font-black uppercase tracking-tight block truncate">{gateway.name}</span>
-                          <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">{allowedCurrencies.join(', ')} • {gateway.markup_pct}% fee</span>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">{allowedCurrencies.join(', ')} • {gateway.markup_pct}% fee</span>
+                            {config && (config.min_deposit || config.max_deposit) && (
+                              <span className={`text-[7px] font-bold uppercase tracking-widest ${isSelected ? 'opacity-100' : 'opacity-60'}`}>
+                                Limits: {config.min_deposit ? `${config.min_deposit} ${config.limit_currency || 'USD'}` : 'Any'} - {config.max_deposit ? `${config.max_deposit} ${config.limit_currency || 'USD'}` : 'Any'}
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </div>
                       
@@ -535,12 +576,25 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             </div>
           )}
 
+          {selectedGatewayLimits && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001) && (
+            <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-amber-500/5 border-amber-500/20' : 'bg-amber-50/50 border-amber-100'}`}>
+              <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest text-center">
+                Amount must be between {formatPrice(selectedGatewayLimits.min, selectedGatewayLimits.currency, false)} and {formatPrice(selectedGatewayLimits.max, selectedGatewayLimits.currency, false)} for this gateway
+              </p>
+            </div>
+          )}
+
           <button 
             onClick={() => {
               const depositAmount = getPrice(paymentAmount, user?.currency || 'USD', false, false, selectedDepositCurrency).amount;
               handleCreateInvoice(depositAmount, selectedDepositCurrency);
             }}
-            disabled={isCreatingInvoice || paymentAmountUSD < 0.1 || !selectedGateway}
+            disabled={
+              isCreatingInvoice || 
+              paymentAmountUSD < 0.1 || 
+              !selectedGateway || 
+              (selectedGatewayLimits && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001))
+            }
             className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
           >
             {isCreatingInvoice ? (

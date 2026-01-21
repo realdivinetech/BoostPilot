@@ -282,6 +282,7 @@ export default function MiniAppContent() {
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [selectedLanguage, setSelectedLanguage] = useState('English');
   const [gateways, setGateways] = useState<any[]>([]);
+  const [gatewaysConfig, setGatewaysConfig] = useState<Record<string, any>>({});
   const [paymentAmount, setPaymentAmount] = useState<number>(10);
   const [selectedGateway, setSelectedGateway] = useState<string>('heleket');
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
@@ -379,6 +380,7 @@ export default function MiniAppContent() {
         setDbPlatforms(data.platforms || []);
         setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
+        setGatewaysConfig(data.gatewaysConfig || {});
         setServices(data.services || []);
         setTransactions(prev => {
           // Merge new transactions with existing ones, avoiding duplicates by ID
@@ -435,7 +437,7 @@ export default function MiniAppContent() {
         setIsInitialLoading(false);
       }
     }
-  }, [getWebApp, router, setUser, setServices, setOrders, setTransactions, setAnnouncements, setPromos, setDbPlatforms, setDbCategories, setFxRates, setTotalCompletedOrders, setTermsAccepted, setFavorites]);
+  }, [getWebApp, router, setUser, setServices, setOrders, setTransactions, setAnnouncements, setPromos, setDbPlatforms, setDbCategories, setFxRates, setGatewaysConfig, setTotalCompletedOrders, setTermsAccepted, setFavorites]);
 
   const fetchTabSpecificData = useCallback(async (tab: string, silent = false) => {
     // Avoid redundant fetches within 30 seconds
@@ -2482,6 +2484,7 @@ export default function MiniAppContent() {
             selectedGateway={selectedGateway}
             setSelectedGateway={setSelectedGateway}
             gateways={gateways}
+            gatewaysConfig={gatewaysConfig}
             isCreatingInvoice={isCreatingInvoice}
             handleCreateInvoice={handleCreateInvoice}
             handleCheckPaymentStatus={handleCheckPaymentStatus}
