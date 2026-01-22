@@ -299,7 +299,7 @@ export async function checkDepositStatus(transactionId: string) {
     // Increment balance
     const { error: rpcError } = await admin.rpc('increment_balance', {
       p_user_id: tx.user_id,
-      p_amount: amountUSD
+      p_amount_usd: amountUSD
     });
 
     if (rpcError) throw new Error(`Credit error: ${rpcError.message}`);

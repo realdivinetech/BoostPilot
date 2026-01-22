@@ -118,7 +118,7 @@ async def process_promo_redemption(user, code: str):
         if promo['type'] == 'fixed':
             amount = promo['discount_value']
             # Call increment_balance RPC
-            safe_db_execute(supabase.rpc("increment_balance", {"p_user_id": user_db_id, "p_amount": amount}))
+            safe_db_execute(supabase.rpc("increment_balance", {"p_user_id": user_db_id, "p_amount_usd": amount}))
             
             # Log usage
             safe_db_execute(supabase.table("promo_usages").insert({

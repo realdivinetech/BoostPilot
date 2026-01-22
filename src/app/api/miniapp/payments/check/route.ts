@@ -180,7 +180,7 @@ export async function POST(req: NextRequest) {
       // Increment balance using admin client
       await adminSupabase.rpc('increment_balance', { 
         p_user_id: transaction.user_id, 
-        p_amount: amountUSD 
+        p_amount_usd: amountUSD 
       });
 
       return NextResponse.json({ 

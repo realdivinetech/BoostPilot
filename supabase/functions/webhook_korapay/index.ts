@@ -134,7 +134,7 @@ serve(async (req: Request) => {
         // Increment user balance
         const { error: rpcError } = await supabaseClient.rpc('increment_balance', {
           p_user_id: transaction.user_id,
-          p_amount: actualAmountUSD
+          p_amount_usd: actualAmountUSD
         });
 
         if (rpcError) {

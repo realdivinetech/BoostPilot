@@ -104,7 +104,7 @@ async def test_process_promo_redemption_success():
         
         assert "✅" in result
         assert "10.0" in result
-        mock_supabase.rpc.assert_called_with("increment_balance", {"p_user_id": "user-uuid", "p_amount": 10.0})
+        mock_supabase.rpc.assert_called_with("increment_balance", {"p_user_id": "user-uuid", "p_amount_usd": 10.0})
 
 @pytest.mark.asyncio
 async def test_referral_dashboard():

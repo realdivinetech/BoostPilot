@@ -135,6 +135,7 @@ export async function POST(req: NextRequest) {
 
       const amtStr = finalAmountUSD.toFixed(2);
       
+      const botUsername = process.env.BOT_USERNAME || 'boost_pilotbot';
       const data = {
         amount: amtStr,
         currency: "USD",
@@ -142,7 +143,9 @@ export async function POST(req: NextRequest) {
         is_payment_multiple: true,
         lifetime: 3600,
         additional_data: `Add funds to BoostPilot wallet - User ${tgUser.id} (Original: $${baseAmountUSD.toFixed(2)}, Markup: ${gatewayMarkup}%)`,
-        url_callback: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined
+        url_callback: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined,
+        url_success: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`,
+        url_return: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`
       };
 
       // Build compact JSON for signature (no spaces)
@@ -261,12 +264,13 @@ export async function POST(req: NextRequest) {
         return `${base}/webhook_korapay`;
       };
 
+      const botUsername = process.env.BOT_USERNAME || 'boost_pilotbot';
       const korapayPayload = {
         amount: korapayAmount,
         currency: targetCurrency,
         reference: korapayReference,
         notification_url: getWebhookUrl(),
-        redirect_url: `${appUrl.endsWith('/') ? appUrl.slice(0, -1) : appUrl}/miniapp?tab=account&order_id=${orderId}`,
+        redirect_url: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`,
         customer: {
           email: `user_${tgUser.id}@boostpilot.com`.toLowerCase(),
           name: sanitizedName

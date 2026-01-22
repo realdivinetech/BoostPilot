@@ -130,10 +130,12 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
     try {
       // Relaxed pattern: matches a URL OR a simple username/handle (alphanumeric with some symbols)
-      const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/i;
+      // Updated to support query parameters, base64 padding, and other common URL characters
+      const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .?=%&@+\-~:]*)*\/?$/i;
       const usernamePattern = /^[a-zA-Z0-9._@\-]+$/;
       
-      return urlPattern.test(link) || usernamePattern.test(link);
+      const trimmedLink = link.trim();
+      return urlPattern.test(trimmedLink) || usernamePattern.test(trimmedLink);
     } catch {
       return false;
     }

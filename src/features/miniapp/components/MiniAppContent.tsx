@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { HomeTab } from './tabs/HomeTab';
 import { ServicesTab } from './tabs/ServicesTab';
@@ -185,6 +185,7 @@ function isCompleted(status?: string | null) {
 
 export default function MiniAppContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState('home');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -1951,7 +1952,7 @@ export default function MiniAppContent() {
     }
   };
 
-  const handleCheckPaymentStatus = async (transactionId: string) => {
+  const handleCheckPaymentStatus = useCallback(async (transactionId: string) => {
     if (isCheckingPayment) return;
     setIsCheckingPayment(true);
     try {
@@ -2003,7 +2004,34 @@ export default function MiniAppContent() {
     } finally {
       setIsCheckingPayment(false);
     }
-  };
+  }, [getWebApp, triggerHaptic, fetchData, isCheckingPayment]);
+
+  // Handle automatic payment verification when redirected back from gateway
+  useEffect(() => {
+    const initData = async () => {
+      const orderId = searchParams.get('order_id');
+      if (orderId && user) {
+        console.log('MiniApp: Detected order_id in URL, checking payment status:', orderId);
+        handleCheckPaymentStatus(orderId);
+        
+        // Clean up URL to prevent re-checks on refresh
+        const newUrl = window.location.pathname;
+        window.history.replaceState({}, '', newUrl);
+        return;
+      }
+
+      // Also check start_param for order_id (from Telegram deep links)
+      const WebApp = await getWebApp();
+      const startParam = WebApp?.initDataUnsafe?.start_param;
+      if (startParam?.startsWith('order_id_') && user) {
+        const orderIdFromParam = startParam.replace('order_id_', '');
+        console.log('MiniApp: Detected order_id in start_param, checking payment status:', orderIdFromParam);
+        handleCheckPaymentStatus(orderIdFromParam);
+      }
+    };
+
+    initData();
+  }, [searchParams, user, handleCheckPaymentStatus, getWebApp]);
 
   const getPrice = useCallback((amount: number, fromCurrency: string = 'USD', includeSpread: boolean = false, allowUSDfallback: boolean = false, targetCurrencyOverride?: string) => {
     if (!user) return { amount, currency: fromCurrency };
@@ -2294,10 +2322,12 @@ export default function MiniAppContent() {
 
     try {
       // Relaxed pattern: matches a URL OR a simple username/handle (alphanumeric with some symbols)
-      const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/i;
+      // Updated to support query parameters, base64 padding, and other common URL characters
+      const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .?=%&@+\-~:]*)*\/?$/i;
       const usernamePattern = /^[a-zA-Z0-9._@\-]+$/;
       
-      return urlPattern.test(link) || usernamePattern.test(link);
+      const trimmedLink = link.trim();
+      return urlPattern.test(trimmedLink) || usernamePattern.test(trimmedLink);
     } catch {
       return false;
     }
