@@ -117,12 +117,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
   const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
   const [selectedDepositCurrency, setSelectedDepositCurrency] = React.useState<string>('USD');
-  const [inputValue, setInputValue] = React.useState<string>(paymentAmount?.toString() || '0');
+  const [inputValue, setInputValue] = React.useState<string>(paymentAmount && paymentAmount > 0 ? paymentAmount.toString() : '');
 
   // Sync local input value with prop when prop changes from outside (e.g. initialization)
   React.useEffect(() => {
-    if (paymentAmount !== undefined && paymentAmount !== parseFloat(inputValue)) {
-      setInputValue(paymentAmount.toString());
+    const numericInput = inputValue === '' ? 0 : parseFloat(inputValue);
+    if (paymentAmount !== undefined && paymentAmount !== numericInput) {
+      setInputValue(paymentAmount > 0 ? paymentAmount.toString() : '');
     }
   }, [paymentAmount, inputValue]);
 
@@ -548,7 +549,6 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               onBlur={() => {
                 // Ensure we have a valid number on blur
                 if (inputValue === '' || isNaN(parseFloat(inputValue))) {
-                  setInputValue('0');
                   setPaymentAmount(0);
                 }
               }}
@@ -626,7 +626,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             </div>
           )}
 
-          {selectedGatewayLimits && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001) && (
+          {selectedGatewayLimits && paymentAmount > 0 && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001) && (
             <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-amber-500/5 border-amber-500/20' : 'bg-amber-50/50 border-amber-100'}`}>
               <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest text-center">
                 Amount must be between {formatPrice(selectedGatewayLimits.min, selectedGatewayLimits.currency, false)} and {formatPrice(selectedGatewayLimits.max, selectedGatewayLimits.currency, false)} for this gateway

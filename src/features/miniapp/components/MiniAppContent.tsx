@@ -1187,10 +1187,16 @@ export default function MiniAppContent() {
     
     // Fetch tab-specific data lazily
     if (['account', 'support', 'orders'].includes(tab)) {
+      // If we don't have essential data for the tab, don't fetch silently so we show a skeleton
+      const isSilent = 
+        (tab === 'account' && gateways.length > 0) || 
+        (tab === 'support' && tickets.length > 0) || 
+        (tab === 'orders' && (orders.length > 0 || transactions.length > 0));
+        
       // Small delay to ensure smooth transition before fetching
-      setTimeout(() => fetchTabSpecificData(tab, true), 100);
+      setTimeout(() => fetchTabSpecificData(tab, isSilent), 100);
     }
-  }, [activeTab, triggerHaptic, fetchTabSpecificData]);
+  }, [activeTab, triggerHaptic, fetchTabSpecificData, gateways.length, orders.length, tickets.length, transactions.length]);
 
   const hasInitializedRef = useRef(false);
 
@@ -2492,7 +2498,7 @@ export default function MiniAppContent() {
         return (
           <AccountTab 
             theme={theme}
-            loading={loadingStates.referrals && !referralStats}
+            loading={(loadingStates.referrals && !referralStats) || (loadingStates.gateways && gateways.length === 0) || (loadingStates.transactions && transactions.length === 0)}
             user={user}
             referralStats={referralStats}
             referralLink={referralLink}
