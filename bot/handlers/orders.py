@@ -69,12 +69,13 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     res = safe_db_execute(supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", desc=False))
-    platforms = res.data or []
+    platforms = res.data if res and res.data else []
     
     # Get count of services for each platform
     svc_counts = safe_db_execute(supabase.table("services").select("platform_id").eq("is_active", True))
     counts = {}
-    for svc in (svc_counts.data or []):
+    svc_data = svc_counts.data if svc_counts and svc_counts.data else []
+    for svc in svc_data:
         if not isinstance(svc, dict):
             continue
         pid = svc.get('platform_id')
@@ -128,12 +129,13 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
     
     # Get categories for this platform
     res = safe_db_execute(supabase.table("categories").select("id, name").eq("platform_id", platform_id).eq("is_active", True).order("sort_order", desc=False))
-    categories = res.data or []
+    categories = res.data if res and res.data else []
     
     # Get count of services for each category
     svc_counts = safe_db_execute(supabase.table("services").select("category_id").eq("platform_id", platform_id).eq("is_active", True))
     counts = {}
-    for svc in (svc_counts.data or []):
+    svc_data = svc_counts.data if svc_counts and svc_counts.data else []
+    for svc in svc_data:
         if not isinstance(svc, dict):
             continue
         cid = svc.get('category_id')
@@ -189,7 +191,7 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         category_label = cat_res.data.get('name', 'Unknown') if (cat_res and cat_res.data and isinstance(cat_res.data, dict)) else 'Unknown'
         
         services_res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True))
-        services = services_res.data or []
+        services = services_res.data if services_res and services_res.data else []
     else:
         # Fallback for old style if any remains
         try:
@@ -197,7 +199,7 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         except IndexError:
             return
         res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category_name).eq("is_active", True))
-        services = res.data or []
+        services = res.data if res and res.data else []
         category_label = category_name
     
     # Get user currency for price display
@@ -251,7 +253,7 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("Please enter at least 2 characters.")
         return SEARCH_QUERY
     res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").ilike("name", f"%{q}%").eq("is_active", True).limit(10))
-    data = res.data or []
+    data = res.data if res and res.data else []
     
     # Get user currency for price display
     user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single())
@@ -263,11 +265,13 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if len(data) < 5:
         # Search categories
         cat_ids_res = safe_db_execute(supabase.table("categories").select("id").ilike("name", f"%{q}%"))
-        cat_ids = [c['id'] for c in (cat_ids_res.data or []) if isinstance(c, dict) and 'id' in c]
+        cat_data = cat_ids_res.data if cat_ids_res and cat_ids_res.data else []
+        cat_ids = [c['id'] for c in cat_data if isinstance(c, dict) and 'id' in c]
         
         # Search platforms
         plat_ids_res = safe_db_execute(supabase.table("platforms").select("id").ilike("name", f"%{q}%"))
-        plat_ids = [p['id'] for p in (plat_ids_res.data or []) if isinstance(p, dict) and 'id' in p]
+        plat_data = plat_ids_res.data if plat_ids_res and plat_ids_res.data else []
+        plat_ids = [p['id'] for p in plat_data if isinstance(p, dict) and 'id' in p]
         
         if cat_ids or plat_ids:
             svc_query = supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("is_active", True)
@@ -281,7 +285,8 @@ async def search_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if filter_clauses:
                 extra_res = safe_db_execute(svc_query.or_(",".join(filter_clauses)).limit(10))
                 ids = {d['id'] for d in (data or []) if isinstance(d, dict) and 'id' in d}
-                for s in (extra_res.data or []):
+                extra_data = extra_res.data if extra_res and extra_res.data else []
+                for s in extra_data:
                     if isinstance(s, dict) and s.get('id') not in ids:
                         data.append(s)
     if not data:
@@ -351,7 +356,8 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "━━━━━━━━━━━━━━━━━━━━━━\n"
     )
     
-    if not orders_res.data:
+    orders_data = orders_res.data if orders_res and orders_res.data else []
+    if not orders_data:
         text = header + "_You haven't placed any orders yet. Start growing today!_"
         keyboard = [[InlineKeyboardButton("🛍 Browse Services", callback_data="menu_services")]]
         keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
@@ -364,9 +370,9 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # Get user currency for display conversion
         user_res_curr = safe_db_execute(supabase.table("users").select("currency").eq("id", user_db_id).maybe_single())
         user_currency = (user_res_curr.data or {}).get('currency', 'USD') if user_res_curr and user_res_curr.data else 'USD'
-
+        
         order_list_text = header
-        for order in orders_res.data:
+        for order in orders_data:
             status = order['status']
             status_emoji = {
                 'pending': "⏳",
@@ -433,7 +439,7 @@ async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
-    user_id = user_res.data.get('id') if user_res and user_res.data else None
+    user_id = user_res.data.get('id') if user_res and user_res.data and isinstance(user_res.data, dict) else None
     if not user_id:
         if query.message:
             await query.edit_message_text("Please /start first.")
@@ -463,7 +469,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     order_id = query.data.split("_")[1]
     # Fetch order
     res = safe_db_execute(supabase.table("orders").select("*").eq("id", order_id).maybe_single())
-    order = res.data if res else None
+    order = res.data if res and res.data else None
     if not order:
         if query.message:
             await query.edit_message_text("Order not found.")
@@ -480,7 +486,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Fetch service with hierarchy
     sres = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", order['service_id']).maybe_single())
-    service = sres.data if sres else None
+    service = sres.data if sres and sres.data else None
     if not service:
         if query.message:
             await query.edit_message_text("Service not found.")
@@ -547,7 +553,7 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Fetch service details with hierarchy
     res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).maybe_single())
-    service = res.data if res else None
+    service = res.data if res and res.data else None
     if not service:
         if query.message:
             await query.edit_message_text("❌ Service not found.")
@@ -846,10 +852,10 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Apply discount for display purposes
     discount_amount = 0
-    if promo['type'] == 'percent':
-        discount_amount = cost_usd * (promo['discount_value'] / 100)
-    elif promo['type'] == 'fixed':
-        discount_amount = min(cost_usd, promo['discount_value'])
+    if isinstance(promo, dict) and promo.get('type') == 'percent':
+        discount_amount = cost_usd * (promo.get('discount_value', 0) / 100)
+    elif isinstance(promo, dict) and promo.get('type') == 'fixed':
+        discount_amount = min(cost_usd, promo.get('discount_value', 0))
     
     final_cost_usd = cost_usd - discount_amount
     cost_val, cost_curr = get_price(final_cost_usd, user_currency)
@@ -906,7 +912,7 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
             promo = promo_res.data
             expires = promo.get('expires_at')
             if not expires or expires >= now:
-                discount = (cost_usd * (promo['discount_value'] / 100)) if promo['type'] == 'percent' else min(cost_usd, promo['discount_value'])
+                discount = (cost_usd * (promo.get('discount_value', 0) / 100)) if promo.get('type') == 'percent' else min(cost_usd, promo.get('discount_value', 0))
                 cost_usd -= discount
             else:
                 # Promo expired, clear it

@@ -40,7 +40,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     # Get total referral earnings
     earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success"))
-    total_earned_usd = sum(safe_float(t.get('amount')) for t in (earn_res.data or []))
+    total_earned_usd = sum(safe_float(t.get('amount')) for t in (earn_res.data if earn_res and earn_res.data else []))
     
     # Balance in database is already in user_currency
     balance = raw_balance
@@ -152,9 +152,9 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         # start_command handles both message and callback now
         await start_command(update, context)
         
-    elif data == "menu_add_funds":
-        from handlers.wallet import balance_command
-        await balance_command(update, context)
+    elif data == "menu_add_funds" or data == "wallet_add_funds":
+        from handlers.wallet import add_funds_prompt
+        await add_funds_prompt(update, context)
         
     elif data == "menu_services":
         from handlers.orders import services_list

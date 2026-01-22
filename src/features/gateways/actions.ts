@@ -123,6 +123,14 @@ export async function updateGatewayDepositLimits(
       throw new Error('Unauthorized');
     }
 
+    if (minAmount < 0 || maxAmount < 0) {
+      throw new Error('Deposit limits cannot be negative');
+    }
+    
+    if (minAmount > maxAmount) {
+      throw new Error('Minimum deposit cannot be greater than maximum deposit');
+    }
+
     const adminClient = createClient();
 
     // 1. Update the settings table JSON
@@ -146,8 +154,7 @@ export async function updateGatewayDepositLimits(
 
     const { error: updateError } = await adminClient
       .from('settings')
-      .update({ value: gatewaysConfig })
-      .eq('key', 'gateways');
+      .upsert({ key: 'gateways', value: gatewaysConfig }, { onConflict: 'key' });
 
     if (updateError) throw updateError;
 

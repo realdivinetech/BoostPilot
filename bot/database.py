@@ -12,7 +12,12 @@ supabase: Client = create_client(str(SUPABASE_URL or ""), str(SUPABASE_KEY or ""
 def safe_db_execute(query_builder: Any) -> Any:
     """
     Execute a Supabase query with detailed logging and error handling.
+    Returns the response object, or None if an error occurs.
     """
+    if query_builder is None:
+        logger.error("safe_db_execute called with None query_builder")
+        return None
+        
     try:
         start_time = time.time()
         res = query_builder.execute()
@@ -25,7 +30,7 @@ def safe_db_execute(query_builder: Any) -> Any:
         return res
     except Exception as e:
         logger.error(f"Database execution failed: {e}\n{traceback.format_exc()}")
-        raise # Re-raise to be caught by handler_error_wrapper
+        return None # Return None instead of raising to allow handlers to handle it gracefully
 
 # Simple cache for FX rates to avoid excessive DB calls
 _fx_cache = {}
@@ -39,7 +44,7 @@ def _get_fx_rate(target_currency: str):
     if now - _fx_cache_time > CACHE_TTL:
         try:
             res = safe_db_execute(supabase.table("fx_rates").select("*"))
-            if res.data:
+            if res and res.data:
                 _fx_cache = {r['target_currency']: r for r in res.data}
                 _fx_cache_time = now
         except Exception as e:

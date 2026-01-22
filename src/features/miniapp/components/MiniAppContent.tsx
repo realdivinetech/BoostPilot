@@ -359,6 +359,10 @@ export default function MiniAppContent() {
         return;
       }
 
+      if (!res.ok) {
+        throw new Error(`API error: ${res.status}`);
+      }
+
       if (res.ok) {
         const data = await res.json();
         

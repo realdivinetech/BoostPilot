@@ -25,6 +25,21 @@ export async function GET(req: NextRequest) {
   // Fetch all initial data in parallel on the server
   const now = new Date().toISOString();
   
+  // Helper to make queries more resilient
+  const safeQuery = async (query: Promise<any>) => {
+    try {
+      const res = await query;
+      if (res.error) {
+        console.error('Init API: Query error:', res.error);
+        return { data: null, error: res.error };
+      }
+      return res;
+    } catch (e) {
+      console.error('Init API: Query exception:', e);
+      return { data: null, error: e };
+    }
+  };
+
   // All queries use admin client because mini-app users don't have Supabase session
   const [
     announcementsRes,
@@ -38,72 +53,72 @@ export async function GET(req: NextRequest) {
     transactionsRes,
     gatewaysRes
   ] = await Promise.all([
-    adminSupabase
+    safeQuery(adminSupabase
       .from('announcements')
       .select('*')
-      .order('created_at', { ascending: false }),
-    adminSupabase
+      .order('created_at', { ascending: false })),
+    safeQuery(adminSupabase
       .from('promos')
       .select('*')
       .eq('is_active', true)
       .or(`expires_at.is.null,expires_at.gte.${now}`)
-      .order('created_at', { ascending: false }),
-    adminSupabase
+      .order('created_at', { ascending: false })),
+    safeQuery(adminSupabase
       .from('platforms')
       .select('*')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
-      .order('name', { ascending: true }),
-    adminSupabase
+      .order('name', { ascending: true })),
+    safeQuery(adminSupabase
       .from('categories')
       .select('*, platforms:platform_id(*)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
-      .order('name', { ascending: true }),
-    adminSupabase
+      .order('name', { ascending: true })),
+    safeQuery(adminSupabase
       .from('fx_rates')
-      .select('*'),
-    adminSupabase
+      .select('*')),
+    safeQuery(adminSupabase
       .from('services')
       .select('id, name, description, rate_per_1000_base, min_qty, max_qty, category_id, platform_id, provider_id, is_active, sort_order, has_refill, has_cancel, health_status, health_metrics, icon, categories:category_id(id, name, markup_pct, icon), platforms:platform_id(id, name, markup_pct, icon), providers:provider_id(id, name, markup_pct)')
       .eq('is_active', true)
       .order('sort_order', { ascending: true })
-      .order('id', { ascending: true }),
-    adminSupabase
+      .order('id', { ascending: true })),
+    safeQuery(adminSupabase
       .from('orders')
       .select('id, service_id, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
-      .limit(200),
-    adminSupabase
+      .limit(200)),
+    safeQuery(adminSupabase
       .from('favorites')
       .select('service_id')
-      .eq('user_id', dbUser.id),
-    adminSupabase
+      .eq('user_id', dbUser.id)),
+    safeQuery(adminSupabase
       .from('transactions')
       .select('id, type, amount, currency, reference, status, metadata, created_at')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
-      .limit(500),
-    adminSupabase
+      .limit(500)),
+    safeQuery(adminSupabase
       .from('settings')
       .select('value')
       .eq('key', 'gateways')
-      .maybeSingle()
+      .maybeSingle())
   ]);
 
   // Sensitive or specific queries that still need admin client
   const [adminRoleRes, userBalanceRes] = await Promise.all([
-    adminSupabase
+    safeQuery(adminSupabase
       .from('admin_roles')
       .select('role')
       .eq('email', dbUser.email)
-      .maybeSingle(),
-    adminSupabase
+      .maybeSingle()),
+    safeQuery(adminSupabase
       .from('users')
       .select('balance, total_spent_usd, spent_balance, loyalty_tier, completed_order_count')
       .eq('id', dbUser.id)
-      .single()
+      .single())
   ]);
 
   const fetchedOrders = ordersRes.data || [];

@@ -196,7 +196,8 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         
         # Get total referral earnings
         earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", u['id']).eq("type", "reward").eq("status", "success"))
-        total_earned_usd = sum(float(t['amount']) for t in earn_res.data or [])
+        earn_data = earn_res.data if earn_res and earn_res.data else []
+        total_earned_usd = sum(float(t['amount']) for t in earn_data)
         
         # Get leaderboard
         try:

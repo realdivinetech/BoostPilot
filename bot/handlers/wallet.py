@@ -59,7 +59,8 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         .limit(3))
         
     tx_lines = []
-    for tx in (tx_res.data or []):
+    tx_data = tx_res.data if tx_res and tx_res.data else []
+    for tx in tx_data:
         tx_amount = safe_float(tx.get('amount'))
         tx_currency = tx.get('currency', 'USD')
         
@@ -85,7 +86,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"💰 **Wallet Balance**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"Current Balance: **{currency} {balance:.2f}**\n"
-        f"Loyalty Tier: **{user_data.get('loyalty_tier', 'basic').upper()}**\n\n"
+        f"Loyalty Tier: **{str(user_data.get('loyalty_tier') or 'basic').upper()}**\n\n"
         f"📜 **Recent Transactions:**\n"
         f"{tx_text}\n\n"
         f"💡 _Add funds to keep your growth active!_"
@@ -237,21 +238,23 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     # Convert input amount_usd to limit_currency for comparison
     amount_in_limit_currency = convert_currency(amount_usd, 'USD', limit_currency)
     
+    # Check minimum limit
     if min_limit is not None and amount_in_limit_currency < min_limit:
         text = (
             f"❌ **Amount too low.**\n\n"
             f"Minimum deposit for this gateway is **{limit_currency} {min_limit:,.2f}**.\n"
-            f"Your amount: **{limit_currency} {amount_in_limit_currency:,.2f}**"
+            f"Your amount: **{limit_currency} {amount_in_limit_currency:,.2f}** (approx. USD {amount_usd:.2f})"
         )
         if query: await query.edit_message_text(text, parse_mode='Markdown')
         elif update.message: await update.message.reply_text(text, parse_mode='Markdown')
         return ConversationHandler.END
 
-    if max_limit is not None and amount_in_limit_currency > max_limit:
+    # Check maximum limit
+    if max_limit is not None and max_limit > 0 and amount_in_limit_currency > max_limit:
         text = (
             f"❌ **Amount too high.**\n\n"
             f"Maximum deposit for this gateway is **{limit_currency} {max_limit:,.2f}**.\n"
-            f"Your amount: **{limit_currency} {amount_in_limit_currency:,.2f}**"
+            f"Your amount: **{limit_currency} {amount_in_limit_currency:,.2f}** (approx. USD {amount_usd:.2f})"
         )
         if query: await query.edit_message_text(text, parse_mode='Markdown')
         elif update.message: await update.message.reply_text(text, parse_mode='Markdown')
