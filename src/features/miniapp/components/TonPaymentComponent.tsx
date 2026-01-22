@@ -22,26 +22,45 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
   const [txHash, setTxHash] = useState<string | null>(null);
   const [txStatus, setTxStatus] = useState<'pending' | 'verifying' | 'success' | 'failed' | null>(null);
   const [verificationProgress, setVerificationProgress] = useState(0);
-  const [tonPrice, setTonPrice] = useState(5);
+  const [tonPrice, setTonPrice] = useState<number | null>(null);
 
-  // Estimate TON amount needed (assuming $5 = 1 TON, adjust based on real price)
-  const tonAmount = (paymentAmount / tonPrice).toFixed(2);
+  // Estimate TON amount needed
+  const tonAmount = tonPrice ? (paymentAmount / tonPrice).toFixed(3) : '...';
 
   useEffect(() => {
-    // Fetch current TON price
+    // Fetch current TON price from multiple sources for reliability
     const fetchPrice = async () => {
       try {
+        // Primary: Coingecko (same as backend)
         const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd');
+        if (!res.ok) throw new Error('Coingecko failed');
         const data = await res.json();
-        setTonPrice(data['the-open-network']?.usd || 5);
+        const price = data['the-open-network']?.usd;
+        if (price) {
+          setTonPrice(price);
+          return;
+        }
+
+        // Secondary: Tonapi.io (if available)
+        const res2 = await fetch('https://tonapi.io/v2/rates?tokens=ton&currencies=usd');
+        if (res2.ok) {
+          const data2 = await res2.json();
+          const price2 = data2.rates?.TON?.prices?.USD;
+          if (price2) {
+            setTonPrice(price2);
+            return;
+          }
+        }
       } catch (error) {
         console.error('Price fetch error:', error);
+        // If everything fails and we have no price, use a reasonable fallback from recent history
+        if (!tonPrice) setTonPrice(5.5); // More realistic recent price than 5
       }
     };
     fetchPrice();
     const interval = setInterval(fetchPrice, 30000); // Update every 30s
     return () => clearInterval(interval);
-  }, []);
+  }, [tonPrice]);
 
   const handleConnectWallet = async () => {
     try {

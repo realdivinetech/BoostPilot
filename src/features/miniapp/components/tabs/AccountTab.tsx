@@ -529,30 +529,43 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-blue-500/5 border-blue-500/20' : 'bg-blue-50/50 border-blue-100'} space-y-3`}>
               <div className="flex justify-between items-center">
                 <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Base Amount</span>
-                <span className="text-xs font-black text-foreground">{formatPrice(paymentAmountUSD, 'USD', true)}</span>
+                <span className="text-xs font-black text-foreground">
+                  {selectedDepositCurrency === 'USD' 
+                    ? formatPrice(paymentAmountUSD, 'USD', true)
+                    : formatPrice(getPrice(paymentAmountUSD, 'USD', false, false, selectedDepositCurrency).amount, selectedDepositCurrency, true)
+                  }
+                </span>
               </div>
               
               {(() => {
                 const gateway = gateways.find(g => g.id === selectedGateway);
                 if (!gateway) return null;
-                const markup = (paymentAmountUSD * gateway.markup_pct / 100);
-                const totalUSD = paymentAmountUSD + markup;
-                const converted = getPrice(totalUSD, 'USD', false, false, selectedDepositCurrency);
+                const markupUSD = (paymentAmountUSD * gateway.markup_pct / 100);
+                const totalUSD = paymentAmountUSD + markupUSD;
+                const totalConverted = getPrice(totalUSD, 'USD', false, false, selectedDepositCurrency);
+                const markupConverted = getPrice(markupUSD, 'USD', false, false, selectedDepositCurrency);
                 
                 return (
                   <>
                     <div className="flex justify-between items-center">
                       <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Gateway Fee ({gateway.markup_pct}%)</span>
-                      <span className="text-xs font-black text-foreground">+{formatPrice(markup, 'USD', true)}</span>
+                      <span className="text-xs font-black text-foreground">
+                        +{selectedDepositCurrency === 'USD'
+                          ? formatPrice(markupUSD, 'USD', true)
+                          : formatPrice(markupConverted.amount, markupConverted.currency, true)
+                        }
+                      </span>
                     </div>
                     <div className="h-px bg-border/50" />
                     <div className="flex justify-between items-center">
                       <span className="text-[10px] font-black uppercase tracking-widest text-primary">Total to Pay</span>
                       <div className="text-right">
-                        <div className="text-sm font-black text-foreground">{formatPrice(totalUSD, 'USD', true)}</div>
-                        {(selectedDepositCurrency !== 'USD' || (user?.currency && user.currency !== 'USD')) && (
-                          <div className="text-[10px] font-black text-emerald-500">
-                            ≈ {formatPrice(converted.amount, converted.currency, false)}
+                        <div className="text-sm font-black text-foreground">
+                          {formatPrice(totalConverted.amount, totalConverted.currency, true)}
+                        </div>
+                        {selectedDepositCurrency !== 'USD' && (
+                          <div className="text-[10px] font-black text-muted-foreground opacity-60">
+                            ≈ {formatPrice(totalUSD, 'USD', true)}
                           </div>
                         )}
                       </div>

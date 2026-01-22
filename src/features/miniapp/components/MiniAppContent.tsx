@@ -283,7 +283,18 @@ export default function MiniAppContent() {
   const [selectedLanguage, setSelectedLanguage] = useState('English');
   const [gateways, setGateways] = useState<any[]>([]);
   const [gatewaysConfig, setGatewaysConfig] = useState<Record<string, any>>({});
-  const [paymentAmount, setPaymentAmount] = useState<number>(10);
+  const [paymentAmount, setPaymentAmount] = useState<number>(0);
+  const [hasInitializedAmount, setHasInitializedAmount] = useState(false);
+
+  // Initialize payment amount once user and rates are available
+  useEffect(() => {
+    if (user && fxRates.length > 0 && !hasInitializedAmount) {
+      const defaultUSD = 10;
+      const rate = user.currency === 'USD' ? 1 : fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
+      setPaymentAmount(Math.round(defaultUSD * rate));
+      setHasInitializedAmount(true);
+    }
+  }, [user, fxRates, hasInitializedAmount]);
   const [selectedGateway, setSelectedGateway] = useState<string>('heleket');
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const [showAddFundsForm, setShowAddFundsForm] = useState(false);
