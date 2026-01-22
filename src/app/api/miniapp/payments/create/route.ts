@@ -250,6 +250,10 @@ export async function POST(req: NextRequest) {
       // Use a shorter reference for Korapay (max 50 chars recommended)
       const korapayReference = orderId.replace(/-/g, '').slice(0, 20);
 
+      // Korapay documentation states amount should be an Integer (for NGN, it's Naira, not kobo)
+      // Sending decimals often causes VALIDATION_ERROR
+      const korapayAmount = Math.round(parseFloat(finalAmountFixed));
+
       // Ensure webhook URL doesn't have double slashes
       const getWebhookUrl = () => {
         if (!WEBHOOK_URL) return undefined;
@@ -258,7 +262,7 @@ export async function POST(req: NextRequest) {
       };
 
       const korapayPayload = {
-        amount: finalAmountFixed,
+        amount: korapayAmount,
         currency: targetCurrency,
         reference: korapayReference,
         notification_url: getWebhookUrl(),
@@ -267,7 +271,7 @@ export async function POST(req: NextRequest) {
           email: `user_${tgUser.id}@boostpilot.com`.toLowerCase(),
           name: sanitizedName
         },
-        description: sanitizedDescription,
+        narration: sanitizedDescription, // Redirect API uses 'narration' instead of 'description'
         merchant_bears_cost: true
       };
 
@@ -297,7 +301,10 @@ export async function POST(req: NextRequest) {
         const errorsObj = result.errors || result.data;
         if (errorsObj && typeof errorsObj === 'object' && !Array.isArray(errorsObj)) {
             const errorItems = Object.entries(errorsObj)
-                .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`);
+                .map(([field, msgs]) => {
+                  const message = typeof msgs === 'object' ? JSON.stringify(msgs) : msgs;
+                  return `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : message}`;
+                });
             if (errorItems.length > 0) detailedError += ` (${errorItems.join('; ')})`;
         }
 
@@ -323,7 +330,7 @@ export async function POST(req: NextRequest) {
           gateway: 'korapay',
           user_currency: dbUser.currency || 'USD',
           payment_url: paymentUrl,
-          amount_local: finalAmountFixed,
+          amount_local: korapayAmount, // Use the actual amount sent to Korapay
           currency_local: targetCurrency,
           fx_rate: fxRate,
           korapay_reference: korapayReference
