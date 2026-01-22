@@ -200,11 +200,11 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
   };
 
   return (
-    <div className="space-y-4 p-4 rounded-2xl border border-yellow-500/20 bg-yellow-500/5">
+    <div className="space-y-4 p-4 rounded-2xl border border-blue-500/20 bg-blue-500/5">
       {/* Header */}
       <div className="flex items-center gap-3">
         <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-          theme === 'dark' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-yellow-100 text-yellow-600'
+          theme === 'dark' ? 'bg-blue-500/20 text-blue-400' : 'bg-blue-100 text-blue-600'
         }`}>
           <Wallet className="w-5 h-5" />
         </div>
@@ -221,7 +221,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
         <button
           onClick={handleConnectWallet}
           disabled={loading || wallet.isLoading}
-          className="w-full py-3 bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-white font-black uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 disabled:grayscale active:scale-95"
+          className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 disabled:grayscale active:scale-95"
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">
@@ -297,7 +297,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
             <button
               onClick={handleSendPayment}
               disabled={loading || paymentAmount < 1}
-              className="w-full py-3 bg-gradient-to-r from-yellow-500 to-amber-500 hover:from-yellow-400 hover:to-amber-400 text-white font-black uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 disabled:grayscale active:scale-95"
+              className="w-full py-3 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-widest rounded-xl transition-all disabled:opacity-50 disabled:grayscale active:scale-95"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">

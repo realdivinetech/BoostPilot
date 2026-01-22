@@ -117,6 +117,14 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
   const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
   const [selectedDepositCurrency, setSelectedDepositCurrency] = React.useState<string>('USD');
+  const [inputValue, setInputValue] = React.useState<string>(paymentAmount?.toString() || '0');
+
+  // Sync local input value with prop when prop changes from outside (e.g. initialization)
+  React.useEffect(() => {
+    if (paymentAmount !== undefined && paymentAmount !== parseFloat(inputValue)) {
+      setInputValue(paymentAmount.toString());
+    }
+  }, [paymentAmount, inputValue]);
 
   const allowedCurrenciesMemo = React.useMemo(() => allowedCurrencies, [allowedCurrencies]);
 
@@ -155,23 +163,12 @@ export const AccountTab: React.FC<AccountTabProps> = ({
     return (Number(paymentAmount) || 0) / rate;
   }, [paymentAmount, user?.currency, fxRates, isRatesMissing]);
 
-  // Initial payment amount setup
+  // Initial payment amount setup - set to 0 by default instead of a fixed amount
   React.useEffect(() => {
-    if (showAddFundsForm && (paymentAmount === 0 || paymentAmount === undefined || paymentAmount === null)) {
-      const defaultAmountUSD = 10;
-      if (!user?.currency || user?.currency === 'USD') {
-        setPaymentAmount(defaultAmountUSD);
-      } else {
-        const rates = Array.isArray(fxRates) ? fxRates : [];
-        const rate = rates.find((r: any) => r && r.target_currency === user?.currency)?.rate;
-        if (rate && rate > 0) {
-          setPaymentAmount(Math.round(defaultAmountUSD * rate));
-        } else {
-          setPaymentAmount(defaultAmountUSD);
-        }
-      }
+    if (showAddFundsForm && (paymentAmount === undefined || paymentAmount === null)) {
+      setPaymentAmount(0);
     }
-  }, [showAddFundsForm, paymentAmount, user?.currency, fxRates, setPaymentAmount]);
+  }, [showAddFundsForm, paymentAmount, setPaymentAmount]);
 
   const selectedGatewayLimits = React.useMemo(() => {
     if (!selectedGateway || !gatewaysConfig || !gatewaysConfig[selectedGateway]) return null;
@@ -538,13 +535,21 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             </span>
             <input 
               type="number"
-              value={paymentAmount ?? 0}
+              value={inputValue}
               onChange={(e) => {
-                const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
-                setPaymentAmount(isNaN(val) ? 0 : val);
-                if (invoiceError) {
-                  // This is a prop, so we can't clear it directly here.
-                  // But usually handleCreateInvoice clears it at the start.
+                const valStr = e.target.value;
+                setInputValue(valStr);
+                
+                const numericVal = valStr === '' ? 0 : parseFloat(valStr);
+                if (!isNaN(numericVal)) {
+                  setPaymentAmount(numericVal);
+                }
+              }}
+              onBlur={() => {
+                // Ensure we have a valid number on blur
+                if (inputValue === '' || isNaN(parseFloat(inputValue))) {
+                  setInputValue('0');
+                  setPaymentAmount(0);
                 }
               }}
               placeholder={`Amount in ${user?.currency || 'USD'}...`}

@@ -286,13 +286,10 @@ export default function MiniAppContent() {
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [hasInitializedAmount, setHasInitializedAmount] = useState(false);
 
-  // Initialize payment amount once user and rates are available
+  // Initialize payment amount to 0
   useEffect(() => {
     if (user && Array.isArray(fxRates) && fxRates.length > 0 && !hasInitializedAmount) {
-      const defaultUSD = 10;
-      const userCurrency = user?.currency || 'USD';
-      const rate = userCurrency === 'USD' ? 1 : (fxRates.find((r: any) => r && r.target_currency === userCurrency)?.rate || 1);
-      setPaymentAmount(Math.round(defaultUSD * rate));
+      setPaymentAmount(0);
       setHasInitializedAmount(true);
     }
   }, [user, fxRates, hasInitializedAmount]);

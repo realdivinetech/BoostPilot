@@ -86,7 +86,7 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({
 
   return (
     <div className={containerClasses}>
-      {icon}
+      {rawIcon}
     </div>
   );
 };
