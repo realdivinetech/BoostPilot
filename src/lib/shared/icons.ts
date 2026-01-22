@@ -2,17 +2,33 @@ export interface IconSource {
   icon?: string;
   name?: string;
   category?: string;
-  categories?: { icon?: string; name?: string };
+  categories?: { 
+    icon?: string; 
+    name?: string;
+    platforms?: { icon?: string; name?: string };
+  };
   platforms?: { icon?: string; name?: string };
 }
 
 export const getServiceIcon = (service: IconSource) => {
   if (!service) return '✨';
-  if (service.icon) return service.icon;
-  if (service.categories?.icon) return service.categories.icon;
-  if (service.platforms?.icon) return service.platforms.icon;
   
-  const name = (service.platforms?.name || service.category || service.name || '').toLowerCase();
+  // 1. Direct service icon
+  if (service.icon) return service.icon;
+  
+  // 2. Category icon
+  if (service.categories?.icon) return service.categories.icon;
+  
+  // 3. Platform icon (direct or via category)
+  if (service.platforms?.icon) return service.platforms.icon;
+  if (service.categories?.platforms?.icon) return service.categories.platforms.icon;
+  
+  // 4. Fallback based on name (platform name, then category, then service)
+  const platformName = service.platforms?.name || service.categories?.platforms?.name || '';
+  const categoryName = service.categories?.name || service.category || '';
+  const serviceName = service.name || '';
+  
+  const name = (platformName || categoryName || serviceName || '').toLowerCase();
   if (name.includes('instagram')) return '📸';
   if (name.includes('tiktok')) return '🎵';
   if (name.includes('youtube')) return '🎥';

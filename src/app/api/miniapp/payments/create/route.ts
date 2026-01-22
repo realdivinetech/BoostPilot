@@ -230,7 +230,24 @@ export async function POST(req: NextRequest) {
         finalAmount = finalAmountUSD * fxRate;
       }
 
-      const amtStr = finalAmount.toFixed(2);
+      // Round to 2 decimal places to avoid Korapay validation issues
+      const finalAmountRounded = Math.round(finalAmount * 100) / 100;
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://boostpilot.com');
+
+      const korapayPayload = {
+        amount: finalAmountRounded,
+        currency: targetCurrency,
+        reference: orderId,
+        notification_url: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_korapay` : undefined,
+        redirect_url: `${appUrl}/miniapp?tab=account&order_id=${orderId}`,
+        customer: {
+          email: `user_${tgUser.id}@boostpilot.com`,
+          name: tgUser.first_name || `User ${tgUser.id}`
+        },
+        description: `Deposit to BoostPilot - User ${tgUser.id}`
+      };
+
+      console.log('Initializing Korapay charge:', JSON.stringify(korapayPayload, null, 2));
 
       const response = await fetch(`${KORAPAY_BASE_URL}/charges/initialize`, {
         method: 'POST',
@@ -238,26 +255,23 @@ export async function POST(req: NextRequest) {
           'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          amount: parseFloat(amtStr),
-          currency: targetCurrency,
-          reference: orderId,
-          notification_url: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_korapay` : undefined,
-          redirect_url: `${process.env.NEXT_PUBLIC_APP_URL}/miniapp?tab=account&order_id=${orderId}`,
-          customer: {
-            email: `user_${tgUser.id}@boostpilot.com`,
-            name: tgUser.first_name || `User ${tgUser.id}`
-          },
-          description: `Add funds to BoostPilot wallet - User ${tgUser.id} ($${baseAmountUSD.toFixed(2)} USD)`
-        }),
+        body: JSON.stringify(korapayPayload),
         cache: 'no-store'
       });
 
       const result = await response.json();
 
       if (!response.ok || !result.status || !result.data) {
-        console.error('Korapay API Error:', result);
-        return NextResponse.json({ error: result.message || 'Failed to create invoice' }, { status: 500 });
+        console.error('Korapay API Error Detailed:', {
+          status: response.status,
+          statusText: response.statusText,
+          result,
+          payload: korapayPayload
+        });
+        return NextResponse.json({ 
+          error: result.message || 'Failed to create payment invoice',
+          details: result.errors || undefined
+        }, { status: 500 });
       }
 
       const paymentUrl = result.data.checkout_url;
@@ -276,7 +290,7 @@ export async function POST(req: NextRequest) {
           gateway: 'korapay',
           user_currency: dbUser.currency || 'USD',
           payment_url: paymentUrl,
-          amount_local: parseFloat(amtStr),
+          amount_local: finalAmountRounded,
           currency_local: targetCurrency,
           fx_rate: fxRate
         }

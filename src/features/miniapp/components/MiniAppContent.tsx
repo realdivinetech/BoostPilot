@@ -1922,7 +1922,18 @@ export default function MiniAppContent() {
         // Refresh transactions to show the new pending one
         fetchData();
       } else {
-        const errorMsg = data.error || 'Failed to create payment invoice';
+        // Detailed error message if available
+        let errorMsg = data.error || 'Failed to create payment invoice';
+        if (data.details) {
+          if (typeof data.details === 'object') {
+            const detailsStr = Object.entries(data.details)
+              .map(([key, val]) => `${key}: ${val}`)
+              .join(', ');
+            errorMsg += ` (${detailsStr})`;
+          } else {
+            errorMsg += ` (${data.details})`;
+          }
+        }
         setInvoiceError(errorMsg);
         triggerHaptic('error');
         console.error('Invoice creation failed:', errorMsg, data);

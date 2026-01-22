@@ -127,14 +127,19 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         const rawAllowed = gateway.allowed_currencies;
         const currencies = Array.isArray(rawAllowed) && rawAllowed.length > 0 
           ? rawAllowed 
-          : ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+          : (gateway.id === 'korapay' ? ['NGN', 'USD'] : ['USD', 'EUR', 'GBP', 'AUD', 'CAD']);
         // If current selected currency is not in this gateway's allowed list, pick the first one
         if (!currencies.includes(selectedDepositCurrency)) {
-          setSelectedDepositCurrency(currencies[0]);
+          // If user currency is in the allowed list, use it, otherwise pick the first allowed one
+          if (user?.currency && currencies.includes(user.currency)) {
+            setSelectedDepositCurrency(user.currency);
+          } else {
+            setSelectedDepositCurrency(currencies[0]);
+          }
         }
       }
     }
-  }, [selectedGateway, gateways, selectedDepositCurrency]);
+  }, [selectedGateway, gateways, selectedDepositCurrency, user?.currency]);
 
   const isRatesMissing = React.useMemo(() => {
     if (!user?.currency || user?.currency === 'USD') return false;
@@ -391,69 +396,6 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </div>
         </div>
 
-        {/* Amount Selection */}
-        <div className="space-y-6">
-          {isRatesMissing && (
-            <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-amber-500/5 border-amber-500/20' : 'bg-amber-50/50 border-amber-100'}`}>
-              <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest text-center">
-                ⚠️ Currency rates are currently unavailable. Prices will be shown in USD.
-              </p>
-            </div>
-          )}
-          <div className="grid grid-cols-3 gap-3">
-            {[5, 10, 20, 50, 100, 250].map(usdAmount => {
-              const displayPrice = getPrice ? getPrice(usdAmount, 'USD', false) : { amount: usdAmount, currency: 'USD' };
-              const isSelected = paymentAmount === displayPrice.amount;
-              
-              return (
-                <button
-                  key={usdAmount}
-                  onClick={() => {
-                    setPaymentAmount(displayPrice.amount);
-                    triggerHaptic('selection');
-                  }}
-                  className={`py-3 rounded-2xl text-[10px] font-black transition-all border ${
-                    isSelected 
-                      ? 'bg-primary border-primary text-primary-foreground shadow-lg shadow-primary/20 scale-95' 
-                      : `bg-muted/50 border-border ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} hover:bg-muted shadow-sm`
-                  }`}
-                >
-                  {formatPrice(displayPrice.amount, displayPrice.currency, true)}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="relative">
-            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[9px] font-black text-primary">
-              {user?.currency || 'USD'}
-            </span>
-            <input 
-              type="number"
-              value={paymentAmount ?? ''}
-              onChange={(e) => setPaymentAmount(e.target.value === '' ? 0 : parseFloat(e.target.value) || 0)}
-              placeholder={`Amount in ${user?.currency || 'USD'}...`}
-              className={`w-full pl-16 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}
-            />
-          </div>
-        </div>
-
-        {/* TON Direct Payment Option */}
-        <TonPaymentComponent
-          theme={theme}
-          paymentAmount={paymentAmountUSD || 0}
-          onPaymentSuccess={(amountUsd) => {
-            triggerHaptic('success');
-            // Refresh user balance and transactions
-            handleAddFunds();
-            setTimeout(() => setShowAddFundsForm(false), 2000);
-          }}
-          onPaymentError={(error) => {
-            console.error('TON payment error:', error);
-          }}
-          triggerHaptic={triggerHaptic}
-        />
-
         {/* Gateway Selection */}
         <div className="space-y-4">
           <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Select Payment Gateway</label>
@@ -464,7 +406,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 const rawAllowed = gateway.allowed_currencies;
                 const allowedCurrencies = Array.isArray(rawAllowed) && rawAllowed.length > 0 
                   ? rawAllowed 
-                  : ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+                  : (gateway.id === 'korapay' ? ['NGN', 'USD'] : ['USD', 'EUR', 'GBP', 'AUD', 'CAD']);
                 const config = gatewaysConfig?.[gateway.id];
                 
                 return (
@@ -560,6 +502,54 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 ⚠️ No payment gateways available
               </div>
             )}
+          </div>
+        </div>
+
+        {/* TON Direct Payment Option */}
+        <TonPaymentComponent
+          theme={theme}
+          paymentAmount={paymentAmountUSD || 0}
+          onPaymentSuccess={(amountUsd) => {
+            triggerHaptic('success');
+            // Refresh user balance and transactions
+            handleAddFunds();
+            setTimeout(() => setShowAddFundsForm(false), 2000);
+          }}
+          onPaymentError={(error) => {
+            console.error('TON payment error:', error);
+          }}
+          triggerHaptic={triggerHaptic}
+        />
+
+        {/* Amount Input */}
+        <div className="space-y-4">
+          <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Enter Amount to Deposit</label>
+          {isRatesMissing && (
+            <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-amber-500/5 border-amber-500/20' : 'bg-amber-50/50 border-amber-100'}`}>
+              <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest text-center">
+                ⚠️ Currency rates are currently unavailable. Prices will be shown in USD.
+              </p>
+            </div>
+          )}
+          
+          <div className="relative">
+            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-[9px] font-black text-primary">
+              {user?.currency || 'USD'}
+            </span>
+            <input 
+              type="number"
+              value={paymentAmount ?? 0}
+              onChange={(e) => {
+                const val = e.target.value === '' ? 0 : parseFloat(e.target.value);
+                setPaymentAmount(isNaN(val) ? 0 : val);
+                if (invoiceError) {
+                  // This is a prop, so we can't clear it directly here.
+                  // But usually handleCreateInvoice clears it at the start.
+                }
+              }}
+              placeholder={`Amount in ${user?.currency || 'USD'}...`}
+              className={`w-full pl-16 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}
+            />
           </div>
         </div>
 

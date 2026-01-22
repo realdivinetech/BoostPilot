@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   // Fetch services using admin client (bypassing RLS for catalog)
   const { data: services, error } = await adminSupabase
     .from('services')
-    .select('*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)')
+    .select('*, categories:category_id(*, platforms:platform_id(*)), platforms:platform_id(*), providers:provider_id(*)')
     .eq('is_active', true)
     .order('sort_order', { ascending: true })
     .order('id', { ascending: true });
