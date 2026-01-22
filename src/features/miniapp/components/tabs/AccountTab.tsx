@@ -133,11 +133,34 @@ export const AccountTab: React.FC<AccountTabProps> = ({
     }
   }, [selectedGateway, gateways, selectedDepositCurrency]);
 
+  const isRatesMissing = React.useMemo(() => {
+    if (!user?.currency || user.currency === 'USD') return false;
+    return !fxRates || fxRates.length === 0;
+  }, [user?.currency, fxRates]);
+
   const paymentAmountUSD = React.useMemo(() => {
     if (!user?.currency || user.currency === 'USD') return paymentAmount;
+    if (isRatesMissing) return 0; // Return 0 if rates are missing to avoid huge values in TON component
     const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
     return paymentAmount / rate;
-  }, [paymentAmount, user?.currency, fxRates]);
+  }, [paymentAmount, user?.currency, fxRates, isRatesMissing]);
+
+  // Initial payment amount setup
+  React.useEffect(() => {
+    if (showAddFundsForm && paymentAmount === 0) {
+      const defaultAmountUSD = 10;
+      if (!user?.currency || user.currency === 'USD') {
+        setPaymentAmount(defaultAmountUSD);
+      } else {
+        const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate;
+        if (rate) {
+          setPaymentAmount(Math.round(defaultAmountUSD * rate));
+        } else {
+          setPaymentAmount(defaultAmountUSD); // Fallback to USD if no rate
+        }
+      }
+    }
+  }, [showAddFundsForm, paymentAmount, user?.currency, fxRates, setPaymentAmount]);
 
   const selectedGatewayLimits = React.useMemo(() => {
     if (!selectedGateway || !gatewaysConfig || !gatewaysConfig[selectedGateway]) return null;
@@ -363,6 +386,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
         {/* Amount Selection */}
         <div className="space-y-6">
+          {isRatesMissing && (
+            <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-amber-500/5 border-amber-500/20' : 'bg-amber-50/50 border-amber-100'}`}>
+              <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest text-center">
+                ⚠️ Currency rates are currently unavailable. Prices will be shown in USD.
+              </p>
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-3">
             {[5, 10, 20, 50, 100, 250].map(usdAmount => {
               const displayPrice = getPrice(usdAmount, 'USD', false);

@@ -2022,11 +2022,13 @@ export default function MiniAppContent() {
       } else {
         // Prevent accidental orders if this is used for balance check
         console.warn(`Missing or invalid FX rate for ${targetCurrency}:`, targetRate, 'Rates available:', rates.length);
+        
         // Return a very high amount to fail balance checks gracefully (prevents unintended orders)
-        // This should be caught by the UI and show "rates unavailable" error
+        // But use a slightly smaller number than MAX_SAFE_INTEGER to avoid potential precision issues in some JS engines
         return {
-          amount: Number.MAX_SAFE_INTEGER,
-          currency: targetCurrency
+          amount: 999999999, 
+          currency: targetCurrency,
+          error: 'rates_unavailable'
         };
       }
     }
@@ -2496,6 +2498,7 @@ export default function MiniAppContent() {
             handleAddFunds={handleAddFunds}
             handleTabChange={handleTabChange}
             getPrice={getPrice}
+            fxRates={fxRates}
             triggerHaptic={triggerHaptic}
             AccountSkeleton={AccountSkeleton}
             paymentAmount={paymentAmount}
