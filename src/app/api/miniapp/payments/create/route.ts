@@ -234,21 +234,35 @@ export async function POST(req: NextRequest) {
       const finalAmountFixed = parseFloat(finalAmount.toFixed(2));
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://boostpilot.com');
 
-      const sanitizedName = (tgUser.first_name || `User ${tgUser.id}`)
-        .replace(/[^a-zA-Z0-9\s]/g, '') // Allow letters, numbers, and spaces
+      let sanitizedName = (tgUser.first_name || `User ${tgUser.id}`)
+        .replace(/[^a-zA-Z0-9\s]/g, '')
         .replace(/\s+/g, ' ')
-        .trim() || `User ${tgUser.id}`;
+        .trim();
+      
+      if (!sanitizedName.includes(' ')) {
+        sanitizedName = `${sanitizedName} ${tgUser.last_name || 'Customer'}`.trim();
+      }
 
-      const sanitizedDescription = `Deposit ${finalAmountFixed} ${targetCurrency} for ${tgUser.username || tgUser.id}`
+      const sanitizedDescription = `Deposit ${finalAmountFixed} ${targetCurrency}`
         .replace(/[^a-zA-Z0-9\s]/g, '')
         .trim();
+
+      // Use a shorter reference for Korapay (max 50 chars recommended)
+      const korapayReference = orderId.replace(/-/g, '').slice(0, 20);
+
+      // Ensure webhook URL doesn't have double slashes
+      const getWebhookUrl = () => {
+        if (!WEBHOOK_URL) return undefined;
+        const base = WEBHOOK_URL.endsWith('/') ? WEBHOOK_URL.slice(0, -1) : WEBHOOK_URL;
+        return `${base}/webhook_korapay`;
+      };
 
       const korapayPayload = {
         amount: finalAmountFixed,
         currency: targetCurrency,
-        reference: orderId,
-        notification_url: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_korapay` : undefined,
-        redirect_url: `${appUrl}/miniapp?tab=account&order_id=${orderId}`,
+        reference: korapayReference,
+        notification_url: getWebhookUrl(),
+        redirect_url: `${appUrl.endsWith('/') ? appUrl.slice(0, -1) : appUrl}/miniapp?tab=account&order_id=${orderId}`,
         customer: {
           email: `user_${tgUser.id}@boostpilot.com`.toLowerCase(),
           name: sanitizedName
@@ -257,8 +271,10 @@ export async function POST(req: NextRequest) {
         merchant_bears_cost: true
       };
 
+      console.log('Korapay Initialization Payload:', JSON.stringify(korapayPayload, null, 2));
+
       const response = await fetch(`${KORAPAY_BASE_URL}/charges/initialize`, {
-        method: 'POST', // Fix: fetch headers were incorrect in failed block
+        method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
@@ -268,6 +284,7 @@ export async function POST(req: NextRequest) {
       });
 
       const result = await response.json();
+      console.log('Korapay API Response:', JSON.stringify(result, null, 2));
 
       // Fix: Korapay returns status: true (boolean), not status: 'success' (string)
       const isSuccessful = response.ok && (result.status === true || result.status === 'success') && result.data?.checkout_url;
@@ -275,12 +292,15 @@ export async function POST(req: NextRequest) {
       if (!isSuccessful) {
         console.error('Korapay initialization failed:', result);
         let detailedError = result.message || 'Failed to create payment invoice';
-        if (result.errors) {
-            const errors = Object.entries(result.errors)
-                .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
-                .join('; ');
-            if (errors) detailedError += ` (${errors})`;
+        
+        // Extract field-specific errors if available
+        const errorsObj = result.errors || result.data;
+        if (errorsObj && typeof errorsObj === 'object' && !Array.isArray(errorsObj)) {
+            const errorItems = Object.entries(errorsObj)
+                .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`);
+            if (errorItems.length > 0) detailedError += ` (${errorItems.join('; ')})`;
         }
+
         return NextResponse.json({ 
           error: detailedError,
           details: result 
@@ -305,7 +325,8 @@ export async function POST(req: NextRequest) {
           payment_url: paymentUrl,
           amount_local: finalAmountFixed,
           currency_local: targetCurrency,
-          fx_rate: fxRate
+          fx_rate: fxRate,
+          korapay_reference: korapayReference
         }
       });
 

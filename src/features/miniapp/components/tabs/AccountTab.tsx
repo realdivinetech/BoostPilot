@@ -398,6 +398,52 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         <div className="space-y-4">
           <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Select Payment Gateway</label>
           <div className="space-y-3">
+            {/* Virtual TON Gateway Option */}
+            <div className="space-y-3">
+              <button
+                onClick={() => {
+                  setSelectedGateway('ton');
+                  triggerHaptic('selection');
+                }}
+                className={`w-full p-4 rounded-xl border transition-all flex items-center justify-between group ${
+                  selectedGateway === 'ton'
+                    ? theme === 'dark' ? 'bg-blue-600/30 border-blue-500/50 text-blue-100' : 'bg-blue-50 border-blue-300 text-blue-900'
+                    : theme === 'dark' ? 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                    selectedGateway === 'ton' 
+                      ? theme === 'dark' ? 'bg-blue-500/40' : 'bg-blue-200'
+                      : theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+                  }`}>
+                    <Wallet className={`w-4 h-4 ${
+                      selectedGateway === 'ton' 
+                        ? theme === 'dark' ? 'text-blue-200' : 'text-blue-600'
+                        : theme === 'dark' ? 'text-blue-400' : 'text-blue-500'
+                    }`} />
+                  </div>
+                  <div className="text-left min-w-0">
+                    <span className="text-xs font-black uppercase tracking-tight block truncate">TON Direct Payment</span>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">TON • 0% fee</span>
+                      <p className={`text-[9px] font-medium mt-1 leading-tight ${selectedGateway === 'ton' ? 'opacity-90' : 'opacity-60'}`}>
+                        Instant crypto payments via TON Wallet. No extra fees.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
+                  selectedGateway === 'ton' 
+                    ? theme === 'dark' ? 'border-blue-300 bg-blue-600' : 'border-blue-600 bg-blue-500'
+                    : theme === 'dark' ? 'border-white/30' : 'border-gray-400'
+                }`}>
+                  {selectedGateway === 'ton' && <div className={`w-1.5 h-1.5 rounded-full bg-white`} />}
+                </div>
+              </button>
+            </div>
+
             {Array.isArray(gateways) && gateways.length > 0 ? (
               gateways.filter(g => g && g.id).map(gateway => {
                 const isSelected = selectedGateway === gateway.id;
@@ -508,22 +554,6 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </div>
         </div>
 
-        {/* TON Direct Payment Option */}
-        <TonPaymentComponent
-          theme={theme}
-          paymentAmount={paymentAmountUSD || 0}
-          onPaymentSuccess={(amountUsd) => {
-            triggerHaptic('success');
-            // Refresh user balance and transactions
-            handleAddFunds();
-            setTimeout(() => setShowAddFundsForm(false), 2000);
-          }}
-          onPaymentError={(error) => {
-            console.error('TON payment error:', error);
-          }}
-          triggerHaptic={triggerHaptic}
-        />
-
         {/* Amount Input */}
         <div className="space-y-4">
           <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Enter Amount to Deposit</label>
@@ -562,6 +592,24 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             />
           </div>
         </div>
+
+        {/* TON Direct Payment Option */}
+        {selectedGateway === 'ton' && (
+          <TonPaymentComponent
+            theme={theme}
+            paymentAmount={paymentAmountUSD || 0}
+            onPaymentSuccess={(amountUsd) => {
+              triggerHaptic('success');
+              // Refresh user balance and transactions
+              handleAddFunds();
+              setTimeout(() => setShowAddFundsForm(false), 2000);
+            }}
+            onPaymentError={(error) => {
+              console.error('TON payment error:', error);
+            }}
+            triggerHaptic={triggerHaptic}
+          />
+        )}
 
         <div className="pt-4 space-y-4">
           {/* Payment Summary */}
@@ -639,35 +687,39 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             </div>
           )}
 
-          <button 
-            onClick={() => {
-              const result = getPrice ? getPrice(paymentAmount, user?.currency || 'USD', false, false, selectedDepositCurrency) : { amount: paymentAmount, currency: selectedDepositCurrency };
-              const depositAmount = result?.amount ?? paymentAmount;
-              handleCreateInvoice(depositAmount, selectedDepositCurrency);
-            }}
-            disabled={
-              isCreatingInvoice || 
-              paymentAmountUSD < 0.1 || 
-              !selectedGateway || 
-              (selectedGatewayLimits && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001))
-            }
-            className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
-          >
-            {isCreatingInvoice ? (
-              <>
-                <RefreshCcw className="w-4 h-4 animate-spin" />
-                <span className="text-xs">INITIALIZING...</span>
-              </>
-            ) : (
-              <>
-                <ExternalLink className="w-4 h-4" />
-                <span className="text-xs">PROCEED TO PAYMENT</span>
-              </>
-            )}
-          </button>
-          <p className={`text-[8px] font-black uppercase tracking-[0.2em] opacity-60 text-center`}>
-            You will be redirected to the secure payment portal
-          </p>
+          {selectedGateway !== 'ton' && (
+            <button 
+              onClick={() => {
+                const result = getPrice ? getPrice(paymentAmount, user?.currency || 'USD', false, false, selectedDepositCurrency) : { amount: paymentAmount, currency: selectedDepositCurrency };
+                const depositAmount = result?.amount ?? paymentAmount;
+                handleCreateInvoice(depositAmount, selectedDepositCurrency);
+              }}
+              disabled={
+                isCreatingInvoice || 
+                paymentAmountUSD < 0.1 || 
+                !selectedGateway || 
+                (selectedGatewayLimits && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001))
+              }
+              className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
+            >
+              {isCreatingInvoice ? (
+                <>
+                  <RefreshCcw className="w-4 h-4 animate-spin" />
+                  <span className="text-xs">INITIALIZING...</span>
+                </>
+              ) : (
+                <>
+                  <ExternalLink className="w-4 h-4" />
+                  <span className="text-xs">PROCEED TO PAYMENT</span>
+                </>
+              )}
+            </button>
+          )}
+          {selectedGateway !== 'ton' && (
+             <p className={`text-[8px] font-black uppercase tracking-[0.2em] opacity-60 text-center`}>
+               You will be redirected to the secure payment portal
+             </p>
+           )}
         </div>
 
         {/* Transaction History */}
