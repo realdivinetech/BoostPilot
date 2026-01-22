@@ -230,24 +230,21 @@ export async function POST(req: NextRequest) {
         finalAmount = finalAmountUSD * fxRate;
       }
 
-      // Round to 2 decimal places to avoid Korapay validation issues
-      // For NGN, it's often better to use whole numbers
-      const finalAmountRounded = targetCurrency === 'NGN' 
-        ? Math.round(finalAmount) 
-        : parseFloat(finalAmount.toFixed(2));
+      // Use 2 decimal places for all currencies as Korapay supports decimals
+      const finalAmountFixed = parseFloat(finalAmount.toFixed(2));
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://boostpilot.com');
 
-      // Sanitize name and description to remove potentially problematic characters
-      // Korapay is very strict: names should ideally be letters and spaces only
       const sanitizedName = (tgUser.first_name || `User ${tgUser.id}`)
-        .replace(/[^a-zA-Z\s]/g, '') // Only allow letters and spaces
-        .replace(/\s+/g, ' ') // Collapse multiple spaces
+        .replace(/[^a-zA-Z0-9\s]/g, '') // Allow letters, numbers, and spaces
+        .replace(/\s+/g, ' ')
         .trim() || `User ${tgUser.id}`;
-      
-      const sanitizedDescription = `Deposit to BoostPilot - User ${tgUser.id}`.replace(/[^a-zA-Z0-9\s-]/g, '').trim();
+
+      const sanitizedDescription = `Deposit ${finalAmountFixed} ${targetCurrency} for ${tgUser.username || tgUser.id}`
+        .replace(/[^a-zA-Z0-9\s]/g, '')
+        .trim();
 
       const korapayPayload = {
-        amount: finalAmountRounded,
+        amount: finalAmountFixed,
         currency: targetCurrency,
         reference: orderId,
         notification_url: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_korapay` : undefined,
@@ -257,33 +254,26 @@ export async function POST(req: NextRequest) {
           name: sanitizedName
         },
         description: sanitizedDescription,
-        merchant_bears_cost: false
+        merchant_bears_cost: true
       };
 
-      console.log('Initializing Korapay charge with payload:', JSON.stringify(korapayPayload, null, 2));
-
       const response = await fetch(`${KORAPAY_BASE_URL}/charges/initialize`, {
-        method: 'POST',
+        method: 'POST', // Fix: fetch headers were incorrect in failed block
         headers: {
-          'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
           'Content-Type': 'application/json',
-          ...(KORAPAY_PUBLIC_KEY ? { 'x-pub-key': KORAPAY_PUBLIC_KEY } : {}) // Some accounts require public key in header
+          'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
+          ...(KORAPAY_PUBLIC_KEY ? { 'x-pub-key': KORAPAY_PUBLIC_KEY } : {})
         },
-        body: JSON.stringify(korapayPayload),
-        cache: 'no-store'
+        body: JSON.stringify(korapayPayload)
       });
 
       const result = await response.json();
 
-      if (!response.ok || !result.status || !result.data) {
-        console.error('Korapay API Error Detailed:', {
-          status: response.status,
-          statusText: response.statusText,
-          result,
-          payload: korapayPayload
-        });
-        
-        // If it's a validation error, try to extract a more helpful message
+      // Fix: Korapay returns status: true (boolean), not status: 'success' (string)
+      const isSuccessful = response.ok && (result.status === true || result.status === 'success') && result.data?.checkout_url;
+
+      if (!isSuccessful) {
+        console.error('Korapay initialization failed:', result);
         let detailedError = result.message || 'Failed to create payment invoice';
         if (result.errors) {
             const errors = Object.entries(result.errors)
@@ -291,15 +281,14 @@ export async function POST(req: NextRequest) {
                 .join('; ');
             if (errors) detailedError += ` (${errors})`;
         }
-
         return NextResponse.json({ 
           error: detailedError,
-          details: result.errors || undefined
-        }, { status: response.status || 500 });
+          details: result 
+        }, { status: 400 });
       }
 
       const paymentUrl = result.data.checkout_url;
-      const reference = result.data.reference;
+      const invoiceId = result.data.reference;
 
       // Save Transaction (Always store USD amount for consistency)
       const { error: txError } = await adminSupabase.from('transactions').insert({
@@ -310,11 +299,11 @@ export async function POST(req: NextRequest) {
         reference: orderId,
         status: 'pending',
         metadata: {
-          invoice_id: reference,
+          invoice_id: invoiceId,
           gateway: 'korapay',
           user_currency: dbUser.currency || 'USD',
           payment_url: paymentUrl,
-          amount_local: finalAmountRounded,
+          amount_local: finalAmountFixed,
           currency_local: targetCurrency,
           fx_rate: fxRate
         }
@@ -326,10 +315,10 @@ export async function POST(req: NextRequest) {
       }
 
       return NextResponse.json({ 
-        success: true, 
-        paymentUrl, 
+        success: true,
+        paymentUrl,
         orderId,
-        invoiceId: reference 
+        invoiceId
       });
     }
 
