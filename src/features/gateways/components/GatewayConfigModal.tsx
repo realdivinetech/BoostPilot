@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { updateGatewayFees, updateGatewayLimits, toggleGateway, updateGatewayDepositLimits } from '../actions';
+import { updateGatewayFees, updateGatewayLimits, toggleGateway, updateGatewayDepositLimits, updateGatewayDescription } from '../actions';
 import { Switch } from '@/components/ui/switch';
 
 interface GatewayConfigModalProps {
@@ -10,6 +10,7 @@ interface GatewayConfigModalProps {
   gateway: {
     id: string;
     display_name: string;
+    description?: string;
     fee_percentage: number;
     enabled: boolean;
     min_deposit?: number;
@@ -36,6 +37,7 @@ export default function GatewayConfigModal({
   const [maxDeposit, setMaxDeposit] = useState(gateway.max_deposit || 10000);
   const [limitCurrency, setLimitCurrency] = useState(gateway.limit_currency || 'USD');
   const [isEnabled, setIsEnabled] = useState(gateway.enabled);
+  const [description, setDescription] = useState(gateway.description || '');
   const [activeTab, setActiveTab] = useState<'settings' | 'fees' | 'limits' | 'deposit'>('settings');
 
   const handleToggleGateway = async () => {
@@ -52,6 +54,24 @@ export default function GatewayConfigModal({
       onUpdate?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to toggle gateway');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleUpdateDescription = async () => {
+    setIsLoading(true);
+    setError(null);
+    setSuccess(null);
+    try {
+      const result = await updateGatewayDescription(gateway.id, description);
+      if (!result.success) {
+        throw new Error(result.error);
+      }
+      setSuccess('Description updated successfully');
+      onUpdate?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update description');
     } finally {
       setIsLoading(false);
     }
@@ -201,6 +221,32 @@ export default function GatewayConfigModal({
                   onCheckedChange={handleToggleGateway}
                   disabled={isLoading}
                 />
+              </div>
+
+              {/* Description Field */}
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                    Gateway Description
+                  </label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Enter a description for users (e.g., 'Fast delivery, supports all local banks')"
+                    rows={3}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition resize-none"
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    This description will be shown to users when selecting this gateway.
+                  </p>
+                </div>
+                <button
+                  onClick={handleUpdateDescription}
+                  disabled={isLoading || description === gateway.description}
+                  className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white py-2 rounded-lg font-medium transition-colors"
+                >
+                  {isLoading ? '⏳ Updating...' : '💾 Save Description'}
+                </button>
               </div>
 
               {/* Info Card */}

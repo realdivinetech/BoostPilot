@@ -433,9 +433,14 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                           }`} />
                         </div>
                         <div className="text-left min-w-0">
-                          <span className="text-xs font-black uppercase tracking-tight block truncate">{gateway.name}</span>
+                          <span className="text-xs font-black uppercase tracking-tight block truncate">{gateway.display_name || gateway.name}</span>
                           <div className="flex flex-col gap-0.5">
-                            <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">{allowedCurrencies.join(', ')} • {gateway.markup_pct}% fee</span>
+                            <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">{allowedCurrencies.join(', ')} • {gateway.fee_percentage || gateway.markup_pct || 0}% fee</span>
+                            {gateway.description && (
+                              <p className={`text-[9px] font-medium mt-1 leading-tight ${isSelected ? 'opacity-90' : 'opacity-60'}`}>
+                                {gateway.description}
+                              </p>
+                            )}
                             {config && (config.min_deposit || config.max_deposit) && (
                               <span className={`text-[7px] font-bold uppercase tracking-widest ${isSelected ? 'opacity-100' : 'opacity-60'}`}>
                                 Limits: {config.min_deposit ? `${config.min_deposit} ${config.limit_currency || 'USD'}` : 'Any'} - {config.max_deposit ? `${config.max_deposit} ${config.limit_currency || 'USD'}` : 'Any'}
@@ -454,7 +459,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                         }`}>
                           <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">Fee</span>
                           <span className="text-xs font-black">
-                            +{formatPrice(paymentAmount * (Number(gateway.markup_pct) || 0) / 100, user?.currency || 'USD', true)}
+                            +{formatPrice(paymentAmount * (Number(gateway.fee_percentage || gateway.markup_pct) || 0) / 100, user?.currency || 'USD', true)}
                           </span>
                         </div>
                       )}

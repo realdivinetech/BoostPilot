@@ -8,7 +8,7 @@ export async function getAvailableGateways() {
     
     const { data: gateways, error } = await supabase
       .from('gateway_status_view')
-      .select('id, display_name, enabled, fee_percentage')
+      .select('id, display_name, description, enabled, fee_percentage')
       .eq('enabled', true)
       .order('display_order');
 

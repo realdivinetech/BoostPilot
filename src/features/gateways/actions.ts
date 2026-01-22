@@ -338,6 +338,81 @@ export async function toggleGateway(gatewayId: string, enabled: boolean) {
   }
 }
 
+export async function updateGatewayDescription(gatewayId: string, description: string) {
+  try {
+    const { role, user } = await getAdminContext();
+    if (!canAccess(role, 'gateway-management')) {
+      throw new Error('Unauthorized');
+    }
+
+    const adminClient = createAdminClient();
+
+    // 0. Get the gateway name first (e.g., 'heleket')
+    const { data: gatewayData, error: gatewayError } = await adminClient
+      .from('payment_gateways')
+      .select('name, description')
+      .eq('id', gatewayId)
+      .single();
+
+    if (gatewayError) throw gatewayError;
+    const gatewayName = gatewayData.name;
+    const oldDescription = gatewayData.description;
+
+    // 1. Update the payment_gateways table
+    const { error } = await adminClient
+      .from('payment_gateways')
+      .update({
+        description,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', gatewayId);
+
+    if (error) throw error;
+
+    // 2. Sync with settings table (Source of truth for MiniApp/Bot)
+    const { data: settingsRes, error: fetchError } = await adminClient
+      .from('settings')
+      .select('value')
+      .eq('key', 'gateways')
+      .maybeSingle();
+
+    if (!fetchError && settingsRes?.value) {
+      const gatewaysConfig = settingsRes.value;
+      if (gatewaysConfig[gatewayName]) {
+        gatewaysConfig[gatewayName].description = description;
+        await adminClient
+          .from('settings')
+          .upsert({ 
+            key: 'gateways', 
+            value: gatewaysConfig,
+            description: 'Payment gateway configurations and toggles' 
+          }, { onConflict: 'key' });
+      }
+    }
+
+    // 3. Log the change
+    await adminClient.from('gateway_audit_log').insert({
+      admin_id: user?.id,
+      gateway_id: gatewayId,
+      action: 'config_change',
+      previous_values: { description: oldDescription },
+      new_values: { description },
+      reason: `Gateway description updated by admin`,
+    });
+
+    return {
+      success: true,
+      message: 'Gateway description updated',
+    };
+  } catch (error) {
+    console.error('Error updating gateway description:', error);
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : 'Failed to update description',
+    };
+  }
+}
+
 export async function getGatewayAuditLog(gatewayId?: string, limit: number = 50) {
   try {
     const { role } = await getAdminContext();

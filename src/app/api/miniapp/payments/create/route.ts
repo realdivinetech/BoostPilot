@@ -231,8 +231,20 @@ export async function POST(req: NextRequest) {
       }
 
       // Round to 2 decimal places to avoid Korapay validation issues
-      const finalAmountRounded = Math.round(finalAmount * 100) / 100;
+      // For NGN, it's often better to use whole numbers
+      const finalAmountRounded = targetCurrency === 'NGN' 
+        ? Math.round(finalAmount) 
+        : parseFloat(finalAmount.toFixed(2));
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://boostpilot.com');
+
+      // Sanitize name and description to remove potentially problematic characters
+      // Korapay is very strict: names should ideally be letters and spaces only
+      const sanitizedName = (tgUser.first_name || `User ${tgUser.id}`)
+        .replace(/[^a-zA-Z\s]/g, '') // Only allow letters and spaces
+        .replace(/\s+/g, ' ') // Collapse multiple spaces
+        .trim() || `User ${tgUser.id}`;
+      
+      const sanitizedDescription = `Deposit to BoostPilot - User ${tgUser.id}`.replace(/[^a-zA-Z0-9\s-]/g, '').trim();
 
       const korapayPayload = {
         amount: finalAmountRounded,
@@ -241,19 +253,21 @@ export async function POST(req: NextRequest) {
         notification_url: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_korapay` : undefined,
         redirect_url: `${appUrl}/miniapp?tab=account&order_id=${orderId}`,
         customer: {
-          email: `user_${tgUser.id}@boostpilot.com`,
-          name: tgUser.first_name || `User ${tgUser.id}`
+          email: `user_${tgUser.id}@boostpilot.com`.toLowerCase(),
+          name: sanitizedName
         },
-        description: `Deposit to BoostPilot - User ${tgUser.id}`
+        description: sanitizedDescription,
+        merchant_bears_cost: false
       };
 
-      console.log('Initializing Korapay charge:', JSON.stringify(korapayPayload, null, 2));
+      console.log('Initializing Korapay charge with payload:', JSON.stringify(korapayPayload, null, 2));
 
       const response = await fetch(`${KORAPAY_BASE_URL}/charges/initialize`, {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          ...(KORAPAY_PUBLIC_KEY ? { 'x-pub-key': KORAPAY_PUBLIC_KEY } : {}) // Some accounts require public key in header
         },
         body: JSON.stringify(korapayPayload),
         cache: 'no-store'
@@ -268,10 +282,20 @@ export async function POST(req: NextRequest) {
           result,
           payload: korapayPayload
         });
+        
+        // If it's a validation error, try to extract a more helpful message
+        let detailedError = result.message || 'Failed to create payment invoice';
+        if (result.errors) {
+            const errors = Object.entries(result.errors)
+                .map(([field, msgs]) => `${field}: ${Array.isArray(msgs) ? msgs.join(', ') : msgs}`)
+                .join('; ');
+            if (errors) detailedError += ` (${errors})`;
+        }
+
         return NextResponse.json({ 
-          error: result.message || 'Failed to create payment invoice',
+          error: detailedError,
           details: result.errors || undefined
-        }, { status: 500 });
+        }, { status: response.status || 500 });
       }
 
       const paymentUrl = result.data.checkout_url;
