@@ -331,11 +331,13 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
       )}
 
       {/* Info */}
-      <p className={`text-[9px] font-bold uppercase tracking-widest ${
-        theme === 'dark' ? 'text-white/40' : 'text-gray-500'
-      }`}>
-        💡 Current TON price: ${tonPrice.toFixed(2)} | 1 TON = ${tonPrice.toFixed(2)}
-      </p>
+      {tonPrice && (
+        <p className={`text-[9px] font-bold uppercase tracking-widest ${
+          theme === 'dark' ? 'text-white/40' : 'text-gray-500'
+        }`}>
+          💡 Current TON price: ${tonPrice.toFixed(2)} | 1 TON = ${tonPrice.toFixed(2)}
+        </p>
+      )}
     </div>
   );
 };

@@ -288,9 +288,10 @@ export default function MiniAppContent() {
 
   // Initialize payment amount once user and rates are available
   useEffect(() => {
-    if (user && fxRates.length > 0 && !hasInitializedAmount) {
+    if (user && Array.isArray(fxRates) && fxRates.length > 0 && !hasInitializedAmount) {
       const defaultUSD = 10;
-      const rate = user.currency === 'USD' ? 1 : fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
+      const userCurrency = user?.currency || 'USD';
+      const rate = userCurrency === 'USD' ? 1 : (fxRates.find((r: any) => r && r.target_currency === userCurrency)?.rate || 1);
       setPaymentAmount(Math.round(defaultUSD * rate));
       setHasInitializedAmount(true);
     }
@@ -1860,7 +1861,8 @@ export default function MiniAppContent() {
 
   const paymentAmountUSD = useMemo(() => {
     if (!user?.currency || user.currency === 'USD') return paymentAmount;
-    const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
+    const rates = Array.isArray(fxRates) ? fxRates : [];
+    const rate = rates.find((r: any) => r && r.target_currency === user.currency)?.rate || 1;
     return paymentAmount / rate;
   }, [paymentAmount, user?.currency, fxRates]);
 
@@ -1871,7 +1873,8 @@ export default function MiniAppContent() {
     // Calculate USD value for validation
     let finalAmountUSD = finalAmount;
     if (finalCurrency !== 'USD') {
-      const rate = fxRates.find((r: any) => r.target_currency === finalCurrency)?.rate || 1;
+      const rates = Array.isArray(fxRates) ? fxRates : [];
+      const rate = rates.find((r: any) => r && r.target_currency === finalCurrency)?.rate || 1;
       finalAmountUSD = finalAmount / rate;
     }
 
@@ -1990,7 +1993,7 @@ export default function MiniAppContent() {
 
   const getPrice = useCallback((amount: number, fromCurrency: string = 'USD', includeSpread: boolean = false, allowUSDfallback: boolean = false, targetCurrencyOverride?: string) => {
     if (!user) return { amount, currency: fromCurrency };
-    const targetCurrency = targetCurrencyOverride || user.currency || 'USD';
+    const targetCurrency = targetCurrencyOverride || user?.currency || 'USD';
 
     // Ensure amount is a number to prevent precision issues or NaN comparisons
     const numericAmount = Number(amount) || 0;
@@ -2041,7 +2044,7 @@ export default function MiniAppContent() {
   const allowedCurrencies = useMemo(() => {
     let list: string[] = ['USD'];
     if (Array.isArray(fxRates)) {
-      const otherCurrencies = fxRates.map((r: any) => r.target_currency);
+      const otherCurrencies = fxRates.filter(r => r && r.target_currency).map((r: any) => r.target_currency);
       list = [...list, ...otherCurrencies];
     }
     return Array.from(new Set(list)); // Remove duplicates
@@ -2593,7 +2596,7 @@ export default function MiniAppContent() {
               <span className="text-[10px] font-black text-foreground leading-none">
                 {(() => {
                   const bal = Number(user?.balance) || 0;
-                  const price = getPrice(bal, 'USD', false);
+                  const price = getPrice ? getPrice(bal, 'USD', false) : { amount: bal, currency: 'USD' };
                   return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>
@@ -2701,7 +2704,8 @@ export default function MiniAppContent() {
                   <span className="text-[9px] font-black uppercase tracking-[0.3em] text-muted-foreground/40 block mb-2">Current Balance</span>
                   <div className={`text-2xl sm:text-3xl font-black break-all ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                     {(() => {
-                      const price = getPrice(Number(user?.balance) || 0, 'USD', false);
+                      const bal = Number(user?.balance) || 0;
+                      const price = getPrice ? getPrice(bal, 'USD', false) : { amount: bal, currency: 'USD' };
                       return formatPrice(price.amount, price.currency, true);
                     })()}
                   </div>
@@ -2842,7 +2846,8 @@ export default function MiniAppContent() {
                   }`}>Total Cost</span>
                   <span className="text-sm font-black text-blue-500">
                     {(() => {
-                      const price = getPrice(lastOrder?.cost || 0, lastOrder?.currency || 'USD');
+                      const cost = lastOrder?.cost || 0;
+                      const price = getPrice ? getPrice(cost, lastOrder?.currency || 'USD') : { amount: cost, currency: lastOrder?.currency || 'USD' };
                       return formatPrice(price.amount, price.currency);
                     })()}
                   </span>

@@ -102,7 +102,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   showAddFundsForm,
   setShowAddFundsForm,
   setShowBalanceMenu,
-  transactions,
+  transactions = [],
   setHistoryView,
   announcements = [],
   showAnnouncements: showAnnouncementsProp = false,
@@ -121,10 +121,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   const allowedCurrenciesMemo = React.useMemo(() => allowedCurrencies, [allowedCurrencies]);
 
   React.useEffect(() => {
-    if (selectedGateway && gateways) {
-      const gateway = gateways.find(g => g.id === selectedGateway);
+    if (selectedGateway && Array.isArray(gateways)) {
+      const gateway = gateways.find(g => g && g.id === selectedGateway);
       if (gateway) {
-        const currencies = gateway.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+        const rawAllowed = gateway.allowed_currencies;
+        const currencies = Array.isArray(rawAllowed) && rawAllowed.length > 0 
+          ? rawAllowed 
+          : ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
         // If current selected currency is not in this gateway's allowed list, pick the first one
         if (!currencies.includes(selectedDepositCurrency)) {
           setSelectedDepositCurrency(currencies[0]);
@@ -134,29 +137,32 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   }, [selectedGateway, gateways, selectedDepositCurrency]);
 
   const isRatesMissing = React.useMemo(() => {
-    if (!user?.currency || user.currency === 'USD') return false;
-    return !fxRates || fxRates.length === 0;
+    if (!user?.currency || user?.currency === 'USD') return false;
+    return !Array.isArray(fxRates) || fxRates.length === 0;
   }, [user?.currency, fxRates]);
 
   const paymentAmountUSD = React.useMemo(() => {
-    if (!user?.currency || user.currency === 'USD') return paymentAmount;
-    if (isRatesMissing) return 0; // Return 0 if rates are missing to avoid huge values in TON component
-    const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate || 1;
-    return paymentAmount / rate;
+    if (!user?.currency || user?.currency === 'USD') return Number(paymentAmount) || 0;
+    if (isRatesMissing) return 0;
+    const rates = Array.isArray(fxRates) ? fxRates : [];
+    const rate = rates.find((r: any) => r && r.target_currency === user?.currency)?.rate || 1;
+    if (!rate || rate <= 0) return Number(paymentAmount) || 0;
+    return (Number(paymentAmount) || 0) / rate;
   }, [paymentAmount, user?.currency, fxRates, isRatesMissing]);
 
   // Initial payment amount setup
   React.useEffect(() => {
-    if (showAddFundsForm && paymentAmount === 0) {
+    if (showAddFundsForm && (paymentAmount === 0 || paymentAmount === undefined || paymentAmount === null)) {
       const defaultAmountUSD = 10;
-      if (!user?.currency || user.currency === 'USD') {
+      if (!user?.currency || user?.currency === 'USD') {
         setPaymentAmount(defaultAmountUSD);
       } else {
-        const rate = fxRates.find((r: any) => r.target_currency === user.currency)?.rate;
-        if (rate) {
+        const rates = Array.isArray(fxRates) ? fxRates : [];
+        const rate = rates.find((r: any) => r && r.target_currency === user?.currency)?.rate;
+        if (rate && rate > 0) {
           setPaymentAmount(Math.round(defaultAmountUSD * rate));
         } else {
-          setPaymentAmount(defaultAmountUSD); // Fallback to USD if no rate
+          setPaymentAmount(defaultAmountUSD);
         }
       }
     }
@@ -169,8 +175,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
     const limitCurrency = config.limit_currency || 'USD';
     let limitToUSDRate = 1;
+    const rates = Array.isArray(fxRates) ? fxRates : [];
     if (limitCurrency !== 'USD') {
-      limitToUSDRate = fxRates.find((r: any) => r.target_currency === limitCurrency)?.rate || 1;
+      limitToUSDRate = rates.find((r: any) => r && r.target_currency === limitCurrency)?.rate || 1;
     }
 
     // Min/Max in USD
@@ -181,7 +188,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
     const userCurrency = user?.currency || 'USD';
     let usdToUserRate = 1;
     if (userCurrency !== 'USD') {
-      usdToUserRate = fxRates.find((r: any) => r.target_currency === userCurrency)?.rate || 1;
+      usdToUserRate = rates.find((r: any) => r && r.target_currency === userCurrency)?.rate || 1;
     }
 
     return {
@@ -251,10 +258,10 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                     </span>
                   </div>
                   <span className={`text-[8px] font-black uppercase tracking-widest ${
-                    theme === 'dark' ? 'text-white/30' : 'text-gray-400'
-                  }`}>
-                    {new Date(ann.created_at).toLocaleDateString()}
-                  </span>
+                        theme === 'dark' ? 'text-white/30' : 'text-gray-400'
+                      }`}>
+                        {ann.created_at ? new Date(ann.created_at).toLocaleDateString() : 'Recent'}
+                      </span>
                 </div>
                 <h3 className={`text-sm font-black uppercase tracking-tight mb-2 group-hover:text-primary transition-colors ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
@@ -327,11 +334,11 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   <span className={`text-[9px] font-black uppercase tracking-widest ${
                     theme === 'dark' ? 'text-white/30' : 'text-gray-400'
                   }`}>
-                    Posted {new Date(selectedAnnouncement.created_at).toLocaleDateString(undefined, {
+                    Posted {selectedAnnouncement.created_at ? new Date(selectedAnnouncement.created_at).toLocaleDateString(undefined, {
                       year: 'numeric',
                       month: 'long',
                       day: 'numeric'
-                    })}
+                    }) : 'Recently'}
                   </span>
                   <button 
                     onClick={() => setIsAnnouncementModalOpen(false)}
@@ -372,12 +379,12 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <div className="relative z-10">
             <p className={`text-[9px] font-black uppercase tracking-[0.3em] mb-2 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Current Balance</p>
             <div className="text-3xl font-black text-foreground">
-              {(() => {
-                const bal = Number(user?.balance) || 0;
-                const price = getPrice(bal, 'USD', false);
-                return formatPrice(price.amount, price.currency, true);
-              })()}
-            </div>
+            {(() => {
+              const bal = Number(user?.balance) || 0;
+              const price = getPrice ? getPrice(bal, 'USD', false) : { amount: bal, currency: 'USD' };
+              return formatPrice(price.amount, price.currency, true);
+            })()}
+          </div>
           </div>
           <div className="absolute top-0 right-0 p-6 opacity-10">
             <Wallet className="w-16 h-16 text-primary" />
@@ -395,7 +402,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           )}
           <div className="grid grid-cols-3 gap-3">
             {[5, 10, 20, 50, 100, 250].map(usdAmount => {
-              const displayPrice = getPrice(usdAmount, 'USD', false);
+              const displayPrice = getPrice ? getPrice(usdAmount, 'USD', false) : { amount: usdAmount, currency: 'USD' };
               const isSelected = paymentAmount === displayPrice.amount;
               
               return (
@@ -434,7 +441,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         {/* TON Direct Payment Option */}
         <TonPaymentComponent
           theme={theme}
-          paymentAmount={paymentAmountUSD}
+          paymentAmount={paymentAmountUSD || 0}
           onPaymentSuccess={(amountUsd) => {
             triggerHaptic('success');
             // Refresh user balance and transactions
@@ -451,10 +458,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         <div className="space-y-4">
           <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Select Payment Gateway</label>
           <div className="space-y-3">
-            {gateways && gateways.length > 0 ? (
-              gateways.map(gateway => {
+            {Array.isArray(gateways) && gateways.length > 0 ? (
+              gateways.filter(g => g && g.id).map(gateway => {
                 const isSelected = selectedGateway === gateway.id;
-                const allowedCurrencies = gateway.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
+                const rawAllowed = gateway.allowed_currencies;
+                const allowedCurrencies = Array.isArray(rawAllowed) && rawAllowed.length > 0 
+                  ? rawAllowed 
+                  : ['USD', 'EUR', 'GBP', 'AUD', 'CAD'];
                 const config = gatewaysConfig?.[gateway.id];
                 
                 return (
@@ -504,7 +514,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                         }`}>
                           <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">Fee</span>
                           <span className="text-xs font-black">
-                            +{formatPrice(paymentAmount * gateway.markup_pct / 100, user?.currency || 'USD', true)}
+                            +{formatPrice(paymentAmount * (Number(gateway.markup_pct) || 0) / 100, user?.currency || 'USD', true)}
                           </span>
                         </div>
                       )}
@@ -562,23 +572,25 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 <span className="text-xs font-black text-foreground">
                   {selectedDepositCurrency === 'USD' 
                     ? formatPrice(paymentAmountUSD, 'USD', true)
-                    : formatPrice(getPrice(paymentAmountUSD, 'USD', false, false, selectedDepositCurrency).amount, selectedDepositCurrency, true)
+                    : formatPrice(getPrice ? getPrice(paymentAmountUSD, 'USD', false, false, selectedDepositCurrency).amount : paymentAmountUSD, selectedDepositCurrency, true)
                   }
                 </span>
               </div>
               
               {(() => {
-                const gateway = gateways.find(g => g.id === selectedGateway);
+                const rates = Array.isArray(fxRates) ? fxRates : [];
+                const gateway = Array.isArray(gateways) ? gateways.find(g => g && g.id === selectedGateway) : null;
                 if (!gateway) return null;
-                const markupUSD = (paymentAmountUSD * gateway.markup_pct / 100);
+                const markupPct = Number(gateway.markup_pct) || 0;
+                const markupUSD = (paymentAmountUSD * markupPct / 100);
                 const totalUSD = paymentAmountUSD + markupUSD;
-                const totalConverted = getPrice(totalUSD, 'USD', false, false, selectedDepositCurrency);
-                const markupConverted = getPrice(markupUSD, 'USD', false, false, selectedDepositCurrency);
+                const totalConverted = getPrice ? getPrice(totalUSD, 'USD', false, false, selectedDepositCurrency) : { amount: totalUSD, currency: selectedDepositCurrency };
+                const markupConverted = getPrice ? getPrice(markupUSD, 'USD', false, false, selectedDepositCurrency) : { amount: markupUSD, currency: selectedDepositCurrency };
                 
                 return (
                   <>
                     <div className="flex justify-between items-center">
-                      <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Gateway Fee ({gateway.markup_pct}%)</span>
+                      <span className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>Gateway Fee ({markupPct}%)</span>
                       <span className="text-xs font-black text-foreground">
                         +{selectedDepositCurrency === 'USD'
                           ? formatPrice(markupUSD, 'USD', true)
@@ -629,7 +641,8 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
           <button 
             onClick={() => {
-              const depositAmount = getPrice(paymentAmount, user?.currency || 'USD', false, false, selectedDepositCurrency).amount;
+              const result = getPrice ? getPrice(paymentAmount, user?.currency || 'USD', false, false, selectedDepositCurrency) : { amount: paymentAmount, currency: selectedDepositCurrency };
+              const depositAmount = result?.amount ?? paymentAmount;
               handleCreateInvoice(depositAmount, selectedDepositCurrency);
             }}
             disabled={
@@ -672,12 +685,12 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             </button>
           </div>
           <div className="space-y-3">
-            {transactions.length === 0 ? (
+            {(!Array.isArray(transactions) || transactions.length === 0) ? (
               <div className="p-10 text-center rounded-xl border border-dashed bg-muted/30 border-border">
                 <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>No recent transactions</p>
               </div>
             ) : (
-              transactions.slice(0, 5).map(tx => (
+              transactions.filter(t => t && t.id).slice(0, 5).map(tx => (
                 <div key={tx.id} className="p-4 rounded-xl border flex items-center justify-between bg-card border-border shadow-sm">
                   <div className="flex items-center gap-4">
                     <div className={`w-10 h-10 rounded-2xl flex items-center justify-center ${
@@ -692,10 +705,10 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                         {tx.type === 'add_fund' ? `Deposit via ${tx.metadata?.gateway || 'Heleket'}` : 
                          tx.type === 'order_charge' ? 'Service Payment' :
                          tx.type === 'refund' ? 'Refund Credited' : 
-                         tx.type === 'adjustment' ? 'Balance Adjustment' : tx.type.replace('_', ' ')}
+                         tx.type === 'adjustment' ? 'Balance Adjustment' : (tx.type || '').replace('_', ' ')}
                       </span>
                       <span className={`text-[9px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>
-                        {new Date(tx.created_at).toLocaleDateString()}
+                        {tx.created_at ? new Date(tx.created_at).toLocaleDateString() : 'Recent'}
                       </span>
                     </div>
                   </div>
@@ -704,7 +717,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                       (tx.amount > 0 || (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit') || tx.type === 'add_fund' || tx.type === 'refund' || tx.type === 'reward') ? 'text-green-500' : 'text-red-500'
                     }`}>
                       {(tx.amount > 0 || (tx.type === 'adjustment' && tx.metadata?.adjustment_type === 'credit') || tx.type === 'add_fund' || tx.type === 'refund' || tx.type === 'reward') ? '+' : '-'}{(() => {
-                        const price = getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD', false);
+                        const price = getPrice ? getPrice(Math.abs(tx.amount || 0), tx.currency || 'USD', false) : { amount: Math.abs(tx.amount || 0), currency: tx.currency || 'USD' };
                         return formatPrice(price.amount, price.currency, true);
                       })()}
                     </span>
@@ -741,7 +754,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           {user?.photo_url ? (
             <div className="relative w-20 h-20">
               <Image 
-                src={user.photo_url} 
+                src={user?.photo_url} 
                 alt="Profile" 
                 fill
                 className="rounded-full border-4 border-background object-cover shadow-xl" 
@@ -757,7 +770,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="text-2xl font-black text-foreground leading-tight mb-2">
-            {user?.first_name ? `${user.first_name} ${user.last_name || ''}` : `@${user?.username || 'Pilot'}`}
+            {user?.first_name ? `${user.first_name} ${user?.last_name || ''}` : `@${user?.username || 'Pilot'}`}
           </h2>
           <div className="flex justify-center sm:justify-start">
             <div className="px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 flex items-center gap-2 shadow-sm transition-all hover:bg-primary/20">
@@ -806,7 +819,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
                 const bal = Number(user?.balance) || 0;
-                const price = getPrice(bal, 'USD', false);
+                const price = getPrice ? getPrice(bal, 'USD', false) : { amount: bal, currency: 'USD' };
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
@@ -831,7 +844,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             <div className="text-2xl font-black text-foreground break-all leading-tight">
               {(() => {
                 const amount = user?.total_spent_usd ?? user?.spent_balance ?? 0;
-                const price = getPrice(amount, 'USD', false);
+                const price = getPrice ? getPrice(amount, 'USD', false) : { amount, currency: 'USD' };
                 return formatPrice(price.amount, price.currency, true);
               })()}
             </div>
@@ -951,7 +964,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent via-blue-500/20 to-transparent" />
                 </div>
                 <div className="space-y-3">
-                  {referralLeaderboard.slice(0, 3).map((ref, idx) => (
+                  {Array.isArray(referralLeaderboard) && referralLeaderboard.filter(r => r && r.user_id).slice(0, 3).map((ref, idx) => (
                     <div key={ref.user_id} className={`flex items-center justify-between p-3 rounded-xl transition-all ${
                       theme === 'dark' ? 'bg-white/[0.02] hover:bg-white/[0.05]' : 'bg-white/50 hover:bg-white shadow-sm'
                     }`}>

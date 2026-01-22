@@ -333,7 +333,8 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         theme === 'dark' ? 'text-white' : 'text-gray-900'
                       }`}>
                         {(() => {
-                          const price = getPrice(order.charge || 0, order.currency || 'USD');
+                          const cost = order.charge || 0;
+                          const price = getPrice ? getPrice(cost, order.currency || 'USD') : { amount: cost, currency: order.currency || 'USD' };
                           return formatPrice(price.amount, price.currency);
                         })()}
                       </div>
