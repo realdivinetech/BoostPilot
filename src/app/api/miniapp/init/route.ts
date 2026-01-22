@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
   const now = new Date().toISOString();
   
   // Helper to make queries more resilient
-  const safeQuery = async (query: Promise<any>) => {
+  const safeQuery = async (query: any) => {
     try {
       const res = await query;
       if (res.error) {
