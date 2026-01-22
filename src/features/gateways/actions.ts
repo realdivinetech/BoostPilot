@@ -264,13 +264,24 @@ export async function updateGatewayLimits(
 
 export async function toggleGateway(gatewayId: string, enabled: boolean) {
   try {
-    const { role } = await getAdminContext();
+    const { role, user } = await getAdminContext();
     if (!canAccess(role, 'gateway-management')) {
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
+    // 0. Get the gateway name first (e.g., 'heleket')
+    const { data: gatewayData, error: gatewayError } = await adminClient
+      .from('payment_gateways')
+      .select('name')
+      .eq('id', gatewayId)
+      .single();
+
+    if (gatewayError) throw gatewayError;
+    const gatewayName = gatewayData.name;
+
+    // 1. Update the payment_gateways table
     const { data, error } = await adminClient
       .from('payment_gateways')
       .update({
@@ -282,8 +293,30 @@ export async function toggleGateway(gatewayId: string, enabled: boolean) {
 
     if (error) throw error;
 
-    // Log the change (skip admin_id since it's not available in server action)
+    // 2. Sync with settings table (Source of truth for MiniApp/Bot)
+    const { data: settingsRes, error: fetchError } = await adminClient
+      .from('settings')
+      .select('value')
+      .eq('key', 'gateways')
+      .maybeSingle();
+
+    if (!fetchError) {
+      const gatewaysConfig = settingsRes?.value || {};
+      if (gatewaysConfig[gatewayName]) {
+        gatewaysConfig[gatewayName].enabled = enabled;
+        await adminClient
+          .from('settings')
+          .upsert({ 
+            key: 'gateways', 
+            value: gatewaysConfig,
+            description: 'Payment gateway configurations and toggles' 
+          }, { onConflict: 'key' });
+      }
+    }
+
+    // 3. Log the change
     await adminClient.from('gateway_audit_log').insert({
+      admin_id: user?.id,
       gateway_id: gatewayId,
       action: enabled ? 'enable' : 'disable',
       previous_values: { enabled: !enabled },
@@ -312,7 +345,7 @@ export async function getGatewayAuditLog(gatewayId?: string, limit: number = 50)
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     let query = adminClient
       .from('gateway_audit_log')
