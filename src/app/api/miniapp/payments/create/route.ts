@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
 
       // Korapay documentation states amount should be an Integer (for NGN, it's Naira, not kobo)
       // Sending decimals often causes VALIDATION_ERROR
-      const korapayAmount = Math.round(parseFloat(finalAmountFixed));
+      const korapayAmount = Math.round(finalAmountFixed);
 
       // Ensure webhook URL doesn't have double slashes
       const getWebhookUrl = () => {
