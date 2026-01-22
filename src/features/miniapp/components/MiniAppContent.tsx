@@ -1186,10 +1186,11 @@ export default function MiniAppContent() {
   const hasInitializedRef = useRef(false);
 
   useEffect(() => {
-    if (hasInitializedRef.current || !user?.id) return;
+    if (hasInitializedRef.current) return;
     
     const initWebApp = async () => {
       try {
+        console.log('MiniApp: Initializing WebApp...');
         const WebApp = await getWebApp();
         if (!WebApp || !WebApp.initData) {
           console.warn('MiniApp: No WebApp or initData found, redirecting to open-in-telegram');
@@ -1203,6 +1204,7 @@ export default function MiniAppContent() {
         // Check for start_param (deep linking)
         const startParam = WebApp.initDataUnsafe?.start_param;
         if (startParam) {
+          console.log('MiniApp: Found start_param:', startParam);
           if (startParam === 'services') handleTabChange('services');
           else if (startParam === 'orders' || startParam === 'history') handleTabChange('orders');
           else if (startParam === 'support' || startParam === 'tickets') handleTabChange('support');
@@ -1221,8 +1223,10 @@ export default function MiniAppContent() {
           }
         }
 
+        console.log('MiniApp: Fetching initial data...');
         await fetchData();
         hasInitializedRef.current = true;
+        console.log('MiniApp: WebApp initialized successfully');
       } catch (err) {
         console.error('Error initializing WebApp:', err);
         router.push('/miniapp/open-in-telegram');
@@ -1230,7 +1234,7 @@ export default function MiniAppContent() {
     };
 
     initWebApp();
-  }, [getWebApp, handleTabChange, router, fetchData, user?.id]);
+  }, [getWebApp, handleTabChange, router, fetchData]);
 
   useEffect(() => {
     setMounted(true);

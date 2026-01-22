@@ -2,6 +2,7 @@
 
 import { getAdminContext, canAccess } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 // ============================================
 // Gateway Management Actions
@@ -118,7 +119,7 @@ export async function updateGatewayDepositLimits(
   currency: string
 ) {
   try {
-    const { role } = await getAdminContext();
+    const { role, user } = await getAdminContext();
     if (!canAccess(role, 'gateway-management')) {
       throw new Error('Unauthorized');
     }
@@ -131,9 +132,20 @@ export async function updateGatewayDepositLimits(
       throw new Error('Minimum deposit cannot be greater than maximum deposit');
     }
 
-    const adminClient = createClient();
+    // Use admin client to bypass RLS for settings table
+    const adminClient = createAdminClient();
 
-    // 1. Update the settings table JSON
+    // 0. Get the gateway name first (e.g., 'heleket') because settings uses names, not UUIDs
+    const { data: gatewayData, error: gatewayError } = await adminClient
+      .from('payment_gateways')
+      .select('name')
+      .eq('id', gatewayId)
+      .single();
+
+    if (gatewayError) throw gatewayError;
+    const gatewayName = gatewayData.name;
+
+    // 1. Update the settings table JSON (Source of truth for Bot/MiniApp)
     const { data: settingsRes, error: fetchError } = await adminClient
       .from('settings')
       .select('value')
@@ -143,9 +155,9 @@ export async function updateGatewayDepositLimits(
     if (fetchError) throw fetchError;
 
     const gatewaysConfig = settingsRes?.value || {};
-    const config = gatewaysConfig[gatewayId] || {};
+    const config = gatewaysConfig[gatewayName] || {};
 
-    gatewaysConfig[gatewayId] = {
+    gatewaysConfig[gatewayName] = {
       ...config,
       min_deposit: minAmount,
       max_deposit: maxAmount,
@@ -154,17 +166,45 @@ export async function updateGatewayDepositLimits(
 
     const { error: updateError } = await adminClient
       .from('settings')
-      .upsert({ key: 'gateways', value: gatewaysConfig }, { onConflict: 'key' });
+      .upsert({ 
+        key: 'gateways', 
+        value: gatewaysConfig,
+        description: 'Payment gateway configurations and toggles' 
+      }, { onConflict: 'key' });
 
     if (updateError) throw updateError;
 
-    // 2. Also update the payment_gateways table for the view to pick it up
-    // Note: We are assuming these columns exist or will be added. 
-    // Since I cannot run SQL directly, I'll update settings which is the source of truth for the API.
+    // 2. Also update the payment_gateways table (Source of truth for Admin Dashboard)
+    // Convert dollars to cents for the table
+    const { error: pgUpdateError } = await adminClient
+      .from('payment_gateways')
+      .update({
+        min_transaction_cents: Math.round(minAmount * 100),
+        max_transaction_cents: Math.round(maxAmount * 100),
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', gatewayId);
+
+    if (pgUpdateError) throw pgUpdateError;
+
+    // 3. Log the change in audit log
+    await adminClient
+      .from('gateway_audit_log')
+      .insert({
+        admin_id: user?.id,
+        gateway_id: gatewayId,
+        action: 'limit_change',
+        reason: `Deposit limits updated to ${minAmount}-${maxAmount} ${currency}`,
+        new_values: {
+          min_deposit: minAmount,
+          max_deposit: maxAmount,
+          limit_currency: currency
+        }
+      });
     
     return {
       success: true,
-      message: 'Gateway deposit limits updated',
+      message: 'Gateway deposit limits updated successfully',
     };
   } catch (error) {
     console.error('Error updating gateway deposit limits:', error);
@@ -191,7 +231,7 @@ export async function updateGatewayLimits(
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     const updateData: any = {};
     if (limits.dailyLimitCents) updateData.daily_limit_cents = limits.dailyLimitCents;
