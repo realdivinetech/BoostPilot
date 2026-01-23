@@ -47,11 +47,13 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     total_earned_usd = sum(safe_float(t.get('amount')) for t in (earn_res.data if earn_res and earn_res.data else []))
     
     # Get referral commission % from settings
-    comm_pct = 10.0
+    comm_pct = 5.0
     try:
         settings_res = safe_db_execute(supabase.table("settings").select("value").eq("key", "referral_config").maybe_single())
         if settings_res and settings_res.data:
-            comm_pct = safe_float(settings_res.data.get('value', {}).get('commission_pct', 10.0))
+            # Check both commission_pct and bonus_value (fallback to 5.0)
+            config = settings_res.data.get('value', {})
+            comm_pct = safe_float(config.get('commission_pct') or config.get('bonus_value') or 5.0)
     except Exception:
         pass
 
@@ -86,7 +88,7 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"• **Referrals:** {referral_count}\n"
         f"• **Total Earnings:** {display_currency} {earnings:,.2f}\n"
         f"• **Code:** `{user_data.get('referral_code', 'N/A')}`\n\n"
-        f"💡 _Share your code to earn {comm_pct:.0f}% commission on every friend's deposit!_"
+        f"💡 _Share your code to earn {comm_pct:.0f}% commission on every friend's purchase!_"
     )
     
     keyboard = [
