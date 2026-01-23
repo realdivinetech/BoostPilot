@@ -2720,6 +2720,14 @@ export default function MiniAppContent() {
           <div className={`relative w-full max-w-sm overflow-y-auto max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
           }`}>
+            <button 
+              onClick={() => setShowBalanceMenu(false)}
+              className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${
+                theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
+              } z-20`}
+            >
+              <X className="w-4 h-4" />
+            </button>
             <div className="sticky top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-500 z-10" />
             
             {/* Drag Handle for mobile */}
