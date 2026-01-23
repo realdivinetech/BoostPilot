@@ -198,6 +198,16 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", u['id']).eq("type", "reward").eq("status", "success"))
         earn_data = earn_res.data if earn_res and earn_res.data else []
         total_earned_usd = sum(float(t['amount']) for t in earn_data)
+
+        # Get referral commission % from settings
+        comm_pct = 5.0
+        try:
+            settings_res = safe_db_execute(supabase.table("settings").select("value").eq("key", "referral_config").maybe_single())
+            if settings_res and settings_res.data:
+                config = settings_res.data.get('value', {})
+                comm_pct = float(config.get('commission_pct') or config.get('bonus_value') or 5.0)
+        except Exception:
+            pass
         
         # Get leaderboard
         try:
@@ -223,14 +233,14 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         text = (
             "🤝 **Referral Program**\n"
             "━━━━━━━━━━━━━━━━━━━━━━\n"
-            "Share your link with friends and earn rewards for every deposit they make!\n\n"
+            "Share your link with friends and earn rewards for every purchase they make!\n\n"
             f"🔗 **Your Referral Link:**\n`{ref_link}`\n\n"
             f"📊 **Your Statistics:**\n"
             f"• 👥 **Total Referrals:** {ref_stats.get('referral_count', 0)}\n"
             f"• 💰 **Total Earnings:** ${total_earned_usd:.2f}\n"
             f"• 🎖️ **Rank:** _Coming soon_\n\n"
             f"{leaderboard_text}\n"
-            "✨ _Bonus: You get 5% of all their deposits!_"
+            f"✨ _Bonus: You get {comm_pct:.0f}% of all their purchases!_"
         )
         
         keyboard = [
