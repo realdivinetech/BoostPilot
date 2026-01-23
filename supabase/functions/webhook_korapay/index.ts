@@ -132,7 +132,7 @@ serve(async (req: Request) => {
         }
 
         // Increment user balance
-        const { error: rpcError } = await supabaseClient.rpc('increment_balance', {
+        const { error: rpcError } = await supabaseClient.rpc('add_funds_with_conversion', {
           p_user_id: transaction.user_id,
           p_amount_usd: actualAmountUSD
         });
@@ -142,7 +142,27 @@ serve(async (req: Request) => {
           throw rpcError;
         }
 
-        console.log(`[Korapay Webhook] Successfully processed payment for user ${transaction.user_id}: $${transaction.amount}`);
+        // Use the actual currency and amount from Korapay for notification
+        // This ensures if they paid 508 NGN, we show 508 NGN, not a rounded USD equivalent
+        const actualCurrency = data.currency || transaction.metadata?.currency_local || 'USD';
+        const actualAmountLocal = amountPaidLocal;
+
+        // Queue Deposit Notification
+        await supabaseClient.from('notifications').insert({
+          user_id: transaction.user_id,
+          type: 'deposit_success',
+          payload: { 
+            amount: actualAmountUSD, 
+            currency: 'USD',
+            converted_amount: actualAmountLocal,
+            converted_currency: actualCurrency,
+            reference, 
+            gateway: 'korapay'
+          },
+          status: 'queued'
+        });
+
+        console.log(`[Korapay Webhook] Successfully processed payment for user ${transaction.user_id}: ${actualAmountLocal} ${actualCurrency} ($${actualAmountUSD})`);
       } else {
         console.log(`[Korapay Webhook] Transaction ${reference} already processed with status: ${transaction.status}`);
       }

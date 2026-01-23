@@ -140,12 +140,13 @@ serve(async (req: Request) => {
                 continue;
               }
             } else if (type === 'deposit_success') {
-              const amount = payload.amount || 0;
-              const currency = payload.currency || 'USD';
+              // Use converted (local) amount and currency if available for better display accuracy
+              const amount = payload.converted_amount || payload.amount || 0;
+              const currency = payload.converted_currency || payload.currency || 'USD';
               const reference = payload.reference || 'N/A';
               message = `💰 *Deposit Successful!*\n\n` +
                 `Your deposit has been processed and your balance updated.\n\n` +
-                `💵 Amount: *${currency} ${Number(amount).toFixed(2)}*\n` +
+                `💵 Amount: *${currency} ${Number(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}*\n` +
                 `🆔 Reference: \`${reference}\`\n\n` +
                 `Thank you for topping up! 🚀`;
             } else if (type === 'large_deposit') {

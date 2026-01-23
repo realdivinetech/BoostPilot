@@ -34,20 +34,35 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     raw_balance = safe_float(user_data.get('balance'))
     user_currency = user_data.get('currency', 'USD')
     
-    # Get referral stats
-    ref_res = safe_db_execute(supabase.table("user_referral_stats").select("*").eq("user_id", db_user_id).maybe_single())
-    ref_stats = ref_res.data if ref_res and ref_res.data else {}
+    logger.info(f"Profile for {user.id}: balance={raw_balance}, currency={user_currency}, db_id={db_user_id}")
+    
+    # Get referral count directly from users table for 100% accuracy
+    ref_count_res = safe_db_execute(supabase.table("users").select("id", count="exact").eq("referred_by", db_user_id)) # type: ignore
+    referral_count = ref_count_res.count if ref_count_res else 0
+    
+    logger.info(f"Referrals for {db_user_id}: {referral_count}")
     
     # Get total referral earnings
     earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success"))
     total_earned_usd = sum(safe_float(t.get('amount')) for t in (earn_res.data if earn_res and earn_res.data else []))
     
-    # Balance in database is already in user_currency
-    balance = raw_balance
-    currency = user_currency
+    # Get referral commission % from settings
+    comm_pct = 10.0
+    try:
+        settings_res = safe_db_execute(supabase.table("settings").select("value").eq("key", "referral_config").maybe_single())
+        if settings_res and settings_res.data:
+            comm_pct = safe_float(settings_res.data.get('value', {}).get('commission_pct', 10.0))
+    except Exception:
+        pass
+
+    # Balance in database is in USD, convert to user_currency for display
+    # We use include_spread=False for balance display to show actual value
+    balance, display_currency = get_price(raw_balance, user_currency, include_spread=False)
     
     # Convert earnings for display (exclude spread)
     earnings, _ = get_price(total_earned_usd, user_currency, include_spread=False)
+    
+    logger.info(f"Converted: balance={balance} {display_currency}, earnings={earnings}")
     
     # Safe date parsing
     created_at_raw = user_data.get('created_at')
@@ -64,14 +79,14 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"**ID:** `{user_data.get('telegram_id', 'Unknown')}`\n"
         f"**Username:** @{user_data.get('username', 'Unknown')}\n"
-        f"**Balance:** {currency} {balance:.2f}\n"
-        f"**Loyalty Tier:** {str(user_data.get('loyalty_tier', 'basic')).upper()}\n"
+        f"**Balance:** {display_currency} {balance:,.2f}\n"
+        f"**Loyalty Tier:** {str(user_data.get('loyalty_tier', 'BRONZE')).upper()}\n"
         f"**Member Since:** {member_since}\n\n"
         f"🤝 **Referral Stats**\n"
-        f"• **Referrals:** {ref_stats.get('referral_count', 0)}\n"
-        f"• **Total Earnings:** {currency} {earnings:.2f}\n"
+        f"• **Referrals:** {referral_count}\n"
+        f"• **Total Earnings:** {display_currency} {earnings:,.2f}\n"
         f"• **Code:** `{user_data.get('referral_code', 'N/A')}`\n\n"
-        f"💡 _Share your code to earn 5% commission on every friend's deposit!_"
+        f"💡 _Share your code to earn {comm_pct:.0f}% commission on every friend's deposit!_"
     )
     
     keyboard = [

@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
       .from('transactions')
       .select('amount')
       .eq('user_id', dbUser.id)
-      .eq('type', 'referral_bonus')
+      .eq('type', 'reward')
       .eq('status', 'success');
 
     const totalEarnings = (transactions || []).reduce((sum, tx) => sum + (tx.amount || 0), 0);

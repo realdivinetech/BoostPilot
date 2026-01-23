@@ -86,9 +86,10 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             user_rec = existing_user_res.data if existing_user_res and existing_user_res.data else {}
             total_spent = float(user_rec.get('total_spent_usd') or 0)
             
-            if total_spent >= 500:
+            # Synchronized with DB and main.py thresholds
+            if total_spent >= 1000:
                 new_tier = 'gold'
-            elif total_spent >= 100:
+            elif total_spent >= 250:
                 new_tier = 'silver'
             else:
                 new_tier = 'bronze'

@@ -85,7 +85,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"💰 **Wallet Balance**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"Current Balance: **{currency} {balance:.2f}**\n"
+        f"Current Balance: **{currency} {balance:,.2f}**\n"
         f"Loyalty Tier: **{str(user_data.get('loyalty_tier') or 'basic').upper()}**\n\n"
         f"📜 **Recent Transactions:**\n"
         f"{tx_text}\n\n"

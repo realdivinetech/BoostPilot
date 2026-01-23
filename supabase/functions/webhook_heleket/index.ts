@@ -156,10 +156,17 @@ serve(async (req: Request) => {
         }
 
         // Compute display amount in user's currency for notification purposes
+        // If the payment currency matches the user's preferred currency, use the actual paid amount
         let convertedDisplayAmount = amountUSD;
+        let convertedCurrency = 'USD';
         try {
           const userCurrency = transaction.users?.currency || 'USD';
-          if (userCurrency !== 'USD') {
+          const paymentCurrency = payload.currency || 'USD';
+          
+          if (userCurrency === paymentCurrency && payload.amount) {
+            convertedDisplayAmount = parseFloat(payload.amount);
+            convertedCurrency = userCurrency;
+          } else if (userCurrency !== 'USD') {
             const { data: fx } = await supabaseClient
               .from('fx_rates')
               .select('rate, spread_pct')
@@ -168,6 +175,7 @@ serve(async (req: Request) => {
             if (fx && fx.rate && fx.rate > 0) {
               const spread = fx.spread_pct || 0;
               convertedDisplayAmount = amountUSD * fx.rate * (1 + (spread / 100));
+              convertedCurrency = userCurrency;
             }
           }
         } catch (convErr) {
@@ -182,6 +190,7 @@ serve(async (req: Request) => {
             amount: amountUSD, 
             currency: 'USD',
             converted_amount: convertedDisplayAmount,
+            converted_currency: convertedCurrency,
             reference, 
             gateway: 'heleket'
           },

@@ -178,10 +178,15 @@ export async function POST(req: NextRequest) {
       }).eq('id', transaction.id);
 
       // Increment balance using admin client
-      await adminSupabase.rpc('increment_balance', { 
+      const { error: rpcError } = await adminSupabase.rpc('add_funds_with_conversion', { 
         p_user_id: transaction.user_id, 
         p_amount_usd: amountUSD 
       });
+
+      if (rpcError) {
+        console.error('Failed to increment balance via RPC:', rpcError);
+        return NextResponse.json({ error: 'Failed to update balance. Please contact support.' }, { status: 500 });
+      }
 
       return NextResponse.json({ 
         success: true, 

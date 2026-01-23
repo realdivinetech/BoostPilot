@@ -145,10 +145,10 @@ async def webhook(request: Request):
                         existing_user = res.data[0]
                         total_spent = float(existing_user.get('total_spent_usd') or 0)
                         
-                        # Calculate expected tier
-                        if total_spent >= 500:
+                        # Calculate expected tier (Synchronized with DB thresholds)
+                        if total_spent >= 1000:
                             new_tier = 'gold'
-                        elif total_spent >= 100:
+                        elif total_spent >= 250:
                             new_tier = 'silver'
                         else:
                             new_tier = 'bronze'

@@ -41,14 +41,23 @@ def _get_fx_rate(target_currency: str):
     global _fx_cache, _fx_cache_time
     
     now = time.time()
-    if now - _fx_cache_time > CACHE_TTL:
+    # If cache is empty or expired, try to refresh
+    if not _fx_cache or (now - _fx_cache_time > CACHE_TTL):
         try:
+            logger.info("Refreshing FX rates cache...")
             res = safe_db_execute(supabase.table("fx_rates").select("*"))
             if res and res.data:
-                _fx_cache = {r['target_currency']: r for r in res.data}
-                _fx_cache_time = now
+                new_cache = {r['target_currency']: r for r in res.data}
+                if new_cache:
+                    _fx_cache = new_cache
+                    _fx_cache_time = now
+                    logger.info(f"FX cache refreshed with {len(_fx_cache)} rates.")
+                else:
+                    logger.warning("FX rates table is empty.")
+            else:
+                logger.error(f"Failed to fetch FX rates: {res.error if res and hasattr(res, 'error') else 'Unknown error'}")
         except Exception as e:
-            logger.error(f"Error fetching FX rates: {e}")
+            logger.error(f"Error refreshing FX rates: {e}")
             
     return _fx_cache.get(target_currency)
 

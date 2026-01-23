@@ -209,6 +209,42 @@ serve(async (req) => {
       // Don't fail - payment was already processed
     }
 
+    // Compute display amount in user's currency for notification
+    let convertedDisplayAmount = amountUsd;
+    let convertedCurrency = 'USD';
+    try {
+      const userCurrency = user.currency || 'USD';
+      if (userCurrency !== 'USD') {
+        const { data: fx } = await admin
+          .from('fx_rates')
+          .select('rate, spread_pct')
+          .eq('target_currency', userCurrency)
+          .single();
+        if (fx && fx.rate && fx.rate > 0) {
+          const spread = fx.spread_pct || 0;
+          convertedDisplayAmount = amountUsd * fx.rate * (1 + (spread / 100));
+          convertedCurrency = userCurrency;
+        }
+      }
+    } catch (convErr) {
+      console.warn('[Crypto Payment] Failed to compute converted display amount:', convErr);
+    }
+
+    // Queue Deposit Notification
+    await admin.from('notifications').insert({
+      user_id: user.id,
+      type: 'deposit_success',
+      payload: { 
+        amount: amountUsd, 
+        currency: 'USD',
+        converted_amount: convertedDisplayAmount,
+        converted_currency: convertedCurrency,
+        reference: idempotencyKey, 
+        gateway: network
+      },
+      status: 'queued'
+    });
+
     // Create order audit log for compliance
     const { error: auditError } = await admin
       .from("order_audit_logs")
