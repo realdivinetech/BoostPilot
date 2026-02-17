@@ -46,16 +46,20 @@ serve(async (req: Request) => {
     const rawPayload = await req.text()
     const payload = JSON.parse(rawPayload)
     const signature = req.headers.get('x-korapay-signature') || ''
-    const secretKey = Deno.env.get('KORAPAY_SECRET_KEY') ?? ''
+    const webhookSecret = Deno.env.get('KORAPAY_WEBHOOK_SECRET') ?? Deno.env.get('KORAPAY_SECRET_KEY') ?? ''
 
     if (!signature) {
       console.error('[Korapay Webhook] Missing signature');
       return new Response(JSON.stringify({ error: 'Missing signature' }), { status: 401, headers: corsHeaders });
     }
 
-    // Korapay documentation: HMAC SHA256 of the DATA object
-    const dataToSign = JSON.stringify(payload.data);
-    const isValid = await verifySignature(dataToSign, signature, secretKey);
+    if (!webhookSecret) {
+      console.error('[Korapay Webhook] Missing webhook secret');
+      return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500, headers: corsHeaders });
+    }
+
+    // Korapay documentation: HMAC SHA256 of the raw request body
+    const isValid = await verifySignature(rawPayload, signature, webhookSecret);
 
     if (!isValid) {
       console.error('[Korapay Webhook] Signature mismatch');
@@ -66,15 +70,14 @@ serve(async (req: Request) => {
     const data = payload.data;
 
     console.log(`[Korapay Webhook] Received event: ${event}`, data.reference);
-
+    
     if (event === 'charge.success') {
       const reference = data.reference;
-      
-      // Find transaction
+
       const { data: transaction, error: txError } = await supabaseClient
         .from('transactions')
         .select('*, users(*)')
-        .eq('reference', reference)
+        .or(`metadata->>invoice_id.eq.${reference},metadata->>korapay_reference.eq.${reference}`)
         .single();
 
       if (txError || !transaction) {
@@ -168,11 +171,11 @@ serve(async (req: Request) => {
       }
     } else if (event === 'charge.failed') {
       const reference = data.reference;
-      
+
       const { data: transaction } = await supabaseClient
         .from('transactions')
         .select('id, metadata')
-        .eq('reference', reference)
+        .or(`metadata->>invoice_id.eq.${reference},metadata->>korapay_reference.eq.${reference}`)
         .single();
 
       if (transaction) {

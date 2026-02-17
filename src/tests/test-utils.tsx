@@ -2,6 +2,11 @@ import React, { ReactElement } from 'react';
 import { render, RenderOptions } from '@testing-library/react';
 import { vi } from 'vitest';
 
+vi.mock('next/navigation', async () => {
+  const mod = await import('./__mocks__/next-navigation');
+  return mod;
+});
+
 // Add any providers here (Theme, Auth, etc.)
 const AllTheProviders = ({ children }: { children: React.ReactNode }) => {
   return (
