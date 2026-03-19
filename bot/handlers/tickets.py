@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CallbackQueryHandler, MessageHandler, filters, CommandHandler
 from database import supabase, safe_db_execute
@@ -101,6 +102,11 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return MESSAGE
         
     user = update.effective_user
+    if not user:
+        await update.message.reply_text("❌ Unable to identify your account. Please try again.")
+        return ConversationHandler.END
+
+    user_handle = f"@{user.username}" if getattr(user, "username", None) else "unknown"
     
     user_data = context.user_data if context.user_data is not None else {}
         
@@ -137,7 +143,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try:
                     await context.bot.send_message(
                         chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"💬 **New Reply on Ticket #{str(reply_ticket_id)[:8]}**\nUser: @{user.username or 'unknown'}\nMessage: {message}",
+                        text=f"💬 **New Reply on Ticket #{str(reply_ticket_id)[:8]}**\nUser: {user_handle}\nMessage: {message}",
                         parse_mode='Markdown'
                     )
                 except Exception as e:
@@ -203,7 +209,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 try:
                     await context.bot.send_message(
                         chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"🆕 **New Ticket**\nUser: @{user.username or 'unknown'}\nSubject: {subject}\nMessage: {message}",
+                        text=f"🆕 **New Ticket**\nUser: {user_handle}\nSubject: {subject}\nMessage: {message}",
                         parse_mode='Markdown'
                     )
                 except Exception as e:
