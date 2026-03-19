@@ -20,7 +20,9 @@ export async function updateGatewaysConfig(config: any) {
 
   // Validate and sanitize each gateway config
   const sanitizedConfig: any = {};
-  const VALID_CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR'];
+  const VALID_CURRENCIES = [
+    'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR', 'PKR', 'BDT', 'RUB', 'TRY', 'EGP', 'MYR', 'IDR'
+  ];
   
   for (const [id, gateway] of Object.entries(config)) {
     if (!gateway || typeof gateway !== 'object') {

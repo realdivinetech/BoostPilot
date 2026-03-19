@@ -450,7 +450,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 const rawAllowed = gateway.allowed_currencies;
                 const allowedCurrencies = Array.isArray(rawAllowed) && rawAllowed.length > 0 
                   ? rawAllowed 
-                  : (gateway.id === 'korapay' ? ['NGN', 'USD'] : ['USD', 'EUR', 'GBP', 'AUD', 'CAD']);
+                  : (gateway.id === 'korapay' ? ['NGN', 'USD'] : [
+                    'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR', 'PKR', 'BDT', 'RUB', 'TRY', 'EGP', 'MYR', 'IDR'
+                  ]);
                 const config = gatewaysConfig?.[gateway.id];
                 
                 return (

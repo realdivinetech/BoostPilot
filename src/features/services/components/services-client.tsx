@@ -678,6 +678,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     return sortedServices.filter(s => 
       s.name.toLowerCase().includes(query) ||
       s.id.toString().includes(query) ||
+      (s.provider_service_id && s.provider_service_id.toLowerCase().includes(query)) ||
       (s.category_id && categoryMap[s.category_id]?.name.toLowerCase().includes(query)) ||
       (s.platform_id && platformMap[s.platform_id]?.name.toLowerCase().includes(query))
     );

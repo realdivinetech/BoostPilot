@@ -106,7 +106,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
   const filteredBrowserServices = browserServices.filter(s => 
     s.name.toLowerCase().includes(browserSearch.toLowerCase()) || 
     s.category.toLowerCase().includes(browserSearch.toLowerCase()) ||
-    s.provider_service_id.includes(browserSearch)
+    String(s.provider_service_id).includes(browserSearch)
   );
 
   const handleOpenAdd = () => {

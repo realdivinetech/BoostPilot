@@ -31,7 +31,9 @@ export async function GET(req: NextRequest) {
         enabled: config.enabled,
         markup_pct: config.markup_pct || 0,
         description: config.description || 'Secure crypto payments',
-        allowed_currencies: config.allowed_currencies || ['USD', 'EUR', 'GBP', 'AUD', 'CAD'],
+        allowed_currencies: config.allowed_currencies || [
+          'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR', 'PKR', 'BDT', 'RUB', 'TRY', 'EGP', 'MYR', 'IDR'
+        ],
       }));
 
     return NextResponse.json(gateways, {

@@ -18,7 +18,7 @@ export async function refreshFXRates(isCron = false) {
     
     // List of currencies requested by user
     const targetCurrencies = [
-      'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR'
+      'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR', 'PKR', 'BDT', 'RUB', 'TRY', 'EGP', 'MYR', 'IDR'
     ];
 
     // Primary: exchangerate-api.com, Fallback: open.er-api.com

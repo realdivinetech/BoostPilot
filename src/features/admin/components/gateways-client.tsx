@@ -20,7 +20,9 @@ interface GatewaysClientProps {
   initialConfig: Record<string, GatewayConfig>;
 }
 
-const AVAILABLE_CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR'];
+const AVAILABLE_CURRENCIES = [
+  'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR', 'PKR', 'BDT', 'RUB', 'TRY', 'EGP', 'MYR', 'IDR'
+];
 
 export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
   const [config, setConfig] = useState(initialConfig);
