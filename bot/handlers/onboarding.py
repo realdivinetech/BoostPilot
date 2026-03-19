@@ -69,24 +69,14 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # Use insert for new users to ensure defaults are respected
             safe_db_execute(supabase.table("users").insert(data))
             logger.info(f"New user created: {telegram_id} ({username})")
-            
-            welcome_text = (
-                f"👋 **Welcome to BoostPilot, {first_name}!** 🚀\n"
-                f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                f"I am your personal **Social Media Growth Assistant**. I'll help you boost your online presence instantly and safely!\n\n"
-                f"🔥 **Why Choose BoostPilot?**\n"
-                f"• ⚡ **Instant Delivery** on most services\n"
-                f"• 💎 **Premium Quality** high-retention users\n"
-                f"• 💰 **Best Prices** in the market\n"
-                f"• 🛠 **24/7 Support** via our ticket system\n\n"
-                f"👇 **Select an option below to get started:**"
-            )
         else:
             # For returning users, update tier based on spend
             user_rec = existing_user_res.data if existing_user_res and existing_user_res.data else {}
             total_spent = float(user_rec.get('total_spent_usd') or 0)
             
-            # Synchronized with DB and main.py thresholds
+            # TIER_THRESHOLDS should ideally be in config.py, but for now let's keep them here 
+            # and ensure they match the DB logic.
+            # Bronze: < 250, Silver: 250-999, Gold: 1000+
             if total_spent >= 1000:
                 new_tier = 'gold'
             elif total_spent >= 250:
@@ -104,12 +94,18 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # Use update to preserve currency and other settings
             safe_db_execute(supabase.table("users").update(data).eq("telegram_id", telegram_id))
             logger.info(f"User returned: {telegram_id} ({username})")
-            welcome_text = (
-                f"👋 **Welcome back, {first_name}!** 🚀\n"
-                f"━━━━━━━━━━━━━━━━━━━━━━\n"
-                f"I am your personal **Social Media Growth Assistant**. I'll help you boost your online presence instantly and safely!\n\n"
-                f"👇 **Select an option below to get started:**"
-            )
+
+        welcome_text = (
+            f"👋 **Welcome{' back' if not is_new_user else ''}, {first_name}!** 🚀\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"I am your personal **Social Media Growth Assistant**. I'll help you boost your online presence instantly and safely!\n\n"
+            f"{'🔥 **Why Choose BoostPilot?**' if is_new_user else ''}\n"
+            f"{'• ⚡ **Instant Delivery** on most services' if is_new_user else ''}\n"
+            f"{'• 💎 **Premium Quality** high-retention users' if is_new_user else ''}\n"
+            f"{'• 💰 **Best Prices** in the market' if is_new_user else ''}\n"
+            f"{'• 🛠 **24/7 Support** via our ticket system' if is_new_user else ''}\n"
+            f"{'👇 **Select an option below to get started:**' if is_new_user else '👇 **Select an option below to get started:**'}"
+        )
 
         keyboard = [
             [InlineKeyboardButton("📂 Open Mini App", web_app=WebAppInfo(url=f"{WEB_APP_URL}"))],

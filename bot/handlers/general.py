@@ -42,20 +42,25 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     logger.info(f"Referrals for {db_user_id}: {referral_count}")
     
-    # Get total referral earnings
-    earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", db_user_id).eq("type", "reward").eq("status", "success"))
+    # Get total referral earnings via single sum query
+    earn_res = safe_db_execute(supabase.table("transactions")
+        .select("amount")
+        .eq("user_id", db_user_id)
+        .eq("type", "reward")
+        .eq("status", "success"))
+    
     total_earned_usd = sum(safe_float(t.get('amount')) for t in (earn_res.data if earn_res and earn_res.data else []))
     
-    # Get referral commission % from settings
+    # Get referral commission % from settings with proper fallback
     comm_pct = 5.0
     try:
         settings_res = safe_db_execute(supabase.table("settings").select("value").eq("key", "referral_config").maybe_single())
         if settings_res and settings_res.data:
-            # Check both commission_pct and bonus_value (fallback to 5.0)
             config = settings_res.data.get('value', {})
-            comm_pct = safe_float(config.get('commission_pct') or config.get('bonus_value') or 5.0)
-    except Exception:
-        pass
+            # Try commission_pct first, then bonus_value, then fallback
+            comm_pct = safe_float(config.get('commission_pct', config.get('bonus_value', 5.0)))
+    except Exception as e:
+        logger.error(f"Error fetching referral config: {e}")
 
     # Balance in database is in USD, convert to user_currency for display
     # We use include_spread=False for balance display to show actual value
@@ -70,10 +75,13 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     created_at_raw = user_data.get('created_at')
     try:
         if created_at_raw:
-            member_since = datetime.fromisoformat(str(created_at_raw).replace('Z', '+00:00')).strftime('%b %d, %Y')
+            # Use split to handle potential microsecond/timezone formatting issues
+            dt_str = str(created_at_raw).split('.')[0].replace('Z', '').replace(' ', 'T')
+            member_since = datetime.fromisoformat(dt_str).strftime('%b %d, %Y')
         else:
             member_since = datetime.now().strftime('%b %d, %Y')
-    except Exception:
+    except Exception as e:
+        logger.error(f"Error parsing date {created_at_raw}: {e}")
         member_since = "Recent"
 
     text = (
@@ -214,7 +222,11 @@ async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await query.answer()
     
-    currencies = ['USD', 'EUR', 'GBP', 'INR', 'PKR', 'BDT', 'RUB', 'TRY', 'NGN', 'EGP', 'MYR', 'IDR', 'GHS', 'KES', 'ZAR']
+    currencies = [
+        'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 
+        'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR', 'PKR', 
+        'BDT', 'RUB', 'TRY', 'EGP', 'MYR', 'IDR'
+    ]
     
     keyboard = []
     # Create 3 columns

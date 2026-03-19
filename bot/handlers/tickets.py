@@ -68,11 +68,12 @@ async def enter_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return SUBJECT
         
-    subject = update.message.text
+    subject = update.message.text.strip()
+    if len(subject) > 100:
+        await update.message.reply_text("⚠️ Subject is too long. Please keep it under 100 characters.")
+        return SUBJECT
+        
     if context.user_data is None:
-        # We can't really set user_data if it's None, but we can use it if it's a dict.
-        # However, PTB should ensure it's a dict if we use it.
-        # For type checking, we can use a local reference.
         pass
     
     user_data = context.user_data if context.user_data is not None else {}
@@ -83,7 +84,7 @@ async def enter_subject(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     await update.message.reply_text(
         "✅ Subject saved.\n\n"
-        "Now, please describe your issue in **Detail**:",
+        "Now, please describe your issue in **Detail** (max 2000 characters):",
         reply_markup=reply_markup,
         parse_mode='Markdown'
     )
@@ -94,10 +95,12 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return MESSAGE
         
-    message = update.message.text
+    message = update.message.text.strip()
+    if len(message) > 2000:
+        await update.message.reply_text("⚠️ Message is too long. Please keep it under 2000 characters.")
+        return MESSAGE
+        
     user = update.effective_user
-    if not user:
-        return ConversationHandler.END
     
     user_data = context.user_data if context.user_data is not None else {}
         
@@ -337,11 +340,17 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
         sender = "👤 **You**" if m.get('sender') == 'user' else "👨‍💻 **Support**"
         # Format date nicely
         try:
-            from datetime import datetime
-            dt = datetime.fromisoformat(str(m.get('created_at', datetime.now().isoformat())).replace('Z', '+00:00'))
-            msg_date = dt.strftime('%b %d, %H:%M')
-        except Exception:
-            msg_date = str(m.get('created_at', '')).split('T')[0]
+            # Handle ISO date parsing with split and replace for robustness
+            raw_date = m.get('created_at', '')
+            if raw_date:
+                dt_str = str(raw_date).split('.')[0].replace('Z', '').replace(' ', 'T')
+                dt = datetime.fromisoformat(dt_str)
+                msg_date = dt.strftime('%b %d, %H:%M')
+            else:
+                msg_date = "Recent"
+        except Exception as e:
+            logger.error(f"Error parsing ticket message date: {e}")
+            msg_date = "Recent"
 
         text += f"{sender} • _{msg_date}_\n{m.get('message', '')}\n\n"
     

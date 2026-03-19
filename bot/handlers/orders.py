@@ -510,12 +510,12 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cost_str = format_price(cost_val, cost_curr)
     text = (
         f"📝 **Reorder Summary**\n"
-        f"------------------------\n"
-        f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {order['link']}\n"
-        f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_str}**\n\n"
-        f"❓ **Confirm Order?**"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🛒 **Service:** {service['name']}\n"
+        f"🔗 **Link:** `{order['link']}`\n"
+        f"🔢 **Quantity:** {qty:,}\n"
+        f"💰 **Est. Cost:** {cost_str}\n\n"
+        f"❓ **Confirm this order?**"
     )
     keyboard = [
         [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
@@ -762,13 +762,14 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cost_str = format_price(cost_val, cost_curr)
     text = (
         f"📝 **Order Summary**\n"
-        f"------------------------\n"
-        f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {user_data.get('link', 'N/A')}\n"
-        f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_str}**\n"
-        + (f"🎁 Promo: `{user_data.get('promo_code')}`\n" if user_data.get('promo_code') else "") +
-        f"\n❓ **Confirm Order?**"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🛒 **Service:** {service['name']}\n"
+        f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
+        f"🔢 **Quantity:** {qty:,}\n"
+        f"💰 **Est. Cost:** {cost_str}\n"
+        + (f"🎁 **Promo:** `{user_data.get('promo_code')}`\n" if user_data.get('promo_code') else "") +
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"❓ **Confirm this order?**"
     )
     keyboard = [
         [InlineKeyboardButton("✅ Confirm Order", callback_data="confirm_order")],
@@ -860,12 +861,12 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cost_str = format_price(cost_val, cost_curr)
     text = (
         f"✅ **Promo Applied: {promo_code}**\n"
-        f"------------------------\n"
-        f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {user_data.get('link', 'N/A')}\n"
-        f"🔢 Quantity: {qty}\n"
-        f"💲 Final Cost: **{cost_str}**\n\n"
-        f"❓ **Confirm Order?**"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🛒 **Service:** {service['name']}\n"
+        f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
+        f"🔢 **Quantity:** {qty:,}\n"
+        f"💰 **Final Cost:** {cost_str}\n\n"
+        f"❓ **Confirm this order?**"
     )
     
     keyboard = [
@@ -921,13 +922,14 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     cost_str = format_price(cost_val, cost_curr)
     text = (
         f"📝 **Order Summary**\n"
-        f"------------------------\n"
-        f"🛒 Service: {service['name']}\n"
-        f"🔗 Link: {user_data.get('link', 'N/A')}\n"
-        f"🔢 Quantity: {qty}\n"
-        f"💲 Est. Cost: **{cost_str}**\n"
-        + (f"🎁 Promo: `{promo_code}`\n" if promo_code else "") +
-        f"\n❓ **Confirm Order?**"
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🛒 **Service:** {service['name']}\n"
+        f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
+        f"🔢 **Quantity:** {qty:,}\n"
+        f"💰 **Est. Cost:** {cost_str}\n"
+        + (f"🎁 **Promo:** `{promo_code}`\n" if promo_code else "") +
+        f"━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"❓ **Confirm this order?**"
     )
     
     keyboard = [
