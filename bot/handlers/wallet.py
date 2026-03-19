@@ -19,7 +19,7 @@ ENTER_AMOUNT = 1
 async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     /balance command handler.
-    Shows current balance and last 3 transactions.
+    Shows current balance and last 5 transactions.
     """
     user = update.effective_user
     if not user:
@@ -51,12 +51,12 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         balance = raw_balance
     currency = user_currency
     
-    # Fetch Last 3 Transactions
+    # Fetch Last 5 Transactions
     tx_res = safe_db_execute(supabase.table("transactions") \
         .select("type, amount, status, created_at, currency") \
         .eq("user_id", db_user_id) \
         .order("created_at", desc=True) \
-        .limit(3))
+        .limit(5))
         
     tx_lines = []
     tx_data = tx_res.data if tx_res and tx_res.data else []
@@ -78,7 +78,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             tx_val, tx_curr = get_price(usd_val, user_currency, include_spread=False)
             
         emoji = '🟢' if tx.get('type') == 'add_fund' else '🔴'
-        tx_lines.append(f"{emoji} {tx.get('type', 'unknown')}: {tx_curr} {tx_val:.2f} ({tx.get('status', 'pending')})")
+        tx_lines.append(f"{emoji} {tx.get('type', 'unknown')}: {tx_curr} {tx_val:,.2f} ({tx.get('status', 'pending')})")
 
     tx_text = "\n".join(tx_lines) if tx_lines else "No recent transactions."
 
@@ -120,7 +120,7 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_currency = user_res.data.get('currency', 'USD') if (user_res and user_res.data) else 'USD'
     
     # Base USD amounts
-    amounts_usd = [10, 25, 50, 100]
+    amounts_usd = [10, 25, 50, 100, 250, 500]
     converted = [get_price(amt, user_currency) for amt in amounts_usd]
     
     keyboard = []
@@ -132,7 +132,9 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
             idx = i + j
             if idx < len(amounts_usd):
                 usd_val = amounts_usd[idx]
-                row.append(InlineKeyboardButton(f"{curr_code} {amt_val:,.0f}", callback_data=f"pay_{usd_val}"))
+                # Use format_price logic: if amount is whole, show no decimals for buttons
+                amt_str = f"{amt_val:,.0f}" if amt_val == int(amt_val) else f"{amt_val:,.2f}"
+                row.append(InlineKeyboardButton(f"{curr_code} {amt_str}", callback_data=f"pay_{usd_val}"))
         keyboard.append(row)
         
     keyboard.append([InlineKeyboardButton("✏️ Custom Amount (USD)", callback_data="pay_custom")])

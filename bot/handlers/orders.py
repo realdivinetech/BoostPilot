@@ -52,11 +52,8 @@ def format_price(amount: float, currency: str) -> str:
     elif abs(amount) < 1.0:
         return f"{currency} {amount:.4f}"
     else:
-        # For larger amounts, 2 decimal places is usually enough, 
-        # but let's use 4 to be safe if it's not a whole number
-        if amount == int(amount):
-            return f"{currency} {amount:.2f}"
-        return f"{currency} {amount:.4f}"
+        # Standard display: 2 decimal places with thousands separator
+        return f"{currency} {amount:,.2f}"
 
 @handler_error_wrapper
 async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
