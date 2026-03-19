@@ -55,7 +55,12 @@ export async function findOrCreatePlatformAndCategory(serviceName: string, categ
   return { platformId: platform?.id, categoryId: category?.id };
 }
 
-export async function importProviderServices(providerId: number, serviceIds: string[], autoCreateCategories: boolean = true) {
+export async function importProviderServices(
+  providerId: number, 
+  serviceIds: string[], 
+  autoCreateCategories: boolean = true,
+  targetPlatformId?: number
+) {
   const admin = createAdminClient();
   
   const { data: prov, error } = await admin
@@ -88,17 +93,51 @@ export async function importProviderServices(providerId: number, serviceIds: str
 
   let importedCount = 0;
   const platformsToCreate = new Set<string>();
-  const categoriesToCreate = new Map<string, { name: string, platformName: string }>();
+  const categoriesToCreate = new Map<string, { name: string, platformName: string, platformId?: number }>();
 
-  // First pass: identify missing platforms and categories
+  // Helper for platform detection
+  const detectPlatform = (sName: string, cName: string) => {
+    if (targetPlatformId) {
+      const platform = allPlatforms?.find(p => p.id === targetPlatformId);
+      return platform?.name || 'Other';
+    }
+
+    const platforms = [
+      { name: 'Instagram', keywords: ['instagram', 'ig ', 'ig-', 'ins '] },
+      { name: 'TikTok', keywords: ['tiktok', 'tk ', 'tk-', 'tt ', 'tt-'] },
+      { name: 'YouTube', keywords: ['youtube', 'yt ', 'yt-'] },
+      { name: 'Telegram', keywords: ['telegram', 'tg ', 'tg-'] },
+      { name: 'Facebook', keywords: ['facebook', 'fb ', 'fb-', 'faceboook'] },
+      { name: 'Twitch', keywords: ['twitch', 'twc'] },
+      { name: 'Twitter', keywords: ['twitter', ' x ', ' x-', 'tw ', 'twt'] },
+      { name: 'Spotify', keywords: ['spotify', 'sp '] },
+      { name: 'LinkedIn', keywords: ['linkedin', 'li ', 'li-'] },
+      { name: 'Snapchat', keywords: ['snapchat', 'sc ', 'sc-'] },
+      { name: 'Discord', keywords: ['discord', 'dc ', 'dc-'] },
+      { name: 'Threads', keywords: ['threads', 'th '] }
+    ];
+
+    const combined = (sName + ' ' + cName).toLowerCase();
+    
+    // First try exact keyword matches
+    for (const p of platforms) {
+      if (p.keywords.some(k => combined.includes(k))) {
+        return p.name;
+      }
+    }
+
+    // Fallback to simple name match if still not found
+    const simplePlatforms = ['Instagram', 'Facebook', 'Twitter', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
+    const found = simplePlatforms.find(p => combined.includes(p.toLowerCase()));
+    
+    return found || 'Other';
+  };
+
+  // First pass: identify missing platforms
   for (const s of selectedServices) {
-    const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
-    let platformName = platforms.find(p => 
-      s.name.toLowerCase().includes(p.toLowerCase()) || 
-      s.category.toLowerCase().includes(p.toLowerCase())
-    ) || 'Other';
-    if (platformName === 'X') platformName = 'Twitter';
+    if (targetPlatformId) continue; // No need to create if we have a target
 
+    const platformName = detectPlatform(s.name, s.category);
     if (!platformCache.has(platformName.toLowerCase())) {
       platformsToCreate.add(platformName);
     }
@@ -114,18 +153,13 @@ export async function importProviderServices(providerId: number, serviceIds: str
 
   // Second pass: identify missing categories
   for (const s of selectedServices) {
-    const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
-    let platformName = platforms.find(p => 
-      s.name.toLowerCase().includes(p.toLowerCase()) || 
-      s.category.toLowerCase().includes(p.toLowerCase())
-    ) || 'Other';
-    if (platformName === 'X') platformName = 'Twitter';
-
-    const platformId = platformCache.get(platformName.toLowerCase());
+    const platformName = detectPlatform(s.name, s.category);
+    const platformId = targetPlatformId || platformCache.get(platformName.toLowerCase());
+    
     if (platformId) {
       const catKey = `${platformId}|${s.category.toLowerCase()}`;
       if (!categoryCache.has(catKey)) {
-        categoriesToCreate.set(catKey, { name: s.category, platformName });
+        categoriesToCreate.set(catKey, { name: s.category, platformName, platformId });
       }
     }
   }
@@ -133,7 +167,7 @@ export async function importProviderServices(providerId: number, serviceIds: str
   // Create missing categories
   if (autoCreateCategories && categoriesToCreate.size > 0) {
     for (const [key, catInfo] of Array.from(categoriesToCreate.entries())) {
-      const platformId = platformCache.get(catInfo.platformName.toLowerCase());
+      const platformId = catInfo.platformId || platformCache.get(catInfo.platformName.toLowerCase());
       if (platformId) {
         const { data: newC } = await admin.from('categories').insert({ 
           name: catInfo.name, 
@@ -150,14 +184,9 @@ export async function importProviderServices(providerId: number, serviceIds: str
   // Final pass: import services
   for (const s of selectedServices) {
     try {
-      const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
-      let platformName = platforms.find(p => 
-        s.name.toLowerCase().includes(p.toLowerCase()) || 
-        s.category.toLowerCase().includes(p.toLowerCase())
-      ) || 'Other';
-      if (platformName === 'X') platformName = 'Twitter';
-
-      const platformId = platformCache.get(platformName.toLowerCase());
+      const platformName = detectPlatform(s.name, s.category);
+      const platformId = targetPlatformId || platformCache.get(platformName.toLowerCase());
+      
       let categoryId: number | undefined;
       if (platformId) {
         categoryId = categoryCache.get(`${platformId}|${s.category.toLowerCase()}`);

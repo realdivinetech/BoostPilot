@@ -12,9 +12,6 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   try {
     const updated = await syncProviderServices(pid)
     
-    // Revalidate Miniapp cache
-    revalidatePath('/api/miniapp/init');
-
     return NextResponse.json({ updated })
   } catch (error: any) {
     console.error(`Sync error for provider ${pid}:`, error)

@@ -22,7 +22,7 @@ import { cn } from '@/lib/shared/utils';
 import { Provider, ProvidersClientProps } from '@/lib/shared/types';
 import { NormalizedService } from '@/lib/providers/adapters';
 
-export default function ProvidersClient({ initialProviders, role }: ProvidersClientProps) {
+export default function ProvidersClient({ initialProviders, platforms, role }: ProvidersClientProps) {
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBrowserOpen, setIsBrowserOpen] = useState(false);
@@ -32,6 +32,7 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
   const [browserSearch, setBrowserSearch] = useState('');
   const [isImporting, setIsImporting] = useState(false);
   const [importWithCategories, setImportWithCategories] = useState(true);
+  const [selectedPlatformId, setSelectedPlatformId] = useState<number | 'auto'>('auto');
   const [importProgress, setImportProgress] = useState({ current: 0, total: 0 });
   
   const [currentProvider, setCurrentProvider] = useState<Provider | null>(null);
@@ -72,7 +73,12 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
     try {
       const serviceIds = Array.from(selectedServiceIds);
       
-      const res = await importServices(currentProvider.id, serviceIds, importWithCategories);
+      const res = await importServices(
+        currentProvider.id, 
+        serviceIds, 
+        importWithCategories, 
+        selectedPlatformId === 'auto' ? undefined : selectedPlatformId
+      );
       
       if (res.success) {
         (window as any)?.bpToast?.show?.(res.message || 'Import completed successfully', 'success');
@@ -684,6 +690,21 @@ export default function ProvidersClient({ initialProviders, role }: ProvidersCli
                       Clear
                     </button>
                   )}
+                </div>
+
+                {/* Platform Selector */}
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <span className="hidden lg:inline text-[10px] font-black uppercase tracking-widest text-muted-foreground whitespace-nowrap">Platform:</span>
+                  <select
+                    value={selectedPlatformId}
+                    onChange={(e) => setSelectedPlatformId(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}
+                    className="h-10 sm:h-12 flex-1 sm:w-48 bg-background border border-border rounded-xl px-4 text-[11px] sm:text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-primary/50 outline-none cursor-pointer"
+                  >
+                    <option value="auto">✨ Auto Detect</option>
+                    {platforms.map(p => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
                 </div>
 
                 <label className="flex items-center gap-2 cursor-pointer group">

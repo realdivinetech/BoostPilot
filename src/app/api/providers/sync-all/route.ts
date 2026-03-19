@@ -28,9 +28,6 @@ export async function POST(req: Request) {
     }
   })
 
-  // Revalidate Miniapp cache
-  revalidatePath('/api/miniapp/init');
-
   return NextResponse.json({ 
     updated: totalUpdated, 
     providers: providers.length 

@@ -67,6 +67,8 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
     const username = Array.isArray(o.users) ? o.users[0]?.username : o.users?.username;
     const matchesSearch = (username?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
            o.id.includes(searchQuery) ||
+           (o.service_id && String(o.service_id).includes(searchQuery)) ||
+           (o.services?.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
            o.link.toLowerCase().includes(searchQuery.toLowerCase());
     
     const statusValue = o.status.toLowerCase();

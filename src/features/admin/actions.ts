@@ -20,7 +20,7 @@ export async function updateGatewaysConfig(config: any) {
 
   // Validate and sanitize each gateway config
   const sanitizedConfig: any = {};
-  const VALID_CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR'];
+  const VALID_CURRENCIES = ['USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 'CHF', 'JPY', 'CNY', 'INR', 'MXN', 'BRL', 'SGD', 'HKD', 'ZAR'];
   
   for (const [id, gateway] of Object.entries(config)) {
     if (!gateway || typeof gateway !== 'object') {
@@ -102,7 +102,6 @@ export async function updateGatewaysConfig(config: any) {
   console.log(`[AUDIT] Gateway config updated by ${user.email}`);
   
   revalidatePath('/admin/gateways');
-  revalidatePath('/api/miniapp/payments/gateways');
   return { success: true };
 }
 
@@ -184,7 +183,6 @@ export async function updateReferralConfig(config: any) {
   console.log(`[AUDIT] Referral config updated by ${user.email}`);
   
   revalidatePath('/admin/referrals');
-  revalidatePath('/api/miniapp/user/referrals');
   return { success: true };
 }
 

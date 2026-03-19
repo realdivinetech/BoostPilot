@@ -26,7 +26,12 @@ function sanitizeServiceData(data: any) {
 
 import { importProviderServices } from '@/lib/providers/sync';
 
-export async function importServices(providerId: number, serviceIds: string[], autoCreateCategories: boolean = true) {
+export async function importServices(
+  providerId: number, 
+  serviceIds: string[], 
+  autoCreateCategories: boolean = true,
+  platformId?: number
+) {
   try {
     const { role } = await getAdminContext();
     if (!canAccess(role, 'services')) throw new Error('Unauthorized');
@@ -37,11 +42,10 @@ export async function importServices(providerId: number, serviceIds: string[], a
     // but we'll still keep the API route for other potential uses.
     
     // We'll perform the import directly here
-    const importedCount = await importProviderServices(providerId, serviceIds, autoCreateCategories);
+    const importedCount = await importProviderServices(providerId, serviceIds, autoCreateCategories, platformId);
 
     revalidatePath('/admin/services');
     revalidatePath('/admin/providers');
-    revalidatePath('/api/miniapp/init');
 
     return { 
       success: true, 
@@ -100,7 +104,6 @@ export async function createService(data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] createService failed:', error);
@@ -122,7 +125,6 @@ export async function updateService(id: number, data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     console.debug('[AdminAction] Service updated and path revalidated');
     return { success: true };
   } catch (error: any) {
@@ -143,7 +145,6 @@ export async function deleteService(id: number) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] deleteService failed:', error);

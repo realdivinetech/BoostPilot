@@ -59,7 +59,6 @@ export async function updateOrderStatus(id: string, status: string, remains?: nu
     });
 
     revalidatePath('/admin/orders');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('Failed to update order status:', error);

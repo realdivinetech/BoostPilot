@@ -27,9 +27,6 @@ export async function POST(req: NextRequest) {
 
     console.log(`[ImportAPI] Background import completed. Imported ${importedCount} services.`);
 
-    // Revalidate Miniapp cache
-    revalidatePath('/api/miniapp/init');
-
     return NextResponse.json({ 
       success: true, 
       message: `Imported ${importedCount} services`,

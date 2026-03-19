@@ -27,7 +27,6 @@ export async function createPlatform(data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] createPlatform failed:', error);
@@ -49,7 +48,6 @@ export async function updatePlatform(id: number, data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     console.debug('[AdminAction] Platform updated and path revalidated');
     return { success: true };
   } catch (error: any) {
@@ -73,7 +71,6 @@ export async function deletePlatform(id: number) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] deletePlatform failed:', error);

@@ -63,6 +63,7 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
     (u.username?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
     (u.first_name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
     (u.last_name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+    (u.id?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
     (u.telegram_id?.toString() || '').includes(searchQuery)
   );
 

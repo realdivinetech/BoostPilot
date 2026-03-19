@@ -18,18 +18,27 @@ export default async function ProvidersPage() {
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
   
-  const { data: providers, error } = await adminSupabase
+  const { data: providers, error: provError } = await adminSupabase
     .from('providers')
     .select('*')
     .order('created_at', { ascending: false });
 
-  if (error) {
-    console.error('Database error fetching providers:', error);
+  const { data: platforms, error: platError } = await adminSupabase
+    .from('platforms')
+    .select('*')
+    .order('sort_order', { ascending: true });
+
+  if (provError || platError) {
+    console.error('Database error fetching providers or platforms:', { provError, platError });
   }
 
   return (
     <div className="container mx-auto py-10">
-      <ProvidersClient initialProviders={providers || []} role={role} />
+      <ProvidersClient 
+        initialProviders={providers || []} 
+        platforms={platforms || []}
+        role={role} 
+      />
     </div>
   );
 }

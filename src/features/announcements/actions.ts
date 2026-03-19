@@ -46,7 +46,6 @@ export async function createAnnouncement(data: any) {
     }
 
     revalidatePath('/admin/announcements');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] createAnnouncement failed:', error);
@@ -73,7 +72,6 @@ export async function updateAnnouncement(id: string, data: any) {
     }
 
     revalidatePath('/admin/announcements');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error(`[AdminAction] updateAnnouncement failed:`, error);
@@ -94,7 +92,6 @@ export async function deleteAnnouncement(id: string) {
     }
 
     revalidatePath('/admin/announcements');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] deleteAnnouncement failed:', error);

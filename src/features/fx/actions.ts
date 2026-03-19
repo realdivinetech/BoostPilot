@@ -90,7 +90,6 @@ export async function refreshFXRates(isCron = false) {
     }
 
     revalidatePath('/admin/fx');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('FX Refresh Error:', error);
@@ -136,7 +135,6 @@ export async function updateFXRate(targetCurrency: string, rate: number, spreadP
     if (error) throw error;
 
     revalidatePath('/admin/fx');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('FX Update Error:', error);

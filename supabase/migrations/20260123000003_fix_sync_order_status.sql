@@ -72,8 +72,8 @@ BEGIN
             -- Ensure unique reference by appending a timestamp or count if needed
             -- This prevents "duplicate key" errors if an order is cancelled/refunded multiple times
             v_ref_suffix := CASE 
-                WHEN p_new_status = 'partial' THEN '-PARTIAL-' || (NOW()::epoch::integer % 100000)::text
-                ELSE '-' || (NOW()::epoch::integer % 100000)::text
+                WHEN p_new_status = 'partial' THEN '-PARTIAL-' || (extract(epoch from NOW())::integer % 100000)::text
+                ELSE '-' || (extract(epoch from NOW())::integer % 100000)::text
             END;
 
             -- Record transaction

@@ -921,9 +921,17 @@ export default function MiniAppContent() {
               setServices(prev => prev.filter(s => s.id !== updatedSvc.id));
             } else {
               setServices(prev => {
-                const exists = prev.some(s => s.id === updatedSvc.id);
-                if (exists) {
-                  return prev.map(s => s.id === updatedSvc.id ? { ...s, ...updatedSvc } : s);
+                const existing = prev.find(s => s.id === updatedSvc.id);
+                if (existing) {
+                  // Merge carefully: preserve existing join data if new doesn't have it
+                  return prev.map(s => s.id === updatedSvc.id ? { 
+                    ...s, 
+                    ...updatedSvc,
+                    // Explicitly preserve join objects if the new payload doesn't have them
+                    platforms: (updatedSvc as any).platforms || (s as any).platforms,
+                    categories: (updatedSvc as any).categories || (s as any).categories,
+                    providers: (updatedSvc as any).providers || (s as any).providers
+                  } : s);
                 } else {
                   return [...prev, updatedSvc];
                 }
@@ -2168,7 +2176,8 @@ export default function MiniAppContent() {
       // 1. Search Match
       const matchesSearch = !searchQuery || 
         (s.name && s.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (categoryName && categoryName.toLowerCase().includes(searchQuery.toLowerCase()));
+        (categoryName && categoryName.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (s.id && String(s.id).includes(searchQuery));
       
       // 2. Platform Match
       const matchesPlatform = !selectedPlatformId || 

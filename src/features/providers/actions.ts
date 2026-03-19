@@ -27,7 +27,6 @@ export async function createProvider(data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/providers');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] createProvider failed:', error);
@@ -48,7 +47,6 @@ export async function updateProvider(id: number, data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/providers');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] updateProvider failed:', error);
@@ -68,7 +66,6 @@ export async function deleteProvider(id: number) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/providers');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] deleteProvider failed:', error);

@@ -572,13 +572,18 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-24">
       {/* Platform Selector - Two Column Grid */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
-            <div className={`w-1 h-3 rounded-full ${theme === 'dark' ? 'bg-blue-500' : 'bg-blue-600'}`} />
-            <label className={`text-[9px] font-black uppercase tracking-[0.2em] ${
-              theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-            }`}>Select Platform</label>
-          </div>
+          <button 
+            onClick={() => {
+              setOrderFormData({ link: '', quantity: 0, promo_code: '', runs: 0, interval: 0, details: {} });
+              setAppliedPromo(null);
+              triggerHaptic('light');
+            }}
+            className={`px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest transition-all ${
+              theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
+            }`}
+          >
+            Reset Form
+          </button>
         </div>
         
         <div className="grid grid-cols-2 gap-2">

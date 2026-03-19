@@ -27,7 +27,6 @@ export async function createCategory(data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] createCategory failed:', error);
@@ -48,7 +47,6 @@ export async function updateCategory(id: number, data: any) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] updateCategory failed:', error);
@@ -68,7 +66,6 @@ export async function deleteCategory(id: number) {
       throw new Error(error.message);
     }
     revalidatePath('/admin/services');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('[AdminAction] deleteCategory failed:', error);

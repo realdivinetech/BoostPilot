@@ -101,6 +101,7 @@ export interface Category {
 
 export interface ProvidersClientProps {
   initialProviders: Provider[];
+  platforms: Platform[];
   role?: string;
 }
 

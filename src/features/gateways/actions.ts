@@ -15,7 +15,7 @@ export async function getGatewayStatus() {
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
     
     const { data, error } = await adminClient
       .from('gateway_status_view')
@@ -48,7 +48,7 @@ export async function updateGatewayStatus(
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     // Use the stored procedure to update status and log it
     const { data, error } = await adminClient.rpc('update_gateway_status', {
@@ -88,7 +88,7 @@ export async function updateGatewayFees(
       throw new Error('Fee percentage must be between 0 and 100');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     const { data, error } = await adminClient.rpc('update_gateway_fees', {
       p_gateway_id: gatewayId,
@@ -459,7 +459,7 @@ export async function getGatewayDailyStats(gatewayId?: string, days: number = 30
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     let query = adminClient
       .from('gateway_daily_stats')
@@ -494,7 +494,7 @@ export async function getGatewayDailyStats(gatewayId?: string, days: number = 30
 
 export async function getActiveGatewaysForUser() {
   try {
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     const { data, error } = await adminClient.rpc('get_active_gateways');
 
@@ -516,7 +516,7 @@ export async function getActiveGatewaysForUser() {
 
 export async function canUserAccessGateway(gatewayId: string): Promise<boolean> {
   try {
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     const { data, error } = await adminClient
       .from('payment_gateways')
@@ -544,7 +544,7 @@ export async function setupGatewayPreset(preset: 'heleket-only' | 'ton-only' | '
       throw new Error('Unauthorized');
     }
 
-    const adminClient = createClient();
+    const adminClient = createAdminClient();
 
     // Define presets
     const presets: Record<string, Record<string, { enabled: boolean; show_in_ui: boolean }>> = {

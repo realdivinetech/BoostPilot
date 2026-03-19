@@ -92,7 +92,6 @@ export async function createPromotion(data: any) {
     if (error) throw error;
 
     revalidatePath('/admin/promotions');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('Create Promotion Error:', error);
@@ -118,7 +117,6 @@ export async function updatePromotion(code: string, data: any) {
     if (error) throw error;
 
     revalidatePath('/admin/promotions');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('Update Promotion Error:', error);
@@ -149,7 +147,6 @@ export async function deletePromotion(code: string) {
     if (error) throw error;
 
     revalidatePath('/admin/promotions');
-    revalidatePath('/api/miniapp/init');
     return { success: true };
   } catch (error: any) {
     console.error('Delete Promotion Error:', error);

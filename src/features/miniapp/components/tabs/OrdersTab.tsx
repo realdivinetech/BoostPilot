@@ -81,6 +81,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
     return filteredOrders.filter(order => {
       return (
         String(order.id || '').toLowerCase().includes(query) ||
+        String(order.service_id || '').includes(query) ||
         String(order.services?.name || '').toLowerCase().includes(query) ||
         String(order.link || '').toLowerCase().includes(query) ||
         String(order.status || '').toLowerCase().includes(query) ||
