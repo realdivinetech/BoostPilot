@@ -21,11 +21,7 @@ CREATE POLICY "Users can insert their own announcement views" ON public.announce
 -- Admin can manage all views
 CREATE POLICY "Admin manage announcement views" ON public.announcement_views
     FOR ALL USING (
-        EXISTS (
-            SELECT 1 FROM public.user_roles
-            WHERE user_id = auth.uid()
-            AND role IN ('admin', 'super_admin')
-        )
+        public.check_is_admin()
     );
 
 -- Index for performance
