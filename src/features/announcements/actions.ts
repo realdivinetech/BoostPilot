@@ -98,3 +98,22 @@ export async function deleteAnnouncement(id: string) {
     throw error;
   }
 }
+
+export async function markAnnouncementAsViewed(announcementId: string, userId: string) {
+  try {
+    const admin = createAdminClient();
+    const { error } = await admin
+      .from('announcement_views')
+      .upsert({ user_id: userId, announcement_id: announcementId }, { onConflict: 'user_id,announcement_id' });
+    
+    if (error) {
+      console.error('[Action] Error marking announcement as viewed:', error);
+      throw new Error(error.message);
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    console.error('[Action] markAnnouncementAsViewed failed:', error);
+    throw error;
+  }
+}

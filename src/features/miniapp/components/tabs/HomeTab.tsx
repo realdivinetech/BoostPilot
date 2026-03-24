@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import Image from 'next/image';
-import { formatPrice } from '../../utils';
+import { formatPrice, getDisplayHealth } from '../../utils';
 import { ServiceIcon } from '../ServiceIcon';
 
 interface HomeTabProps {
@@ -201,10 +201,12 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   {(() => {
                     const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
                     if (!svc?.health_status) return null;
+                    const health = getDisplayHealth(svc);
                     return (
                       <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1 ${
-                        svc.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                        svc.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                        health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                        health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                        health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' :
                         'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
                       }`} />
                     );
@@ -368,11 +370,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       {(() => {
                         const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
                         if (!svc?.health_status) return null;
+                        const health = getDisplayHealth(svc);
                         return (
                           <div className="flex items-center gap-1 flex-shrink-0">
                             <span className={`w-1 h-1 rounded-full ${
-                              svc.health_status === 'Good' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                              svc.health_status === 'Fair' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                              health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                              health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                              health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' :
                               'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
                             }`} />
                           </div>

@@ -51,7 +51,8 @@ export async function GET(req: NextRequest) {
     ordersRes,
     favoritesRes,
     transactionsRes,
-    gatewaysRes
+    gatewaysRes,
+    announcementViewsRes
   ] = await Promise.all([
     safeQuery(adminSupabase
       .from('announcements')
@@ -104,7 +105,11 @@ export async function GET(req: NextRequest) {
       .from('settings')
       .select('value')
       .eq('key', 'gateways')
-      .maybeSingle())
+      .maybeSingle()),
+    safeQuery(adminSupabase
+      .from('announcement_views')
+      .select('announcement_id')
+      .eq('user_id', dbUser.id))
   ]);
 
   // Sensitive or specific queries that still need admin client
@@ -212,7 +217,8 @@ export async function GET(req: NextRequest) {
     completedOrdersFetchedCount,
     // Diagnostic: whether DB cached count mismatches the count in fetched orders
     completedOrderCountMismatch: typeof userBalanceRes.data?.completed_order_count === 'number' && userBalanceRes.data.completed_order_count !== completedOrdersFetchedCount,
-    favorites: (favoritesRes.data || []).map(f => f.service_id)
+    favorites: (favoritesRes.data || []).map(f => f.service_id),
+    viewedAnnouncements: (announcementViewsRes.data || []).map(v => v.announcement_id)
   }, {
     headers: {
       'Cache-Control': 'no-store, max-age=0, must-revalidate',

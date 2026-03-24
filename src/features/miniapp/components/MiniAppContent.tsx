@@ -30,6 +30,7 @@ import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
 import { getEffectiveMarkup, formatPrice } from '../utils';
 import { Skeleton } from "@/components/ui/skeleton";
+import { AnnouncementPopup } from '../../announcements/components/AnnouncementPopup';
 
 // --- Skeletons ---
 
@@ -207,6 +208,7 @@ export default function MiniAppContent() {
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [viewedAnnouncementIds, setViewedAnnouncementIds] = useState<string[]>([]);
   const [promos, setPromos] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [favorites, setFavorites] = useState<number[]>([]);
@@ -390,6 +392,7 @@ export default function MiniAppContent() {
         setUser(data.user);
         setTermsAccepted(!!data.user?.terms_accepted);
         setAnnouncements(data.announcements);
+        setViewedAnnouncementIds(data.viewedAnnouncements || []);
         setPromos(data.promos);
         setDbPlatforms(data.platforms || []);
         setDbCategories(data.categories || []);
@@ -2955,6 +2958,15 @@ export default function MiniAppContent() {
           </div>
         </div>
       )}
+      {/* Announcement Popup */}
+      <AnnouncementPopup 
+        announcements={announcements}
+        viewedAnnouncementIds={viewedAnnouncementIds}
+        userId={user?.id || ''}
+        theme={theme}
+        triggerHaptic={triggerHaptic}
+        onViewed={(id) => setViewedAnnouncementIds(prev => [...prev, id])}
+      />
     </div>
   );
 }
