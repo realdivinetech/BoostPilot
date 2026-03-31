@@ -33,15 +33,17 @@ export const AnnouncementPopup: React.FC<AnnouncementPopupProps> = ({
 }) => {
   const [currentAnnouncement, setCurrentAnnouncement] = React.useState<Announcement | null>(null);
   const [isOpen, setIsOpen] = React.useState(false);
+  const [hasShownThisSession, setHasShownThisSession] = React.useState(false);
 
   React.useEffect(() => {
-    if (!announcements || announcements.length === 0) return;
+    if (!announcements || announcements.length === 0 || hasShownThisSession) return;
 
     // Find the latest announcement that hasn't been viewed
     const unseen = announcements.find(ann => !viewedAnnouncementIds.includes(ann.id));
     
     if (unseen) {
       setCurrentAnnouncement(unseen);
+      setHasShownThisSession(true);
       // Small delay to ensure the app is fully loaded
       const timer = setTimeout(() => {
         setIsOpen(true);
@@ -52,7 +54,7 @@ export const AnnouncementPopup: React.FC<AnnouncementPopupProps> = ({
       setIsOpen(false);
       setCurrentAnnouncement(null);
     }
-  }, [announcements, viewedAnnouncementIds, triggerHaptic]);
+  }, [announcements, viewedAnnouncementIds, triggerHaptic, hasShownThisSession]);
 
   const handleClose = async () => {
     if (!currentAnnouncement || !userId) return;
