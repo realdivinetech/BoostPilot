@@ -182,14 +182,26 @@ serve(async (req: Request) => {
                       ));
 
     if (!isSuccess) {
-      const providerError = (firstItem && (firstItem.error || firstItem.message || firstItem.status)) || data?.error || 'Action failed';
+      let providerError = (firstItem && (firstItem.error || firstItem.message || firstItem.status)) || data?.error || 'Action failed';
+      
+      // Map common cryptic provider errors to user-friendly messages
+      const errorMap: Record<string, string> = {
+        'is_not_available': `The ${action} action is not currently available for this order. It may be too recent, or the service doesn't support it for this specific order.`,
+        'already_submitted': `A ${action} request has already been submitted for this order.`,
+        'order_not_found': 'The order was not found by the provider.',
+        'invalid_action': `The ${action} action is not supported by this provider for this service.`,
+        'action_not_found': `The ${action} action is not supported by this provider for this service.`,
+        'not_available': `The ${action} action is not available for this order at this time.`
+      };
+
+      const mappedError = errorMap[providerError.toLowerCase()] || providerError;
       console.error(`[Provider Action] ${action} failed:`, providerError, data);
       
       // Return 200 with success: false so the frontend can display the specific error message
       return new Response(JSON.stringify({ 
         success: false,
-        error: providerError,
-        message: providerError,
+        error: mappedError,
+        message: mappedError,
         details: data 
       }), { 
         status: 200, 
