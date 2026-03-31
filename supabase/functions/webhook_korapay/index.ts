@@ -33,18 +33,22 @@ async function verifySignature(payload: string, signature: string, secret: strin
 }
 
 serve(async (req: Request) => {
+  const startTime = Date.now();
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
 
-  try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+  const supabaseClient = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  )
 
-    const rawPayload = await req.text()
-    const payload = JSON.parse(rawPayload)
+  let payload: any;
+  let rawPayload: string;
+
+  try {
+    rawPayload = await req.text()
+    payload = JSON.parse(rawPayload)
     const signature = req.headers.get('x-korapay-signature') || ''
     const webhookSecret = Deno.env.get('KORAPAY_WEBHOOK_SECRET') ?? Deno.env.get('KORAPAY_SECRET_KEY') ?? ''
 
@@ -68,35 +72,41 @@ serve(async (req: Request) => {
 
     const event = payload.event;
     const data = payload.data;
+    const reference = data.reference;
 
-    console.log(`[Korapay Webhook] Received event: ${event}`, data.reference);
-    
-    if (event === 'charge.success') {
-      const reference = data.reference;
+    console.log(`[Korapay Webhook] Received event: ${event}`, reference);
 
-      const { data: transaction, error: txError } = await supabaseClient
+    // 1. Check for Idempotency using a dedicated log table
+    const { data: existingLog, error: logLookupError } = await supabaseClient
+      .from('webhook_logs')
+      .select('id, status, processed_at')
+      .eq('gateway', 'korapay')
+      .eq('external_reference', reference)
+      .eq('event_type', event)
+      .maybeSingle();
+
+    if (existingLog && existingLog.status === 'success') {
+      console.log(`[Korapay Webhook] Already processed event ${event} for ${reference}`);
+      return new Response(JSON.stringify({ success: true, message: 'Already processed' }), { status: 200, headers: corsHeaders });
+    }
+
+    // 2. Start Processing
+    if (event === 'charge.success' || (event === 'transfer.success' && reference)) {
+      const { data: transactions, error: txError } = await supabaseClient
         .from('transactions')
         .select('*, users(*)')
-        .or(`metadata->>invoice_id.eq.${reference},metadata->>korapay_reference.eq.${reference}`)
-        .single();
+        .or(`metadata->>invoice_id.eq.${reference},metadata->>korapay_reference.eq.${reference},reference.eq.${reference}`);
 
-      if (txError || !transaction) {
+      if (txError || !transactions || transactions.length === 0) {
         console.error('[Korapay Webhook] Transaction not found:', reference);
         return new Response(JSON.stringify({ error: 'Transaction not found' }), { status: 404, headers: corsHeaders });
       }
 
+      const transaction = transactions[0];
+
       if (transaction.status === 'pending') {
         const amountPaidLocal = data.amount_paid || data.amount;
-        const expectedAmountLocal = data.amount;
         const fxRate = transaction.metadata?.fx_rate || 1.0;
-        
-        // Calculate the actual USD amount to credit
-        // We always credit the user based on what they actually paid, 
-        // minus the markup we applied.
-        // markup_multiplier = 1 + (markup_pct / 100)
-        // final_amount_usd = base_amount_usd * markup_multiplier
-        // amount_local = final_amount_usd * fx_rate
-        // base_amount_usd = amount_local / (fx_rate * markup_multiplier)
         
         const { data: gatewaySettings } = await supabaseClient
           .from('settings')
@@ -106,58 +116,38 @@ serve(async (req: Request) => {
         
         const markupPct = gatewaySettings?.value?.korapay?.markup_pct || 1.5;
         const markupMultiplier = 1 + (markupPct / 100);
-        
         const actualAmountUSD = amountPaidLocal / (fxRate * markupMultiplier);
         
-        // Update transaction status
-        const { error: updateError } = await supabaseClient
-          .from('transactions')
-          .update({
-            status: 'success',
-            amount: actualAmountUSD, // Update with actual USD value paid
-            metadata: {
-              ...transaction.metadata,
-              webhook_payload: payload,
-              amount_paid_local: amountPaidLocal,
-              expected_amount_local: expectedAmountLocal,
-              actual_amount_usd: actualAmountUSD,
-              confirmed_at: new Date().toISOString(),
-              confirmed_via: 'webhook',
-              is_partial: amountPaidLocal < expectedAmountLocal,
-              is_overpayment: amountPaidLocal > expectedAmountLocal
-            }
-          })
-          .eq('id', transaction.id);
-
-        if (updateError) {
-          console.error('[Korapay Webhook] Failed to update transaction:', updateError);
-          throw updateError;
-        }
-
-        // Increment user balance
-        const { error: rpcError } = await supabaseClient.rpc('add_funds_with_conversion', {
+        // Update transaction and user balance in a single flow
+        // We use RPC to ensure atomicity
+        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_korapay_deposit', {
+          p_transaction_id: transaction.id,
           p_user_id: transaction.user_id,
-          p_amount_usd: actualAmountUSD
+          p_amount_usd: actualAmountUSD,
+          p_metadata: {
+            ...transaction.metadata,
+            webhook_payload: payload,
+            amount_paid_local: amountPaidLocal,
+            actual_amount_usd: actualAmountUSD,
+            confirmed_at: new Date().toISOString(),
+            confirmed_via: 'webhook'
+          }
         });
 
         if (rpcError) {
-          console.error('[Korapay Webhook] Failed to increment balance:', rpcError);
+          console.error('[Korapay Webhook] RPC Processing Error:', rpcError);
           throw rpcError;
         }
 
-        // Use the actual currency and amount from Korapay for notification
-        // This ensures if they paid 508 NGN, we show 508 NGN, not a rounded USD equivalent
+        // 3. Queue Notification
         const actualCurrency = data.currency || transaction.metadata?.currency_local || 'USD';
-        const actualAmountLocal = amountPaidLocal;
-
-        // Queue Deposit Notification
         await supabaseClient.from('notifications').insert({
           user_id: transaction.user_id,
           type: 'deposit_success',
           payload: { 
             amount: actualAmountUSD, 
             currency: 'USD',
-            converted_amount: actualAmountLocal,
+            converted_amount: amountPaidLocal,
             converted_currency: actualCurrency,
             reference, 
             gateway: 'korapay'
@@ -165,32 +155,35 @@ serve(async (req: Request) => {
           status: 'queued'
         });
 
-        console.log(`[Korapay Webhook] Successfully processed payment for user ${transaction.user_id}: ${actualAmountLocal} ${actualCurrency} ($${actualAmountUSD})`);
-      } else {
-        console.log(`[Korapay Webhook] Transaction ${reference} already processed with status: ${transaction.status}`);
+        console.log(`[Korapay Webhook] Successfully processed ${reference} in ${Date.now() - startTime}ms`);
       }
-    } else if (event === 'charge.failed') {
-      const reference = data.reference;
+    }
 
-      const { data: transaction } = await supabaseClient
-        .from('transactions')
-        .select('id, metadata')
-        .or(`metadata->>invoice_id.eq.${reference},metadata->>korapay_reference.eq.${reference}`)
-        .single();
+    // 4. Log Success
+    await supabaseClient.from('webhook_logs').upsert({
+      gateway: 'korapay',
+      external_reference: reference,
+      event_type: event,
+      payload: payload,
+      status: 'success',
+      processing_time_ms: Date.now() - startTime,
+      processed_at: new Date().toISOString()
+    });
 
-      if (transaction) {
-        await supabaseClient
-          .from('transactions')
-          .update({
-            status: 'failed',
-            metadata: {
-              ...transaction.metadata,
-              webhook_payload: payload,
-              failed_at: new Date().toISOString()
-            }
-          })
-          .eq('id', transaction.id);
-      }
+    // 5. Check if processing was slow (> 30s) and alert if so
+    const duration = Date.now() - startTime;
+    if (duration > 30000) {
+      await supabaseClient.from('notifications').insert({
+        user_id: null,
+        type: 'admin_alert',
+        payload: {
+          title: 'Slow Webhook Warning',
+          message: `Korapay webhook for ${reference} took ${duration}ms to process.`,
+          gateway: 'korapay',
+          reference: reference
+        },
+        status: 'queued'
+      });
     }
 
     return new Response(JSON.stringify({ success: true }), { 
@@ -200,6 +193,23 @@ serve(async (req: Request) => {
 
   } catch (error: any) {
     console.error('[Korapay Webhook] Error:', error);
+    
+    // Log Failure
+    try {
+      await supabaseClient.from('webhook_logs').insert({
+        gateway: 'korapay',
+        external_reference: payload?.data?.reference || 'unknown',
+        event_type: payload?.event || 'unknown',
+        payload: payload || {},
+        status: 'error',
+        error_message: error.message,
+        processing_time_ms: Date.now() - startTime,
+        processed_at: new Date().toISOString()
+      });
+    } catch (logErr) {
+      console.error('Failed to log webhook error:', logErr);
+    }
+
     return new Response(JSON.stringify({ error: error.message }), { 
       status: 500, 
       headers: { ...corsHeaders, 'Content-Type': 'application/json' } 

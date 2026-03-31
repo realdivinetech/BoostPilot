@@ -715,10 +715,11 @@ export default function MiniAppContent() {
             }
           } else if (payload.eventType === 'UPDATE') {
             const updatedOrder = payload.new as Order;
-            
+            const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
+            const oldStatus = (oldOrder?.status || '').toLowerCase();
+            const newStatus = (updatedOrder.status || '').toLowerCase();
+
             setOrders(prev => {
-              const oldOrder = prev.find(o => o.id === updatedOrder.id);
-              
               console.log(`MiniApp: Updating order ${updatedOrder.id} in state`, {
                 oldStatus: oldOrder?.status,
                 newStatus: updatedOrder.status
@@ -729,10 +730,18 @@ export default function MiniAppContent() {
               );
             });
             
+            // Increment/Decrement total completed orders based on status change
+            if (!isCompleted(oldStatus) && isCompleted(newStatus)) {
+              console.log(`MiniApp: Order ${updatedOrder.id} transitioned to completed-like status. Incrementing total count.`);
+              setTotalCompletedOrders(prev => prev + 1);
+            } else if (isCompleted(oldStatus) && !isCompleted(newStatus)) {
+              console.log(`MiniApp: Order ${updatedOrder.id} transitioned out of completed-like status. Decrementing total count.`);
+              setTotalCompletedOrders(prev => Math.max(0, prev - 1));
+            }
+            
             // Get old order to trigger notifications (check after state updates)
             // Use a timeout to ensure ordersRef is updated
             setTimeout(() => {
-              const oldOrder = ordersRef.current.find(o => o.id === updatedOrder.id);
               const currentStatus = (updatedOrder.status || '').toLowerCase();
               
               // Show notification if status changed to final state

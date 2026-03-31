@@ -165,26 +165,21 @@ export async function POST(req: NextRequest) {
         }
       }
       
-      // Update transaction using admin client
-      await adminSupabase.from('transactions').update({
-        status: 'success',
-        amount: amountUSD,
-        metadata: {
+      // Use RPC to process the successful deposit atomically
+      const { data: rpcResult, error: rpcError } = await adminSupabase.rpc('process_korapay_deposit', {
+        p_transaction_id: transaction.id,
+        p_user_id: transaction.user_id,
+        p_amount_usd: amountUSD,
+        p_metadata: {
           ...transaction.metadata,
           check_payload: providerResult,
           confirmed_at: new Date().toISOString(),
           confirmed_via: 'manual_check'
         }
-      }).eq('id', transaction.id);
-
-      // Increment balance using admin client
-      const { error: rpcError } = await adminSupabase.rpc('add_funds_with_conversion', { 
-        p_user_id: transaction.user_id, 
-        p_amount_usd: amountUSD 
       });
 
       if (rpcError) {
-        console.error('Failed to increment balance via RPC:', rpcError);
+        console.error('Failed to process Korapay deposit via RPC:', rpcError);
         return NextResponse.json({ error: 'Failed to update balance. Please contact support.' }, { status: 500 });
       }
 

@@ -544,6 +544,31 @@ serve(async (req) => {
             const apiUrl = provider.api_url;
             const apiKey = provider.api_key;
             
+            // PRE-CHECK: Platform Provider Balance
+            const providerBalance = Number(provider.balance || 0);
+            if (providerBalance < (baseCostUSDRounded)) {
+                console.error('[Edge Function] Platform balance too low for provider:', provider.name);
+                
+                // Create escalation ticket (notification)
+                await supabaseClient.from('notifications').insert({
+                    user_id: null,
+                    type: 'admin_alert',
+                    payload: {
+                        title: 'LOW_PROVIDER_BALANCE_ESCALATION',
+                        message: `URGENT: Insufficient platform credit with provider "${provider.name}". Order ${orderId} failed.`,
+                        userId: user_id,
+                        serviceId: service.id,
+                        providerId: provider.id,
+                        requestedQuantity: totalQuantity,
+                        remainingCredit: providerBalance,
+                        requiredCredit: baseCostUSDRounded
+                    },
+                    status: 'queued'
+                });
+
+                throw new Error('SERVICE_TEMPORARILY_UNAVAILABLE');
+            }
+
             console.log('[Edge Function] Attempting to place order with provider:', {
                 providerId: provider.id,
                 providerName: provider.name,
@@ -642,6 +667,34 @@ serve(async (req) => {
                 providerOrderId = String(providerResponse.order || providerResponse.order_id || providerResponse.id);
                 orderStatus = 'processing';
             } else if (providerResponse.error) {
+                 const errorMsg = String(providerResponse.error).toLowerCase();
+                 const isProviderBalanceIssue = errorMsg.includes('balance') || errorMsg.includes('funds') || errorMsg.includes('money');
+                 
+                 if (isProviderBalanceIssue) {
+                    // Send alert to admin
+                    try {
+                        await supabaseClient.from('notifications').insert({
+                            user_id: null, // Admin/System notification
+                            type: 'admin_alert',
+                            payload: {
+                                title: 'Provider Balance Alert',
+                                message: `Provider "${provider.name}" (ID: ${provider.id}) has insufficient balance to process order ${orderId} for service "${service.name}".`,
+                                provider_id: provider.id,
+                                provider_name: provider.name,
+                                service_id: service.id,
+                                service_name: service.name,
+                                order_id: orderId,
+                                error: providerResponse.error
+                            },
+                            status: 'queued'
+                        });
+                    } catch (alertErr) {
+                        console.error('[Edge Function] Failed to send admin alert:', alertErr);
+                    }
+                    
+                    throw new Error('SERVICE_TEMPORARILY_UNAVAILABLE');
+                 }
+                 
                  throw new Error(providerResponse.error);
             } else if (providerResponse.errors && Array.isArray(providerResponse.errors)) {
                  throw new Error(providerResponse.errors.join(', '));
@@ -735,28 +788,39 @@ serve(async (req) => {
             const errorMessage = e instanceof Error ? e.message : String(e);
 
             // ATOMIC REFUND and Status Update
+            const finalErrorMessage = errorMessage === 'SERVICE_TEMPORARILY_UNAVAILABLE' 
+                ? 'Service is temporarily unavailable. The issue has been escalated automatically.' 
+                : errorMessage;
+
             await supabaseClient.rpc('sync_order_status', {
                 p_order_id: orderId,
                 p_new_status: 'failed',
                 p_remains: totalQuantity,
                 p_start_count: 0,
                 p_refund_amount: finalChargeRounded,
-                p_refund_reason: `Provider Error: ${errorMessage}`,
+                p_refund_reason: `Provider Error: ${finalErrorMessage}`,
                 p_cost: 0
             });
 
-            const errorResponse = { success: false, error: errorMessage, code: 'ORDER_FAILED' };
+            const errorResponse = { 
+                success: false, 
+                error: finalErrorMessage, 
+                code: errorMessage === 'SERVICE_TEMPORARILY_UNAVAILABLE' ? 'PROVIDER_BALANCE_LOW' : 'ORDER_FAILED' 
+            };
+            
+            // For provider balance issues, return 503 as requested
+            const statusCode = errorMessage === 'SERVICE_TEMPORARILY_UNAVAILABLE' ? 503 : 400;
             
             if (idempotencyKey) {
                 await supabaseClient.from('idempotency_keys').insert({
                     key: idempotencyKey,
                     user_id,
                     response_body: errorResponse,
-                    status_code: 400
+                    status_code: statusCode
                 });
             }
 
-            return new Response(JSON.stringify(errorResponse), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 });
+            return new Response(JSON.stringify(errorResponse), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: statusCode });
         }
     } else {
         // Handle services without providers (Already created above, just return success)

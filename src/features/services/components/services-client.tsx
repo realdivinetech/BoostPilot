@@ -12,10 +12,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createService, updateService, deleteService } from '@/features/services/actions';
+import { createService, updateService, deleteService, resetServiceHealth } from '@/features/services/actions';
 import { createPlatform, updatePlatform, deletePlatform } from '@/features/platforms/actions';
 import { createCategory, updateCategory, deleteCategory } from '@/features/categories/actions';
-import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box, Search, ChevronDown } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box, Search, ChevronDown, RefreshCw } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
@@ -55,6 +55,7 @@ const resolveIcon = (icon: string | undefined) => {
   effectiveMarkup,
   handleOpenEdit,
   handleDelete,
+  handleResetHealth,
   confirmDeleteId
 }: { 
   svc: Service, 
@@ -66,6 +67,7 @@ const resolveIcon = (icon: string | undefined) => {
   effectiveMarkup: { val: number, source: string },
   handleOpenEdit: (s: Service) => void,
   handleDelete: (id: number) => void,
+  handleResetHealth: (id: number) => void,
   confirmDeleteId: number | null
 }) => {
   const icon = getServiceIcon({ ...svc, categories: category, platforms: platform });
@@ -187,6 +189,15 @@ const resolveIcon = (icon: string | undefined) => {
       </TableCell>
       <TableCell className="text-right py-4 px-4">
         <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-x-2 group-hover:translate-x-0">
+          <Button 
+            onClick={() => handleResetHealth(svc.id)} 
+            variant="ghost" 
+            size="icon" 
+            title="Reset Health"
+            className="h-10 w-10 rounded-xl hover:bg-emerald-500/10 hover:text-emerald-500 transition-all active:scale-90"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
           <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary transition-all active:scale-90">
             <Pencil className="h-5 w-5" />
           </Button>
@@ -364,6 +375,20 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       return (a.sort_order || 0) - (b.sort_order || 0);
     });
   }, [localCategories, platformMap]);
+
+  const handleResetHealth = async (id: number) => {
+    if (!confirm('Are you sure you want to reset health status for this service to GOOD?')) return;
+    try {
+      setLoading(true);
+      await resetServiceHealth(id);
+      (window as any)?.bpToast?.show?.('Service health reset successfully', 'success');
+      router.refresh();
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to reset health', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleOpenAdd = () => {
     setCurrentService(null);
@@ -789,6 +814,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       effectiveMarkup={(svc as any).effectiveMarkup}
                       handleOpenEdit={handleOpenEdit}
                       handleDelete={handleDelete}
+                      handleResetHealth={handleResetHealth}
                       confirmDeleteId={confirmDeleteId}
                     />
                   ))}

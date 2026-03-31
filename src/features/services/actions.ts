@@ -151,3 +151,42 @@ export async function deleteService(id: number) {
     throw error;
   }
 }
+
+export async function resetServiceHealth(id: number) {
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+
+    const admin = createAdminClient();
+    
+    // Log history
+    const { data: svc } = await admin.from('services').select('health_status, health_metrics').eq('id', id).single();
+    if (svc) {
+      await admin.from('service_health_history').insert({
+        service_id: id,
+        old_status: svc.health_status,
+        new_status: 'GOOD',
+        metrics: svc.health_metrics || {},
+        reason: 'Manual Admin Reset'
+      });
+    }
+
+    const { error } = await admin.from('services').update({
+      health_status: 'GOOD',
+      health_metrics: {
+        avg_completion_time: 0,
+        success_rate: 100,
+        sample_size: 0,
+        last_updated: new Date().toISOString(),
+        manual_reset: true
+      }
+    }).eq('id', id);
+
+    if (error) throw new Error(error.message);
+    revalidatePath('/admin/services');
+    return { success: true };
+  } catch (error: any) {
+    console.error('[AdminAction] resetServiceHealth failed:', error);
+    throw error;
+  }
+}
