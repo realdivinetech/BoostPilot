@@ -68,11 +68,11 @@ serve(async (req: Request) => {
             )
           )
         `)
-        .or('status.in.(pending,processing,refilling,in_progress),refill_status.in.(pending,processing)')
+        .or('status.in.(pending,processing,refilling,refill,in_progress,awaiting,partial),refill_status.in.(pending,processing)')
         .not('provider_order_id', 'is', null)
         .eq('is_manual_override', false)
         .order('last_sync_at', { ascending: true, nullsFirst: true })
-        .limit(500)
+        .limit(100)
 
       if (orderError) throw orderError
       orders = fetchedOrders || [];
@@ -301,12 +301,12 @@ serve(async (req: Request) => {
                 continue
               }
 
-              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/\s+/g, '').replace(/_/g, '').replace(/-/g, '');
+              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/[^a-z0-9]/g, '');
               let newStatus = order.status
 
               if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish'].includes(rawStatus)) newStatus = 'completed'
               else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued', 'shipped', 'shipping'].includes(rawStatus)) {
-                if (['pending', 'awaiting', 'orderplaced', 'queued'].includes(rawStatus)) newStatus = 'pending'
+                if (['pending', 'awaiting', 'orderplaced', 'queued', 'ready'].includes(rawStatus)) newStatus = 'pending'
                 else newStatus = 'processing' 
               }
               else if (['partial', 'partiallycompleted', 'partially'].includes(rawStatus)) newStatus = 'partial'
@@ -314,27 +314,28 @@ serve(async (req: Request) => {
                 newStatus = ['cancelled', 'canceled', 'rejected', 'canceledbyuser'].includes(rawStatus) ? 'cancelled' : 
                             rawStatus === 'refunded' ? 'refunded' : 'failed'
               } else {
-                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatus}`);
+                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatus} (Original: ${providerStatus.status})`);
               }
               
-              const remainsCount = providerStatus.remains !== undefined ? Number(providerStatus.remains) : undefined
-              let startCount = providerStatus.start_count !== undefined ? Number(providerStatus.start_count) : 
-                               providerStatus.start_at !== undefined ? Number(providerStatus.start_at) : undefined
+              const remainsCount = providerStatus.remains !== undefined && !isNaN(Number(providerStatus.remains)) ? Number(providerStatus.remains) : undefined
+              let startCount = providerStatus.start_count !== undefined && !isNaN(Number(providerStatus.start_count)) ? Number(providerStatus.start_count) : 
+                               providerStatus.start_at !== undefined && !isNaN(Number(providerStatus.start_at)) ? Number(providerStatus.start_at) : undefined
               
               // Only update start_count if it's currently null or 0, to avoid it being reset to 0 by provider glitches
               if (order.start_count !== null && order.start_count !== 0 && (startCount === 0 || startCount === undefined)) {
                 startCount = order.start_count;
               }
               
-              const actualCost = providerStatus.charge !== undefined ? Number(providerStatus.charge) : undefined
+              const actualCost = providerStatus.charge !== undefined && !isNaN(Number(providerStatus.charge)) ? Number(providerStatus.charge) : undefined
               
               const statusChanged = newStatus !== order.status;
               // Only consider counts changed if they are non-zero or status changed
-              const countsChanged = remainsCount !== undefined && remainsCount !== order.remaining || 
-                                   startCount !== undefined && startCount !== order.start_count;
+              const countsChanged = (remainsCount !== undefined && remainsCount !== order.remaining) || 
+                                   (startCount !== undefined && startCount !== order.start_count);
               const costChanged = actualCost !== undefined && actualCost !== order.cost;
 
               if (statusChanged || countsChanged || costChanged) {
+                console.log(`[Sync Orders] Updating order ${order.id}: status ${order.status} -> ${newStatus}, remains ${order.remaining} -> ${remainsCount}`);
                 // Calculate refund amount if terminal and status changed
                 let refundAmount = 0;
                 if (statusChanged && ['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
@@ -349,11 +350,11 @@ serve(async (req: Request) => {
                 const { error: rpcError } = await supabaseClient.rpc('sync_order_status', {
                   p_order_id: order.id,
                   p_new_status: newStatus,
-                  p_remains: remainsCount,
-                  p_start_count: startCount,
+                  p_remains: remainsCount === undefined ? null : remainsCount,
+                  p_start_count: startCount === undefined ? null : startCount,
                   p_refund_amount: refundAmount,
                   p_refund_reason: `Auto-sync: ${newStatus}`,
-                  p_cost: actualCost
+                  p_cost: actualCost === undefined ? null : actualCost
                 });
 
                 if (rpcError) {
