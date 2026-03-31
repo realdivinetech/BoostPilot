@@ -57,6 +57,8 @@ export async function GET(req: NextRequest) {
     safeQuery(adminSupabase
       .from('announcements')
       .select('*')
+      .eq('is_active', true)
+      .gte('created_at', dbUser.created_at)
       .order('created_at', { ascending: false })),
     safeQuery(adminSupabase
       .from('promos')

@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
     .from('announcements')
     .select('*')
     .eq('is_active', true)
+    .gte('created_at', user.created_at)
     .order('created_at', { ascending: false });
 
   if (error) {
