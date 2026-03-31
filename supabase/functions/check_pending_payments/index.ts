@@ -69,12 +69,7 @@ serve(async (req: Request) => {
               continue;
             }
 
-            // Try both payloads if needed
-            const payloads = [
-              { merchant_payment_uuid: invoiceId },
-              { order_id: invoiceId }
-            ];
-
+            const payloads = [{ merchant_payment_uuid: invoiceId }, { order_id: invoiceId }];
             let checkResult = null;
             let success = false;
 
@@ -87,11 +82,7 @@ serve(async (req: Request) => {
                 try {
                   const response = await fetch(`${HELEKET_BASE_URL}${ep}`, {
                     method: 'POST',
-                    headers: {
-                      'merchant': HELEKET_MERCHANT_ID,
-                      'Content-Type': 'application/json',
-                      'sign': sign
-                    },
+                    headers: { 'merchant': HELEKET_MERCHANT_ID, 'Content-Type': 'application/json', 'sign': sign },
                     body: compactPayload
                   });
 
@@ -102,9 +93,7 @@ serve(async (req: Request) => {
                       break;
                     }
                   }
-                } catch (e) {
-                  console.error(`[Cron] Error checking ${tx.id} at ${ep}:`, e);
-                }
+                } catch (e) {}
               }
               if (success) break;
             }
@@ -127,72 +116,96 @@ serve(async (req: Request) => {
             }
 
             if (finalStatus === 'success') {
-              // Double check if already processed to avoid race conditions
-              const { data: currentTx } = await supabase
-                .from('transactions')
-                .select('status')
-                .eq('id', tx.id)
-                .single();
-              
-              if (currentTx?.status === 'success') {
-                results.push({ id: tx.id, status: 'already_success' });
-                continue;
-              }
-
-              // Update transaction
-              await supabase.from('transactions').update({
-                status: 'success',
-                amount: amountUSD,
-                metadata: {
+              const { data: rpcResult, error: rpcError } = await supabase.rpc('process_successful_deposit', {
+                p_transaction_id: tx.id,
+                p_user_id: tx.user_id,
+                p_amount_usd: amountUSD,
+                p_metadata: {
                   ...tx.metadata,
                   cron_check_payload: checkResult,
                   confirmed_at: new Date().toISOString(),
                   confirmed_via: 'cron'
                 }
-              }).eq('id', tx.id);
-
-              // Increment balance with conversion
-              const { data: finalAmount, error: rpcError } = await supabase.rpc('add_funds_with_conversion', { 
-                p_user_id: tx.user_id, 
-                p_amount_usd: amountUSD 
               });
 
-              if (rpcError) {
-                console.error(`[Cron] Failed to increment balance for ${tx.id}:`, rpcError);
-                throw rpcError;
+              if (rpcError || !rpcResult) {
+                console.error(`[Cron] Failed to process Heleket deposit for ${tx.id}:`, rpcError);
+                throw rpcError || new Error('RPC failed');
               }
-
-              // Queue notification
-              await supabase.from('notifications').insert({
-                user_id: tx.user_id,
-                type: 'deposit_success',
-                payload: { 
-                  amount: amountUSD, 
-                  currency: 'USD',
-                  converted_amount: finalAmount,
-                  reference: tx.reference, 
-                  gateway: 'heleket'
-                },
-                status: 'queued'
-              });
 
               results.push({ id: tx.id, status: 'success' });
             } else if (finalStatus === 'failed') {
               await supabase.from('transactions').update({
                 status: 'failed',
-                metadata: {
-                  ...tx.metadata,
-                  cron_check_payload: checkResult,
-                  failed_at: new Date().toISOString()
-                }
+                metadata: { ...tx.metadata, cron_check_payload: checkResult, failed_at: new Date().toISOString() }
               }).eq('id', tx.id);
               results.push({ id: tx.id, status: 'failed' });
             } else {
               results.push({ id: tx.id, status: 'still_pending', heleketStatus });
             }
-
           } catch (err) {
-            console.error(`[Cron] Failed to process transaction ${tx.id}:`, err);
+            console.error(`[Cron] Failed to process Heleket transaction ${tx.id}:`, err);
+            results.push({ id: tx.id, status: 'error', error: err.message });
+          }
+        } else if (gateway === 'korapay') {
+          try {
+            const reference = tx.reference;
+            const KORAPAY_SECRET_KEY = Deno.env.get('KORAPAY_SECRET_KEY') || '';
+            
+            const response = await fetch(`https://api.korapay.com/v1/transactions/verify/${reference}`, {
+              method: 'GET',
+              headers: {
+                'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
+                'Content-Type': 'application/json'
+              }
+            });
+
+            if (response.ok) {
+              const checkResult = await response.json();
+              if (checkResult && checkResult.status === 'success' && checkResult.data?.status === 'success') {
+                const data = checkResult.data;
+                const amountPaidLocal = data.amount_paid || data.amount;
+                const fxRate = tx.metadata?.fx_rate || 1.0;
+                
+                const { data: gatewaySettings } = await supabase
+                  .from('settings')
+                  .select('value')
+                  .eq('key', 'gateways')
+                  .single();
+                
+                const markupPct = gatewaySettings?.value?.korapay?.markup_pct || 1.5;
+                const markupMultiplier = 1 + (markupPct / 100);
+                const actualAmountUSD = amountPaidLocal / (fxRate * markupMultiplier);
+
+                // Update transaction and user balance atomically
+                const { data: rpcResult, error: rpcError } = await supabase.rpc('process_successful_deposit', {
+                  p_transaction_id: tx.id,
+                  p_user_id: tx.user_id,
+                  p_amount_usd: actualAmountUSD,
+                  p_metadata: {
+                    ...tx.metadata,
+                    cron_check_payload: checkResult,
+                    confirmed_at: new Date().toISOString(),
+                    confirmed_via: 'cron'
+                  }
+                });
+
+                if (rpcError || !rpcResult) {
+                  console.error(`[Cron] Failed to process Korapay deposit for ${tx.id}:`, rpcError);
+                  throw rpcError || new Error('RPC failed');
+                }
+
+                results.push({ id: tx.id, status: 'success' });
+              } else if (checkResult && checkResult.data?.status === 'failed') {
+                await supabase.from('transactions').update({
+                  status: 'failed',
+                  metadata: { ...tx.metadata, cron_check_payload: checkResult, failed_at: new Date().toISOString() }
+                }).eq('id', tx.id);
+                results.push({ id: tx.id, status: 'failed' });
+              }
+            }
+          } catch (err) {
+            console.error(`[Cron] Failed to process Korapay transaction ${tx.id}:`, err);
             results.push({ id: tx.id, status: 'error', error: err.message });
           }
         } else {

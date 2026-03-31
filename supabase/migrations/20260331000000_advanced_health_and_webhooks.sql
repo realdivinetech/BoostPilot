@@ -27,8 +27,8 @@ CREATE TABLE IF NOT EXISTS public.service_health_history (
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- 3. Atomic Korapay Processing RPC
-CREATE OR REPLACE FUNCTION public.process_korapay_deposit(
+-- 3. Atomic Deposit Processing RPC
+CREATE OR REPLACE FUNCTION public.process_successful_deposit(
     p_transaction_id UUID,
     p_user_id UUID,
     p_amount_usd NUMERIC,
@@ -45,6 +45,7 @@ BEGIN
     WHERE id = p_transaction_id AND status = 'pending';
 
     IF NOT FOUND THEN
+        -- If already success or not pending, return false
         RETURN FALSE;
     END IF;
 

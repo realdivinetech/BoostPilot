@@ -14,29 +14,29 @@ async function md5(text: string): Promise<string> {
 }
 
 serve(async (req: Request) => {
+  const startTime = Date.now();
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders })
   }
 
-  try {
-    const supabaseClient = createClient(
-      Deno.env.get('SUPABASE_URL') ?? '',
-      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-    )
+  const supabaseClient = createClient(
+    Deno.env.get('SUPABASE_URL') ?? '',
+    Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+  )
 
-    // 1. IP Whitelist Check (31.133.220.8)
+  let payload: any;
+  try {
+    // IP Whitelist Check (31.133.220.8)
     const clientIp = req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for') || '';
     const HELEKET_IP = '31.133.220.8';
     
-    // In local development or if behind multiple proxies, we might need more flexible checking,
-    // but for production this is the recommended security measure.
     if (clientIp && !clientIp.includes(HELEKET_IP) && Deno.env.get('ENVIRONMENT') === 'production') {
       console.warn(`Blocked request from unauthorized IP: ${clientIp}`);
       return new Response(JSON.stringify({ error: 'Unauthorized IP' }), { status: 403, headers: corsHeaders });
     }
 
     const raw = await req.text()
-    const payload = JSON.parse(raw)
+    payload = JSON.parse(raw)
     const signature = payload.sign || req.headers.get('sign') || req.headers.get('x-heleket-signature') || ''
     const apiKey = Deno.env.get('HELEKET_API_KEY') ?? ''
     
@@ -50,174 +50,152 @@ serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: 'Server configuration error' }), { status: 500, headers: corsHeaders });
     }
     
-    // Heleket signature algorithm from docs:
-    // 1. Remove 'sign' from payload
-    // 2. JSON encode (compact, no spaces, escaped slashes)
-    // 3. Base64 encode
-    // 4. MD5(Base64 + API_KEY)
-    
-    const payloadToSign = { ...payload };
-    delete payloadToSign.sign;
+    // Sort keys alphabetically for consistent signature verification
+    const sortedPayload: any = {};
+    Object.keys(payload).sort().forEach(key => {
+      if (key !== 'sign') {
+        sortedPayload[key] = payload[key];
+      }
+    });
 
-    // IMPORTANT: Heleket uses escaped slashes: / becomes \/
-    const compactJson = JSON.stringify(payloadToSign).replace(/\//g, '\\/');
+    const compactJson = JSON.stringify(sortedPayload).replace(/\//g, '\\/');
     const b64Text = base64Encode(new TextEncoder().encode(compactJson));
     const expectedSign = await md5(b64Text + apiKey);
 
-    // CRITICAL: Do NOT accept any fallback - only exact match
     if (signature.toLowerCase() !== expectedSign.toLowerCase()) {
       console.error('[Webhook] Signature verification failed!', {
         reference: payload.order_id || payload.reference || payload.uuid,
-        received: signature.slice(0, 8) + '...',
-        expected: expectedSign.slice(0, 8) + '...',
-        payload: compactJson.slice(0, 100) + '...'
       });
-      
-      // Log the full details for debugging (securely)
-      console.error('[Webhook] Full signature mismatch details:', {
-        receivedSignature: signature,
-        expectedSignature: expectedSign,
-        base64Payload: b64Text,
-        compactJson: compactJson
-      });
-      
-      return new Response(JSON.stringify({ 
-        success: false, 
-        error: 'Invalid signature',
-        code: 'SIGNATURE_MISMATCH'
-      }), { status: 403, headers: corsHeaders });
+      return new Response(JSON.stringify({ success: false, error: 'Invalid signature' }), { status: 403, headers: corsHeaders });
     }
-
-    console.log('[Webhook] Signature verified successfully for order:', payload.order_id || payload.reference);
 
     const reference = payload.order_id || payload.reference || payload.uuid;
     const heleketStatus = payload.status;
-    const isFinal = payload.is_final;
     
-    // Heleket uses payment_amount_usd for the actual USD value paid
-    const amountUSD = parseFloat(payload.payment_amount_usd || payload.amount);
-    const currency = payload.currency || 'USD';
+    console.log(`[Heleket Webhook] Received event for ${reference}: ${heleketStatus}`);
 
-    if (!reference) {
-        throw new Error('Invalid payload: missing reference');
+    // 1. Check for Idempotency
+    const { data: existingLog } = await supabaseClient
+      .from('webhook_logs')
+      .select('status')
+      .eq('gateway', 'heleket')
+      .eq('external_reference', reference)
+      .eq('event_type', heleketStatus)
+      .maybeSingle();
+
+    if (existingLog && existingLog.status === 'success') {
+      return new Response(JSON.stringify({ success: true, message: 'Already processed' }), { status: 200, headers: corsHeaders });
+    }
+
+    const amountUSD = parseFloat(payload.payment_amount_usd || payload.amount);
+    
+    // Look up the transaction
+    const { data: transaction, error: txError } = await supabaseClient
+        .from('transactions')
+        .select('*, users(*)')
+        .eq('reference', reference)
+        .single();
+
+    if (txError || !transaction) {
+        console.error(`Transaction not found for reference: ${reference}`);
+        return new Response(JSON.stringify({ error: 'Transaction not found' }), { status: 404, headers: corsHeaders });
     }
 
     // Map Heleket status to our system status
     let systemStatus = 'pending';
     if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
         systemStatus = 'success';
-    } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
-        if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
-            systemStatus = 'failed';
-        }
+    } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus)) {
+        systemStatus = 'failed';
     }
 
-    // Look up the transaction by reference
-    const { data: transaction, error: txError } = await supabaseClient
-        .from('transactions')
-        .select('*, users(*)')
-        .eq('reference', reference)
-        .single()
-
-    if (txError || !transaction) {
-        console.error(`Transaction not found for reference: ${reference}`, txError);
-        throw new Error('Transaction not found');
-    }
-
-    if (transaction.status === 'success') {
-        return new Response(JSON.stringify({ message: 'Already processed' }), { headers: corsHeaders })
-    }
-
-    if (systemStatus === 'success') {
+    if (systemStatus === 'success' && transaction.status === 'pending') {
         const user_id = transaction.user_id;
         
-        // Update Transaction to success
-        await supabaseClient.from('transactions').update({
-            status: 'success',
-            amount: amountUSD, // Ensure we store the final USD amount actually paid
-            metadata: { 
-                ...transaction.metadata,
-                webhook_payload: payload,
-                confirmed_at: new Date().toISOString(),
-                confirmed_via: 'webhook',
-                heleket_status: heleketStatus
-            }
-        }).eq('id', transaction.id)
+        // Use RPC to process the successful deposit atomically
+        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_successful_deposit', {
+          p_transaction_id: transaction.id,
+          p_user_id: user_id,
+          p_amount_usd: amountUSD,
+          p_metadata: { 
+            ...transaction.metadata,
+            webhook_payload: payload,
+            confirmed_at: new Date().toISOString(),
+            confirmed_via: 'webhook',
+            heleket_status: heleketStatus
+          }
+        });
 
-        // Increment Balance with Conversion (USD to User Currency)
-        const { data: finalAmount, error: rpcError } = await supabaseClient.rpc('add_funds_with_conversion', { 
-            p_user_id: user_id, 
-            p_amount_usd: amountUSD 
-        })
-
-        if (rpcError) {
-            console.error('[Webhook] Failed to increment balance via RPC:', rpcError);
-            throw rpcError;
+        if (rpcError || !rpcResult) {
+            console.error('[Webhook] Failed to process deposit via RPC:', rpcError);
+            throw rpcError || new Error('RPC failed to process deposit');
         }
 
-        // Compute display amount in user's currency for notification purposes
-        // If the payment currency matches the user's preferred currency, use the actual paid amount
+        // Compute display amount for notification
         let convertedDisplayAmount = amountUSD;
         let convertedCurrency = 'USD';
         try {
           const userCurrency = transaction.users?.currency || 'USD';
-          const paymentCurrency = payload.currency || 'USD';
-          
-          if (userCurrency === paymentCurrency && payload.amount) {
-            convertedDisplayAmount = parseFloat(payload.amount);
-            convertedCurrency = userCurrency;
-          } else if (userCurrency !== 'USD') {
-            const { data: fx } = await supabaseClient
-              .from('fx_rates')
-              .select('rate, spread_pct')
-              .eq('target_currency', userCurrency)
-              .single();
-            if (fx && fx.rate && fx.rate > 0) {
-              const spread = fx.spread_pct || 0;
-              convertedDisplayAmount = amountUSD * fx.rate * (1 + (spread / 100));
+          if (userCurrency !== 'USD') {
+            const { data: fx } = await supabaseClient.from('fx_rates').select('rate, spread_pct').eq('target_currency', userCurrency).single();
+            if (fx && fx.rate > 0) {
+              convertedDisplayAmount = amountUSD * fx.rate * (1 + (fx.spread_pct || 0) / 100);
               convertedCurrency = userCurrency;
             }
           }
-        } catch (convErr) {
-          console.warn('[Webhook] Failed to compute converted display amount:', convErr);
-        }
+        } catch (e) {}
 
-        // 1. Queue Deposit Notification
         await supabaseClient.from('notifications').insert({
           user_id,
           type: 'deposit_success',
-          payload: { 
-            amount: amountUSD, 
-            currency: 'USD',
-            converted_amount: convertedDisplayAmount,
-            converted_currency: convertedCurrency,
-            reference, 
-            gateway: 'heleket'
-          },
+          payload: { amount: amountUSD, currency: 'USD', converted_amount: convertedDisplayAmount, converted_currency: convertedCurrency, reference, gateway: 'heleket' },
           status: 'queued'
-        })
+        });
     } else if (systemStatus === 'failed') {
         await supabaseClient.from('transactions').update({
             status: 'failed',
-            metadata: { 
-                ...transaction.metadata,
-                webhook_payload: payload,
-                failed_at: new Date().toISOString(),
-                heleket_status: heleketStatus
-            }
-        }).eq('id', transaction.id)
+            metadata: { ...transaction.metadata, webhook_payload: payload, failed_at: new Date().toISOString() }
+        }).eq('id', transaction.id);
     }
 
-    return new Response(
-      JSON.stringify({ success: true }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    )
+    // Log Success
+    await supabaseClient.from('webhook_logs').upsert({
+      gateway: 'heleket',
+      external_reference: reference,
+      event_type: heleketStatus,
+      payload: payload,
+      status: 'success',
+      processing_time_ms: Date.now() - startTime,
+      processed_at: new Date().toISOString()
+    });
 
-  } catch (error) {
+    // Slow Processing Alert (> 30s)
+    const duration = Date.now() - startTime;
+    if (duration > 30000) {
+      await supabaseClient.from('notifications').insert({
+        user_id: null,
+        type: 'admin_alert',
+        payload: { title: 'Slow Webhook Warning', message: `Heleket webhook for ${reference} took ${duration}ms.`, gateway: 'heleket', reference },
+        status: 'queued'
+      });
+    }
+
+    return new Response(JSON.stringify({ success: true }), { status: 200, headers: corsHeaders });
+
+  } catch (error: any) {
     console.error('Webhook processing error:', error);
-    return new Response(
-      JSON.stringify({ success: false, error: error.message }),
-      { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 }
-    )
+    try {
+      await supabaseClient.from('webhook_logs').insert({
+        gateway: 'heleket',
+        external_reference: payload?.order_id || payload?.reference || 'unknown',
+        event_type: payload?.status || 'unknown',
+        payload: payload || {},
+        status: 'error',
+        error_message: error.message,
+        processing_time_ms: Date.now() - startTime,
+        processed_at: new Date().toISOString()
+      });
+    } catch (e) {}
+    return new Response(JSON.stringify({ success: false, error: error.message }), { status: 400, headers: corsHeaders });
   }
 })

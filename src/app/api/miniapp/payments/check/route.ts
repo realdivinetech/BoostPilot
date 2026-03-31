@@ -166,7 +166,7 @@ export async function POST(req: NextRequest) {
       }
       
       // Use RPC to process the successful deposit atomically
-      const { data: rpcResult, error: rpcError } = await adminSupabase.rpc('process_korapay_deposit', {
+      const { data: rpcResult, error: rpcError } = await adminSupabase.rpc('process_successful_deposit', {
         p_transaction_id: transaction.id,
         p_user_id: transaction.user_id,
         p_amount_usd: amountUSD,

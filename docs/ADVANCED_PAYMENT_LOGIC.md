@@ -40,6 +40,6 @@ When the platform's balance with a provider is insufficient to fulfill an order:
 The Korapay deposit flow is now fully automated and resilient.
 
 - **Idempotency**: All incoming webhooks are logged in `webhook_logs`. If a duplicate notification arrives for the same reference and event, it is ignored.
-- **Atomicity**: Transaction updates and balance increments are handled via a single `process_korapay_deposit` RPC function to ensure data consistency.
+- **Atomicity**: Transaction updates and balance increments are handled via a single `process_successful_deposit` RPC function to ensure data consistency.
 - **Slow Processing Alerts**: If a webhook takes longer than **30 seconds** to process, an admin alert is automatically triggered.
 - **Automatic Credit**: The system now handles `charge.success` and `transfer.success` automatically without requiring manual "Verify" clicks.

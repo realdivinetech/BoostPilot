@@ -120,7 +120,7 @@ serve(async (req: Request) => {
         
         // Update transaction and user balance in a single flow
         // We use RPC to ensure atomicity
-        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_korapay_deposit', {
+        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_successful_deposit', {
           p_transaction_id: transaction.id,
           p_user_id: transaction.user_id,
           p_amount_usd: actualAmountUSD,
