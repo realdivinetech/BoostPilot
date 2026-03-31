@@ -81,50 +81,83 @@ serve(async (req: Request) => {
     if (action === 'refill_status') {
       payload.append('action', 'refill_status')
       payload.append('refill', String(order.refill_id || order.provider_order_id)) 
+    } else if (action === 'cancel') {
+      payload.append('action', 'cancel')
+      payload.append('orders', String(order.provider_order_id))
+      // Also send 'order' just in case it's a non-standard API
+      payload.append('order', String(order.provider_order_id))
     } else {
       payload.append('action', action)
       payload.append('order', String(order.provider_order_id))
-      // Some v2 APIs expect 'orders' (plural) for cancel even if it's just one
-      if (action === 'cancel') {
-        payload.append('orders', String(order.provider_order_id))
-      }
     }
 
     let attempts = 0;
     let res;
     let data;
     const maxAttempts = 3;
+    let responseText = "";
 
     while (attempts < maxAttempts) {
       try {
+        console.log(`[Provider Action] Attempt ${attempts + 1}: Fetching ${provider.api_url} with action=${action}`);
         res = await fetch(provider.api_url, {
           method: 'POST',
           body: payload,
+          headers: {
+            'User-Agent': 'BoostPilot/1.0',
+          },
+          signal: AbortSignal.timeout(20000) // 20s timeout per attempt
         })
-        const text = await res.text()
+        
+        responseText = await res.text()
+        console.log(`[Provider Action] Response (${res.status}):`, responseText);
         
         // If 404/405 or action_not_found, try fallback URL
-        if (res.status === 404 || res.status === 405 || text.includes('action_not_found')) {
+        if (res.status === 404 || res.status === 405 || responseText.toLowerCase().includes('action_not_found') || responseText.toLowerCase().includes('not found')) {
             try {
                 const u = new URL(provider.api_url)
                 const fallbackPath = action === 'refill_status' ? '/refill_status' : `/${action}`
                 if (!u.pathname.endsWith(fallbackPath)) {
                     u.pathname += u.pathname.endsWith('/') ? fallbackPath.slice(1) : fallbackPath
                 }
-                const fallbackRes = await fetch(u.toString(), { method: 'POST', body: payload })
+                console.log(`[Provider Action] Trying fallback URL: ${u.toString()}`);
+                const fallbackRes = await fetch(u.toString(), { 
+                  method: 'POST', 
+                  body: payload,
+                  headers: { 'User-Agent': 'BoostPilot/1.0' },
+                  signal: AbortSignal.timeout(15000)
+                })
                 if (fallbackRes.ok) {
-                    data = await fallbackRes.json()
-                    break
+                    const fallbackText = await fallbackRes.text();
+                    try {
+                        data = JSON.parse(fallbackText);
+                        res = fallbackRes;
+                        responseText = fallbackText;
+                        break;
+                    } catch (e) {
+                        console.error('[Provider Action] Fallback response not JSON:', fallbackText);
+                    }
                 }
             } catch (err) {
-                console.error('Fallback attempt failed:', err)
+                console.error('[Provider Action] Fallback attempt failed:', err)
             }
         }
 
-        data = JSON.parse(text)
+        try {
+            data = JSON.parse(responseText)
+        } catch (parseErr) {
+            console.error("[Provider Action] Failed to parse provider response as JSON:", responseText);
+            // If it's a number and we're expecting an ID (like refill_id)
+            if (responseText && responseText.length < 50 && /^\d+$/.test(responseText.trim())) {
+                data = { [action]: responseText.trim() };
+            } else {
+                throw new Error(`Provider returned invalid response format (Status ${res.status})`);
+            }
+        }
         break;
       } catch (e) {
         attempts++;
+        console.error(`[Provider Action] Attempt ${attempts} failed:`, e.message);
         if (attempts === maxAttempts) throw e;
         await new Promise(r => setTimeout(r, 1000 * attempts));
       }
@@ -134,21 +167,29 @@ serve(async (req: Request) => {
     const isArray = Array.isArray(data);
     const firstItem = isArray ? data[0] : data;
     
-    const isSuccess = firstItem.status === 'Success' || 
-                      firstItem.success === true || 
-                      firstItem.ok === true || 
-                      firstItem.ok === 'true' ||
-                      firstItem.refill || 
-                      firstItem.cancel || 
-                      (action === 'cancel' && (firstItem.status === '1' || firstItem.result === 'success' || (isArray && firstItem.order))) ||
-                      (action === 'refill' && (firstItem.status === '1' || firstItem.result === 'success' || firstItem.refill_id));
+    // Improved success detection
+    const isSuccess = (firstItem && (
+                        firstItem.status === 'Success' || 
+                        firstItem.status === 'success' ||
+                        firstItem.status === '1' ||
+                        firstItem.success === true || 
+                        firstItem.success === 'true' ||
+                        firstItem.ok === true || 
+                        firstItem.ok === 'true' ||
+                        firstItem.result === 'success' ||
+                        (action === 'refill' && (firstItem.refill || firstItem.refill_id || firstItem.id)) ||
+                        (action === 'cancel' && (firstItem.cancel || firstItem.order || firstItem.id))
+                      ));
 
     if (!isSuccess) {
-      const providerError = (firstItem && (firstItem.error || firstItem.message || firstItem.status)) || data.error || 'Action failed';
+      const providerError = (firstItem && (firstItem.error || firstItem.message || firstItem.status)) || data?.error || 'Action failed';
+      console.error(`[Provider Action] ${action} failed:`, providerError, data);
+      
       return new Response(JSON.stringify({ 
         success: false,
         error: providerError,
-        data 
+        message: providerError, // Added for frontend compatibility
+        details: data 
       }), { 
         status: 400, 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
