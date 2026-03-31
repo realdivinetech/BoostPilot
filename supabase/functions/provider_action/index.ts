@@ -185,13 +185,14 @@ serve(async (req: Request) => {
       const providerError = (firstItem && (firstItem.error || firstItem.message || firstItem.status)) || data?.error || 'Action failed';
       console.error(`[Provider Action] ${action} failed:`, providerError, data);
       
+      // Return 200 with success: false so the frontend can display the specific error message
       return new Response(JSON.stringify({ 
         success: false,
         error: providerError,
-        message: providerError, // Added for frontend compatibility
+        message: providerError,
         details: data 
       }), { 
-        status: 400, 
+        status: 200, 
         headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
       })
     }

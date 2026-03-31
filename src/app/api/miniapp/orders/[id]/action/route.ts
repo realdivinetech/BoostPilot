@@ -51,17 +51,25 @@ export async function POST(
   });
 
   if (error) {
+    console.error(`[Order Action API] Edge Function invocation failed for order ${orderId}:`, error);
     const status = (error as any)?.status && typeof (error as any).status === 'number'
       ? (error as any).status
       : 500;
-    const message = (data as any)?.error || error.message || 'Provider action failed';
-    return NextResponse.json({ error: message }, { status });
+    
+    // Attempt to extract a better error message if available
+    let message = 'Provider action failed';
+    if (data && (data as any).error) message = (data as any).error;
+    else if (data && (data as any).message) message = (data as any).message;
+    else if (error.message && error.message !== 'Edge Function returned a non-2xx status code') message = error.message;
+
+    return NextResponse.json({ error: message, success: false }, { status });
   }
 
-  if (!data || (data as any)?.success === false) {
+  if (!data || (data as any).success === false) {
     const message = (data as any)?.error || (data as any)?.message || 'Action failed';
-    return NextResponse.json({ error: message }, { status: 400 });
+    console.warn(`[Order Action API] Provider rejected ${action} for order ${orderId}:`, message);
+    return NextResponse.json({ error: message, success: false }, { status: 400 });
   }
 
-  return NextResponse.json(data);
+  return NextResponse.json({ ...data, success: true });
 }
