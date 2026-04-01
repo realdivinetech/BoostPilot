@@ -358,14 +358,16 @@ serve(async (req: Request) => {
               }
               
               // 2. Map Counts (Enhanced field detection)
-              const remainsCount = (providerStatus.remains !== undefined && !isNaN(Number(providerStatus.remains))) ? Number(providerStatus.remains) : 
-                                   (providerStatus.remaining !== undefined && !isNaN(Number(providerStatus.remaining))) ? Number(providerStatus.remaining) : 
-                                   (providerStatus.left !== undefined && !isNaN(Number(providerStatus.left))) ? Number(providerStatus.left) : undefined
+              const remainsCount = (providerStatus.remains !== undefined && !isNaN(Number(providerStatus.remains))) ? Math.floor(Number(providerStatus.remains)) : 
+                                   (providerStatus.remaining !== undefined && !isNaN(Number(providerStatus.remaining))) ? Math.floor(Number(providerStatus.remaining)) : 
+                                   (providerStatus.left !== undefined && !isNaN(Number(providerStatus.left))) ? Math.floor(Number(providerStatus.left)) : 
+                                   (providerStatus.remains_count !== undefined && !isNaN(Number(providerStatus.remains_count))) ? Math.floor(Number(providerStatus.remains_count)) : undefined
               
-              let startCount = (providerStatus.start_count !== undefined && !isNaN(Number(providerStatus.start_count))) ? Number(providerStatus.start_count) : 
-                               (providerStatus.start_at !== undefined && !isNaN(Number(providerStatus.start_at))) ? Number(providerStatus.start_at) : 
-                               (providerStatus.start_count_actual !== undefined && !isNaN(Number(providerStatus.start_count_actual))) ? Number(providerStatus.start_count_actual) : 
-                               (providerStatus.starting_at !== undefined && !isNaN(Number(providerStatus.starting_at))) ? Number(providerStatus.starting_at) : undefined
+              let startCount = (providerStatus.start_count !== undefined && !isNaN(Number(providerStatus.start_count))) ? Math.floor(Number(providerStatus.start_count)) : 
+                               (providerStatus.start_at !== undefined && !isNaN(Number(providerStatus.start_at))) ? Math.floor(Number(providerStatus.start_at)) : 
+                               (providerStatus.start_count_actual !== undefined && !isNaN(Number(providerStatus.start_count_actual))) ? Math.floor(Number(providerStatus.start_count_actual)) : 
+                               (providerStatus.starting_at !== undefined && !isNaN(Number(providerStatus.starting_at))) ? Math.floor(Number(providerStatus.starting_at)) : 
+                               (providerStatus.start_at_actual !== undefined && !isNaN(Number(providerStatus.start_at_actual))) ? Math.floor(Number(providerStatus.start_at_actual)) : undefined
 
               // 3. Safety Fallback: If remains is 0 and status is currently processing, it's likely completed
               if (newStatus === order.status && order.status === 'processing' && remainsCount === 0) {
@@ -380,7 +382,8 @@ serve(async (req: Request) => {
 
                const actualCost = (providerStatus.charge !== undefined && !isNaN(Number(providerStatus.charge))) ? Number(providerStatus.charge) : 
                                   (providerStatus.cost !== undefined && !isNaN(Number(providerStatus.cost))) ? Number(providerStatus.cost) : 
-                                  (providerStatus.price !== undefined && !isNaN(Number(providerStatus.price))) ? Number(providerStatus.price) : undefined
+                                  (providerStatus.price !== undefined && !isNaN(Number(providerStatus.price))) ? Number(providerStatus.price) : 
+                                  (providerStatus.order_charge !== undefined && !isNaN(Number(providerStatus.order_charge))) ? Number(providerStatus.order_charge) : undefined
               
               const statusChanged = newStatus !== order.status;
               // Only consider counts changed if they are non-zero or status changed
@@ -393,9 +396,9 @@ serve(async (req: Request) => {
                 // Calculate refund amount if terminal and status changed
                 let refundAmount = 0;
                 if (statusChanged && ['failed', 'cancelled', 'refunded', 'partial'].includes(newStatus)) {
-                  refundAmount = order.charge || 0;
+                  refundAmount = Number(order.charge || 0);
                   if (newStatus === 'partial' && remainsCount !== undefined && order.quantity > 0) {
-                    const unitPrice = (order.charge || 0) / order.quantity;
+                    const unitPrice = Number(order.charge || 0) / order.quantity;
                     refundAmount = Math.floor(remainsCount * unitPrice * 100) / 100;
                   }
                 }
