@@ -980,7 +980,8 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
             parse_mode='Markdown'
         )
-        return ConversationHandler.ENDawait query.edit_message_text("❌ Error: User profile not found.")
+        await query.edit_message_text("❌ Error: User profile not found.")
+        return ConversationHandler.END
         return ConversationHandler.END
     user_uuid = user_res.data['id']
     

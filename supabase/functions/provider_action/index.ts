@@ -169,16 +169,15 @@ serve(async (req: Request) => {
     
     // Improved success detection
     const isSuccess = (firstItem && (
-                        firstItem.status === 'Success' || 
-                        firstItem.status === 'success' ||
-                        firstItem.status === '1' ||
+                        ['success', 'Success', '1', 'ok', 'OK', 'true'].includes(String(firstItem.status || '').toLowerCase()) ||
+                        ['success', 'Success', '1', 'ok', 'OK', 'true'].includes(String(firstItem.result || '').toLowerCase()) ||
                         firstItem.success === true || 
                         firstItem.success === 'true' ||
                         firstItem.ok === true || 
                         firstItem.ok === 'true' ||
-                        firstItem.result === 'success' ||
                         (action === 'refill' && (firstItem.refill || firstItem.refill_id || firstItem.id)) ||
-                        (action === 'cancel' && (firstItem.cancel || firstItem.order || firstItem.id))
+                        (action === 'cancel' && (firstItem.cancel || firstItem.order || firstItem.id)) ||
+                        (action === 'refill_status' && (firstItem.status || firstItem.order_status))
                       ));
 
     if (!isSuccess) {
@@ -275,10 +274,11 @@ serve(async (req: Request) => {
           metadata: { refill_id: refillId, provider_response: data }
         })
       } else if (action === 'refill_status') {
-        const rawRefillStatus = (data.status || '').toLowerCase();
+        const rawRefillStatus = (data.status || data.order_status || '').toLowerCase();
         let newRefillStatus = 'pending';
-        if (['completed', 'success'].includes(rawRefillStatus)) newRefillStatus = 'completed';
-        else if (['rejected', 'failed'].includes(rawRefillStatus)) newRefillStatus = 'rejected';
+        if (['completed', 'success', 'done', 'finished', 'delivered', 'processed'].includes(rawRefillStatus)) newRefillStatus = 'completed';
+        else if (['rejected', 'failed', 'error', 'cancelled'].includes(rawRefillStatus)) newRefillStatus = 'rejected';
+        else if (['processing', 'inprogress', 'pending'].includes(rawRefillStatus)) newRefillStatus = 'processing';
         
         await supabaseClient.rpc('sync_refill_status', {
           p_order_id: order.id,
