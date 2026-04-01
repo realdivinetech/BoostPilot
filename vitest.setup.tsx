@@ -49,6 +49,9 @@ vi.mock('@twa-dev/sdk', () => ({
   },
 }));
 
+// JSDOM lacks scrollTo; polyfill to avoid `Not implemented: Window's scrollTo()`
+window.scrollTo = vi.fn();
+
 // Mock Next.js router
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
