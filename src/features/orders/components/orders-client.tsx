@@ -68,10 +68,11 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
 
   const filteredOrders = initialOrders.filter(o => {
     const username = Array.isArray(o.users) ? o.users[0]?.username : o.users?.username;
+    const serviceName = o.services?.name || o.service?.name || '';
     const matchesSearch = (username?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
            o.id.includes(searchQuery) ||
            (o.service_id && String(o.service_id).includes(searchQuery)) ||
-           (o.services?.name?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
+           (serviceName.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
            o.link.toLowerCase().includes(searchQuery.toLowerCase());
     
     const statusValue = o.status.toLowerCase();
@@ -203,6 +204,10 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
         </div>
       }
     >
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm font-medium">Showing {filteredOrders.length} of {initialOrders.length} orders</p>
+        <p className="text-sm text-muted-foreground">Admin currency: {adminCurrency}</p>
+      </div>
       <div className="border rounded-xl bg-card/50 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <Table>
@@ -220,6 +225,13 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
               </TableRow>
             </TableHeader>
             <TableBody>
+              {filteredOrders.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
+                    No orders found. Try changing search or status filter.
+                  </TableCell>
+                </TableRow>
+              )}
               {filteredOrders.map((order) => (
                 <TableRow key={order.id} className="group hover:bg-muted/10 transition-colors">
                   <TableCell className="whitespace-nowrap px-6 py-5">
@@ -239,9 +251,9 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                   </TableCell>
                   <TableCell className="px-6 py-5">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[14px] font-black text-primary group-hover:text-blue-500 transition-colors" title={order.services?.name || `Service #${order.service_id}`}>
+                      <span className="text-[14px] font-black text-primary group-hover:text-blue-500 transition-colors" title={serviceName || `Service #${order.service_id}`}>
                         <span className="opacity-40 mr-1.5 font-mono text-[11px]">#{order.service_id}</span>
-                        {order.services?.name || 'Unknown Service'}
+                        {serviceName || 'Unknown Service'}
                       </span>
                       <a 
                         href={order.link} 
