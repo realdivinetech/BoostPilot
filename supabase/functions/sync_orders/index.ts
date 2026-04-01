@@ -333,14 +333,16 @@ serve(async (req: Request) => {
               const rawStatus = (providerStatus.status || providerStatus.order_status || providerStatus.state || '').toString().toLowerCase().trim().replace(/[^a-z0-9]/g, '');
               let newStatus = order.status
 
+              console.log(`[Sync Orders] Processing provider order ${order.provider_order_id} for order ${order.id}. Raw status: "${rawStatus}", Remains: ${providerStatus.remains}, Start: ${providerStatus.start_count}`);
+
               // 1. Map Status (Expanded whitelist)
               if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish', '1', 'delivered', 'successful', 'filled', 'processed'].includes(rawStatus)) {
                 newStatus = 'completed'
               } 
-              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued', 'shipped', 'shipping', '0', 'starting', 'running'].includes(rawStatus)) {
+              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued', 'shipped', 'shipping', '0', 'starting', 'running', 'in_progress'].includes(rawStatus)) {
                 // If the provider says it's pending/ready/etc. but our DB is already processing, don't move it BACK to pending
                 if (['pending', 'orderplaced', 'queued', 'ready', '0', 'starting'].includes(rawStatus)) {
-                  if (order.status !== 'processing') newStatus = 'pending'
+                  if (order.status !== 'processing' && order.status !== 'in_progress') newStatus = 'pending'
                 } else if (rawStatus === 'awaiting') {
                   newStatus = 'awaiting'
                 } else {
@@ -369,10 +371,16 @@ serve(async (req: Request) => {
                                (providerStatus.starting_at !== undefined && !isNaN(Number(providerStatus.starting_at))) ? Math.floor(Number(providerStatus.starting_at)) : 
                                (providerStatus.start_at_actual !== undefined && !isNaN(Number(providerStatus.start_at_actual))) ? Math.floor(Number(providerStatus.start_at_actual)) : undefined
 
-              // 3. Safety Fallback: If remains is 0 and status is currently processing, it's likely completed
-              if (newStatus === order.status && order.status === 'processing' && remainsCount === 0) {
+              // 3. Safety Fallback: If remains is 0 and it's not a terminal status, mark as completed
+              if (!['completed', 'partial', 'cancelled', 'refunded', 'failed'].includes(newStatus) && remainsCount === 0) {
                 console.log(`[Sync Orders] Order ${order.id} remains is 0, marking as completed (Fallback)`);
                 newStatus = 'completed';
+              }
+              
+              // 4. Force status change to 'completed' if remains is 0, regardless of rawStatus
+              if (remainsCount === 0 && (newStatus !== 'completed' && newStatus !== 'partial' && newStatus !== 'cancelled')) {
+                  console.log(`[Sync Orders] Forcing status 'completed' for order ${order.id} because remains is 0`);
+                  newStatus = 'completed';
               }
                
                // Only update start_count if it's currently null or 0, to avoid it being reset to 0 by provider glitches
