@@ -56,6 +56,12 @@ vi.mock('next/navigation', () => ({
     replace: vi.fn(),
     prefetch: vi.fn(),
   }),
+  useSearchParams: () => ({
+    get: (key: string) => {
+      const params = new URLSearchParams();
+      return params.get(key);
+    },
+  }),
 }));
 
 // Mock UI components to save memory

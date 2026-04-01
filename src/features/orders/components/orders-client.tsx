@@ -251,10 +251,15 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                   </TableCell>
                   <TableCell className="px-6 py-5">
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-[14px] font-black text-primary group-hover:text-blue-500 transition-colors" title={serviceName || `Service #${order.service_id}`}>
-                        <span className="opacity-40 mr-1.5 font-mono text-[11px]">#{order.service_id}</span>
-                        {serviceName || 'Unknown Service'}
-                      </span>
+                      {(() => {
+                        const serviceName = order.services?.name || order.service?.name || '';
+                        return (
+                          <span className="text-[14px] font-black text-primary group-hover:text-blue-500 transition-colors" title={serviceName || `Service #${order.service_id}`}>
+                            <span className="opacity-40 mr-1.5 font-mono text-[11px]">#{order.service_id}</span>
+                            {serviceName || 'Unknown Service'}
+                          </span>
+                        );
+                      })()}
                       <a 
                         href={order.link} 
                         target="_blank" 
