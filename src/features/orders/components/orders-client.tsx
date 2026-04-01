@@ -32,6 +32,9 @@ interface Order {
   remaining?: number;
   created_at: string;
   users?: { username: string; currency: string } | { username: string; currency: string }[];
+  service?: {
+    name: string;
+  };
   services?: {
     name: string;
     providers?: {
@@ -167,6 +170,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
         <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
           <div className="relative w-full md:w-48">
             <select
+                aria-label="Filter order status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="w-full h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer text-muted-foreground hover:text-foreground"
@@ -347,6 +351,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                 <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
                 <div className="relative">
                   <select
+                    aria-label="Order status"
                     value={newStatus}
                     onChange={(e) => setNewStatus(e.target.value)}
                     className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"

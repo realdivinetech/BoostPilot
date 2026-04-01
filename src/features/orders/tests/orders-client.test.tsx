@@ -90,8 +90,8 @@ describe('OrdersClient', () => {
 
     expect(screen.getByText('Update Status')).toBeInTheDocument();
 
-    // Select new status
-    const statusSelect = screen.getByRole('combobox');
+    // Select new status (modal combobox)
+    const statusSelect = screen.getByLabelText('Order status');
     fireEvent.change(statusSelect, { target: { value: 'processing' } });
 
     const saveButton = screen.getByRole('button', { name: /Save Changes/ });
