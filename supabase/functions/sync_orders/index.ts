@@ -73,7 +73,7 @@ serve(async (req: Request) => {
             )
           )
         `)
-        .or('status.in.(pending,processing,refilling,refill,in_progress,awaiting,partial,queued),refill_status.in.(pending,processing)')
+        .or('status.in.(pending,processing,refilling,in_progress,awaiting,partial),refill_status.in.(pending,processing)')
         .not('provider_order_id', 'is', null)
         .eq('is_manual_override', false)
         .order('last_sync_at', { ascending: true, nullsFirst: true })

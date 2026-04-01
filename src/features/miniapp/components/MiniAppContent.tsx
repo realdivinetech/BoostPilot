@@ -517,34 +517,7 @@ export default function MiniAppContent() {
           try {
             const data = await res.json();
             if (url.includes('/services')) {
-              setServices(prev => {
-                const svcMap = new Map(prev.map(s => [s.id, s]));
-                data.forEach((s: Service) => {
-                  if (!svcMap.has(s.id)) {
-                    svcMap.set(s.id, s);
-                  } else {
-                    // Merge carefully: preserve existing data but apply new updates
-                    const existing = svcMap.get(s.id)!;
-                    const merged = {
-                      ...existing,
-                      ...s,
-                      // Explicitly preserve critical fields that might come back undefined
-                      markup_pct: s.markup_pct !== undefined ? s.markup_pct : existing.markup_pct,
-                      has_refill: s.has_refill !== undefined ? s.has_refill : existing.has_refill,
-                      has_cancel: s.has_cancel !== undefined ? s.has_cancel : existing.has_cancel,
-                      has_drip: s.has_drip !== undefined ? s.has_drip : existing.has_drip,
-                      min_qty: s.min_qty !== undefined ? s.min_qty : existing.min_qty,
-                      max_qty: s.max_qty !== undefined ? s.max_qty : existing.max_qty,
-                      rate_per_1000_base: s.rate_per_1000_base !== undefined ? s.rate_per_1000_base : existing.rate_per_1000_base,
-                      // Preserve health data if new doesn't have it
-                      health_status: s.health_status || existing.health_status,
-                      health_metrics: s.health_metrics || existing.health_metrics
-                    };
-                    svcMap.set(s.id, merged);
-                  }
-                });
-                return Array.from(svcMap.values());
-              });
+              setServices(data);
             }
             if (url.includes('/favorites')) setFavorites(data);
             if (url.includes('/orders')) {
