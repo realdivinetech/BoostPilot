@@ -274,12 +274,18 @@ serve(async (req: Request) => {
           metadata: { refill_id: refillId, provider_response: data }
         })
       } else if (action === 'refill_status') {
-        const rawRefillStatus = (data.status || data.order_status || '').toLowerCase();
+        const rawRefillStatusSource = (data.status || data.order_status || data.state || data.status_text || '').toString().toLowerCase();
+        const rawRefillStatus = rawRefillStatusSource.replace(/[^a-z0-9]/g, '');
         let newRefillStatus = 'pending';
-        if (['completed', 'success', 'done', 'finished', 'delivered', 'processed'].includes(rawRefillStatus)) newRefillStatus = 'completed';
-        else if (['rejected', 'failed', 'error', 'cancelled'].includes(rawRefillStatus)) newRefillStatus = 'rejected';
-        else if (['processing', 'inprogress', 'pending'].includes(rawRefillStatus)) newRefillStatus = 'processing';
-        
+
+        if (/(completed|complete|success|done|finished|delivered|processed|fulfilled)/.test(rawRefillStatusSource) || rawRefillStatus === '1' || rawRefillStatus === '100') {
+          newRefillStatus = 'completed';
+        } else if (/(rejected|failed|error|cancelled|canceled)/.test(rawRefillStatusSource) || rawRefillStatus === '2') {
+          newRefillStatus = 'rejected';
+        } else if (/(processing|inprogress|pending|awaiting)/.test(rawRefillStatusSource) || rawRefillStatus === '0') {
+          newRefillStatus = 'processing';
+        }
+
         await supabaseClient.rpc('sync_refill_status', {
           p_order_id: order.id,
           p_new_refill_status: newRefillStatus

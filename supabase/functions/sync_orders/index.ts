@@ -271,32 +271,59 @@ serve(async (req: Request) => {
           
           if (statusData && !statusData.error) {
             const normalizedStatusData = statusData?.data ?? statusData
+
+            const getOrderObjectForId = (obj: any, targetId: string) => {
+              if (!obj || typeof obj !== 'object') return null
+              if (obj.order && String(obj.order) === targetId) return obj
+              if (obj.order_id && String(obj.order_id) === targetId) return obj
+              if (obj.id && String(obj.id) === targetId) return obj
+              return null
+            }
+
             const getStatus = (id: string) => {
               const targetId = String(id)
+
               if (Array.isArray(normalizedStatusData)) {
                 return normalizedStatusData.find((item: any) => {
                   const itemId = String(item?.order ?? item?.id ?? item?.order_id ?? '')
                   return itemId === targetId
-                });
+                })
               }
 
               if (normalizedStatusData && typeof normalizedStatusData === 'object') {
-                if ('status' in normalizedStatusData) {
-                  return normalizedStatusData
-                }
+                // 1. If this is a direct order object for a single order
+                const directOrder = getOrderObjectForId(normalizedStatusData, targetId)
+                if (directOrder) return directOrder
 
-                const direct = normalizedStatusData[targetId]
+                // 2. If it is an object indexed by order IDs
+                const direct = normalizedStatusData[targetId] || normalizedStatusData[String(Number(targetId))]
                 if (direct) return direct
 
-                const alt = normalizedStatusData[String(Number(targetId))]
-                if (alt) return alt
+                // 3. If it has nested order map in orders / data / result
+                const nested = normalizedStatusData.orders ?? normalizedStatusData.data ?? normalizedStatusData.result
+                if (nested && Array.isArray(nested)) {
+                  return nested.find((item: any) => {
+                    const itemId = String(item?.order ?? item?.id ?? item?.order_id ?? '')
+                    return itemId === targetId
+                  })
+                }
+                if (nested && nested[targetId]) return nested[targetId]
 
+                // 4. fallback: by key
                 for (const [key, value] of Object.entries(normalizedStatusData)) {
                   if (String(key) === targetId) return value
                 }
+
+                // 5. Last resort: if object looks like a status object itself (no nested order collection)
+                if (!('orders' in normalizedStatusData) && !('data' in normalizedStatusData) && !('result' in normalizedStatusData)) {
+                  if ('status' in normalizedStatusData || 'order_status' in normalizedStatusData || 'state' in normalizedStatusData) {
+                    return normalizedStatusData
+                  }
+                }
               }
+
               return null
-            };
+            }
 
             for (const order of statusOrders) {
               const providerStatus = getStatus(order.provider_order_id)
@@ -330,33 +357,32 @@ serve(async (req: Request) => {
                 continue
               }
 
-              const rawStatus = (providerStatus.status || providerStatus.order_status || providerStatus.state || '').toString().toLowerCase().trim().replace(/[^a-z0-9]/g, '');
+              const rawStatusSource = (providerStatus.status || providerStatus.order_status || providerStatus.state || providerStatus.status_text || providerStatus.status_description || '').toString().trim();
+              const rawStatus = rawStatusSource.toLowerCase().replace(/[^a-z0-9]/g, '');
               let newStatus = order.status
 
-              console.log(`[Sync Orders] Processing provider order ${order.provider_order_id} for order ${order.id}. Raw status: "${rawStatus}", Remains: ${providerStatus.remains}, Start: ${providerStatus.start_count}`);
+              console.log(`[Sync Orders] Processing provider order ${order.provider_order_id} for order ${order.id}. Raw status: "${rawStatusSource}", Normalized: "${rawStatus}", Remains: ${providerStatus.remains}, Start: ${providerStatus.start_count}`);
 
-              // 1. Map Status (Expanded whitelist)
-              if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish', '1', 'delivered', 'successful', 'filled', 'processed'].includes(rawStatus)) {
+              // 1. Map Status (Expanded keyword matching with fallback to numeric codes)
+              const completedPattern = /(completed|complete|finished|done|success|full|finish|delivered|successful|filled|processed|fulfilled)/;
+              const processingPattern = /(processing|inprogress|pending|awaiting|ready|active|orderplaced|queued|shipped|shipping|starting|running)/;
+              const partialPattern = /(partial|partiallycompleted|partially)/;
+              const failedPattern = /(cancelled|canceled|rejected|refunded|failed|error|fail|canceledbyuser|notfound|missing|expired|voided|declined)/;
+
+              if (completedPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '1' || rawStatus === '100') {
                 newStatus = 'completed'
-              } 
-              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued', 'shipped', 'shipping', '0', 'starting', 'running', 'in_progress'].includes(rawStatus)) {
-                // If the provider says it's pending/ready/etc. but our DB is already processing, don't move it BACK to pending
+              } else if (partialPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '50') {
+                newStatus = 'partial'
+              } else if (failedPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '2') {
+                newStatus = ['cancelled', 'canceled', 'rejected', 'canceledbyuser', 'expired', 'voided', 'declined'].includes(rawStatus) ? 'cancelled' : (rawStatus === 'refunded' ? 'refunded' : 'failed')
+              } else if (processingPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '0') {
                 if (['pending', 'orderplaced', 'queued', 'ready', '0', 'starting'].includes(rawStatus)) {
                   if (order.status !== 'processing' && order.status !== 'in_progress') newStatus = 'pending'
                 } else {
-                  // Standard mapping
-                  newStatus = (rawStatus === 'in_progress' || rawStatus === 'inprogress') ? 'in_progress' : 
-                             'processing';
+                  newStatus = (rawStatus === 'in_progress' || rawStatus === 'inprogress') ? 'in_progress' : 'processing'
                 }
-              }
-              else if (['partial', 'partiallycompleted', 'partially'].includes(rawStatus)) {
-                newStatus = 'partial'
-              }
-              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail', 'canceledbyuser', 'notfound', 'missing', '2', 'expired', 'voided', 'declined'].includes(rawStatus)) {
-                newStatus = ['cancelled', 'canceled', 'rejected', 'canceledbyuser', 'expired', 'voided', 'declined'].includes(rawStatus) ? 'cancelled' : 
-                            rawStatus === 'refunded' ? 'refunded' : 'failed'
               } else {
-                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatus} (Original: ${providerStatus.status || providerStatus.order_status || providerStatus.state})`);
+                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatusSource} normalized: ${rawStatus}`);
               }
               
               // 2. Map Counts (Enhanced field detection)
