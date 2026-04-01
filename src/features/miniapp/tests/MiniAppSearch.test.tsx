@@ -9,6 +9,24 @@ global.fetch = mockFetch;
 
 describe('MiniAppContent - Search', () => {
   const defaultMockImplementation = (url: string) => {
+    if (url.includes('/api/miniapp/init')) {
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          user: { id: '1', telegram_id: 123, username: 'test', balance: 100, currency: 'USD' },
+          services: [
+            { id: 1, name: 'Instagram Followers', rate_per_1000_base: 10, min_qty: 10, max_qty: 100, platforms: { id: 1, name: 'Instagram' } },
+            { id: 2, name: 'TikTok Likes', rate_per_1000_base: 5, min_qty: 10, max_qty: 100, platforms: { id: 2, name: 'TikTok' } }
+          ],
+          platforms: [{ id: 1, name: 'Instagram', icon: '📸' }, { id: 2, name: 'TikTok', icon: '🎵' }],
+          categories: [{ id: 1, name: 'Followers', icon: '👤', platform_id: 1 }, { id: 2, name: 'Likes', icon: '❤️', platform_id: 2 }],
+          orders: [],
+          announcements: [],
+          promos: [],
+          favorites: []
+        })
+      });
+    }
     if (url.includes('/api/miniapp/user/favorites')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve([]) });
     }

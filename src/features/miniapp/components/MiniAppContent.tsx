@@ -398,7 +398,25 @@ export default function MiniAppContent() {
         setDbCategories(data.categories || []);
         setFxRates(data.fxRates);
         setGatewaysConfig(data.gatewaysConfig || {});
-        setServices(data.services || []);
+        const initialServices = data.services || [];
+        setServices(initialServices);
+
+        if ((!initialServices || initialServices.length === 0)) {
+          // Fallback for environments where /api/miniapp/init does not include services
+          try {
+            const fallbackServicesResp = await fetch(`/api/miniapp/services?t=${timestamp}`, {
+              headers,
+              cache: 'no-store'
+            });
+            if (fallbackServicesResp.ok) {
+              const fallbackServices = await fallbackServicesResp.json();
+              setServices(Array.isArray(fallbackServices) ? fallbackServices : []);
+            }
+          } catch (fallbackErr) {
+            console.warn('MiniApp: Fallback services fetch failed', fallbackErr);
+          }
+        }
+
         setTransactions(prev => {
           // Merge new transactions with existing ones, avoiding duplicates by ID
           const txMap = new Map(prev.map(t => [t.id, t]));
