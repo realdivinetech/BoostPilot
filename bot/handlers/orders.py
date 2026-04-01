@@ -970,9 +970,17 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return ConversationHandler.END
     user_id_tg = user.id
     # Get UUID
-    user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user_id_tg).maybe_single())
+    user_res = safe_db_execute(supabase.table("users").select("id, terms_accepted").eq("telegram_id", user_id_tg).maybe_single())
     if not user_res or not user_res.data:
-        await query.edit_message_text("❌ Error: User profile not found.")
+        return ConversationHandler.END
+
+    if not user_res.data.get('terms_accepted'):
+        await query.edit_message_text(
+            "❌ **Terms of Service Not Accepted**\n\nTo place an order, you must first accept our Terms of Service. You can do this in the Mini App.",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
+            parse_mode='Markdown'
+        )
+        return ConversationHandler.ENDawait query.edit_message_text("❌ Error: User profile not found.")
         return ConversationHandler.END
     user_uuid = user_res.data['id']
     

@@ -177,6 +177,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                 <option value="in_progress">In Progress</option>
                 <option value="completed">Completed</option>
                 <option value="partial">Partial</option>
+                <option value="awaiting">Awaiting</option>
                 <option value="cancelled">Cancelled</option>
                 <option value="failed">Failed</option>
                 <option value="refilling">Refilling</option>
@@ -355,6 +356,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                     <option value="in_progress">In Progress</option>
                     <option value="completed">Completed</option>
                     <option value="partial">Partial</option>
+                    <option value="awaiting">Awaiting</option>
                     <option value="cancelled">Cancelled</option>
                     <option value="refilling">Refilling</option>
                     <option value="failed">Failed</option>

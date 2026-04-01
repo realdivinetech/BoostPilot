@@ -209,7 +209,8 @@ export default function MiniAppContent() {
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [viewedAnnouncementIds, setViewedAnnouncementIds] = useState<string[]>([]);
-  const [promos, setPromos] = useState<any[]>([]);
+  const [announcements, setAnnouncements] = useState<any[]>([]);
+  const [viewedAnnouncements, setViewedAnnouncements] = useState<string[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [favorites, setFavorites] = useState<number[]>([]);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -1480,13 +1481,8 @@ export default function MiniAppContent() {
       }
 
       const userCurrency = user?.currency || 'USD';
-      const userBalanceInUserCurrency = getPrice(Number(user?.balance) || 0, 'USD', false).amount;
-      const costInUserCurrency = getPrice(estimatedCostUSD, 'USD', true).amount;
-
-      if (userBalanceInUserCurrency < (costInUserCurrency - 0.000001)) {
-        const formattedCost = formatPrice(costInUserCurrency, userCurrency);
-        const formattedBalance = formatPrice(userBalanceInUserCurrency, userCurrency);
-        setValidationError(`Insufficient balance. Cost: ${formattedCost}, Balance: ${formattedBalance}`);
+      if (!termsAccepted) {
+        setValidationError('You must accept the Terms of Service to place an order.');
         triggerHaptic('error');
         return;
       }
@@ -2975,7 +2971,13 @@ export default function MiniAppContent() {
         theme={theme}
         triggerHaptic={triggerHaptic}
         onViewed={(id) => setViewedAnnouncementIds(prev => [...prev, id])}
+      <AnnouncementPopup 
+        announcements={announcements}
+        viewedAnnouncementIds={viewedAnnouncements}
+        userId={user?.id || ''}
+        theme={theme}
+        triggerHaptic={triggerHaptic}
+        onViewed={(id) => setViewedAnnouncements(prev => [...prev, id])}
       />
-    </div>
   );
 }

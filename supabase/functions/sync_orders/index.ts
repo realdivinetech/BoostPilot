@@ -22,23 +22,28 @@ serve(async (req: Request) => {
 
     const supabaseClient = createClient(supabaseUrl, supabaseKey)
 
+    const isCron = req.headers.get('x-supabase-cron') === 'true'
+
     // Parse request body for potential notification trigger
     let body: any = null;
     let notificationTrigger = false;
+    let mode = 'all';
+    
     try {
       body = await req.json();
       if (body?.notification_id || body?.mode === 'notifications_only') {
         notificationTrigger = true;
+        mode = 'notifications_only';
       }
     } catch (e) {
       // Body might be empty, that's fine
     }
 
     // 1. Fetch processing or refilling orders with provider info
-    // Skip this if we're only here for notifications to save resources
+    // Fetch if NOT a specific notification trigger OR if specifically requested to sync
     let orders = [];
-    if (!notificationTrigger) {
-      console.log('[Sync Orders] Fetching orders for provider sync...');
+    if (mode === 'all' || !notificationTrigger || isCron) {
+      console.log(`[Sync Orders] Fetching orders for provider sync... (isCron: ${isCron}, trigger: ${notificationTrigger})`);
       const { data: fetchedOrders, error: orderError } = await supabaseClient
         .from('orders')
         .select(`
@@ -68,14 +73,18 @@ serve(async (req: Request) => {
             )
           )
         `)
-        .or('status.in.(pending,processing,refilling,refill,in_progress,awaiting,partial),refill_status.in.(pending,processing)')
+        .or('status.in.(pending,processing,refilling,refill,in_progress,awaiting,partial,queued),refill_status.in.(pending,processing)')
         .not('provider_order_id', 'is', null)
         .eq('is_manual_override', false)
         .order('last_sync_at', { ascending: true, nullsFirst: true })
         .limit(100)
 
-      if (orderError) throw orderError
+      if (orderError) {
+        console.error('[Sync Orders] Error fetching orders:', orderError)
+        throw orderError
+      }
       orders = fetchedOrders || [];
+      console.log(`[Sync Orders] Found ${orders.length} orders to sync`);
     } else {
       console.log('[Sync Orders] Triggered by notification, skipping provider sync');
     }
@@ -321,32 +330,42 @@ serve(async (req: Request) => {
                 continue
               }
 
-              const rawStatus = (providerStatus.status || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+              const rawStatus = (providerStatus.status || providerStatus.order_status || providerStatus.state || '').toString().toLowerCase().trim().replace(/[^a-z0-9]/g, '');
               let newStatus = order.status
 
-              if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish'].includes(rawStatus)) newStatus = 'completed'
-              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued', 'shipped', 'shipping'].includes(rawStatus)) {
-                if (['pending', 'awaiting', 'orderplaced', 'queued', 'ready'].includes(rawStatus)) newStatus = 'pending'
-                else newStatus = 'processing' 
+              if (['completed', 'complete', 'finished', 'done', 'success', 'full', 'finish', '1'].includes(rawStatus)) newStatus = 'completed'
+              else if (['processing', 'inprogress', 'pending', 'awaiting', 'ready', 'active', 'orderplaced', 'queued', 'shipped', 'shipping', '0'].includes(rawStatus)) {
+                // If the provider says it's pending/ready/etc. but our DB is already processing, don't move it BACK to pending
+                if (['pending', 'orderplaced', 'queued', 'ready', '0'].includes(rawStatus)) {
+                  if (order.status !== 'processing') newStatus = 'pending'
+                } else if (rawStatus === 'awaiting') {
+                  newStatus = 'awaiting'
+                } else {
+                  newStatus = 'processing' 
+                }
               }
               else if (['partial', 'partiallycompleted', 'partially'].includes(rawStatus)) newStatus = 'partial'
-              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail', 'canceledbyuser', 'notfound', 'missing'].includes(rawStatus)) {
+              else if (['cancelled', 'canceled', 'rejected', 'refunded', 'failed', 'error', 'fail', 'canceledbyuser', 'notfound', 'missing', '2'].includes(rawStatus)) {
                 newStatus = ['cancelled', 'canceled', 'rejected', 'canceledbyuser'].includes(rawStatus) ? 'cancelled' : 
                             rawStatus === 'refunded' ? 'refunded' : 'failed'
               } else {
-                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatus} (Original: ${providerStatus.status})`);
+                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatus} (Original: ${providerStatus.status || providerStatus.order_status || providerStatus.state})`);
               }
               
-              const remainsCount = providerStatus.remains !== undefined && !isNaN(Number(providerStatus.remains)) ? Number(providerStatus.remains) : undefined
-              let startCount = providerStatus.start_count !== undefined && !isNaN(Number(providerStatus.start_count)) ? Number(providerStatus.start_count) : 
-                               providerStatus.start_at !== undefined && !isNaN(Number(providerStatus.start_at)) ? Number(providerStatus.start_at) : undefined
+              const remainsCount = (providerStatus.remains !== undefined && !isNaN(Number(providerStatus.remains))) ? Number(providerStatus.remains) : 
+                                   (providerStatus.remaining !== undefined && !isNaN(Number(providerStatus.remaining))) ? Number(providerStatus.remaining) : undefined
               
-              // Only update start_count if it's currently null or 0, to avoid it being reset to 0 by provider glitches
-              if (order.start_count !== null && order.start_count !== 0 && (startCount === 0 || startCount === undefined)) {
-                startCount = order.start_count;
-              }
-              
-              const actualCost = providerStatus.charge !== undefined && !isNaN(Number(providerStatus.charge)) ? Number(providerStatus.charge) : undefined
+              let startCount = (providerStatus.start_count !== undefined && !isNaN(Number(providerStatus.start_count))) ? Number(providerStatus.start_count) : 
+                               (providerStatus.start_at !== undefined && !isNaN(Number(providerStatus.start_at))) ? Number(providerStatus.start_at) : 
+                               (providerStatus.start_count_actual !== undefined && !isNaN(Number(providerStatus.start_count_actual))) ? Number(providerStatus.start_count_actual) : undefined
+               
+               // Only update start_count if it's currently null or 0, to avoid it being reset to 0 by provider glitches
+               if (order.start_count !== null && order.start_count !== 0 && (startCount === 0 || startCount === undefined)) {
+                 startCount = order.start_count;
+               }
+
+               const actualCost = (providerStatus.charge !== undefined && !isNaN(Number(providerStatus.charge))) ? Number(providerStatus.charge) : 
+                                  (providerStatus.cost !== undefined && !isNaN(Number(providerStatus.cost))) ? Number(providerStatus.cost) : undefined
               
               const statusChanged = newStatus !== order.status;
               // Only consider counts changed if they are non-zero or status changed
@@ -374,7 +393,8 @@ serve(async (req: Request) => {
                   p_start_count: startCount === undefined ? (order.start_count ?? null) : startCount,
                   p_refund_amount: refundAmount,
                   p_refund_reason: `Auto-sync: ${newStatus}`,
-                  p_cost: actualCost === undefined ? null : actualCost
+                  p_cost: actualCost === undefined ? null : actualCost,
+                  p_is_manual_override: false
                 });
 
                 if (rpcError) {

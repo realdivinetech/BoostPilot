@@ -1,58 +1,26 @@
+
 import { getAdminContext, canAccess } from '@/lib/auth';
+import AnnouncementsClient from '@/features/announcements/components/AnnouncementsClient';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
 
-import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import AnnouncementsClient from '@/features/announcements/components/announcements-client';
-
 export default async function AnnouncementsPage() {
-  console.log('[AnnouncementsPage] Rendering AnnouncementsPage');
-  const { createAdminClient } = await import('@/lib/supabase/admin');
-  const adminSupabase = createAdminClient();
-  let user, role;
-  
-  try {
-    const context = await getAdminContext();
-    user = context.user;
-    role = context.role;
-    console.log('[AnnouncementsPage] Auth context:', { email: context.email, role });
-  } catch (e) {
-    console.error('[AnnouncementsPage] Auth error:', e);
-    throw e;
-  }
-  
+  const { user, role } = await getAdminContext();
   if (!user || !canAccess(role, 'announcements')) {
-    console.warn('[AnnouncementsPage] Unauthorized access attempt');
     return (
-      <div className="flex flex-col items-center justify-center min-h-[50vh] text-center p-4">
-        <h1 className="text-3xl font-bold mb-4 text-red-500">Access Denied</h1>
-        <p>You do not have permission to manage announcements.</p>
-        <Button asChild className="mt-4">
-          <Link href="/admin">Return to Dashboard</Link>
-        </Button>
+      <div className="container mx-auto py-10">
+        <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
+        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
       </div>
     );
   }
 
-  console.log('[AnnouncementsPage] Fetching announcements');
-  let announcements = [];
-  try {
-    const { data, error } = await adminSupabase
-      .from('announcements')
-      .select('*')
-      .order('created_at', { ascending: false });
+  const adminSupabase = createAdminClient();
+  const { data: announcements, error } = await adminSupabase.from('announcements').select('*');
 
-    if (error || !data || data.length === 0) {
-      if (error) console.error('[AnnouncementsPage] Announcements fetch error:', error);
-      announcements = [];
-    } else {
-      announcements = data;
-    }
-    console.log(`[AnnouncementsPage] Data loaded: ${announcements?.length || 0} announcements`);
-  } catch (e) {
-    console.error('[AnnouncementsPage] Critical data fetch error:', e);
-    throw e;
+  if (error) {
+    console.error('Error fetching announcements:', error);
   }
 
   return <AnnouncementsClient initialAnnouncements={announcements || []} />;
