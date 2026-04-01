@@ -207,10 +207,9 @@ export default function MiniAppContent() {
   const [totalCompletedOrders, setTotalCompletedOrders] = useState<number>(0);
   const [fxRates, setFxRates] = useState<any[]>([]);
   const [isUpdatingCurrency, setIsUpdatingCurrency] = useState(false);
+  const [promos, setPromos] = useState<any[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [viewedAnnouncementIds, setViewedAnnouncementIds] = useState<string[]>([]);
-  const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [viewedAnnouncements, setViewedAnnouncements] = useState<string[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
   const [favorites, setFavorites] = useState<number[]>([]);
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
@@ -2944,13 +2943,7 @@ export default function MiniAppContent() {
         theme={theme}
         triggerHaptic={triggerHaptic}
         onViewed={(id) => setViewedAnnouncementIds(prev => [...prev, id])}
-      <AnnouncementPopup 
-        announcements={announcements}
-        viewedAnnouncementIds={viewedAnnouncements}
-        userId={user?.id || ''}
-        theme={theme}
-        triggerHaptic={triggerHaptic}
-        onViewed={(id) => setViewedAnnouncements(prev => [...prev, id])}
       />
+    </div>
   );
 }

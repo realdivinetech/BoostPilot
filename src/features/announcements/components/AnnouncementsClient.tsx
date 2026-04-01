@@ -37,16 +37,19 @@ export default function AnnouncementsClient({ initialAnnouncements }: { initialA
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    const data = Object.fromEntries(formData.entries());
-    data.is_active = data.is_active === 'on';
+    const payload = {
+      title: formData.get('title'),
+      content: formData.get('content'),
+      is_active: formData.get('is_active') === 'on',
+      id: currentAnnouncement?.id
+    };
 
-    const url = currentAnnouncement ? `/api/admin/announcements` : '/api/admin/announcements';
     const method = currentAnnouncement ? 'PUT' : 'POST';
 
-    const response = await fetch(url, {
+    const response = await fetch('/api/admin/announcements', {
       method,
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...data, id: currentAnnouncement?.id }),
+      body: JSON.stringify(payload),
     });
 
     const result = await response.json();
