@@ -197,8 +197,10 @@ serve(async (req: Request) => {
     }
 
     if (!orders || orders.length === 0) {
-        return new Response(JSON.stringify({ message: 'No orders to sync', notifications_processed: queuedNotifications?.length || 0 }), { headers: corsHeaders })
+        return new Response(JSON.stringify({ message: 'No orders to sync', notifications_processed: queuedNotifications?.length || 0, checked_orders: 0 }), { headers: corsHeaders })
     }
+
+    console.log(`[Sync Orders] Total orders fetched for sync: ${orders.length}`);
 
     const { data: usersData } = await supabaseClient
       .from('users')
@@ -357,7 +359,10 @@ serve(async (req: Request) => {
                 continue
               }
 
-              const rawStatusSource = (providerStatus.status || providerStatus.order_status || providerStatus.state || providerStatus.status_text || providerStatus.status_description || '').toString().trim();
+              let rawStatusSource = providerStatus.status ?? providerStatus.order_status ?? providerStatus.state ?? providerStatus.status_text ?? providerStatus.status_description ?? '';
+              if (rawStatusSource === null || rawStatusSource === undefined) rawStatusSource = '';
+              if (typeof rawStatusSource === 'object') rawStatusSource = JSON.stringify(rawStatusSource);
+              rawStatusSource = String(rawStatusSource).trim();
               const rawStatus = rawStatusSource.toLowerCase().replace(/[^a-z0-9]/g, '');
               let newStatus = order.status
 
@@ -510,7 +515,7 @@ serve(async (req: Request) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, updates }),
+      JSON.stringify({ success: true, checked_orders: orders.length, updates, notifications_processed: queuedNotifications?.length || 0 }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
 
