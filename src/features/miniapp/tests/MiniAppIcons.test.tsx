@@ -54,9 +54,12 @@ describe('MiniAppContent - Icons', () => {
     });
 
     render(<MiniAppContent />);
-    
-    const servicesTab = await screen.findByRole('button', { name: /services/i });
-    fireEvent.click(servicesTab);
+    await screen.findByText(/System Active/i);
+
+    const servicesButtons = await screen.findAllByRole('button', { name: /services/i });
+    const servicesTab = servicesButtons.find(button => button.textContent?.trim() === 'Services');
+    expect(servicesTab).toBeDefined();
+    fireEvent.click(servicesTab!);
 
     await waitFor(() => {
       expect(screen.getByText('📸')).toBeInTheDocument();

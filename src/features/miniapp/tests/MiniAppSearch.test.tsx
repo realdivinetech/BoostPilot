@@ -48,8 +48,10 @@ describe('MiniAppContent - Search', () => {
 
     render(<MiniAppContent />);
     
-    const servicesTab = await screen.findByRole('button', { name: /services/i });
-    fireEvent.click(servicesTab);
+    const servicesButtons = await screen.findAllByRole('button', { name: /services/i });
+    const servicesTab = servicesButtons.find(button => button.textContent?.trim() === 'Services');
+    expect(servicesTab).toBeDefined();
+    fireEvent.click(servicesTab!);
 
     const searchInput = screen.getByPlaceholderText(/search/i);
     fireEvent.change(searchInput, { target: { value: 'TikTok' } });

@@ -59,11 +59,13 @@ describe('MiniAppContent Rendering', () => {
     render(<MiniAppContent />);
     
     // Wait for initial load
-    await screen.findByText(/Available Funds/i);
+    await screen.findByText(/System Active/i);
 
     // Switch to services tab
-    const servicesTab = await screen.findByRole('button', { name: /services/i });
-    fireEvent.click(servicesTab);
+    const servicesButtons = await screen.findAllByRole('button', { name: /services/i });
+    const servicesTab = servicesButtons.find(button => button.textContent?.trim() === 'Services');
+    expect(servicesTab).toBeDefined();
+    fireEvent.click(servicesTab!);
 
     // Wait for services to load and platform grid to appear
     await waitFor(() => {

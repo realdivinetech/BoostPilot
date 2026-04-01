@@ -46,10 +46,12 @@ describe('MiniAppContent Interactions', () => {
   it('opens order modal when a service is clicked', async () => {
     render(<MiniAppContent />);
     
-    await screen.findByText(/Available Funds/i);
+    await screen.findByText(/System Active/i);
 
-    const servicesTab = await screen.findByRole('button', { name: /services/i });
-    fireEvent.click(servicesTab);
+    const servicesButtons = await screen.findAllByRole('button', { name: /services/i });
+    const servicesTab = servicesButtons.find(button => button.textContent?.trim() === 'Services');
+    expect(servicesTab).toBeDefined();
+    fireEvent.click(servicesTab!);
     
     const serviceCards = await screen.findAllByText('Instagram Followers', {}, { timeout: 15000 });
     

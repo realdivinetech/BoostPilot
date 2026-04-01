@@ -57,7 +57,7 @@ describe('OrdersClient', () => {
   };
 
   it('renders orders table correctly', () => {
-    renderWithProvider(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
+    renderWithProvider(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} role="owner" />);
 
     expect(screen.getByText(/ord_1/)).toBeInTheDocument();
     expect(screen.getByText(/ord_2/)).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('OrdersClient', () => {
     fireEvent.click(saveButton);
 
     await waitFor(() => {
-      expect(updateOrderStatus).toHaveBeenCalledWith('ord_1', 'processing');
+      expect(updateOrderStatus).toHaveBeenCalledWith('ord_1', 'processing', null, null);
       expect(screen.queryByText('Edit Order Status')).not.toBeInTheDocument();
     });
   });
