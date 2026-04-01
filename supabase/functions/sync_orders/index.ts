@@ -73,7 +73,7 @@ serve(async (req: Request) => {
             )
           )
         `)
-        .or('status.in.(pending,processing,refilling,in_progress,awaiting,partial),refill_status.in.(pending,processing)')
+        .or('status.in.(pending,processing,refilling,in_progress,partial),refill_status.in.(pending,processing)')
         .not('provider_order_id', 'is', null)
         .eq('is_manual_override', false)
         .order('last_sync_at', { ascending: true, nullsFirst: true })
@@ -343,10 +343,10 @@ serve(async (req: Request) => {
                 // If the provider says it's pending/ready/etc. but our DB is already processing, don't move it BACK to pending
                 if (['pending', 'orderplaced', 'queued', 'ready', '0', 'starting'].includes(rawStatus)) {
                   if (order.status !== 'processing' && order.status !== 'in_progress') newStatus = 'pending'
-                } else if (rawStatus === 'awaiting') {
-                  newStatus = 'awaiting'
                 } else {
-                  newStatus = 'processing' 
+                  // Standard mapping
+                  newStatus = (rawStatus === 'in_progress' || rawStatus === 'inprogress') ? 'in_progress' : 
+                             'processing';
                 }
               }
               else if (['partial', 'partiallycompleted', 'partially'].includes(rawStatus)) {
