@@ -223,7 +223,7 @@ serve(async (req: Request) => {
     for (const [providerId, { provider, orders: groupOrders }] of providerOrders) {
       try {
         // A. Handle Bulk Status Polling
-        const statusOrders = groupOrders.filter(o => ['pending', 'processing', 'in_progress', 'refilling'].includes(o.status));
+        const statusOrders = groupOrders.filter(o => ['pending', 'processing', 'in_progress', 'awaiting', 'refilling', 'refill', 'partial'].includes(String(o.status || '').toLowerCase()));
         if (statusOrders.length > 0) {
           const orderIds = statusOrders.map(o => o.provider_order_id).join(',')
           
@@ -261,12 +261,32 @@ serve(async (req: Request) => {
           }
           
           if (statusData && !statusData.error) {
-            // Handle both object and array response formats
+            const normalizedStatusData = statusData?.data ?? statusData
             const getStatus = (id: string) => {
-              if (Array.isArray(statusData)) {
-                return statusData.find((item: any) => String(item.order) === id || String(item.id) === id);
+              const targetId = String(id)
+              if (Array.isArray(normalizedStatusData)) {
+                return normalizedStatusData.find((item: any) => {
+                  const itemId = String(item?.order ?? item?.id ?? item?.order_id ?? '')
+                  return itemId === targetId
+                });
               }
-              return statusData[id];
+
+              if (normalizedStatusData && typeof normalizedStatusData === 'object') {
+                if ('status' in normalizedStatusData) {
+                  return normalizedStatusData
+                }
+
+                const direct = normalizedStatusData[targetId]
+                if (direct) return direct
+
+                const alt = normalizedStatusData[String(Number(targetId))]
+                if (alt) return alt
+
+                for (const [key, value] of Object.entries(normalizedStatusData)) {
+                  if (String(key) === targetId) return value
+                }
+              }
+              return null
             };
 
             for (const order of statusOrders) {
@@ -350,8 +370,8 @@ serve(async (req: Request) => {
                 const { error: rpcError } = await supabaseClient.rpc('sync_order_status', {
                   p_order_id: order.id,
                   p_new_status: newStatus,
-                  p_remains: remainsCount === undefined ? null : remainsCount,
-                  p_start_count: startCount === undefined ? null : startCount,
+                  p_remains: remainsCount === undefined ? (order.remaining ?? null) : remainsCount,
+                  p_start_count: startCount === undefined ? (order.start_count ?? null) : startCount,
                   p_refund_amount: refundAmount,
                   p_refund_reason: `Auto-sync: ${newStatus}`,
                   p_cost: actualCost === undefined ? null : actualCost
