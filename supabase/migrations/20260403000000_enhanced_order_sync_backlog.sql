@@ -98,12 +98,13 @@ BEGIN
 END;
 $$;
 
--- 4. Update cron job to use the new trigger
+-- 4. Update cron job to use the new trigger - every 30 seconds
 SELECT cron.unschedule('sync-orders-every-minute');
 
+-- Schedule to run every 30 seconds (0th and 30th second of every minute)
 SELECT cron.schedule(
-    'sync-orders-every-minute',
-    '* * * * *',
+    'sync-orders-every-30-seconds',
+    '*/30 * * * *',
     $$ SELECT public.trigger_order_sync_v6(); $$
 );
 

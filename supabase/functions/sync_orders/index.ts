@@ -379,28 +379,46 @@ serve(async (req: Request) => {
               const rawStatus = rawStatusSource.toLowerCase().replace(/[^a-z0-9]/g, '');
               let newStatus = order.status
 
-              console.log(`[Sync Orders] Processing provider order ${order.provider_order_id} for order ${order.id}. Raw status: "${rawStatusSource}", Normalized: "${rawStatus}", Remains: ${providerStatus.remains}, Start: ${providerStatus.start_count}`);
+              console.log(`[Sync Orders] Processing provider order ${order.provider_order_id} for order ${order.id}. Raw status: "${rawStatusSource}", Normalized: "${rawStatus}", Remains: ${providerStatus.remains}, Start: ${providerStatus.start_count}, Full response: ${JSON.stringify(providerStatus)}`);
 
-              // 1. Map Status (Expanded keyword matching with fallback to numeric codes)
-              const completedPattern = /(completed|complete|finished|done|success|full|finish|delivered|successful|filled|processed|fulfilled)/;
-              const processingPattern = /(processing|inprogress|pending|awaiting|ready|active|orderplaced|queued|shipped|shipping|starting|running)/;
-              const partialPattern = /(partial|partiallycompleted|partially)/;
-              const failedPattern = /(cancelled|canceled|rejected|refunded|failed|error|fail|canceledbyuser|notfound|missing|expired|voided|declined)/;
-
-              if (completedPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '1' || rawStatus === '100') {
-                newStatus = 'completed'
-              } else if (partialPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '50') {
-                newStatus = 'partial'
-              } else if (failedPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '2') {
-                newStatus = ['cancelled', 'canceled', 'rejected', 'canceledbyuser', 'expired', 'voided', 'declined'].includes(rawStatus) ? 'cancelled' : (rawStatus === 'refunded' ? 'refunded' : 'failed')
-              } else if (processingPattern.test(rawStatusSource.toLowerCase()) || rawStatus === '0') {
-                if (['pending', 'orderplaced', 'queued', 'ready', '0', 'starting'].includes(rawStatus)) {
-                  if (order.status !== 'processing' && order.status !== 'in_progress') newStatus = 'pending'
+              // 1. Map Status - Simplified to mirror provider status more accurately
+              // First, try to match exact status values that we know
+              const lowerRawStatus = rawStatusSource.toLowerCase();
+              
+              // Direct mapping for common statuses
+              if (lowerRawStatus.includes('completed') || lowerRawStatus.includes('finished') || lowerRawStatus.includes('success') || lowerRawStatus.includes('delivered') || lowerRawStatus.includes('fulfilled') || rawStatus === '1' || rawStatus === '100') {
+                newStatus = 'completed';
+              } else if (lowerRawStatus.includes('partial') || rawStatus === '50') {
+                newStatus = 'partial';
+              } else if (lowerRawStatus.includes('cancelled') || lowerRawStatus.includes('canceled') || lowerRawStatus.includes('rejected') || lowerRawStatus.includes('refunded') || lowerRawStatus.includes('expired') || lowerRawStatus.includes('voided') || rawStatus === '2') {
+                // Map cancellation/refund related statuses appropriately
+                if (lowerRawStatus.includes('refunded')) {
+                  newStatus = 'refunded';
+                } else if (lowerRawStatus.includes('cancelled') || lowerRawStatus.includes('canceled')) {
+                  newStatus = 'cancelled';
                 } else {
-                  newStatus = (rawStatus === 'in_progress' || rawStatus === 'inprogress') ? 'in_progress' : 'processing'
+                  newStatus = 'failed';
                 }
+              } else if (lowerRawStatus.includes('pending') || lowerRawStatus.includes('queued') || lowerRawStatus.includes('awaiting') || lowerRawStatus.includes('ready') || rawStatus === '0') {
+                // Keep pending/queued as pending to match provider exactly
+                newStatus = 'pending';
+              } else if (lowerRawStatus.includes('processing') || lowerRawStatus.includes('in progress') || lowerRawStatus.includes('running') || lowerRawStatus.includes('active') || lowerRawStatus.includes('started')) {
+                newStatus = 'processing';
+              } else if (lowerRawStatus.includes('in_progress') || lowerRawStatus.includes('inprogress')) {
+                newStatus = 'in_progress';
               } else {
-                console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatusSource} normalized: ${rawStatus}`);
+                // For unknown statuses, preserve the original status if it's a valid order_status enum
+                const validStatuses = ['pending', 'processing', 'in_progress', 'completed', 'partial', 'cancelled', 'refunded', 'failed'];
+                if (validStatuses.includes(lowerRawStatus)) {
+                  newStatus = lowerRawStatus as any;
+                } else {
+                  console.log(`[Sync Orders] Unknown status received from provider for order ${order.id}: ${rawStatusSource}`);
+                  // Still apply the safety fallback for remains = 0
+                  if (remainsCount === 0) {
+                    console.log(`[Sync Orders] Forcing status to 'completed' for order ${order.id} because remains is 0 despite unknown status`);
+                    newStatus = 'completed';
+                  }
+                }
               }
               
               // 2. Map Counts (Enhanced field detection)
