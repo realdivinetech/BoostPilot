@@ -17,7 +17,11 @@ serve(async (req: Request) => {
 
     if (!supabaseUrl || !supabaseKey) {
       console.error('[Sync Orders] Missing Supabase environment variables')
-      return new Response(JSON.stringify({ error: 'Missing environment variables' }), { status: 500, headers: corsHeaders })
+
+      return new Response(JSON.stringify({ error: 'Missing environment variables' }), {
+        status: 500,
+        headers: corsHeaders,
+      })
     }
 
     const supabaseClient = createClient(supabaseUrl, supabaseKey)
@@ -48,7 +52,6 @@ serve(async (req: Request) => {
     let orders = [];
     if (mode === 'all' || !notificationTrigger || isCron || mode === 'backlog_clear') {
       console.log(`[Sync Orders] Fetching orders for provider sync... (isCron: ${isCron}, trigger: ${notificationTrigger}, mode: ${mode})`);
-      
       let query = supabaseClient
         .from('orders')
         .select(`
@@ -372,7 +375,7 @@ serve(async (req: Request) => {
                 continue
               }
 
-              let rawStatusSource = providerStatus.status ?? providerStatus.order_status ?? providerStatus.state ?? providerStatus.status_text ?? providerStatus.status_description ?? '';
+                            let rawStatusSource = providerStatus.status ?? providerStatus.order_status ?? providerStatus.state ?? providerStatus.status_text ?? providerStatus.status_description ?? '';
               if (rawStatusSource === null || rawStatusSource === undefined) rawStatusSource = '';
               if (typeof rawStatusSource === 'object') rawStatusSource = JSON.stringify(rawStatusSource);
               rawStatusSource = String(rawStatusSource).trim();
@@ -381,10 +384,22 @@ serve(async (req: Request) => {
 
               console.log(`[Sync Orders] Processing provider order ${order.provider_order_id} for order ${order.id}. Raw status: "${rawStatusSource}", Normalized: "${rawStatus}", Remains: ${providerStatus.remains}, Start: ${providerStatus.start_count}, Full response: ${JSON.stringify(providerStatus)}`);
 
+              // 2. Map Counts (Enhanced field detection) - MOVED BEFORE STATUS MAPPING
+              const remainsCount = (providerStatus.remains !== undefined && !isNaN(Number(providerStatus.remains))) ? Math.floor(Number(providerStatus.remains)) :
+                (providerStatus.remaining !== undefined && !isNaN(Number(providerStatus.remaining))) ? Math.floor(Number(providerStatus.remaining)) :
+                (providerStatus.left !== undefined && !isNaN(Number(providerStatus.left))) ? Math.floor(Number(providerStatus.left)) :
+                (providerStatus.remains_count !== undefined && !isNaN(Number(providerStatus.remains_count))) ? Math.floor(Number(providerStatus.remains_count)) : undefined
+
+              let startCount = (providerStatus.start_count !== undefined && !isNaN(Number(providerStatus.start_count))) ? Math.floor(Number(providerStatus.start_count)) :
+                (providerStatus.start_at !== undefined && !isNaN(Number(providerStatus.start_at))) ? Math.floor(Number(providerStatus.start_at)) :
+                (providerStatus.start_count_actual !== undefined && !isNaN(Number(providerStatus.start_count_actual))) ? Math.floor(Number(providerStatus.start_count_actual)) :
+                (providerStatus.starting_at !== undefined && !isNaN(Number(providerStatus.starting_at))) ? Math.floor(Number(providerStatus.starting_at)) :
+                (providerStatus.start_at_actual !== undefined && !isNaN(Number(providerStatus.start_at_actual))) ? Math.floor(Number(providerStatus.start_at_actual)) : undefined
+
               // 1. Map Status - Simplified to mirror provider status more accurately
               // First, try to match exact status values that we know
               const lowerRawStatus = rawStatusSource.toLowerCase();
-              
+
               // Direct mapping for common statuses
               if (lowerRawStatus.includes('completed') || lowerRawStatus.includes('finished') || lowerRawStatus.includes('success') || lowerRawStatus.includes('delivered') || lowerRawStatus.includes('fulfilled') || rawStatus === '1' || rawStatus === '100') {
                 newStatus = 'completed';
@@ -420,40 +435,28 @@ serve(async (req: Request) => {
                   }
                 }
               }
-              
-              // 2. Map Counts (Enhanced field detection)
-              const remainsCount = (providerStatus.remains !== undefined && !isNaN(Number(providerStatus.remains))) ? Math.floor(Number(providerStatus.remains)) : 
-                                   (providerStatus.remaining !== undefined && !isNaN(Number(providerStatus.remaining))) ? Math.floor(Number(providerStatus.remaining)) : 
-                                   (providerStatus.left !== undefined && !isNaN(Number(providerStatus.left))) ? Math.floor(Number(providerStatus.left)) : 
-                                   (providerStatus.remains_count !== undefined && !isNaN(Number(providerStatus.remains_count))) ? Math.floor(Number(providerStatus.remains_count)) : undefined
-              
-              let startCount = (providerStatus.start_count !== undefined && !isNaN(Number(providerStatus.start_count))) ? Math.floor(Number(providerStatus.start_count)) : 
-                               (providerStatus.start_at !== undefined && !isNaN(Number(providerStatus.start_at))) ? Math.floor(Number(providerStatus.start_at)) : 
-                               (providerStatus.start_count_actual !== undefined && !isNaN(Number(providerStatus.start_count_actual))) ? Math.floor(Number(providerStatus.start_count_actual)) : 
-                               (providerStatus.starting_at !== undefined && !isNaN(Number(providerStatus.starting_at))) ? Math.floor(Number(providerStatus.starting_at)) : 
-                               (providerStatus.start_at_actual !== undefined && !isNaN(Number(providerStatus.start_at_actual))) ? Math.floor(Number(providerStatus.start_at_actual)) : undefined
 
               // 3. Safety Fallback: If remains is 0 and it's not a terminal status, mark as completed
               if (!['completed', 'partial', 'cancelled', 'refunded', 'failed'].includes(newStatus) && remainsCount === 0) {
                 console.log(`[Sync Orders] Order ${order.id} remains is 0, marking as completed (Fallback)`);
                 newStatus = 'completed';
               }
-              
+
               // 4. Force status change to 'completed' if remains is 0, regardless of rawStatus
               if (remainsCount === 0 && (newStatus !== 'completed' && newStatus !== 'partial' && newStatus !== 'cancelled')) {
-                  console.log(`[Sync Orders] Forcing status 'completed' for order ${order.id} because remains is 0`);
-                  newStatus = 'completed';
+                console.log(`[Sync Orders] Forcing status 'completed' for order ${order.id} because remains is 0`);
+                newStatus = 'completed';
               }
-               
-               // Only update start_count if it's currently null or 0, to avoid it being reset to 0 by provider glitches
-               if (order.start_count !== null && order.start_count !== 0 && (startCount === 0 || startCount === undefined)) {
-                 startCount = order.start_count;
-               }
 
-               const actualCost = (providerStatus.charge !== undefined && !isNaN(Number(providerStatus.charge))) ? Number(providerStatus.charge) : 
-                                  (providerStatus.cost !== undefined && !isNaN(Number(providerStatus.cost))) ? Number(providerStatus.cost) : 
-                                  (providerStatus.price !== undefined && !isNaN(Number(providerStatus.price))) ? Number(providerStatus.price) : 
-                                  (providerStatus.order_charge !== undefined && !isNaN(Number(providerStatus.order_charge))) ? Number(providerStatus.order_charge) : undefined
+              // Only update start_count if it's currently null or 0, to avoid it being reset to 0 by provider glitches
+              if (order.start_count !== null && order.start_count !== 0 && (startCount === 0 || startCount === undefined)) {
+                startCount = order.start_count;
+              }
+
+              const actualCost = (providerStatus.charge !== undefined && !isNaN(Number(providerStatus.charge))) ? Number(providerStatus.charge) :
+                (providerStatus.cost !== undefined && !isNaN(Number(providerStatus.cost))) ? Number(providerStatus.cost) :
+                (providerStatus.price !== undefined && !isNaN(Number(providerStatus.price))) ? Number(providerStatus.price) :
+                (providerStatus.order_charge !== undefined && !isNaN(Number(providerStatus.order_charge))) ? Number(providerStatus.order_charge) : undefined
               
               const statusChanged = newStatus !== order.status;
               // Only consider counts changed if they are non-zero or status changed
