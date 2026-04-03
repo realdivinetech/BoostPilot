@@ -28,12 +28,16 @@ serve(async (req: Request) => {
     let body: any = null;
     let notificationTrigger = false;
     let mode = 'all';
+    const isBacklogClear = req.headers.get('x-sync-priority') === 'backlog';
     
     try {
       body = await req.json();
       if (body?.notification_id || body?.mode === 'notifications_only') {
         notificationTrigger = true;
         mode = 'notifications_only';
+      } else if (body?.mode === 'backlog_clear' || isBacklogClear) {
+        mode = 'backlog_clear';
+        console.log('[Sync Orders] Backlog clear mode - prioritizing unsynced orders');
       }
     } catch (e) {
       // Body might be empty, that's fine
@@ -42,9 +46,10 @@ serve(async (req: Request) => {
     // 1. Fetch processing or refilling orders with provider info
     // Fetch if NOT a specific notification trigger OR if specifically requested to sync
     let orders = [];
-    if (mode === 'all' || !notificationTrigger || isCron) {
-      console.log(`[Sync Orders] Fetching orders for provider sync... (isCron: ${isCron}, trigger: ${notificationTrigger})`);
-      const { data: fetchedOrders, error: orderError } = await supabaseClient
+    if (mode === 'all' || !notificationTrigger || isCron || mode === 'backlog_clear') {
+      console.log(`[Sync Orders] Fetching orders for provider sync... (isCron: ${isCron}, trigger: ${notificationTrigger}, mode: ${mode})`);
+      
+      let query = supabaseClient
         .from('orders')
         .select(`
           id, 
@@ -75,16 +80,24 @@ serve(async (req: Request) => {
         `)
         .or('status.in.(pending,processing,refilling,in_progress,partial),refill_status.in.(pending,processing)')
         .not('provider_order_id', 'is', null)
-        .eq('is_manual_override', false)
-        .order('last_sync_at', { ascending: true, nullsFirst: true })
-        .limit(500)
+        .eq('is_manual_override', false);
+
+      // For backlog clear mode, prioritize never-synced orders
+      if (mode === 'backlog_clear') {
+        query = query.is('last_sync_at', 'is', null).limit(100);
+        console.log('[Sync Orders] Backlog clear mode - fetching only never-synced orders (limit 100)');
+      } else {
+        query = query.order('last_sync_at', { ascending: true, nullsFirst: true }).limit(500);
+      }
+
+      const { data: fetchedOrders, error: orderError } = await query;
 
       if (orderError) {
         console.error('[Sync Orders] Error fetching orders:', orderError)
         throw orderError
       }
       orders = fetchedOrders || [];
-      console.log(`[Sync Orders] Found ${orders.length} orders to sync (Limit 500)`);
+      console.log(`[Sync Orders] Found ${orders.length} orders to sync (Mode: ${mode})`);
     } else {
       console.log('[Sync Orders] Triggered by notification, skipping provider sync');
     }
