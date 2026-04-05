@@ -16,7 +16,8 @@
     "lint": "next lint",
     "lint:ci": "next lint",
     "typecheck": "tsc --noEmit",
-    "pyright": "pyright bot/"
+    "pyright": "pyright bot/",
+    "diagnose": "node diagnose.js"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.8",

@@ -1,5 +1,5 @@
 // Diagnostic script to test status mapping
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.4';
+// Removed external import to fix build error
 
 // Test various status responses to see how they're mapped
 const testStatusMapping = () => {
