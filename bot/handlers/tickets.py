@@ -138,12 +138,25 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             # Update current view if user is in one
             user_data['view_ticket_id'] = reply_ticket_id
             
-            # Notify Admin
+            # Notify Admin with detailed information
             if ADMIN_TELEGRAM_ID:
                 try:
+                    # Get user info for more detailed notification
+                    user_info = ""
+                    try:
+                        user_res = safe_db_execute(supabase.table("users").select("email, username").eq("id", user.id).maybe_single())
+                        if user_res and user_res.data:
+                            user_data = user_res.data
+                            user_info = f"\n👤 User: {user_data.get('username', 'N/A')} ({user_data.get('email', 'N/A')})"
+                    except Exception as e:
+                        logger.warning(f"Failed to fetch user info for notification: {e}")
+                    
                     await context.bot.send_message(
                         chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"💬 **New Reply on Ticket #{str(reply_ticket_id)[:8]}**\nUser: {user_handle}\nMessage: {message}",
+                        text=f"💬 **New Reply on Ticket**\n\n"
+                             f"🆔 Ticket ID: `{str(reply_ticket_id)[:8]}`\n"
+                             f"{user_info}\n\n"
+                             f"💬 Reply Message:\n{message}",
                         parse_mode='Markdown'
                     )
                 except Exception as e:
@@ -204,12 +217,27 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 parse_mode='Markdown'
             )
             
-            # Notify Admin
+            # Notify Admin with detailed information
             if ADMIN_TELEGRAM_ID:
                 try:
+                    # Get user info for more detailed notification
+                    user_info = ""
+                    try:
+                        user_res = safe_db_execute(supabase.table("users").select("email, username").eq("id", user_uuid).maybe_single())
+                        if user_res and user_res.data:
+                            user_data = user_res.data
+                            user_info = f"\n👤 User: {user_data.get('username', 'N/A')} ({user_data.get('email', 'N/A')})"
+                    except Exception as e:
+                        logger.warning(f"Failed to fetch user info for notification: {e}")
+                    
                     await context.bot.send_message(
                         chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"🆕 **New Ticket**\nUser: {user_handle}\nSubject: {subject}\nMessage: {message}",
+                        text=f"🆕 **New Ticket Created**\n\n"
+                             f"🎫 Subject: {subject}\n"
+                             f"🆔 Ticket ID: `{str(ticket_id)[:8]}`\n"
+                             f"{user_info}\n\n"
+                             f"💬 Message:\n{message}\n\n"
+                             f"Click here to view: /ticket_{str(ticket_id)[:8]}",
                         parse_mode='Markdown'
                     )
                 except Exception as e:

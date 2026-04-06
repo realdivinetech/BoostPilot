@@ -1,9 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-	// Skip Next's built-in ESLint during build to avoid a runner/options mismatch.
-	eslint: {
-		ignoreDuringBuilds: true,
-	},
 	images: {
 		remotePatterns: [
 			{
@@ -14,10 +10,11 @@ const nextConfig = {
 			},
 		],
 	},
+	turbopack: {},
+	// Suppress Edge Runtime warnings for Supabase packages
+	// These warnings occur because Supabase uses Node.js APIs that aren't available in Edge Runtime
+	// but are safe to ignore for our use case since we only use Supabase in server components
 	webpack: (config, { isServer }) => {
-		// Suppress Edge Runtime warnings for Supabase packages
-		// These warnings occur because Supabase uses Node.js APIs that aren't available in Edge Runtime
-		// but are safe to ignore for our use case since we only use Supabase in server components
 		config.ignoreWarnings = [
 			...(config.ignoreWarnings || []),
 			{
