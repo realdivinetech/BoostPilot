@@ -117,7 +117,7 @@ export async function updateSelfPassword(formData: FormData) {
   
   const newPassword = validatePassword(String(formData.get('new_password') || ''));
   
-  const supabase = createClient()
+  const supabase = await createClient()
   const { error } = await supabase.auth.updateUser({ password: newPassword } as any)
   if (error) {
     throw new Error(error.message)

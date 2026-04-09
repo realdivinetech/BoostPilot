@@ -233,7 +233,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   useEffect(() => {
     async function fetchRates() {
-      const supabase = createClient();
+      const supabase = await createClient();
       const { data } = await supabase.from('fx_rates').select('*');
       if (data) setFxRates(data);
     }

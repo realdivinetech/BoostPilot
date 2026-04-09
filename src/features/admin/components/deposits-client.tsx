@@ -16,13 +16,23 @@ export default function DepositsClient({ initialTransactions }: DepositsClientPr
   const [transactions, setTransactions] = useState(initialTransactions);
   const [loading, setLoading] = useState<string | null>(null);
   const router = useRouter();
-  const supabase = createClient();
+  const [supabase, setSupabase] = useState<any>(null);
+
+  useEffect(() => {
+    async function initSupabase() {
+      const client = await createClient();
+      setSupabase(client);
+    }
+    initSupabase();
+  }, []);
 
   useEffect(() => {
     setTransactions(initialTransactions);
   }, [initialTransactions]);
 
   useEffect(() => {
+    if (!supabase) return;
+
     const channel = supabase
       .channel('admin-deposits')
       .on(

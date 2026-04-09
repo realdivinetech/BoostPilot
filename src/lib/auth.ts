@@ -6,7 +6,7 @@ export * from './auth-shared'
 
 export async function getAdminContext() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const { data: { user }, error: userError } = await supabase.auth.getUser()
     
     if (userError || !user) {

@@ -13,7 +13,7 @@ describe('Application Smoke Tests', () => {
 
   it('should be able to initialize the Supabase client', async () => {
     const { createClient } = await import('@/lib/supabase/client');
-    const supabase = createClient();
+    const supabase = await createClient();
     expect(supabase).toBeDefined();
     expect(typeof supabase.from).toBe('function');
   });

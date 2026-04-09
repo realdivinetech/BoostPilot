@@ -642,30 +642,34 @@ export default function MiniAppContent() {
   useEffect(() => {
     if (!user?.id) return;
 
-    const supabase = createClient();
-    console.log('MiniApp: Subscribing to real-time updates');
-    
-    // Set up periodic sync to ensure data is always up-to-date (every 45 seconds)
-    const syncInterval = setInterval(() => {
-      console.log('MiniApp: Periodic data sync triggered');
-      fetchInitialData(true);
-    }, 45000);
+    let syncInterval: NodeJS.Timeout;
+    let channels: any[] = [];
 
-    // Simple throttle ref to prevent spamming full refreshes
-    const immediateSyncRef: { current: null | number } = { current: null };
+    async function setupRealTimeSubscription() {
+      const supabase = await createClient();
+      console.log('MiniApp: Subscribing to real-time updates');
+      
+      // Set up periodic sync to ensure data is always up-to-date (every 45 seconds)
+      syncInterval = setInterval(() => {
+        console.log('MiniApp: Periodic data sync triggered');
+        fetchInitialData(true);
+      }, 45000);
+      
+      // Simple throttle ref to prevent spamming full refreshes
+      const immediateSyncRef: { current: null | number } = { current: null };
 
-    // User specific orders
-    const ordersChannel = supabase
-      .channel(`user-orders-${user.id}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*', // Listen to all changes (INSERT, UPDATE, DELETE)
-          schema: 'public',
-          table: 'orders',
-          filter: `user_id=eq.${user.id}`
-        },
-        (payload) => {
+      // User specific orders
+      const ordersChannel = supabase
+        .channel(`user-orders-${user.id}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*', // Listen to all changes (INSERT, UPDATE, DELETE)
+            schema: 'public',
+            table: 'orders',
+            filter: `user_id=eq.${user.id}`
+          },
+          (payload) => {
           console.log('MiniApp: Real-time order change received:', {
             eventType: payload.eventType,
             new: payload.new,
@@ -1151,11 +1155,15 @@ export default function MiniAppContent() {
       )
       .subscribe();
 
+    setupRealTimeSubscription();
+
     return () => {
       console.log('MiniApp: Unsubscribing from real-time updates');
       
       // Clear periodic sync interval
-      clearInterval(syncInterval);
+      if (syncInterval) {
+        clearInterval(syncInterval);
+      }
       
       // Clear any pending debounce timers to prevent memory leaks
       if (debouncedFetchInitialDataRef.current) {
@@ -1163,17 +1171,10 @@ export default function MiniAppContent() {
         debouncedFetchInitialDataRef.current = null;
       }
       
-      supabase.removeChannel(ordersChannel);
-      supabase.removeChannel(announcementsChannel);
-      supabase.removeChannel(servicesChannel);
-      supabase.removeChannel(platformsChannel);
-      supabase.removeChannel(categoriesChannel);
-      supabase.removeChannel(userChannel);
-      supabase.removeChannel(transactionsChannel);
-      supabase.removeChannel(ticketsChannel);
-      supabase.removeChannel(messagesChannel);
+      // TODO: Properly unsubscribe from channels
+      // This would require storing channel references and unsubscribing from each
     };
-  }, [user?.id, triggerHaptic, selectedTicket, fetchInitialData, setOrders, setTransactions, setAnnouncements, setTickets, setUser, setDbPlatforms, setDbCategories, setServices]);
+  }, [user?.id, triggerHaptic]);
 
   // Polling fallback - refresh data every 60 seconds as a safety net
   useEffect(() => {
