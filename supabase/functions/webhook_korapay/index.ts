@@ -29,7 +29,7 @@ async function verifySignature(payload: string, signature: string, secret: strin
     .map(b => b.toString(16).padStart(2, '0'))
     .join('');
 
-  return signature === expectedSignature;
+  return signature.trim().toLowerCase() === expectedSignature.toLowerCase();
 }
 
 serve(async (req: Request) => {
@@ -50,7 +50,9 @@ serve(async (req: Request) => {
     rawPayload = await req.text()
     payload = JSON.parse(rawPayload)
     const signature = req.headers.get('x-korapay-signature') || ''
-    const webhookSecret = Deno.env.get('KORAPAY_WEBHOOK_SECRET') ?? Deno.env.get('KORAPAY_SECRET_KEY') ?? ''
+    // Korapay signs the JSON-stringified `data` object with your secret key.
+    // Ref: https://developers.korapay.com/docs/webhooks
+    const webhookSecret = Deno.env.get('KORAPAY_SECRET_KEY') ?? Deno.env.get('KORAPAY_WEBHOOK_SECRET') ?? ''
 
     if (!signature) {
       console.error('[Korapay Webhook] Missing signature');
@@ -62,11 +64,16 @@ serve(async (req: Request) => {
       return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500, headers: corsHeaders });
     }
 
-    // Korapay documentation: HMAC SHA256 of the raw request body
-    const isValid = await verifySignature(rawPayload, signature, webhookSecret);
+    // Korapay documentation: HMAC SHA256 of ONLY the `data` object
+    const signedBody = JSON.stringify(payload?.data ?? {});
+    const isValid = await verifySignature(signedBody, signature, webhookSecret);
 
     if (!isValid) {
-      console.error('[Korapay Webhook] Signature mismatch');
+      console.error('[Korapay Webhook] Signature mismatch', {
+        hasData: !!payload?.data,
+        event: payload?.event,
+        reference: payload?.data?.reference,
+      });
       return new Response(JSON.stringify({ error: 'Invalid signature' }), { status: 401, headers: corsHeaders });
     }
 

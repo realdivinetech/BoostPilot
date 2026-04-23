@@ -20,7 +20,8 @@ bot/.env
 .supabase/*
 !supabase/functions/**
 !supabase/migrations/**
-
+!supabase/.temp/**
+supabase/.temp/cli-latest
 # TypeScript
 tsconfig.tsbuildinfo
 

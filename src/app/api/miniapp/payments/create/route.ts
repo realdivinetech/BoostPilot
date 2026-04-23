@@ -294,6 +294,11 @@ export async function POST(req: NextRequest) {
 
       console.log('Korapay Initialization Payload:', JSON.stringify(korapayPayload, null, 2));
 
+      if (!korapayPayload.notification_url) {
+        console.error('Korapay webhook URL is not configured (payment_gateways.webhook_url or WEBHOOK_URL missing).');
+        return NextResponse.json({ error: 'Gateway configuration error (missing webhook URL)' }, { status: 500 });
+      }
+
       const response = await fetch(`${KORAPAY_BASE_URL}/charges/initialize`, {
         method: 'POST',
         headers: {

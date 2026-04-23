@@ -1155,6 +1155,8 @@ export default function MiniAppContent() {
       )
       .subscribe();
 
+    }
+
     setupRealTimeSubscription();
 
     return () => {

@@ -149,10 +149,17 @@ serve(async (req: Request) => {
           }
         } else if (gateway === 'korapay') {
           try {
-            const reference = tx.reference;
             const KORAPAY_SECRET_KEY = Deno.env.get('KORAPAY_SECRET_KEY') || '';
+            const invoiceId = tx.metadata?.invoice_id;
+            const korapayReference = tx.metadata?.korapay_reference;
+            const verifyRef = invoiceId || korapayReference;
+            if (!verifyRef) {
+              console.warn(`[Cron] No Korapay reference for transaction ${tx.id}`);
+              continue;
+            }
             
-            const response = await fetch(`https://api.korapay.com/v1/transactions/verify/${reference}`, {
+            // Use the same endpoint style as the app (merchant api v1 charge lookup by reference)
+            const response = await fetch(`https://api.korapay.com/merchant/api/v1/charges/${verifyRef}`, {
               method: 'GET',
               headers: {
                 'Authorization': `Bearer ${KORAPAY_SECRET_KEY}`,
@@ -162,7 +169,8 @@ serve(async (req: Request) => {
 
             if (response.ok) {
               const checkResult = await response.json();
-              if (checkResult && checkResult.status === 'success' && checkResult.data?.status === 'success') {
+              // Korapay returns { status: true, data: {...} } for success
+              if (checkResult && (checkResult.status === true || checkResult.status === 'success') && checkResult.data?.status === 'success') {
                 const data = checkResult.data;
                 const amountPaidLocal = data.amount_paid || data.amount;
                 const fxRate = tx.metadata?.fx_rate || 1.0;
@@ -196,7 +204,7 @@ serve(async (req: Request) => {
                 }
 
                 results.push({ id: tx.id, status: 'success' });
-              } else if (checkResult && checkResult.data?.status === 'failed') {
+              } else if (checkResult && ['failed', 'cancelled', 'expired'].includes(checkResult.data?.status)) {
                 await supabase.from('transactions').update({
                   status: 'failed',
                   metadata: { ...tx.metadata, cron_check_payload: checkResult, failed_at: new Date().toISOString() }
