@@ -80,8 +80,18 @@ serve(async (req: Request) => {
     const event = payload.event;
     const data = payload.data;
     const reference = data.reference;
+    const allowTestWebhooks = (Deno.env.get('ALLOW_TEST_WEBHOOKS') || '').toLowerCase() === 'true';
 
     console.log(`[Korapay Webhook] Received event: ${event}`, reference);
+
+    // Safety guard: block obvious test references in production unless explicitly enabled.
+    if (typeof reference === 'string' && reference.startsWith('TEST_REF') && !allowTestWebhooks) {
+      console.warn('[Korapay Webhook] Blocked test reference in production', reference);
+      return new Response(JSON.stringify({ error: 'Test references are not allowed' }), {
+        status: 400,
+        headers: corsHeaders,
+      });
+    }
 
     // 1. Check for Idempotency using a dedicated log table
     const { data: existingLog, error: logLookupError } = await supabaseClient
