@@ -81,6 +81,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Payment gateway is currently disabled' }, { status: 403 });
     }
 
+    // Get the webhook URL for this gateway from the database
+    const { data: gatewayData, error: gatewayError } = await adminSupabase
+      .from('payment_gateways')
+      .select('webhook_url')
+      .eq('name', gateway)
+      .maybeSingle();
+    
+    const gatewayWebhookUrl = gatewayData?.webhook_url || null;
+
     // Gateway-specific min/max validation
     if (config.min_deposit || config.max_deposit) {
       const limitCurrency = config.limit_currency || 'USD';
@@ -143,7 +152,7 @@ export async function POST(req: NextRequest) {
         is_payment_multiple: true,
         lifetime: 3600,
         additional_data: `Add funds to BoostPilot wallet - User ${tgUser.id} (Original: $${baseAmountUSD.toFixed(2)}, Markup: ${gatewayMarkup}%)`,
-        url_callback: WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined,
+        url_callback: gatewayWebhookUrl || (WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined),
         url_success: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`,
         url_return: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`
       };
@@ -259,6 +268,10 @@ export async function POST(req: NextRequest) {
 
       // Ensure webhook URL doesn't have double slashes
       const getWebhookUrl = () => {
+        // Use database-configured webhook URL first, fall back to environment variable
+        if (gatewayWebhookUrl) {
+          return gatewayWebhookUrl;
+        }
         if (!WEBHOOK_URL) return undefined;
         const base = WEBHOOK_URL.endsWith('/') ? WEBHOOK_URL.slice(0, -1) : WEBHOOK_URL;
         return `${base}/webhook_korapay`;
