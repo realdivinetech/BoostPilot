@@ -116,9 +116,16 @@ serve(async (req: Request) => {
             }
 
             if (finalStatus === 'success') {
-              const { data: rpcResult, error: rpcError } = await supabase.rpc('process_successful_deposit', {
+              // Use atomic webhook RPC for idempotency protection
+              // Generate unique external reference for cron job (prevents duplicate processing)
+              const cronReference = `cron_${tx.id}_${new Date().toISOString()}`;
+              
+              const { data: rpcResult, error: rpcError } = await supabase.rpc('process_webhook_deposit_atomic', {
                 p_transaction_id: tx.id,
                 p_user_id: tx.user_id,
+                p_gateway: 'heleket_cron',
+                p_external_reference: cronReference,
+                p_event_type: 'cron_check',
                 p_amount_usd: amountUSD,
                 p_metadata: {
                   ...tx.metadata,
@@ -185,10 +192,14 @@ serve(async (req: Request) => {
                 const markupMultiplier = 1 + (markupPct / 100);
                 const actualAmountUSD = amountPaidLocal / (fxRate * markupMultiplier);
 
-                // Update transaction and user balance atomically
-                const { data: rpcResult, error: rpcError } = await supabase.rpc('process_successful_deposit', {
+                // Update transaction and user balance atomically using the new idempotent RPC
+                const cronReference = `cron_${tx.id}_${new Date().toISOString()}`;
+                const { data: rpcResult, error: rpcError } = await supabase.rpc('process_webhook_deposit_atomic', {
                   p_transaction_id: tx.id,
                   p_user_id: tx.user_id,
+                  p_gateway: 'korapay_cron',
+                  p_external_reference: cronReference,
+                  p_event_type: 'cron_check',
                   p_amount_usd: actualAmountUSD,
                   p_metadata: {
                     ...tx.metadata,

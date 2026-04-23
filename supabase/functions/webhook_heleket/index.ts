@@ -74,6 +74,15 @@ serve(async (req: Request) => {
     
     console.log(`[Heleket Webhook] Received event for ${reference}: ${heleketStatus}`);
 
+    // BLOCK TEST WEBHOOKS (unless explicitly allowed)
+    if ((reference && reference.includes('TEST')) || (payload.test === true)) {
+      const allowTestWebhooks = Deno.env.get('ALLOW_TEST_WEBHOOKS') === 'true';
+      if (!allowTestWebhooks) {
+        console.warn('[Heleket Webhook] Blocked test webhook:', { reference, test: payload.test });
+        return new Response(JSON.stringify({ error: 'Test webhooks not allowed in this environment' }), { status: 403, headers: corsHeaders });
+      }
+    }
+
     // 1. Check for Idempotency
     const { data: existingLog } = await supabaseClient
       .from('webhook_logs')
@@ -101,6 +110,23 @@ serve(async (req: Request) => {
         return new Response(JSON.stringify({ error: 'Transaction not found' }), { status: 404, headers: corsHeaders });
     }
 
+    // VALIDATE: Webhook amount must match transaction amount (within 0.01 USD tolerance for rounding)
+    const amountDifference = Math.abs((transaction.amount || 0) - amountUSD);
+    const allowedTolerance = 0.01; // $0.01 USD tolerance
+    if (amountDifference > allowedTolerance) {
+        console.error('[Webhook] Amount mismatch - potential fraud or error', {
+            reference,
+            expectedAmount: transaction.amount,
+            receivedAmount: amountUSD,
+            difference: amountDifference
+        });
+        return new Response(JSON.stringify({ 
+            error: 'Amount mismatch - webhook rejected',
+            expectedAmount: transaction.amount,
+            receivedAmount: amountUSD
+        }), { status: 400, headers: corsHeaders });
+    }
+
     // Map Heleket status to our system status
     let systemStatus = 'pending';
     if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
@@ -112,10 +138,17 @@ serve(async (req: Request) => {
     if (systemStatus === 'success' && transaction.status === 'pending') {
         const user_id = transaction.user_id;
         
-        // Use RPC to process the successful deposit atomically
-        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_successful_deposit', {
+        // Use ATOMIC RPC to process deposit with idempotency guarantee
+        // This ensures:
+        // 1. Transaction is locked atomically
+        // 2. Webhook logs checked for idempotency
+        // 3. Balance credited ONLY once per unique webhook event
+        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_webhook_deposit_atomic', {
           p_transaction_id: transaction.id,
           p_user_id: user_id,
+          p_gateway: 'heleket',
+          p_external_reference: reference,
+          p_event_type: heleketStatus,
           p_amount_usd: amountUSD,
           p_metadata: { 
             ...transaction.metadata,
@@ -129,6 +162,28 @@ serve(async (req: Request) => {
         if (rpcError || !rpcResult) {
             console.error('[Webhook] Failed to process deposit via RPC:', rpcError);
             throw rpcError || new Error('RPC failed to process deposit');
+        }
+
+        // Check if this payment was for a specific order and update order status
+        if (transaction.metadata?.order_id) {
+          try {
+            const { error: orderError } = await supabaseClient.rpc('sync_order_status', {
+              p_order_id: transaction.metadata.order_id,
+              p_new_status: 'processing',
+              p_start_count: transaction.metadata.start_count || 0,
+              p_remain: transaction.metadata.quantity || 0,
+              p_charge_usd: amountUSD
+            });
+
+            if (orderError) {
+              console.error('[Webhook] Failed to update order status:', orderError);
+              // Don't fail the webhook for this, just log it
+            } else {
+              console.log(`[Webhook] Updated order ${transaction.metadata.order_id} to processing`);
+            }
+          } catch (orderUpdateError) {
+            console.error('[Webhook] Order status update error:', orderUpdateError);
+          }
         }
 
         // Compute display amount for notification

@@ -47,6 +47,18 @@ serve(async (req: Request) => {
   let rawPayload: string;
 
   try {
+    // IP WHITELIST CHECK: Korapay IPs (add more as needed)
+    const clientIp = req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for') || '';
+    const KORAPAY_IPS = ['52.209.88.145', '52.209.88.146']; // Add all Korapay webhook IPs
+    
+    if (clientIp && Deno.env.get('ENVIRONMENT') === 'production') {
+      const isAllowed = KORAPAY_IPS.some(ip => clientIp.includes(ip));
+      if (!isAllowed) {
+        console.warn(`[Korapay Webhook] Blocked request from unauthorized IP: ${clientIp}`);
+        return new Response(JSON.stringify({ error: 'Unauthorized IP' }), { status: 403, headers: corsHeaders });
+      }
+    }
+
     rawPayload = await req.text()
     payload = JSON.parse(rawPayload)
     const signature = req.headers.get('x-korapay-signature') || ''
@@ -135,11 +147,34 @@ serve(async (req: Request) => {
         const markupMultiplier = 1 + (markupPct / 100);
         const actualAmountUSD = amountPaidLocal / (fxRate * markupMultiplier);
         
-        // Update transaction and user balance in a single flow
-        // We use RPC to ensure atomicity
-        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_successful_deposit', {
+        // VALIDATE: Webhook amount must match transaction amount (within 1% tolerance for markup/spread variations)
+        const expectedAmountUSD = transaction.amount || 0;
+        const amountDifference = Math.abs(actualAmountUSD - expectedAmountUSD);
+        const allowedTolerance = Math.max(0.01, expectedAmountUSD * 0.01); // 0.01 USD or 1%, whichever is larger
+        
+        if (amountDifference > allowedTolerance) {
+          console.error('[Korapay Webhook] Amount mismatch - potential fraud or error', {
+            reference,
+            expectedAmount: expectedAmountUSD,
+            actualAmount: actualAmountUSD,
+            difference: amountDifference,
+            tolerance: allowedTolerance
+          });
+          return new Response(JSON.stringify({ 
+            error: 'Amount mismatch - webhook rejected',
+            expectedAmount: expectedAmountUSD,
+            actualAmount: actualAmountUSD
+          }), { status: 400, headers: corsHeaders });
+        }
+        
+        // Update transaction and user balance in a single ATOMIC flow
+        // Using new atomic RPC that prevents double-credits via idempotency
+        const { data: rpcResult, error: rpcError } = await supabaseClient.rpc('process_webhook_deposit_atomic', {
           p_transaction_id: transaction.id,
           p_user_id: transaction.user_id,
+          p_gateway: 'korapay',
+          p_external_reference: reference,
+          p_event_type: event,
           p_amount_usd: actualAmountUSD,
           p_metadata: {
             ...transaction.metadata,
@@ -156,7 +191,29 @@ serve(async (req: Request) => {
           throw rpcError;
         }
 
-        // 3. Queue Notification
+        // 3. Check if this payment was for a specific order and update order status
+        if (transaction.metadata?.order_id) {
+          try {
+            const { error: orderError } = await supabaseClient.rpc('sync_order_status', {
+              p_order_id: transaction.metadata.order_id,
+              p_new_status: 'processing',
+              p_start_count: transaction.metadata.start_count || 0,
+              p_remain: transaction.metadata.quantity || 0,
+              p_charge_usd: actualAmountUSD
+            });
+
+            if (orderError) {
+              console.error('[Korapay Webhook] Failed to update order status:', orderError);
+              // Don't fail the webhook for this, just log it
+            } else {
+              console.log(`[Korapay Webhook] Updated order ${transaction.metadata.order_id} to processing`);
+            }
+          } catch (orderUpdateError) {
+            console.error('[Korapay Webhook] Order status update error:', orderUpdateError);
+          }
+        }
+
+        // 4. Queue Notification
         const actualCurrency = data.currency || transaction.metadata?.currency_local || 'USD';
         await supabaseClient.from('notifications').insert({
           user_id: transaction.user_id,

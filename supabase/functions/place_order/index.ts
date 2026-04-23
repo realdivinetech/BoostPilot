@@ -298,15 +298,22 @@ serve(async (req) => {
     let exchangeRate = 1.0
     let spreadPct = 0.0
     if (user.currency !== 'USD') {
-        const { data: fx } = await supabaseClient
+        const { data: fx, error: fxError } = await supabaseClient
             .from('fx_rates')
             .select('rate, spread_pct')
             .eq('target_currency', user.currency)
             .single()
-        if (fx) {
-            exchangeRate = fx.rate
-            spreadPct = fx.spread_pct || 0.0
+        if (!fx || fxError) {
+            console.error('[Edge Function] FX rate not found for currency:', user.currency, fxError);
+            return new Response(JSON.stringify({ 
+                success: false, 
+                error: `Exchange rate not available for ${user.currency}. Please contact support.`, 
+                code: 'FX_RATE_UNAVAILABLE',
+                currency: user.currency
+            }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
         }
+        exchangeRate = fx.rate
+        spreadPct = fx.spread_pct || 0.0
     }
 
     const costUSD = (rate / 1000) * totalQuantity
@@ -418,13 +425,33 @@ serve(async (req) => {
             if (createError) {
                 console.error(`[Edge Function] Error creating drip order ${i + 1}/${runs}:`, createError);
                 lastError = createError
-                // Continue trying to create remaining orders
-                continue
+                // CRITICAL: If ANY order fails in drip sequence, stop immediately
+                // Do not continue creating remaining orders - this prevents partial fund deduction
+                break
             }
             
             if (orderId) {
                 drippedOrderIds.push(orderId)
                 console.log(`[Edge Function] Created drip order ${i + 1}/${runs}:`, { orderId, scheduleTime: scheduleTime.toISOString() })
+                
+                // ATOMIC: Record promo usage only on first drip order
+                if (i === 0 && discountAmountUSDRounded > 0 && promo_code) {
+                    try {
+                        const { error: promoUsageError } = await supabaseClient.from('promo_usages').insert({
+                            user_id,
+                            promo_code,
+                            order_id: orderId
+                        });
+                        
+                        if (promoUsageError) {
+                            console.error('[Edge Function] Failed to record promo usage for first drip order:', promoUsageError);
+                        } else {
+                            console.log('[Edge Function] Promo usage recorded for drip order:', { user_id, promo_code, order_id: orderId });
+                        }
+                    } catch (promoRecordError) {
+                        console.error('[Edge Function] Error recording promo usage for drip order:', promoRecordError);
+                    }
+                }
             }
         }
         
@@ -532,6 +559,27 @@ serve(async (req) => {
         }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: isInsufficient ? 402 : 400 });
     }
     console.log('[Edge Function] Order created successfully:', orderId);
+
+    // 5.5 ATOMIC: Record Promo Usage (if promo was applied)
+    if (discountAmountUSDRounded > 0 && promo_code) {
+        try {
+            const { error: promoUsageError } = await supabaseClient.from('promo_usages').insert({
+                user_id,
+                promo_code,
+                order_id: orderId
+            });
+            
+            if (promoUsageError) {
+                console.error('[Edge Function] Failed to record promo usage (non-critical):', promoUsageError);
+                // Don't fail the order - promo was applied, just logging failed
+            } else {
+                console.log('[Edge Function] Promo usage recorded:', { user_id, promo_code, order_id: orderId });
+            }
+        } catch (promoRecordError) {
+            console.error('[Edge Function] Error recording promo usage:', promoRecordError);
+            // Don't fail the order - continue
+        }
+    }
 
     // 6. Place Order with Provider
     let providerOrderId = null;

@@ -9,6 +9,7 @@ import { NewOrderTab } from './tabs/NewOrderTab';
 import { OrdersTab } from './tabs/OrdersTab';
 import { AccountTab } from './tabs/AccountTab';
 import { SupportTab } from './tabs/SupportTab';
+import { NotificationsTab } from './tabs/NotificationsTab';
 import { 
   Home, 
   Search, 
@@ -24,7 +25,8 @@ import {
   Wallet,
   Check,
   X,
-  ExternalLink
+  ExternalLink,
+  Bell
 } from 'lucide-react';
 import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
@@ -282,6 +284,7 @@ export default function MiniAppContent() {
   const [referralLink, setReferralLink] = useState<string>('');
   const [referralLeaderboard, setReferralLeaderboard] = useState<any[]>([]);
   const [referralConfig, setReferralConfig] = useState<any>(null);
+  const [notifications, setNotifications] = useState<any[]>([]);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [selectedLanguage, setSelectedLanguage] = useState('English');
   const [gateways, setGateways] = useState<any[]>([]);
@@ -2610,6 +2613,10 @@ export default function MiniAppContent() {
             isCreatingTicket={isCreatingTicket}
           />
         );
+      case 'notifications':
+        return (
+          <NotificationsTab />
+        );
       default:
         return null;
     }
@@ -2694,6 +2701,7 @@ export default function MiniAppContent() {
             { id: 'services', icon: Search, label: 'Services' },
             { id: 'new-order', icon: PlusCircle, label: 'Order' },
             { id: 'orders', icon: ClipboardList, label: 'History' },
+            { id: 'notifications', icon: Bell, label: 'Alerts' },
             { id: 'account', icon: UserIcon, label: 'Profile' },
           ].map((tab) => {
             const isActive = activeTab === tab.id;

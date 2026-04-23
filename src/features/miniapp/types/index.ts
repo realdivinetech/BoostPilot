@@ -147,7 +147,7 @@ export interface Promo {
   per_user_limit?: number;
 }
 
-export type TabType = 'home' | 'services' | 'new_order' | 'orders' | 'support' | 'account' | 'refills' | 'add_funds';
+export type TabType = 'home' | 'services' | 'new_order' | 'orders' | 'notifications' | 'support' | 'account' | 'refills' | 'add_funds';
 
 export const SERVICE_TYPE_FIELDS: Record<string, { label: string; key: string; type: string; placeholder?: string; options?: any }[]> = {
   'Default': [
