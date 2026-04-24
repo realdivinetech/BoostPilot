@@ -20,6 +20,7 @@ The Python-based Telegram bot for BoostPilot. This bot provides a conversational
 
 ## Installation
 
+
 1. Navigate to the `bot` directory:
    ```bash
    cd bot
@@ -80,3 +81,5 @@ python main.py
   - `promo.py`: Promo codes and referrals.
 - `gateways/`: Payment gateway implementations.
 - `tests/`: Unit tests for bot handlers.
+
+it is that simple
