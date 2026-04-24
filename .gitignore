@@ -11,10 +11,8 @@ Thumbs.db
 # Env files
 .env
 .env.*
+!.env.example
 !.env.local.example
-!.env.local
-.env.local
-bot/.env
 
 # Supabase
 .supabase/*

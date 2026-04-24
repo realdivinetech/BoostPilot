@@ -291,6 +291,12 @@ export default function MiniAppContent() {
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [hasInitializedAmount, setHasInitializedAmount] = useState(false);
 
+  // Memoize unread notifications count to prevent recalculation on every render
+  const unreadNotificationsCount = useMemo(() => 
+    notifications.filter(n => !n.read).length, 
+    [notifications]
+  );
+
   // Initialize payment amount to 0
   useEffect(() => {
     if (user && Array.isArray(fxRates) && fxRates.length > 0 && !hasInitializedAmount) {
@@ -309,9 +315,16 @@ export default function MiniAppContent() {
   const ordersRef = useRef<Order[]>([]);
   const orderInProgressRef = useRef(false);
   const debouncedFetchInitialDataRef = useRef<NodeJS.Timeout | null>(null);
-  useEffect(() => {
-    ordersRef.current = orders;
-  }, [orders]);
+  
+  // Refs to access current state without causing re-renders
+  const gatewaysRef = useRef<any[]>([]);
+  const ticketsRef = useRef<any[]>([]);
+  const transactionsRef = useRef<any[]>([]);
+  
+  useEffect(() => { ordersRef.current = orders; }, [orders]);
+  useEffect(() => { gatewaysRef.current = gateways; }, [gateways]);
+  useEffect(() => { ticketsRef.current = tickets; }, [tickets]);
+  useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
 
   // Scroll to top on tab change
   useEffect(() => {
@@ -338,20 +351,34 @@ export default function MiniAppContent() {
     return null;
   }, []);
 
-  const triggerHaptic = useCallback(async (type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
-    try {
-      const WebApp = await getWebApp();
+  // Cache WebApp instance to avoid repeated imports
+  const webAppRef = useRef<any>(null);
+  const getWebAppCached = useCallback(async () => {
+    if (webAppRef.current) return webAppRef.current;
+    webAppRef.current = await getWebApp();
+    return webAppRef.current;
+  }, [getWebApp]);
+
+  const triggerHaptic = useCallback((type: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection' = 'light') => {
+    // Make haptic feedback non-blocking to prevent UI delays
+    getWebAppCached().then(WebApp => {
       if (WebApp && WebApp.HapticFeedback) {
-        if (type === 'selection') {
-          WebApp.HapticFeedback.selectionChanged();
-        } else if (['success', 'warning', 'error'].includes(type)) {
-          WebApp.HapticFeedback.notificationOccurred(type as any);
-        } else {
-          WebApp.HapticFeedback.impactOccurred(type as any);
+        try {
+          if (type === 'selection') {
+            WebApp.HapticFeedback.selectionChanged();
+          } else if (['success', 'warning', 'error'].includes(type)) {
+            WebApp.HapticFeedback.notificationOccurred(type as any);
+          } else {
+            WebApp.HapticFeedback.impactOccurred(type as any);
+          }
+        } catch (e) {
+          // Silently fail if haptic feedback fails
         }
       }
-    } catch (e) {}
-  }, [getWebApp]);
+    }).catch(() => {
+      // Silently fail if WebApp loading fails
+    });
+  }, [getWebAppCached]);
 
   const lastFetchedRef = useRef<Record<string, number>>({});
 
@@ -1220,8 +1247,6 @@ export default function MiniAppContent() {
     return () => clearInterval(interval);
   }, [user?.id, fetchData]);
 
-
-
   const handleTabChange = useCallback((tab: string, pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {
       setNavHistory(prev => [...prev, activeTab]);
@@ -1230,18 +1255,18 @@ export default function MiniAppContent() {
     setShowAddFundsForm(false);
     triggerHaptic('light');
     
-    // Fetch tab-specific data lazily
+    // Fetch tab-specific data lazily - use refs to access current state
     if (['account', 'support', 'orders'].includes(tab)) {
       // If we don't have essential data for the tab, don't fetch silently so we show a skeleton
       const isSilent = 
-        (tab === 'account' && gateways.length > 0) || 
-        (tab === 'support' && tickets.length > 0) || 
-        (tab === 'orders' && (orders.length > 0 || transactions.length > 0));
+        (tab === 'account' && gatewaysRef.current.length > 0) || 
+        (tab === 'support' && ticketsRef.current.length > 0) || 
+        (tab === 'orders' && (ordersRef.current.length > 0 || transactionsRef.current.length > 0));
         
       // Small delay to ensure smooth transition before fetching
       setTimeout(() => fetchTabSpecificData(tab, isSilent), 100);
     }
-  }, [activeTab, triggerHaptic, fetchTabSpecificData, gateways.length, orders.length, tickets.length, transactions.length]);
+  }, [activeTab, triggerHaptic, fetchTabSpecificData]);
 
   const hasInitializedRef = useRef(false);
 
@@ -2714,10 +2739,10 @@ export default function MiniAppContent() {
               className="relative w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm shrink-0"
             >
               <Bell className="w-4 h-4 text-primary" />
-              {notifications.filter(n => !n.read).length > 0 && (
+              {unreadNotificationsCount > 0 && (
                 <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
                   <span className="text-[8px] font-black text-white leading-none">
-                    {notifications.filter(n => !n.read).length > 9 ? '9+' : notifications.filter(n => !n.read).length}
+                    {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
                   </span>
                 </div>
               )}
