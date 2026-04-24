@@ -111,17 +111,19 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             [InlineKeyboardButton("📂 Open Mini App", web_app=WebAppInfo(url=f"{WEB_APP_URL}"))],
             [
                 InlineKeyboardButton("👤 Profile", callback_data="menu_profile"),
-                InlineKeyboardButton("💰 Add Funds", callback_data="menu_add_funds")
+                InlineKeyboardButton("💳 Wallet", callback_data="menu_wallet")
             ],
             [
-                InlineKeyboardButton("🛍 Services", callback_data="menu_services"),
-                InlineKeyboardButton("📦 My Orders", callback_data="menu_orders")
+                InlineKeyboardButton("➕ Add Funds", callback_data="menu_add_funds"),
+                InlineKeyboardButton("🛍 Services", callback_data="menu_services")
             ],
             [
-                InlineKeyboardButton("⭐ Favorites", callback_data="menu_favorites"),
-                InlineKeyboardButton("🎫 Support", callback_data="ticket_menu")
+                InlineKeyboardButton("📦 Orders", callback_data="menu_orders"),
+                InlineKeyboardButton("⭐ Favorites", callback_data="menu_favorites")
             ],
-            [InlineKeyboardButton("❓ Help & FAQ", callback_data="menu_help")]
+            [InlineKeyboardButton("🎫 Support", callback_data="ticket_menu")],
+            [InlineKeyboardButton("🎁 Promo", callback_data="promo_redeem")],
+            [InlineKeyboardButton("❓ Help", callback_data="menu_help")]
         ]
         reply_markup = InlineKeyboardMarkup(keyboard)
 

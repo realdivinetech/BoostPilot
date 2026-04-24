@@ -55,6 +55,16 @@ def format_price(amount: float, currency: str) -> str:
         # Standard display: 2 decimal places with thousands separator
         return f"{currency} {amount:,.2f}"
 
+
+def truncate_text(value: str, max_length: int = 22) -> str:
+    """Shorten text for button labels while preserving readability."""
+    if not isinstance(value, str):
+        return str(value or '')
+    cleaned = value.strip()
+    if len(cleaned) <= max_length:
+        return cleaned
+    return cleaned[: max_length - 1].rstrip() + '…'
+
 @handler_error_wrapper
 async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
@@ -85,7 +95,7 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not isinstance(plat, dict):
             continue
         count = counts.get(plat.get('id'), 0)
-        label = f"📂 {plat.get('name', 'Unknown')} ({count})"
+        label = f"📂 {truncate_text(plat.get('name', 'Unknown'), 18)} ({count})"
         row.append(InlineKeyboardButton(label, callback_data=f"plat_{plat.get('id')}"))
         if len(row) == 2:
             keyboard.append(row)
@@ -148,7 +158,7 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
         if cid is None:
             continue
         count = counts.get(cid, 0)
-        label = f"{cat.get('name', 'Unknown')} ({count})"
+        label = f"{truncate_text(cat.get('name', 'Unknown'), 18)} ({count})"
         row.append(InlineKeyboardButton(label, callback_data=f"sub_{platform_id}::{cid}"))
         if len(row) == 2:
             keyboard.append(row)
@@ -219,7 +229,7 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
         svc_name = service.get('name', 'Unknown')
         svc_id = service.get('id')
         price_str = format_price(price_val, price_curr)
-        label = f"[{price_str}] {svc_name}"
+        label = f"[{price_str}] {truncate_text(svc_name, 24)}"
         keyboard.append([InlineKeyboardButton(label, callback_data=f"svc_{svc_id}")])
         
     keyboard.append([InlineKeyboardButton("🔙 Back to Categories", callback_data="menu_services")])
@@ -1182,7 +1192,7 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 # Convert to user currency
                 price_val, price_curr = get_price(price_usd, user_currency)
                 price_str = format_price(price_val, price_curr)
-                keyboard.append([InlineKeyboardButton(f"⭐ [{price_str}] {svc['name']}", callback_data=f"svc_{svc['id']}")])
+                keyboard.append([InlineKeyboardButton(f"⭐ [{price_str}] {truncate_text(svc['name'], 24)}", callback_data=f"svc_{svc['id']}")])
         keyboard.append([InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")])
     
     reply_markup = InlineKeyboardMarkup(keyboard)

@@ -124,7 +124,7 @@ async def webhook(request: Request):
                     "first_name": user.first_name,
                     "last_name": user.last_name,
                 }
-                print("User accessing mini-app:", user_info)
+                logger.info(f"User accessing mini-app: {user_info}")
                 
                 # Update user details to Supabase for mini-app identification without overwriting currency
                 try:

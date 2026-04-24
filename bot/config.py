@@ -22,6 +22,10 @@ KORAPAY_SECRET_KEY = os.getenv("KORAPAY_SECRET_KEY")
 KORAPAY_PUBLIC_KEY = os.getenv("KORAPAY_PUBLIC_KEY")
 KORAPAY_ENCRYPTION_KEY = os.getenv("KORAPAY_ENCRYPTION_KEY")
 ADMIN_TELEGRAM_ID = os.getenv("ADMIN_TELEGRAM_ID")
+try:
+    ADMIN_TELEGRAM_ID = int(ADMIN_TELEGRAM_ID) if ADMIN_TELEGRAM_ID else None
+except ValueError:
+    pass
 BOT_INTERNAL_KEY = os.getenv("BOT_INTERNAL_KEY")
 WEB_APP_URL = os.getenv("WEB_APP_URL", "https://boost-pilot-three.vercel.app/miniapp")
 _webhook_url = os.getenv("WEBHOOK_URL")

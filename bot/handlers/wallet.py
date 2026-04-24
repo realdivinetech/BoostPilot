@@ -137,7 +137,7 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 row.append(InlineKeyboardButton(f"{curr_code} {amt_str}", callback_data=f"pay_{usd_val}"))
         keyboard.append(row)
         
-    keyboard.append([InlineKeyboardButton("✏️ Custom Amount (USD)", callback_data="pay_custom")])
+    keyboard.append([InlineKeyboardButton("✏️ Custom USD", callback_data="pay_custom")])
     keyboard.append([InlineKeyboardButton("🔙 Back", callback_data="menu_start")])
     
     reply_markup = InlineKeyboardMarkup(keyboard)

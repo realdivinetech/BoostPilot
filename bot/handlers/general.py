@@ -4,6 +4,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppI
 from telegram.ext import ContextTypes
 from database import supabase, get_price, safe_float, safe_db_execute
 from handlers.error_handler import handler_error_wrapper, safe_reply
+from config import WEB_APP_URL
 import time
 from datetime import datetime
 
@@ -114,6 +115,10 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 @handler_error_wrapper
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if query:
+        await query.answer()
+
     text = (
         "🚀 **BoostPilot Help Center**\n"
         "━━━━━━━━━━━━━━━━━━━━━━\n\n"
@@ -129,13 +134,20 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "💡 *Tip: The Mini App provides the most features and best experience!*"
     )
     
-    bot_username = context.bot.username if context.bot else "BoostPilotBot"
-    
-    keyboard = [
-        [InlineKeyboardButton("📂 Open Mini App", web_app=WebAppInfo(url=f"https://{bot_username}.t.me"))],
+    bot_username = context.bot.username if context.bot else None
+    app_url = WEB_APP_URL or (f"https://t.me/{bot_username}" if bot_username else "https://t.me/BoostPilotBot")
+    keyboard = []
+
+    # Use a normal URL button for fallback and preserve web app behavior when we have a valid mini-app URL.
+    if WEB_APP_URL:
+        keyboard.append([InlineKeyboardButton("📂 Open Mini App", web_app=WebAppInfo(url=app_url))])
+    else:
+        keyboard.append([InlineKeyboardButton("📂 Open Mini App", url=app_url)])
+
+    keyboard.extend([
         [InlineKeyboardButton("🎫 Support Center", callback_data="ticket_menu")],
         [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
-    ]
+    ])
     reply_markup = InlineKeyboardMarkup(keyboard)
     
     if update.callback_query:
@@ -194,6 +206,10 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
         
     elif data == "menu_profile":
         await profile_command(update, context)
+        
+    elif data == "menu_wallet":
+        from handlers.wallet import balance_command
+        await balance_command(update, context)
         
     elif data == "menu_referral":
         from handlers.promo import referral_dashboard
