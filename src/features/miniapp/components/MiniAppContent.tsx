@@ -9,7 +9,6 @@ import { NewOrderTab } from './tabs/NewOrderTab';
 import { OrdersTab } from './tabs/OrdersTab';
 import { AccountTab } from './tabs/AccountTab';
 import { SupportTab } from './tabs/SupportTab';
-import { NotificationsTab } from './tabs/NotificationsTab';
 import { 
   Home, 
   Search, 
@@ -303,6 +302,7 @@ export default function MiniAppContent() {
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const [showAddFundsForm, setShowAddFundsForm] = useState(false);
   const [showBalanceMenu, setShowBalanceMenu] = useState(false);
+  const [showNotificationsPanel, setShowNotificationsPanel] = useState(false);
   const [showAnnouncements, setShowAnnouncements] = useState(false);
 
   // Use a ref to access latest orders in real-time subscription without resubscribing
@@ -1154,6 +1154,33 @@ export default function MiniAppContent() {
             }
             return prev;
           });
+        }
+      )
+      .subscribe();
+
+    // Notifications real-time updates (for both bot and miniapp)
+    const notificationsChannel = supabase
+      .channel(`user-notifications-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'notifications',
+          filter: `user_id=eq.${user.id}`
+        },
+        (payload) => {
+          console.log('MiniApp: Notification update received:', payload.eventType);
+          if (payload.eventType === 'INSERT') {
+            const newNotif = payload.new as any;
+            setNotifications(prev => [newNotif, ...prev]);
+            triggerHaptic('light');
+          } else if (payload.eventType === 'UPDATE') {
+            const updatedNotif = payload.new as any;
+            setNotifications(prev => prev.map(n => n.id === updatedNotif.id ? { ...n, ...updatedNotif } : n));
+          } else if (payload.eventType === 'DELETE') {
+            setNotifications(prev => prev.filter(n => n.id !== payload.old.id));
+          }
         }
       )
       .subscribe();
@@ -2613,10 +2640,6 @@ export default function MiniAppContent() {
             isCreatingTicket={isCreatingTicket}
           />
         );
-      case 'notifications':
-        return (
-          <NotificationsTab />
-        );
       default:
         return null;
     }
@@ -2682,6 +2705,23 @@ export default function MiniAppContent() {
                 <Moon className="w-4 h-4 text-indigo-600 animate-in spin-in-90 duration-500" />
               )}
             </button>
+            
+            <button 
+              onClick={() => {
+                setShowNotificationsPanel(true);
+                triggerHaptic('medium');
+              }}
+              className="relative w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm shrink-0"
+            >
+              <Bell className="w-4 h-4 text-primary" />
+              {notifications.filter(n => !n.read).length > 0 && (
+                <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
+                  <span className="text-[8px] font-black text-white leading-none">
+                    {notifications.filter(n => !n.read).length > 9 ? '9+' : notifications.filter(n => !n.read).length}
+                  </span>
+                </div>
+              )}
+            </button>
           </div>
         </div>
       </header>
@@ -2701,7 +2741,6 @@ export default function MiniAppContent() {
             { id: 'services', icon: Search, label: 'Services' },
             { id: 'new-order', icon: PlusCircle, label: 'Order' },
             { id: 'orders', icon: ClipboardList, label: 'History' },
-            { id: 'notifications', icon: Bell, label: 'Alerts' },
             { id: 'account', icon: UserIcon, label: 'Profile' },
           ].map((tab) => {
             const isActive = activeTab === tab.id;
@@ -2973,6 +3012,157 @@ export default function MiniAppContent() {
           </div>
         </div>
       )}
+      
+      {/* Notifications Panel */}
+      {showNotificationsPanel && (
+        <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center p-4">
+          <div 
+            className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300"
+            onClick={() => setShowNotificationsPanel(false)}
+          />
+          <div className={`relative w-full max-w-sm overflow-y-auto max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
+            theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
+          }`}>
+            <button 
+              onClick={() => setShowNotificationsPanel(false)}
+              className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${
+                theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
+              } z-20`}
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <div className="sticky top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-purple-500 to-indigo-500 z-10" />
+            
+            {/* Drag Handle for mobile */}
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 w-12 h-1.5 rounded-full bg-muted-foreground/20 sm:hidden z-10" />
+            
+            <div className="p-8 pt-12 pb-10">
+              <div className="flex flex-col items-center text-center mb-8">
+                <div className="w-16 h-16 rounded-[2rem] bg-primary/10 flex items-center justify-center mb-4 group shrink-0">
+                  <Bell className="w-8 h-8 text-primary group-hover:scale-110 transition-transform" />
+                </div>
+                <h3 className={`text-xl font-black uppercase tracking-tight mb-1 break-words w-full ${
+                  theme === 'dark' ? 'text-white' : 'text-gray-900'
+                }`}>
+                  Notifications
+                </h3>
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60">
+                  Stay updated with your orders
+                </p>
+              </div>
+
+              <div className="space-y-4 max-h-96 overflow-y-auto">
+                {notifications.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className={`w-12 h-12 rounded-full mx-auto mb-4 flex items-center justify-center ${
+                      theme === 'dark' ? 'bg-white/5' : 'bg-gray-100'
+                    }`}>
+                      <Bell className={`w-6 h-6 ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`} />
+                    </div>
+                    <p className={`text-sm font-medium ${theme === 'dark' ? 'text-white/40' : 'text-gray-500'}`}>
+                      No notifications yet
+                    </p>
+                    <p className={`text-[10px] font-black uppercase tracking-widest mt-1 ${
+                      theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                    }`}>
+                      We'll notify you when something happens
+                    </p>
+                  </div>
+                ) : (
+                  notifications
+                    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+                    .map((notification) => (
+                      <div
+                        key={notification.id}
+                        className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                          !notification.read
+                            ? theme === 'dark'
+                              ? 'bg-blue-500/5 border-blue-500/20'
+                              : 'bg-blue-50 border-blue-200'
+                            : theme === 'dark'
+                              ? 'bg-white/5 border-white/10 hover:bg-white/10'
+                              : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                        }`}
+                        onClick={async () => {
+                          if (!notification.read) {
+                            // Mark as read
+                            try {
+                              const supabase = await createClient();
+                              await supabase
+                                .from('notifications')
+                                .update({ read: true })
+                                .eq('id', notification.id);
+                              
+                              setNotifications(prev => 
+                                prev.map(n => 
+                                  n.id === notification.id 
+                                    ? { ...n, read: true } 
+                                    : n
+                                )
+                              );
+                            } catch (error) {
+                              console.error('Failed to mark notification as read:', error);
+                            }
+                          }
+                          
+                          // Handle notification action based on type
+                          if (notification.type === 'order_status') {
+                            handleTabChange('orders');
+                            setShowNotificationsPanel(false);
+                          }
+                        }}
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
+                            notification.type === 'deposit_success' 
+                              ? 'bg-green-500/10 text-green-500'
+                              : notification.type === 'order_status'
+                              ? 'bg-blue-500/10 text-blue-500'
+                              : 'bg-orange-500/10 text-orange-500'
+                          }`}>
+                            {notification.type === 'deposit_success' ? (
+                              <Check className="w-4 h-4" />
+                            ) : notification.type === 'order_status' ? (
+                              <ClipboardList className="w-4 h-4" />
+                            ) : (
+                              <Bell className="w-4 h-4" />
+                            )}
+                          </div>
+                          
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className={`text-sm font-bold leading-tight ${
+                                theme === 'dark' ? 'text-white' : 'text-gray-900'
+                              }`}>
+                                {notification.title}
+                              </h4>
+                              {!notification.read && (
+                                <div className="w-2 h-2 bg-blue-500 rounded-full shrink-0 mt-1" />
+                              )}
+                            </div>
+                            
+                            <p className={`text-xs leading-relaxed mt-1 ${
+                              theme === 'dark' ? 'text-white/60' : 'text-gray-600'
+                            }`}>
+                              {notification.message}
+                            </p>
+                            
+                            <p className={`text-[10px] font-black uppercase tracking-widest mt-2 ${
+                              theme === 'dark' ? 'text-white/20' : 'text-gray-400'
+                            }`}>
+                              {new Date(notification.created_at).toLocaleDateString()} • {new Date(notification.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      
       {/* Announcement Popup */}
       <AnnouncementPopup 
         announcements={announcements}
