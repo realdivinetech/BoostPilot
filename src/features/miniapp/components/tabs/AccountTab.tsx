@@ -24,6 +24,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
 import { TonPaymentComponent } from '../TonPaymentComponent';
+import { SolanaPaymentComponent } from '../SolanaPaymentComponent';
 
 interface AccountTabProps {
   theme: 'dark' | 'light';
@@ -442,6 +443,49 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   {selectedGateway === 'ton' && <div className={`w-1.5 h-1.5 rounded-full bg-white`} />}
                 </div>
               </button>
+
+              <button
+                onClick={() => {
+                  setSelectedGateway('solana');
+                  triggerHaptic('selection');
+                }}
+                className={`w-full p-4 rounded-xl border transition-all flex items-center justify-between group ${
+                  selectedGateway === 'solana'
+                    ? theme === 'dark' ? 'bg-purple-600/30 border-purple-500/50 text-purple-100' : 'bg-purple-50 border-purple-300 text-purple-900'
+                    : theme === 'dark' ? 'bg-white/5 border-white/10 text-white/60 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                }`}
+              >
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                  <div className={`w-9 h-9 rounded-2xl flex items-center justify-center shrink-0 transition-colors ${
+                    selectedGateway === 'solana' 
+                      ? theme === 'dark' ? 'bg-purple-500/40' : 'bg-purple-200'
+                      : theme === 'dark' ? 'bg-white/10' : 'bg-gray-200'
+                  }`}>
+                    <Wallet className={`w-4 h-4 ${
+                      selectedGateway === 'solana' 
+                        ? theme === 'dark' ? 'text-purple-200' : 'text-purple-600'
+                        : theme === 'dark' ? 'text-purple-400' : 'text-purple-500'
+                    }`} />
+                  </div>
+                  <div className="text-left min-w-0">
+                    <span className="text-xs font-black uppercase tracking-tight block truncate">Solana Direct Payment</span>
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">SOL • 0% fee</span>
+                      <p className={`text-[9px] font-medium mt-1 leading-tight ${selectedGateway === 'solana' ? 'opacity-90' : 'opacity-60'}`}>
+                        Fast crypto payments via Solana. Low network fees.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center shrink-0 ml-2 transition-colors ${
+                  selectedGateway === 'solana' 
+                    ? theme === 'dark' ? 'border-purple-300 bg-purple-600' : 'border-purple-600 bg-purple-500'
+                    : theme === 'dark' ? 'border-white/30' : 'border-gray-400'
+                }`}>
+                  {selectedGateway === 'solana' && <div className={`w-1.5 h-1.5 rounded-full bg-white`} />}
+                </div>
+              </button>
             </div>
 
             {Array.isArray(gateways) && gateways.length > 0 ? (
@@ -608,6 +652,24 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             }}
             onPaymentError={(error) => {
               console.error('TON payment error:', error);
+            }}
+            triggerHaptic={triggerHaptic}
+          />
+        )}
+
+        {/* Solana Direct Payment Option */}
+        {selectedGateway === 'solana' && (
+          <SolanaPaymentComponent
+            theme={theme}
+            paymentAmount={paymentAmountUSD || 0}
+            onPaymentSuccess={(amountUsd) => {
+              triggerHaptic('success');
+              // Refresh user balance and transactions
+              handleAddFunds();
+              setTimeout(() => setShowAddFundsForm(false), 2000);
+            }}
+            onPaymentError={(error) => {
+              console.error('Solana payment error:', error);
             }}
             triggerHaptic={triggerHaptic}
           />
