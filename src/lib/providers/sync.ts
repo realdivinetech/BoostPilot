@@ -312,6 +312,12 @@ export async function syncProviderServices(providerId: number, force: boolean = 
     throw upErr
   }
 
+  // Update provider's last sync time
+  await admin
+    .from('providers')
+    .update({ updated_at: new Date().toISOString() })
+    .eq('id', prov.id)
+
   return updates.length
 }
 
@@ -363,4 +369,59 @@ export async function syncProviderBalance(providerId: number) {
     console.error(`Failed to fetch balance for provider ${prov.name}:`, err)
     throw err
   }
+}
+
+/**
+ * Automatically syncs providers that haven't been updated recently.
+ * This is designed to be called from a background process or a high-traffic endpoint.
+ * @param force If true, syncs even if updated recently
+ * @param intervalMinutes How often to sync (default 60 mins)
+ */
+export async function syncAllProvidersIfNeeded(force = false, intervalMinutes = 60) {
+  const admin = createAdminClient();
+  
+  // 1. Fetch active providers
+  const { data: providers, error } = await admin
+    .from('providers')
+    .select('id, name, updated_at')
+    .eq('status', 'active');
+
+  if (error || !providers || providers.length === 0) return;
+
+  const now = new Date();
+  const threshold = new Date(now.getTime() - intervalMinutes * 60 * 1000);
+
+  // 2. Identify providers that need syncing
+  const providersToSync = providers.filter(p => {
+    if (force) return true;
+    if (!p.updated_at) return true;
+    try {
+      return new Date(p.updated_at) < threshold;
+    } catch (e) {
+      return true; // Sync if date parsing fails
+    }
+  });
+
+  if (providersToSync.length === 0) return;
+
+  console.log(`Auto-sync: Syncing ${providersToSync.length} providers (last sync > ${intervalMinutes}m ago)`);
+  
+  // 3. Sync them (settled ensures one failure doesn't stop others)
+  // Note: We don't await this if we want it to be truly "background", 
+  // but in Next.js it's safer to await or use waitUntil if available.
+  const results = await Promise.allSettled(
+    providersToSync.map(async (p) => {
+      try {
+        await syncProviderServices(p.id);
+        await syncProviderBalance(p.id);
+        return p.name;
+      } catch (err) {
+        console.error(`Auto-sync failed for ${p.name}:`, err);
+        throw err;
+      }
+    })
+  );
+
+  const succeeded = results.filter(r => r.status === 'fulfilled').length;
+  console.log(`Auto-sync: Completed. ${succeeded}/${providersToSync.length} providers synced.`);
 }

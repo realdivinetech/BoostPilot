@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
+import { syncAllProvidersIfNeeded } from '@/lib/providers/sync';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -20,6 +21,16 @@ export async function GET(req: NextRequest) {
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  }
+
+  // Auto-sync provider services if they are stale (> 30 mins)
+  // This ensures users always see relatively fresh prices without manual admin sync
+  try {
+    // We don't await this to keep the init response fast, but it will update the DB for the next refresh
+    // or for other users.
+    syncAllProvidersIfNeeded(false, 30).catch(err => console.error('Background auto-sync error:', err));
+  } catch (e) {
+    console.error('Failed to trigger auto-sync:', e);
   }
 
   // Fetch all initial data in parallel on the server

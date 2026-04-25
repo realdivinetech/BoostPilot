@@ -1678,11 +1678,6 @@ export default function MiniAppContent() {
         }
         
         triggerHaptic('error');
-        
-        const WebApp = await getWebApp();
-        if (WebApp && WebApp.showAlert) {
-          WebApp.showAlert(errorMessage);
-        }
       }
     } catch (error) {
       console.error('Order placement error:', error);

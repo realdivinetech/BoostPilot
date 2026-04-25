@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
+import { syncAllProvidersIfNeeded } from '@/lib/providers/sync';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -18,6 +19,13 @@ export async function GET(req: NextRequest) {
   
   // Ensure user exists using admin client
   await getOrCreateUser(adminSupabase, telegramUser);
+
+  // Auto-sync provider services if they are stale (> 30 mins)
+  try {
+    syncAllProvidersIfNeeded(false, 30).catch(err => console.error('Background auto-sync error:', err));
+  } catch (e) {
+    console.error('Failed to trigger auto-sync:', e);
+  }
 
   // Fetch services using admin client (bypassing RLS for catalog)
   const { data: services, error } = await adminSupabase

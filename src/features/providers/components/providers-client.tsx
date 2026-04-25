@@ -155,7 +155,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
     setBtnLoading(btnId, true);
     try {
       const data = await apiPost(`/api/providers/${id}/services/sync`);
-      (window as any)?.bpToast?.show?.(`Synced: +${data.inserted} • ~${data.updated}`, 'success');
+      (window as any)?.bpToast?.show?.(`Synced: +${data.inserted || 0} • ~${data.updated || 0}`, 'success');
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to sync services', 'error');
     } finally {
@@ -167,7 +167,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
     setBtnLoading('sync-all', true);
     try {
       const data = await apiPost(`/api/providers/sync-all`);
-      (window as any)?.bpToast?.show?.(`Synced ${data.providers} providers: +${data.inserted} • ~${data.updated}`, 'success');
+      (window as any)?.bpToast?.show?.(`Synced ${data.providers} providers: +${data.inserted || 0} • ~${data.updated || 0}`, 'success');
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to sync all providers', 'error');
     } finally {
