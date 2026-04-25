@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Wallet, Zap, Check, AlertCircle, Loader2, LogOut, Copy, ExternalLink } from 'lucide-react';
+import { Wallet, Zap, Check, AlertCircle, Loader2, LogOut, Copy, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useSolanaWallet } from '@/lib/solana/useSolanaWallet';
 
 interface SolanaPaymentProps {
   theme: 'dark' | 'light';
@@ -16,6 +17,7 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
   onPaymentError,
   triggerHaptic
 }) => {
+  const { address, isConnected, connect, disconnect } = useSolanaWallet();
   const [loading, setLoading] = useState(false);
   const [txHash, setTxHash] = useState<string>('');
   const [txStatus, setTxStatus] = useState<'pending' | 'verifying' | 'success' | 'failed' | null>(null);
@@ -156,6 +158,68 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
             theme === 'dark' ? 'text-white/50' : 'text-gray-500'
           }`}>Pay {solAmount} SOL (~${paymentAmount})</p>
         </div>
+      </div>
+
+      {/* Wallet Connection */}
+      <div className={`p-4 rounded-xl border transition-all ${
+        isConnected 
+          ? theme === 'dark' ? 'bg-green-500/10 border-green-500/30' : 'bg-green-50 border-green-200'
+          : theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
+      }`}>
+        {isConnected ? (
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-green-500/20 flex items-center justify-center">
+                <ShieldCheck className="w-4 h-4 text-green-500" />
+              </div>
+              <div>
+                <p className={`text-[10px] font-black uppercase tracking-widest ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Connected Wallet</p>
+                <p className="text-xs font-mono font-bold">
+                  {address?.slice(0, 4)}...{address?.slice(-4)}
+                </p>
+              </div>
+            </div>
+            <button 
+              onClick={() => {
+                disconnect();
+                triggerHaptic('selection');
+              }}
+              className={`p-2 rounded-lg hover:bg-black/10 transition-colors ${
+                theme === 'dark' ? 'text-white/40 hover:text-white' : 'text-gray-400 hover:text-gray-600'
+              }`}
+            >
+              <LogOut className="w-4 h-4" />
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-3">
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                theme === 'dark' ? 'bg-purple-500/20 text-purple-400' : 'bg-purple-100 text-purple-600'
+              }`}>
+                <Zap className="w-4 h-4" />
+              </div>
+              <div>
+                <p className={`text-[10px] font-black uppercase tracking-widest ${
+                  theme === 'dark' ? 'text-white/40' : 'text-gray-400'
+                }`}>Direct Connection</p>
+                <p className="text-[10px] font-medium opacity-70">Connect Phantom or OKX for faster payments</p>
+              </div>
+            </div>
+            <button
+              onClick={async () => {
+                triggerHaptic('selection');
+                await connect();
+              }}
+              className="w-full py-2.5 bg-purple-600 hover:bg-purple-500 text-white font-black uppercase tracking-widest text-[10px] rounded-xl transition-all active:scale-95 flex items-center justify-center gap-2"
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              Connect Solana Wallet
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Manual Transfer Instructions */}
