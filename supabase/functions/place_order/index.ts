@@ -399,8 +399,7 @@ serve(async (req) => {
             const dripCharge = finalChargeRounded / runs
             const dripChargeRounded = Math.round(dripCharge * 1000000) / 1000000
             const dripChargeUSDRounded = Math.round(dripChargeUSD * 1000000) / 1000000
-            
-            const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
+            const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic_v2', {
                 p_user_id: user_id,
                 p_service_id: Number(service_id),
                 p_quantity: Math.floor(quantity),
@@ -513,7 +512,7 @@ serve(async (req) => {
 
     // 5. Create Single Order (Non-Drip Mode)
     console.log('[Edge Function] Creating single order atomically...');
-    const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic', {
+    const { data: orderId, error: createError } = await supabaseClient.rpc('create_order_atomic_v2', {
         p_user_id: user_id,
         p_service_id: Number(service_id),
         p_quantity: Math.floor(totalQuantity),
