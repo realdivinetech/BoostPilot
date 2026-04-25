@@ -38,22 +38,19 @@ export default async function UsersPage() {
       adminSupabase.from('user_referral_stats').select('*')
     ]);
 
-    if (usersRes.error || !usersRes.data || usersRes.data.length === 0) {
-      if (usersRes.error) console.error('[UsersPage] Users fetch error:', usersRes.error);
+    if (usersRes.error) {
+      console.error('[UsersPage] Users fetch error:', usersRes.error);
       throw new Error('Failed to load users');
-    } else {
-      users = usersRes.data;
     }
+    users = usersRes.data || [];
 
-    if (!statsRes.data || statsRes.data.length === 0) {
-      console.log('[UsersPage] No referral stats found');
-      referralStats = [];
-    } else {
-      referralStats = statsRes.data;
+    if (statsRes.error) {
+      console.error('[UsersPage] Stats fetch error:', statsRes.error);
     }
+    referralStats = statsRes.data || [];
 
     // Merge referral stats into users
-    const usersWithStats = (users || []).map(u => {
+    users = users.map(u => {
       const stats = referralStats.find(s => s.user_id === u.id);
       return {
         ...u,
@@ -61,14 +58,12 @@ export default async function UsersPage() {
         total_referral_invested_usd: stats?.total_referral_invested_usd || 0
       };
     });
-    users = usersWithStats;
 
-    if (fxRes.error || !fxRes.data || fxRes.data.length === 0) {
-      if (fxRes.error) console.error('[UsersPage] FX rates fetch error:', fxRes.error);
+    if (fxRes.error) {
+      console.error('[UsersPage] FX rates fetch error:', fxRes.error);
       throw new Error('Failed to load FX rates');
-    } else {
-      fxRates = fxRes.data;
     }
+    fxRates = fxRes.data || [];
     console.log(`[UsersPage] Data loaded: ${users?.length || 0} users, ${fxRates?.length || 0} rates`);
   } catch (e) {
     console.error('[UsersPage] Critical data fetch error:', e);

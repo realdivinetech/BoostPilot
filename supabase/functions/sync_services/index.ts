@@ -132,6 +132,8 @@ serve(async (req: Request) => {
             const local = existingMap.get(s.provider_service_id)
             return {
               id: local.id,
+              provider_id: provider.id,
+              provider_service_id: s.provider_service_id,
               name: s.name,
               category: s.category,
               // Only update rate if NOT locked

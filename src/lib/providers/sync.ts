@@ -284,6 +284,8 @@ export async function syncProviderServices(providerId: number, force: boolean = 
       
       return {
         id: local.id,
+        provider_id: prov.id,
+        provider_service_id: s.provider_service_id,
         name: s.name,
         category: s.category,
         // Update rate if forced OR not locked

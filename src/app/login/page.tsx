@@ -1,7 +1,8 @@
 import { createClient } from '@/lib/supabase/server';
 import Link from 'next/link';
 
-export default async function LoginPage({ searchParams }: { searchParams?: Record<string, string> }) {
+export default async function LoginPage({ searchParams }: { searchParams?: Promise<Record<string, string>> }) {
+  const resolvedSearchParams = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -39,9 +40,9 @@ export default async function LoginPage({ searchParams }: { searchParams?: Recor
           <div className="text-2xl font-bold">BoostPilot</div>
           <div className="text-sm text-muted-foreground mt-1">Sign in to continue</div>
         </div>
-        {!!searchParams?.error && (
+        {!!resolvedSearchParams?.error && (
           <div className="mb-4 rounded-md border border-red-300 bg-red-50 text-red-700 px-3 py-2 text-sm">
-            {searchParams.error}
+            {resolvedSearchParams.error}
           </div>
         )}
         <form action="/auth/signin" method="post" className="space-y-4">
