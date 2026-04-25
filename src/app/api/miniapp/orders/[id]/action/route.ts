@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const telegramUser = getTelegramUser(req);
   if (!telegramUser) {
@@ -16,7 +16,8 @@ export async function POST(
   }
 
   const { action } = await req.json();
-  const orderId = params.id;
+  const resolvedParams = await params;
+  const orderId = resolvedParams.id;
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();

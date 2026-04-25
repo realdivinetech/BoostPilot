@@ -3,9 +3,9 @@ import { NextResponse } from 'next/server';
 
 export async function POST(
   req: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
   const { role, user } = await getAdminContext();
 
   if (!user || !canAccess(role, 'tickets')) {

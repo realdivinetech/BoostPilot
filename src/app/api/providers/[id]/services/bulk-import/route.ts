@@ -4,12 +4,18 @@ import { requireAdminAuth } from '@/lib/api/auth'
 import { NormalizedService } from '@/lib/providers/adapters'
 import { findOrCreatePlatformAndCategory } from '@/lib/providers/sync'
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
 
+  const resolvedParams = await params
+  const pid = Number(resolvedParams.id)
+  
+  if (isNaN(pid)) {
+    return NextResponse.json({ error: 'Invalid provider ID' }, { status: 400 })
+  }
+
   const admin = createAdminClient()
-  const pid = Number(params.id)
   const services: NormalizedService[] = await req.json()
 
   if (!Array.isArray(services) || services.length === 0) {

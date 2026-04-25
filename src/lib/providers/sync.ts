@@ -69,7 +69,15 @@ export async function importProviderServices(
     .eq('id', providerId)
     .maybeSingle();
     
-  if (error || !prov) throw new Error('Provider not found');
+  if (error) {
+    console.error(`Database error finding provider ${providerId}:`, error)
+    throw new Error(`Database error: ${error.message}`)
+  }
+
+  if (!prov) {
+    console.error(`Provider with ID ${providerId} not found in database`)
+    throw new Error(`Provider not found (ID: ${providerId})`)
+  }
 
   const allServices = await listServices(prov as any);
   if (!allServices || allServices.length === 0) return 0;
@@ -244,8 +252,14 @@ export async function syncProviderServices(providerId: number, force: boolean = 
     .eq('id', providerId)
     .maybeSingle()
     
-  if (error || !prov) {
-    throw new Error('Provider not found')
+  if (error) {
+    console.error(`Database error finding provider ${providerId}:`, error)
+    throw new Error(`Database error: ${error.message}`)
+  }
+
+  if (!prov) {
+    console.error(`Provider with ID ${providerId} not found in database`)
+    throw new Error(`Provider not found (ID: ${providerId})`)
   }
 
   const services = await listServices(prov as any)
@@ -308,8 +322,14 @@ export async function syncProviderBalance(providerId: number) {
     .eq('id', providerId)
     .maybeSingle()
     
-  if (error || !prov) {
-    throw new Error('Provider not found')
+  if (error) {
+    console.error(`Database error finding provider ${providerId}:`, error)
+    throw new Error(`Database error: ${error.message}`)
+  }
+
+  if (!prov) {
+    console.error(`Provider with ID ${providerId} not found in database`)
+    throw new Error(`Provider not found (ID: ${providerId})`)
   }
 
   try {

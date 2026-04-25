@@ -8,7 +8,7 @@ export const runtime = 'nodejs';
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const telegramUser = getTelegramUser(req);
   if (!telegramUser) {
@@ -17,6 +17,7 @@ export async function POST(
 
   const body = await req.json();
   const { message } = body;
+  const { id } = await params;
 
   if (!message) {
     return NextResponse.json({ error: 'Message is required' }, { status: 400 });
@@ -34,7 +35,7 @@ export async function POST(
   const { data: ticket, error: ticketError } = await adminSupabase
     .from('tickets')
     .select('id, status')
-    .eq('id', params.id)
+    .eq('id', id)
     .eq('user_id', user.id)
     .single();
 

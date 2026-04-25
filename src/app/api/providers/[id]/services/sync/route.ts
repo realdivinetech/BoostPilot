@@ -3,11 +3,16 @@ import { syncProviderServices } from '@/lib/providers/sync'
 import { requireAdminAuth } from '@/lib/api/auth'
 import { revalidatePath } from 'next/cache'
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
   
-  const pid = Number(params.id)
+  const resolvedParams = await params
+  const pid = Number(resolvedParams.id)
+  
+  if (isNaN(pid)) {
+    return NextResponse.json({ error: 'Invalid provider ID' }, { status: 400 })
+  }
   
   try {
     const updated = await syncProviderServices(pid)

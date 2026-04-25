@@ -3,39 +3,58 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { listServices, getService } from '@/lib/providers/adapters'
 import { requireAdminAuth } from '@/lib/api/auth'
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
   
-  const admin = createAdminClient()
-  const pid = Number(params.id)
+  const resolvedParams = await params
+  const pid = Number(resolvedParams.id)
   
+  if (isNaN(pid)) {
+    return NextResponse.json({ error: 'Invalid provider ID' }, { status: 400 })
+  }
+
+  const admin = createAdminClient()
   const { data: prov, error } = await admin
     .from('providers')
     .select('id,name,api_url,api_key')
     .eq('id', pid)
     .maybeSingle()
   
-  if (error || !prov) {
+  if (error) {
+    return NextResponse.json({ error: `Database error: ${error.message}` }, { status: 500 })
+  }
+
+  if (!prov) {
     return NextResponse.json({ error: 'Provider not found' }, { status: 404 })
   }
   const services = await listServices(prov as any)
   return NextResponse.json({ services })
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
   
+  const resolvedParams = await params
+  const pid = Number(resolvedParams.id)
+
+  if (isNaN(pid)) {
+    return NextResponse.json({ error: 'Invalid provider ID' }, { status: 400 })
+  }
+
   const admin = createAdminClient()
-  const pid = Number(params.id)
-  
   const { data: prov, error } = await admin
     .from('providers')
     .select('id,name,api_url,api_key')
     .eq('id', pid)
     .maybeSingle()
-  if (error || !prov) {
+  
+  if (error) {
+    return NextResponse.json({ error: `Database error: ${error.message}` }, { status: 500 })
+  }
+
+  if (!prov) {
     return NextResponse.json({ error: 'Provider not found' }, { status: 404 })
   }
   const payload = await req.json().catch(() => ({}))

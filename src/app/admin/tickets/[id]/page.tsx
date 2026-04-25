@@ -6,7 +6,8 @@ export const dynamic = 'force-dynamic';
 import { notFound, redirect } from 'next/navigation';
 import TicketDetail from '@/features/tickets/components/TicketDetail';
 
-export default async function TicketPage({ params }: { params: { id: string } }) {
+export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   try {
     const adminSupabase = createAdminClient();
     const { role, user } = await getAdminContext();
@@ -18,7 +19,7 @@ export default async function TicketPage({ params }: { params: { id: string } })
     let { data: ticket, error } = await adminSupabase
       .from('tickets')
       .select('*, users(username, telegram_id), ticket_messages(*)')
-      .eq('id', params.id)
+      .eq('id', id)
       .maybeSingle();
 
     if (!ticket) {
