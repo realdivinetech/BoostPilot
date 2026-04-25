@@ -15,9 +15,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
   
   try {
-    const updated = await syncProviderServices(pid)
+    const result = await syncProviderServices(pid)
     
-    return NextResponse.json({ updated })
+    return NextResponse.json(result)
   } catch (error: any) {
     console.error(`Sync error for provider ${pid}:`, error)
     return NextResponse.json({ error: error.message || 'Failed to sync services' }, { status: 500 })

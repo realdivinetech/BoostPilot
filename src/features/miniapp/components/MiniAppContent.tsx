@@ -239,6 +239,12 @@ export default function MiniAppContent() {
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isUpdatingConsent, setIsUpdatingConsent] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+
+  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  }, []);
   const [isValidatingPromo, setIsValidatingPromo] = useState(false);
   const [currencyError, setCurrencyError] = useState<string | null>(null);
   const [promoError, setPromoError] = useState<string | null>(null);

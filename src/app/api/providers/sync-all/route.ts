@@ -16,13 +16,15 @@ export async function POST(req: Request) {
   }
   
   let totalUpdated = 0
+  let totalInserted = 0
   const results = await Promise.allSettled(
     providers.map(p => syncProviderServices(p.id, true))
   )
 
   results.forEach((result, index) => {
     if (result.status === 'fulfilled') {
-      totalUpdated += result.value
+      totalUpdated += result.value.updated
+      totalInserted += result.value.inserted
     } else {
       console.error(`Failed to sync provider ${providers[index].name}:`, result.reason)
     }
@@ -30,6 +32,7 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ 
     updated: totalUpdated, 
+    inserted: totalInserted,
     providers: providers.length 
   })
 }

@@ -275,40 +275,83 @@ export async function syncProviderServices(providerId: number, force: boolean = 
 
   const existingMap = new Map(existingServices.map(s => [s.provider_service_id, s]))
   
-  // 2. Filter fetched services to only include those that exist in our system
-  const updates = services
-    .filter(s => existingMap.has(s.provider_service_id))
-    .map(s => {
-      const local = existingMap.get(s.provider_service_id) as any
+  // 2. Identify services to update and services to insert
+  const updates: any[] = []
+  const newServices: any[] = []
+  
+  // Cache for platforms and categories to avoid redundant DB calls
+  const platformCache = new Map<string, number>();
+  const categoryCache = new Map<string, number>();
+
+  for (const s of services) {
+    const local = existingMap.get(s.provider_service_id)
+    
+    if (local) {
+      // Update existing service
       const shouldUpdatePrice = force || !local.is_price_locked;
-      
-      return {
+      updates.push({
         id: local.id,
         provider_id: prov.id,
         provider_service_id: s.provider_service_id,
         name: s.name,
         category: s.category,
-        // Update rate if forced OR not locked
         ...(shouldUpdatePrice ? { rate_per_1000_base: s.rate_per_1000_base } : {}),
-        // If we are forcing a sync, we unlock the price as requested
         ...(force ? { is_price_locked: false } : {}),
         min_qty: s.min_qty,
         max_qty: s.max_qty,
         description: s.description || null,
         eta_hint: s.delivery_time || null,
         updated_at: new Date().toISOString(),
+      })
+    } else {
+      // Prepare new service for insertion
+      newServices.push(s)
+    }
+  }
+
+  // 3. Process new services if any
+  const insertions: any[] = []
+  if (newServices.length > 0) {
+    console.log(`[Sync] Found ${newServices.length} new services for provider ${prov.name}. Importing...`)
+    for (const s of newServices) {
+      try {
+        const { platformId, categoryId } = await findOrCreatePlatformAndCategory(s.name, s.category);
+        insertions.push({
+          provider_id: prov.id,
+          provider_service_id: s.provider_service_id,
+          name: s.name,
+          category: s.category,
+          platform_id: platformId,
+          category_id: categoryId,
+          rate_per_1000_base: s.rate_per_1000_base,
+          min_qty: s.min_qty,
+          max_qty: s.max_qty,
+          description: s.description || null,
+          eta_hint: s.delivery_time || null,
+          is_active: true,
+          is_price_locked: false,
+          markup_pct: 0,
+          updated_at: new Date().toISOString(),
+        })
+      } catch (err) {
+        console.error(`[Sync] Failed to process new service ${s.provider_service_id}:`, err)
       }
-    })
+    }
+  }
 
-  if (updates.length === 0) return 0
+  const allWork = [...updates, ...insertions]
+  if (allWork.length === 0) return 0
 
-  // 3. Perform bulk upsert
+  // 4. Perform bulk upsert
   const { error: upErr } = await admin
     .from('services')
-    .upsert(updates)
+    .upsert(allWork, { 
+      onConflict: 'provider_id,provider_service_id',
+      ignoreDuplicates: false 
+    })
 
   if (upErr) {
-    console.error(`Failed to bulk update services for provider ${prov.name}:`, upErr)
+    console.error(`Failed to bulk update/insert services for provider ${prov.name}:`, upErr)
     throw upErr
   }
 
@@ -318,7 +361,10 @@ export async function syncProviderServices(providerId: number, force: boolean = 
     .update({ updated_at: new Date().toISOString() })
     .eq('id', prov.id)
 
-  return updates.length
+  return {
+    updated: updates.length,
+    inserted: insertions.length
+  }
 }
 
 export async function syncProviderBalance(providerId: number) {
