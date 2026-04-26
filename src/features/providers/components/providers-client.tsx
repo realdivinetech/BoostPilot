@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import { ClientPortal } from '@/components/ui/client-portal';
 import { createProvider, updateProvider, deleteProvider } from '@/features/providers/actions';
 import { importServices } from '@/features/services/actions';
-import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins, Search, Check, Info, Download } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins, Search, Check, Info, Download, ChevronDown } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
 import { cn } from '@/lib/shared/utils';
 import { Provider, ProvidersClientProps } from '@/lib/shared/types';
@@ -216,7 +216,6 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
     if (type === 'checkbox') {
       val = (e.target as HTMLInputElement).checked;
     } else if (type === 'number') {
-      // Allow empty string for better UX during typing
       if (value === '') {
         val = '';
       } else {
@@ -230,6 +229,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
     <AdminPageShell
       title="Providers"
       subtitle="Manage external SMM API providers and sync services."
+      showStats={true}
       actions={
         <div className="flex items-center gap-2">
           <button 
@@ -311,16 +311,19 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                     </div>
                   </td>
                   <td className="px-6 py-6 whitespace-nowrap hidden md:table-cell">
-                    <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[13px] font-black uppercase tracking-widest border ${
+                    <div className={cn(
+                      "inline-flex items-center gap-2.5 px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-widest border transition-all duration-500",
                       prov.status === 'active' 
-                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400' 
+                        ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-500' 
                         : prov.status === 'degraded'
-                        ? 'bg-amber-500/10 border-amber-500/20 text-amber-600 dark:text-amber-400'
-                        : 'bg-red-500/10 border-red-500/20 text-red-600 dark:text-red-400'
-                    }`}>
-                      <div className={`h-2 w-2 rounded-full ${
-                        prov.status === 'active' ? 'bg-emerald-500' : prov.status === 'degraded' ? 'bg-amber-500' : 'bg-red-500'
-                      }`} />
+                        ? 'bg-amber-500/10 border-amber-500/20 text-amber-500'
+                        : 'bg-red-500/10 border-red-500/20 text-red-500'
+                    )}>
+                      <div className={cn(
+                        "h-2 w-2 rounded-full",
+                        prov.status === 'active' ? 'bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 
+                        prov.status === 'degraded' ? 'bg-amber-500 animate-pulse' : 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]'
+                      )} />
                       {prov.status}
                       {prov.status === 'down' && prov.is_intentionally_down && (
                         <span className="ml-2 text-[8px] font-black bg-amber-500/20 text-amber-600 px-1.5 py-0.5 rounded border border-amber-500/30">MUTED</span>
@@ -379,11 +382,10 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-lg sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-4 duration-300">
-            <div className="relative p-6 sm:p-8 pb-0">
-              <div className="flex justify-between items-start mb-6">
-                <div className="space-y-2">
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+            <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+              <div className="flex justify-between items-center p-6 sm:p-8 border-b border-border bg-muted/20">
+                <div className="space-y-1">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
                       <Activity className="h-5 w-5 text-primary" />
@@ -392,238 +394,232 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                       <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
                         {currentProvider ? 'Edit Provider' : 'New Provider'}
                       </h2>
-                      <p className="text-[12px] sm:text-[14px] font-bold text-muted-foreground uppercase tracking-widest">
-                        {currentProvider ? 'Update external API connection' : 'Connect a new SMM provider'}
+                      <p className="text-[12px] sm:text-[13px] font-bold text-muted-foreground uppercase tracking-widest">
+                        {currentProvider ? 'Update API connection' : 'Connect new provider'}
                       </p>
                     </div>
                   </div>
                 </div>
                 <button 
                   onClick={() => setIsModalOpen(false)} 
-                  className="p-2.5 hover:bg-muted rounded-xl transition-all group active:scale-90"
+                  className="p-2.5 bg-muted/50 hover:bg-muted rounded-xl transition-all active:scale-90 border border-border"
                 >
-                  <X size={24} className="text-muted-foreground group-hover:text-foreground transition-colors" />
+                  <X size={20} className="text-muted-foreground" />
                 </button>
               </div>
-            </div>
 
-            <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-0 space-y-6 overflow-y-auto custom-scrollbar">
-              <div className="space-y-6">
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Name</label>
-                  <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Globe className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <input
-                      name="name"
-                      value={formData.name || ''}
-                      onChange={handleChange}
-                      required
-                      placeholder="e.g. SMM Main"
-                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup</label>
-                  <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Coins className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <input
-                      name="markup_pct"
-                      type="number"
-                      step="0.01"
-                      value={formData.markup_pct ?? ''}
-                      onChange={handleChange}
-                      required
-                      placeholder="0.00"
-                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-12 text-[14px] font-medium text-foreground focus:ring-2 focus:ring-primary/50 transition-all outline-none"
-                    />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[13px]">%</div>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1 flex items-center justify-between">
-                    <span>API Endpoint</span>
-                    <span className="text-[10px] font-bold text-primary/60 lowercase tracking-normal">e.g. /api/v2</span>
-                  </label>
-                  <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Activity className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <input
-                      name="api_url"
-                      value={formData.api_url || ''}
-                      onChange={handleChange}
-                      required
-                      placeholder="https://provider.com/api/v2"
-                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/30 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
-                  <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Key className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <input
-                      name="api_key"
-                      value={formData.api_key || ''}
-                      onChange={handleChange}
-                      type="password"
-                      placeholder="••••••••••••••••"
-                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/30 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
-                  <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Activity className="h-5 w-5 text-muted-foreground" />
-                    </div>
-                    <select
-                      name="status"
-                      value={formData.status || 'active'}
-                      onChange={handleChange}
-                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-12 text-[14px] font-medium text-foreground focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none appearance-none cursor-pointer"
-                    >
-                      <option value="active">Active</option>
-                      <option value="degraded">Degraded</option>
-                      <option value="down">Down</option>
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground group-focus-within:text-primary transition-colors">
-                      <RefreshCw className="h-4 w-4" />
-                    </div>
-                  </div>
-                </div>
-
-                {formData.status === 'down' && (
-                  <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 animate-in fade-in slide-in-from-top-2 duration-300">
-                    <div className="mt-0.5">
+              <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 custom-scrollbar">
+                <div className="space-y-6">
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Provider Name</label>
+                    <div className="relative group">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
+                        <Globe className="h-5 w-5 text-muted-foreground" />
+                      </div>
                       <input
-                        type="checkbox"
-                        id="is_intentionally_down"
-                        name="is_intentionally_down"
-                        checked={formData.is_intentionally_down || false}
+                        name="name"
+                        value={formData.name || ''}
                         onChange={handleChange}
-                        className="w-5 h-5 rounded-md border-amber-500/50 text-amber-600 focus:ring-amber-500 focus:ring-offset-0 transition-all cursor-pointer"
+                        required
+                        placeholder="e.g. SMM Main"
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/20 focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                       />
                     </div>
-                    <label htmlFor="is_intentionally_down" className="flex flex-col cursor-pointer">
-                      <span className="text-[13px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">Intentionally Down</span>
-                      <span className="text-[11px] font-bold text-amber-600/60 dark:text-amber-400/60 leading-tight">Mute admin alerts for this status</span>
-                    </label>
                   </div>
-                )}
-              </div>
 
-              <div className="pt-4 flex gap-4">
-                <button 
-                  type="button" 
-                  onClick={() => setIsModalOpen(false)}
-                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground transition-all active:scale-95"
-                >
-                  Cancel
-                </button>
-                <button 
-                  type="submit" 
-                  disabled={loading}
-                  className="flex-[2] h-12 bg-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black uppercase tracking-widest text-[13px] text-primary-foreground shadow-lg shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-2"
-                >
-                  {loading ? (
-                    <>
-                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                      Processing...
-                    </>
-                  ) : currentProvider ? 'Update Provider' : 'Create Provider'}
-                </button>
-              </div>
-            </form>
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Markup</label>
+                    <div className="relative group">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
+                        <Coins className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <input
+                        name="markup_pct"
+                        type="number"
+                        step="0.01"
+                        value={formData.markup_pct ?? ''}
+                        onChange={handleChange}
+                        required
+                        placeholder="0.00"
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl pl-11 pr-12 text-[14px] font-mono font-bold text-primary focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
+                      />
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-black text-[13px]">%</div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1 flex items-center justify-between">
+                      <span>API Endpoint</span>
+                      <span className="text-[9px] font-bold text-primary/40 lowercase tracking-normal">e.g. /api/v2</span>
+                    </label>
+                    <div className="relative group">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
+                        <Activity className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <input
+                        name="api_url"
+                        value={formData.api_url || ''}
+                        onChange={handleChange}
+                        required
+                        placeholder="https://provider.com/api/v2"
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/20 focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">API Key</label>
+                    <div className="relative group">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
+                        <Key className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <input
+                        name="api_key"
+                        value={formData.api_key || ''}
+                        onChange={handleChange}
+                        type="password"
+                        placeholder="••••••••••••••••"
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/20 focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
+                    <div className="relative group">
+                      <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
+                        <Activity className="h-5 w-5 text-muted-foreground" />
+                      </div>
+                      <select
+                        name="status"
+                        value={formData.status || 'active'}
+                        onChange={handleChange}
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl pl-11 pr-12 text-[14px] font-medium text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                      >
+                        <option value="active">Active</option>
+                        <option value="degraded">Degraded</option>
+                        <option value="down">Down</option>
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <ChevronDown className="h-4 w-4" />
+                      </div>
+                    </div>
+                  </div>
+
+                  {formData.status === 'down' && (
+                    <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 animate-in fade-in slide-in-from-top-2 duration-300">
+                      <div className="mt-0.5">
+                        <input
+                          type="checkbox"
+                          id="is_intentionally_down"
+                          name="is_intentionally_down"
+                          checked={formData.is_intentionally_down || false}
+                          onChange={handleChange}
+                          className="w-5 h-5 rounded-lg border-amber-500/50 text-amber-600 focus:ring-amber-500/20 transition-all cursor-pointer"
+                        />
+                      </div>
+                      <label htmlFor="is_intentionally_down" className="flex flex-col cursor-pointer">
+                        <span className="text-[13px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">Intentionally Down</span>
+                        <span className="text-[11px] font-bold text-amber-600/60 dark:text-amber-400/60 leading-tight">Mute admin alerts for this status</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 flex gap-4">
+                  <button 
+                    type="button" 
+                    onClick={() => setIsModalOpen(false)}
+                    className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[11px] text-muted-foreground hover:bg-muted hover:text-foreground transition-all active:scale-95 border border-transparent hover:border-border"
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    type="submit" 
+                    disabled={loading}
+                    className="flex-[2] h-12 bg-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black uppercase tracking-widest text-[11px] text-primary-foreground shadow-lg shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    {loading ? (
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                    ) : currentProvider ? 'Update Provider' : 'Create Provider'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      </ClientPortal>
+        </ClientPortal>
       )}
 
       {isBrowserOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-[85vh] sm:max-w-5xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-8 duration-300">
-            {/* Header */}
-            <div className="p-4 sm:p-8 pb-4 sm:pb-6 border-b border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 sm:gap-6 bg-muted/20">
-              <div className="space-y-1">
-                <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground flex items-center gap-3">
-                  <Search className="h-5 w-5 sm:h-6 sm:h-6 text-primary" />
-                  Service Browser
-                </h2>
-                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                  <span className="text-[10px] sm:text-[13px] font-bold text-primary uppercase tracking-widest bg-primary/10 px-2 sm:px-3 py-0.5 sm:py-1 rounded-full border border-primary/20">
-                    {currentProvider?.name}
-                  </span>
-                  <span className="text-[10px] sm:text-[13px] font-bold text-muted-foreground uppercase tracking-widest">
-                    {browserServices.length} Services
-                  </span>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+            <div className="bg-background w-full h-full sm:h-[85vh] sm:max-w-6xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+              {/* Header */}
+              <div className="p-6 sm:p-8 border-b border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-muted/20">
+                <div className="space-y-1">
+                  <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground flex items-center gap-3">
+                    <Search className="h-6 w-6 text-primary" />
+                    Service Browser
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Badge variant="outline" className="text-[11px] font-black text-primary uppercase tracking-widest bg-primary/10 px-3 py-1 rounded-lg border-primary/20">
+                      {currentProvider?.name}
+                    </Badge>
+                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">
+                      {browserServices.length} Services Available
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <div className="relative group flex-1 sm:flex-initial">
+                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground transition-colors group-focus-within:text-primary" />
+                    <input 
+                      type="text"
+                      placeholder="Search name or ID..."
+                      className="h-12 w-full sm:w-80 bg-background border border-border rounded-xl pl-12 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/30 focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
+                      value={browserSearch}
+                      onChange={(e) => setBrowserSearch(e.target.value)}
+                    />
+                  </div>
+                  <button 
+                    onClick={() => setIsBrowserOpen(false)} 
+                    className="p-3 bg-muted/50 hover:bg-muted rounded-xl transition-all group shrink-0 border border-border"
+                  >
+                    <X size={20} className="text-muted-foreground group-hover:text-foreground transition-colors" />
+                  </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto">
-                <div className="relative group flex-1 sm:flex-initial">
-                  <Search className="absolute left-3 sm:left-4 top-1/2 -translate-y-1/2 h-4 w-4 sm:h-5 sm:w-5 text-muted-foreground transition-colors group-focus-within:text-primary" />
-                  <input 
-                    type="text"
-                    placeholder="Search name or ID..."
-                    className="h-10 sm:h-12 w-full sm:w-72 bg-background border border-border rounded-xl sm:rounded-2xl pl-10 sm:pl-12 pr-4 text-[14px] sm:text-[15px] font-medium text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 transition-all outline-none"
-                    value={browserSearch}
-                    onChange={(e) => setBrowserSearch(e.target.value)}
-                  />
-                </div>
-                <button 
-                  onClick={() => setIsBrowserOpen(false)} 
-                  className="p-2 sm:p-3 hover:bg-muted rounded-full transition-all group shrink-0"
-                >
-                  <X size={24} className="text-muted-foreground group-hover:text-foreground transition-colors" />
-                </button>
-              </div>
-            </div>
-
-            {/* Content */}
-            <div className="flex-1 overflow-auto bg-muted/5">
-              {browserLoading ? (
-                <div className="h-full flex flex-col items-center justify-center gap-6 text-muted-foreground animate-in fade-in duration-500">
-                  <div className="relative">
-                    <RefreshCw className="h-10 w-10 sm:h-14 sm:w-14 animate-spin text-primary/50" />
-                    <RefreshCw className="h-10 w-10 sm:h-14 sm:w-14 animate-spin text-primary absolute inset-0 blur-sm opacity-50" />
+              {/* Content */}
+              <div className="flex-1 overflow-auto bg-muted/5 custom-scrollbar">
+                {browserLoading ? (
+                  <div className="h-full flex flex-col items-center justify-center gap-6 text-muted-foreground animate-in fade-in duration-500">
+                    <div className="relative">
+                      <RefreshCw className="h-12 w-12 animate-spin text-primary" />
+                    </div>
+                    <div className="flex flex-col items-center gap-2">
+                      <span className="text-sm sm:text-lg font-black uppercase tracking-[0.2em] text-foreground">Syncing Catalog</span>
+                      <span className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest text-muted-foreground">Retrieving services from {currentProvider?.name}</span>
+                    </div>
                   </div>
-                  <div className="flex flex-col items-center gap-2">
-                    <span className="text-sm sm:text-lg font-black uppercase tracking-[0.2em] text-foreground text-center">Connecting to API</span>
-                    <span className="text-[11px] sm:text-[13px] font-bold uppercase tracking-widest text-muted-foreground text-center">Retrieving latest catalog</span>
+                ) : filteredBrowserServices.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center gap-6 text-muted-foreground">
+                    <div className="p-6 bg-muted rounded-2xl border border-border">
+                      <Search className="h-12 w-12 text-muted-foreground/20" />
+                    </div>
+                    <p className="text-sm sm:text-lg font-black uppercase tracking-widest opacity-40">No services match your search</p>
                   </div>
-                </div>
-              ) : filteredBrowserServices.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center gap-6 text-muted-foreground">
-                  <div className="p-4 sm:p-6 bg-muted rounded-full">
-                    <Search className="h-8 w-8 sm:h-12 sm:w-12 text-muted-foreground/20" />
-                  </div>
-                  <p className="text-sm sm:text-lg font-bold uppercase tracking-widest">No results found</p>
-                </div>
-              ) : (
-                <div className="min-w-full inline-block align-middle">
-                  <div className="overflow-hidden">
-                    <table className="min-w-full divide-y border-border">
-                      <thead className="bg-muted/30 sticky top-0 z-10 backdrop-blur-md">
-                        <tr>
-                          <th className="px-4 sm:px-8 py-3 sm:py-5 text-left w-10 sm:w-14">
-                            <div className="flex items-center">
+                ) : (
+                  <div className="min-w-full inline-block align-middle">
+                    <div className="overflow-hidden">
+                      <table className="min-w-full divide-y border-border">
+                        <thead className="bg-muted/50 sticky top-0 z-10 backdrop-blur-md">
+                          <tr>
+                            <th className="px-6 py-4 text-left w-14">
                               <input 
                                 type="checkbox" 
-                                className="w-4 h-4 sm:w-5 sm:h-5 rounded-md border-border bg-muted/50 text-primary focus:ring-primary focus:ring-offset-0 transition-all cursor-pointer"
+                                className="w-5 h-5 rounded-lg border-border bg-background text-primary focus:ring-primary/20 transition-all cursor-pointer"
                                 checked={selectedServiceIds.size === filteredBrowserServices.length && filteredBrowserServices.length > 0}
                                 onChange={(e) => {
                                   if (e.target.checked) {
@@ -633,155 +629,173 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                                   }
                                 }}
                               />
-                            </div>
-                          </th>
-                          <th className="px-4 sm:px-6 py-3 sm:py-5 text-left text-[11px] sm:text-[13px] font-black uppercase tracking-widest text-muted-foreground">ID / Name</th>
-                          <th className="px-6 py-5 text-left text-[13px] font-black uppercase tracking-widest text-muted-foreground hidden md:table-cell">Category</th>
-                          <th className="px-4 sm:px-6 py-3 sm:py-5 text-right text-[11px] sm:text-[13px] font-black uppercase tracking-widest text-muted-foreground">Rate</th>
-                          <th className="px-6 py-5 text-right text-[13px] font-black uppercase tracking-widest text-muted-foreground hidden lg:table-cell">Limits</th>
-                          <th className="px-4 sm:px-8 py-3 sm:py-5 text-right text-[11px] sm:text-[13px] font-black uppercase tracking-widest text-muted-foreground">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y border-border">
-                        {filteredBrowserServices.map((s) => (
-                          <tr 
-                            key={s.provider_service_id} 
-                            className={`group cursor-pointer hover:bg-muted/30 transition-colors ${selectedServiceIds.has(s.provider_service_id) ? 'bg-primary/5' : ''}`}
-                            onClick={() => toggleServiceSelection(s.provider_service_id)}
-                          >
-                            <td className="px-4 sm:px-8 py-4 sm:py-6 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                              <input 
-                                type="checkbox" 
-                                className="w-4 h-4 sm:w-5 sm:h-5 rounded-md border-border bg-muted/50 text-primary focus:ring-primary focus:ring-offset-0 transition-all cursor-pointer"
-                                checked={selectedServiceIds.has(s.provider_service_id)}
-                                onChange={() => toggleServiceSelection(s.provider_service_id)}
-                              />
-                            </td>
-                            <td className="px-4 sm:px-6 py-4 sm:py-6">
-                              <div className="flex flex-col">
-                                <span className="text-[11px] sm:text-[13px] font-mono font-bold text-muted-foreground">#{s.provider_service_id}</span>
-                                <span className="text-[15px] sm:text-lg font-bold text-foreground leading-tight group-hover:text-primary transition-colors">{s.name}</span>
-                                <div className="md:hidden flex flex-wrap gap-2 mt-1">
-                                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/40">{s.category}</span>
-                                </div>
-                                {s.description && (
-                                  <div className="flex items-center gap-2 mt-1.5 opacity-50 group-hover:opacity-100 transition-opacity">
-                                    <Info className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
-                                    <span className="text-[11px] sm:text-[13px] text-muted-foreground truncate max-w-[150px] sm:max-w-[400px]">{s.description}</span>
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-6 py-6 whitespace-nowrap hidden md:table-cell">
-                              <span className="text-[11px] sm:text-[12px] font-black uppercase tracking-widest px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-muted border border-border text-muted-foreground">
-                                {s.category}
-                              </span>
-                            </td>
-                            <td className="px-4 sm:px-6 py-4 sm:py-6 text-right whitespace-nowrap">
-                              <div className="flex flex-col items-end">
-                                <span className="text-[15px] sm:text-lg font-mono font-bold text-primary">${s.rate_per_1000_base.toFixed(4)}</span>
-                                <span className="text-[9px] sm:text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Per 1k</span>
-                              </div>
-                            </td>
-                            <td className="px-6 py-6 text-right whitespace-nowrap hidden lg:table-cell">
-                              <div className="flex flex-col items-end">
-                                <span className="text-[15px] font-bold text-foreground">{s.min_qty.toLocaleString()} - {s.max_qty.toLocaleString()}</span>
-                                <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Quantity</span>
-                              </div>
-                            </td>
-                            <td className="px-4 sm:px-8 py-4 sm:py-6 text-right whitespace-nowrap">
-                              <div className="flex justify-end">
-                                {selectedServiceIds.has(s.provider_service_id) ? (
-                                  <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full bg-primary flex items-center justify-center animate-in zoom-in duration-200">
-                                    <Check className="h-3.5 w-3.5 sm:h-5 sm:w-5 text-primary-foreground" />
-                                  </div>
-                                ) : (
-                                  <div className="h-6 w-6 sm:h-8 sm:w-8 rounded-full border border-border group-hover:border-primary/50 transition-colors" />
-                                )}
-                              </div>
-                            </td>
+                            </th>
+                            <th className="px-6 py-4 text-left text-[11px] font-black uppercase tracking-widest text-muted-foreground/60">ID / Service Name</th>
+                            <th className="px-6 py-4 text-left text-[11px] font-black uppercase tracking-widest text-muted-foreground/60 hidden md:table-cell">Category</th>
+                            <th className="px-6 py-4 text-right text-[11px] font-black uppercase tracking-widest text-muted-foreground/60">Rate</th>
+                            <th className="px-6 py-4 text-right text-[11px] font-black uppercase tracking-widest text-muted-foreground/60 hidden lg:table-cell">Limits</th>
+                            <th className="px-6 py-4 text-right text-[11px] font-black uppercase tracking-widest text-muted-foreground/60">Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y border-border bg-background/50">
+                          {filteredBrowserServices.map((s) => (
+                            <tr 
+                              key={s.provider_service_id} 
+                              className={cn(
+                                "group cursor-pointer hover:bg-primary/5 transition-all duration-300",
+                                selectedServiceIds.has(s.provider_service_id) ? 'bg-primary/[0.03]' : ''
+                              )}
+                              onClick={() => toggleServiceSelection(s.provider_service_id)}
+                            >
+                              <td className="px-6 py-5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                <input 
+                                  type="checkbox" 
+                                  className="w-5 h-5 rounded-lg border-border bg-background text-primary focus:ring-primary/20 transition-all cursor-pointer"
+                                  checked={selectedServiceIds.has(s.provider_service_id)}
+                                  onChange={() => toggleServiceSelection(s.provider_service_id)}
+                                />
+                              </td>
+                              <td className="px-6 py-5">
+                                <div className="flex flex-col gap-1">
+                                  <span className="text-[11px] font-mono font-bold text-muted-foreground/40 uppercase">ID: {s.provider_service_id}</span>
+                                  <span className="text-[15px] font-black text-foreground leading-tight group-hover:text-primary transition-colors">{s.name}</span>
+                                  {s.description && (
+                                    <div className="flex items-center gap-2 mt-1 opacity-40 group-hover:opacity-100 transition-opacity">
+                                      <Info className="h-3.5 w-3.5 text-muted-foreground" />
+                                      <span className="text-[11px] text-muted-foreground truncate max-w-[400px]">{s.description}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-6 py-5 whitespace-nowrap hidden md:table-cell">
+                                <Badge variant="secondary" className="text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-lg bg-muted border border-border text-muted-foreground/60">
+                                  {s.category}
+                                </Badge>
+                              </td>
+                              <td className="px-6 py-5 text-right whitespace-nowrap">
+                                <div className="flex flex-col items-end">
+                                  <span className="text-[16px] font-mono font-black text-emerald-500">${s.rate_per_1000_base.toFixed(4)}</span>
+                                  <span className="text-[10px] font-bold text-muted-foreground/30 uppercase tracking-widest">Per 1k</span>
+                                </div>
+                              </td>
+                              <td className="px-6 py-5 text-right whitespace-nowrap hidden lg:table-cell">
+                                <div className="flex flex-col items-end">
+                                  <span className="text-[14px] font-black text-foreground">{s.min_qty.toLocaleString()} - {s.max_qty.toLocaleString()}</span>
+                                  <span className="text-[10px] font-bold text-muted-foreground/30 uppercase tracking-widest">Quantity</span>
+                                </div>
+                              </td>
+                              <td className="px-6 py-5 text-right whitespace-nowrap">
+                                <div className="flex justify-end">
+                                  {selectedServiceIds.has(s.provider_service_id) ? (
+                                    <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center animate-in zoom-in duration-300 shadow-lg shadow-primary/20">
+                                      <Check className="h-4 w-4 text-primary-foreground" />
+                                    </div>
+                                  ) : (
+                                    <div className="h-8 w-8 rounded-full border border-border group-hover:border-primary/40 transition-all" />
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-
-            {/* Footer */}
-            <div className="p-4 sm:p-8 border-t border-border bg-muted/20 flex flex-col sm:flex-row justify-between items-center gap-4 sm:gap-6">
-              <div className="flex flex-col sm:flex-row items-center gap-4 w-full sm:w-auto">
-                <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
-                  <div className={`h-10 sm:h-12 px-4 sm:px-5 rounded-xl sm:rounded-2xl flex items-center gap-2 sm:gap-3 border transition-all flex-1 sm:flex-initial ${selectedServiceIds.size > 0 ? 'bg-primary/10 border-primary/20 text-primary' : 'bg-muted border-border text-muted-foreground'}`}>
-                    <Download className="h-4 w-4 sm:h-5 sm:w-5" />
-                    <span className="text-[11px] sm:text-[13px] font-black uppercase tracking-widest">
-                      {selectedServiceIds.size} Selected
-                    </span>
-                  </div>
-                  {selectedServiceIds.size > 0 && (
-                    <button 
-                      onClick={() => setSelectedServiceIds(new Set())}
-                      className="text-[11px] sm:text-[13px] font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-
-                {/* Platform Selector */}
-                <div className="flex items-center gap-3 w-full sm:w-auto">
-                  <span className="hidden lg:inline text-[10px] font-black uppercase tracking-widest text-muted-foreground whitespace-nowrap">Platform:</span>
-                  <select
-                    value={selectedPlatformId}
-                    onChange={(e) => setSelectedPlatformId(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}
-                    className="h-10 sm:h-12 flex-1 sm:w-48 bg-background border border-border rounded-xl px-4 text-[11px] sm:text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-primary/50 outline-none cursor-pointer"
-                  >
-                    <option value="auto">✨ Auto Detect</option>
-                    {platforms.map(p => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <label className="flex items-center gap-2 cursor-pointer group">
-                  <div className={`w-10 h-6 rounded-full p-1 transition-colors ${importWithCategories ? 'bg-primary' : 'bg-muted border border-border'}`}>
-                    <div className={`w-4 h-4 bg-white rounded-full transition-transform ${importWithCategories ? 'translate-x-4' : 'translate-x-0'}`} />
-                  </div>
-                  <input 
-                    type="checkbox" 
-                    className="hidden" 
-                    checked={importWithCategories}
-                    onChange={(e) => setImportWithCategories(e.target.checked)}
-                  />
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground group-hover:text-foreground transition-colors">Import Categories</span>
-                </label>
+                )}
               </div>
 
-              <div className="flex items-center gap-3 sm:gap-4 w-full sm:w-auto">
-                <button 
-                  onClick={() => setIsBrowserOpen(false)}
-                  className="flex-1 sm:flex-initial h-10 sm:h-12 px-6 sm:px-8 rounded-xl sm:rounded-2xl font-black uppercase tracking-widest text-[11px] sm:text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground transition-all"
-                >
-                  Close
-                </button>
-                <button 
-                  onClick={handleImportSelected}
-                  disabled={isImporting || selectedServiceIds.size === 0}
-                  className="flex-[2] sm:flex-initial h-10 sm:h-12 px-6 sm:px-10 bg-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl sm:rounded-2xl font-black uppercase tracking-widest text-[11px] sm:text-[13px] text-primary-foreground shadow-lg shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-2 sm:gap-3"
-                >
-                  {isImporting ? (
-                    <RefreshCw className="h-4 w-4 sm:h-5 sm:w-5 animate-spin" />
-                  ) : (
-                    <Plus className="h-4 w-4 sm:h-5 sm:w-5" />
-                  )}
-                  {isImporting ? `${importProgress.current}/${importProgress.total}` : 'Import'}
-                </button>
+              {/* Footer */}
+              <div className="p-6 sm:p-8 border-t border-border bg-muted/20 flex flex-col sm:flex-row justify-between items-center gap-6">
+                <div className="flex flex-col sm:flex-row items-center gap-6 w-full sm:w-auto">
+                  <div className="flex items-center gap-4 w-full sm:w-auto">
+                    <div className={cn(
+                      "h-12 px-5 rounded-2xl flex items-center gap-3 border transition-all flex-1 sm:flex-initial",
+                      selectedServiceIds.size > 0 
+                        ? "bg-primary/10 border-primary/20 text-primary" 
+                        : "bg-muted border-border text-muted-foreground/40"
+                    )}>
+                      <Download className="h-5 w-5" />
+                      <span className="text-[13px] font-black uppercase tracking-widest">
+                        {selectedServiceIds.size} Selected
+                      </span>
+                    </div>
+                    {selectedServiceIds.size > 0 && (
+                      <button 
+                        onClick={() => setSelectedServiceIds(new Set())}
+                        className="text-[11px] font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors"
+                      >
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Platform Selector */}
+                  <div className="flex items-center gap-3 w-full sm:w-auto">
+                    <span className="hidden lg:inline text-[11px] font-black uppercase tracking-widest text-muted-foreground/40 whitespace-nowrap">Platform:</span>
+                    <div className="relative flex-1 sm:flex-initial">
+                      <select
+                        value={selectedPlatformId}
+                        onChange={(e) => setSelectedPlatformId(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}
+                        className="h-12 w-full sm:w-48 bg-background border border-border rounded-xl px-4 text-[12px] font-black uppercase tracking-widest focus:ring-2 focus:ring-primary/20 focus:border-primary/40 outline-none appearance-none cursor-pointer"
+                      >
+                        <option value="auto">✨ Auto Detect</option>
+                        {platforms.map(p => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <ChevronDown className="h-4 w-4" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-3 cursor-pointer group">
+                    <div className={cn(
+                      "w-12 h-6 rounded-full p-1 transition-all duration-300",
+                      importWithCategories ? 'bg-primary' : 'bg-muted border border-border'
+                    )}>
+                      <div className={cn(
+                        "w-4 h-4 bg-white rounded-full transition-transform duration-300 shadow-sm",
+                        importWithCategories ? 'translate-x-6' : 'translate-x-0'
+                      )} />
+                    </div>
+                    <input 
+                      type="checkbox" 
+                      className="hidden" 
+                      checked={importWithCategories}
+                      onChange={(e) => setImportWithCategories(e.target.checked)}
+                    />
+                    <div className="flex flex-col">
+                      <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/60 group-hover:text-foreground transition-colors">Import Categories</span>
+                      <span className="text-[9px] font-bold text-muted-foreground/30 uppercase">Create missing groups</span>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="flex items-center gap-4 w-full sm:w-auto">
+                  <button 
+                    onClick={() => setIsBrowserOpen(false)}
+                    className="flex-1 sm:flex-initial h-12 px-8 rounded-2xl font-black uppercase tracking-widest text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground transition-all border border-transparent hover:border-border"
+                  >
+                    Close
+                  </button>
+                  <button 
+                    onClick={handleImportSelected}
+                    disabled={isImporting || selectedServiceIds.size === 0}
+                    className="flex-[2] sm:flex-initial h-12 px-10 bg-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed rounded-2xl font-black uppercase tracking-widest text-[12px] text-primary-foreground shadow-lg shadow-primary/20 transition-all active:scale-[0.98] flex items-center justify-center gap-3"
+                  >
+                    {isImporting ? (
+                      <RefreshCw className="h-5 w-5 animate-spin" />
+                    ) : (
+                      <Plus className="h-5 w-5" />
+                    )}
+                    {isImporting ? `Importing ${importProgress.current}/${importProgress.total}...` : 'Import Services'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </ClientPortal>
+        </ClientPortal>
       )}
     </AdminPageShell>
   );

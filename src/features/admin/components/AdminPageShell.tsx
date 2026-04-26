@@ -2,6 +2,7 @@
 
 import { ReactNode } from 'react';
 import { cn } from '@/lib/shared/utils';
+import AdminStatsCards from './AdminStatsCards';
 
 interface AdminPageShellProps {
   title: string;
@@ -9,6 +10,7 @@ interface AdminPageShellProps {
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
+  showStats?: boolean;
 }
 
 export default function AdminPageShell({
@@ -16,15 +18,16 @@ export default function AdminPageShell({
   subtitle,
   actions,
   children,
-  className
+  className,
+  showStats = false
 }: AdminPageShellProps) {
   return (
-    <div className={cn("space-y-6 pb-8", className)}>
+    <div className={cn("space-y-8 pb-8", className)}>
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between px-1">
-        <div>
-          <h1 className="text-2xl md:text-4xl font-black uppercase tracking-tight">{title}</h1>
+        <div className="space-y-1">
+          <h1 className="text-3xl md:text-5xl font-black uppercase tracking-tighter">{title}</h1>
           {subtitle && (
-            <p className="text-[12px] md:text-[14px] text-muted-foreground font-bold uppercase tracking-widest text-blue-500/80 mt-1.5">
+            <p className="text-[12px] md:text-[14px] text-primary/60 font-black uppercase tracking-[0.2em] mt-1">
               {subtitle}
             </p>
           )}
@@ -35,7 +38,12 @@ export default function AdminPageShell({
           </div>
         )}
       </div>
-      {children}
+
+      {showStats && <AdminStatsCards />}
+      
+      <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-150">
+        {children}
+      </div>
     </div>
   );
 }

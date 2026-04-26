@@ -11,11 +11,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
-import { Edit, X, Search, CheckCircle, Clock, AlertCircle, ChevronDown } from 'lucide-react';
-import { updateOrderStatus } from '@/features/orders/actions';
+import { Edit, X, Search, CheckCircle, Clock, AlertCircle, ChevronDown, RefreshCw, Undo, DollarSign, ArrowUpCircle } from 'lucide-react';
+import { updateOrderStatus, resubmitOrder } from '@/features/orders/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
 import { ClientPortal } from '@/components/ui/client-portal';
+import { cn } from '@/lib/shared/utils';
 
 interface Order {
   id: string;
@@ -163,18 +164,52 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
     
     return `${symbol}${amountInCurrency.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} (${adminCurrency})`;
   };
+  const handleResubmit = async (id: string) => {
+    if (!confirm('Are you sure you want to resubmit this order? This will reset status to pending and clear provider ID.')) return;
+    setLoading(true);
+    try {
+      const result = await resubmitOrder(id);
+      if (result?.success) {
+        (window as any)?.bpToast?.show?.('Order resubmitted', 'success');
+      } else {
+        (window as any)?.bpToast?.show?.(result?.error || 'Failed to resubmit', 'error');
+      }
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to resubmit', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleQuickStatus = async (id: string, status: string) => {
+    setLoading(true);
+    try {
+      const result = await updateOrderStatus(id, status);
+      if (result?.success) {
+        (window as any)?.bpToast?.show?.(`Status updated to ${status}`, 'success');
+      } else {
+        (window as any)?.bpToast?.show?.(result?.error || 'Failed to update status', 'error');
+      }
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e.message || 'Failed to update status', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <AdminPageShell 
       title="Orders" 
+      subtitle="Track and manage user orders and provider status."
+      showStats={true}
       actions={
         <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
-          <div className="relative w-full md:w-48">
+          <div className="relative w-full md:w-56">
             <select
                 aria-label="Filter order status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="w-full h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer text-muted-foreground hover:text-foreground"
+                className="w-full h-12 bg-muted/50 border border-border rounded-xl px-4 text-[11px] font-black uppercase tracking-widest focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer text-muted-foreground hover:text-foreground"
               >
                 <option value="all">All Statuses</option>
                 <option value="pending">Pending</option>
@@ -193,12 +228,12 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
           </div>
 
           <div className="relative w-full md:w-80">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground transition-colors group-focus-within:text-primary" />
             <input
-              placeholder="Search orders..."
+              placeholder="Search orders, IDs, users..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-12 bg-white/5 border border-white/10 rounded-xl pl-12 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
+              className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-12 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none placeholder:text-muted-foreground/20"
             />
           </div>
         </div>
@@ -331,9 +366,31 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                     </div>
                   </TableCell>
                   <TableCell className="text-right px-6 py-5">
-                    <div className="flex justify-end gap-1.5">
-                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" className="h-9 w-9 rounded-lg hover:bg-blue-500/10 hover:text-blue-500 transition-colors">
-                        <Edit className="h-4.5 w-4.5" />
+                    <div className="flex justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-x-2 group-hover:translate-x-0">
+                      {(order.status === 'failed' || order.status === 'cancelled') && (
+                        <Button 
+                          onClick={() => handleResubmit(order.id)} 
+                          variant="ghost" 
+                          size="icon" 
+                          title="Resubmit Order"
+                          className="h-9 w-9 rounded-xl hover:bg-emerald-500/10 hover:text-emerald-500 transition-all active:scale-90"
+                        >
+                          <ArrowUpCircle className="h-5 w-5" />
+                        </Button>
+                      )}
+                      {order.status !== 'refunded' && order.status !== 'cancelled' && (
+                        <Button 
+                          onClick={() => handleQuickStatus(order.id, 'refunded')} 
+                          variant="ghost" 
+                          size="icon" 
+                          title="Quick Refund"
+                          className="h-9 w-9 rounded-xl hover:bg-amber-500/10 hover:text-amber-500 transition-all active:scale-90"
+                        >
+                          <Undo className="h-5 w-5" />
+                        </Button>
+                      )}
+                      <Button onClick={() => handleOpenEdit(order)} variant="ghost" size="icon" title="Edit Order" className="h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary transition-all active:scale-90">
+                        <Edit className="h-5 w-5" />
                       </Button>
                     </div>
                   </TableCell>
@@ -346,98 +403,130 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-lg sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-4 duration-300">
-            <div className="relative p-6 sm:p-8 pb-0">
-              <div className="flex justify-between items-start mb-6">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-                      <Edit className="h-5 w-5 text-primary" />
-                    </div>
-                    <div>
-                      <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">Edit Order</h2>
-                      <p className="text-[12px] sm:text-[14px] font-bold text-muted-foreground uppercase tracking-widest">
-                        #{currentOrder?.id.slice(0, 8)}
-                      </p>
-                    </div>
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-lg sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-border bg-muted/20">
+              <div className="space-y-1">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <Edit className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">Edit Order</h2>
+                    <p className="text-[12px] sm:text-[13px] font-bold text-muted-foreground uppercase tracking-widest">
+                      #{currentOrder?.id.slice(0, 8)}
+                    </p>
                   </div>
                 </div>
-                <button 
-                  onClick={() => setIsModalOpen(false)} 
-                  className="p-2.5 hover:bg-muted rounded-xl transition-all group active:scale-90"
-                >
-                  <X size={24} className="text-muted-foreground group-hover:text-foreground transition-colors" />
-                </button>
               </div>
+              <button 
+                onClick={() => setIsModalOpen(false)} 
+                className="p-2.5 bg-muted/50 hover:bg-muted rounded-xl transition-all active:scale-90 border border-border"
+              >
+                <X size={20} className="text-muted-foreground" />
+              </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-0 space-y-6 overflow-y-auto custom-scrollbar">
-              <div className="space-y-4">
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
-                  <div className="relative group">
-                    <select
-                      value={newStatus}
-                      onChange={(e) => setNewStatus(e.target.value)}
-                      className="w-full h-14 bg-muted/50 border-2 border-transparent hover:border-border focus:border-primary focus:bg-background rounded-2xl px-4 text-[15px] font-bold transition-all outline-none appearance-none cursor-pointer"
-                    >
-                      <option value="pending">Pending</option>
-                      <option value="processing">Processing</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="completed">Completed</option>
-                      <option value="partial">Partial</option>
-                      <option value="awaiting">Awaiting</option>
-                      <option value="cancelled">Cancelled</option>
-                      <option value="failed">Failed</option>
-                      <option value="refilling">Refilling</option>
-                    </select>
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
-                      <ChevronDown size={20} />
+
+            <div className="flex-1 overflow-y-auto p-6 sm:p-8 custom-scrollbar">
+              <form onSubmit={handleSubmit} className="space-y-6">
+                <div className="space-y-6">
+                  <div className="space-y-2.5">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
+                    <div className="relative group">
+                      <select
+                        value={newStatus}
+                        onChange={(e) => setNewStatus(e.target.value)}
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[14px] font-bold text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
+                      >
+                        <option value="pending">Pending</option>
+                        <option value="processing">Processing</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="completed">Completed</option>
+                        <option value="partial">Partial</option>
+                        <option value="awaiting">Awaiting</option>
+                        <option value="cancelled">Cancelled</option>
+                        <option value="failed">Failed</option>
+                        <option value="refilling">Refilling</option>
+                      </select>
+                      <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                        <ChevronDown size={16} />
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2.5">
+                      <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Start Count</label>
+                      <input
+                        type="number"
+                        value={newStartCount}
+                        onChange={(e) => setNewStartCount(e.target.value === '' ? '' : Number(e.target.value))}
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[14px] font-mono font-bold transition-all outline-none focus:ring-2 focus:ring-primary/20"
+                        placeholder="e.g. 100"
+                      />
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Remains</label>
+                      <input
+                        type="number"
+                        value={newRemains}
+                        onChange={(e) => setNewRemains(e.target.value === '' ? '' : Number(e.target.value))}
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[14px] font-mono font-bold transition-all outline-none focus:ring-2 focus:ring-primary/20"
+                        placeholder="e.g. 50"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-border space-y-3">
+                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/40 ml-1">Quick Actions</label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Button 
+                        type="button" 
+                        variant="outline"
+                        onClick={() => {
+                          setNewStatus('refunded');
+                          (window as any)?.bpToast?.show?.('Status set to Refunded. Save to confirm.', 'info');
+                        }}
+                        className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] border-amber-500/20 bg-amber-500/5 text-amber-500 hover:bg-amber-500/10"
+                      >
+                        <Undo className="w-4 h-4 mr-2" /> Full Refund
+                      </Button>
+                      <Button 
+                        type="button" 
+                        variant="outline"
+                        onClick={() => {
+                          setNewStatus('pending');
+                          (window as any)?.bpToast?.show?.('Resetting to Pending. Save to confirm.', 'info');
+                        }}
+                        className="h-12 rounded-xl font-black uppercase tracking-widest text-[10px] border-emerald-500/20 bg-emerald-500/5 text-emerald-500 hover:bg-emerald-500/10"
+                      >
+                        <RefreshCw className="w-4 h-4 mr-2" /> Resubmit
+                      </Button>
                     </div>
                   </div>
                 </div>
-                
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Start Count</label>
-                  <input
-                    type="number"
-                    value={newStartCount}
-                    onChange={(e) => setNewStartCount(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full h-14 bg-muted/50 border-2 border-transparent hover:border-border focus:border-primary focus:bg-background rounded-2xl px-4 text-[15px] font-bold transition-all outline-none"
-                    placeholder="e.g. 100"
-                  />
-                </div>
 
-                <div className="space-y-2.5">
-                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Remains</label>
-                  <input
-                    type="number"
-                    value={newRemains}
-                    onChange={(e) => setNewRemains(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full h-14 bg-muted/50 border-2 border-transparent hover:border-border focus:border-primary focus:bg-background rounded-2xl px-4 text-[15px] font-bold transition-all outline-none"
-                    placeholder="e.g. 50"
-                  />
+                <div className="pt-6 flex gap-4">
+                  <Button 
+                    type="button"
+                    variant="outline" 
+                    onClick={() => setIsModalOpen(false)}
+                    className="flex-1 h-12 rounded-xl font-black uppercase tracking-widest text-[11px] border border-border hover:bg-muted transition-all active:scale-95"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit"
+                    disabled={loading}
+                    className="flex-[2] h-12 rounded-xl font-black uppercase tracking-widest text-[11px] bg-primary hover:opacity-90 text-primary-foreground shadow-lg shadow-primary/20 transition-all active:scale-95"
+                  >
+                    {loading ? <RefreshCw className="w-4 h-4 animate-spin mr-2" /> : null}
+                    {loading ? 'Saving...' : 'Save Changes'}
+                  </Button>
                 </div>
-              </div>
-
-              <div className="pt-2 sm:pt-4 flex flex-col-reverse sm:flex-row gap-3">
-                <Button 
-                  type="button"
-                  variant="outline" 
-                  onClick={() => setIsModalOpen(false)}
-                  className="w-full sm:w-1/2 h-14 rounded-2xl font-black uppercase tracking-widest text-[13px] border-2 hover:bg-muted"
-                >
-                  Cancel
-                </Button>
-                <Button 
-                  type="submit"
-                  disabled={loading}
-                  className="w-full sm:w-1/2 h-14 rounded-2xl font-black uppercase tracking-widest text-[13px] bg-primary hover:bg-primary/90 text-primary-foreground shadow-xl shadow-primary/20"
-                >
-                  {loading ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </div>
-            </form>
+              </form>
+            </div>
           </div>
           </div>
         </ClientPortal>

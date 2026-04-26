@@ -45,6 +45,49 @@ const resolveIcon = (icon: string | undefined) => {
     return null; // Return null if it's just text (emoji)
   };
 
+const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: number, markup: number, currency: string, fxRates: Record<string, number> }) => {
+  const userPriceUSD = baseRate * (1 + markup / 100);
+  const rate = fxRates[currency] || (currency === 'NGN' ? 1500 : 1);
+  const userPriceLocal = userPriceUSD * rate;
+  const profitUSD = userPriceUSD - baseRate;
+  const profitLocal = profitUSD * rate;
+
+  return (
+    <div className="bg-primary/5 border border-primary/20 rounded-2xl p-4 sm:p-6 space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
+            <Coins className="h-4 w-4 text-primary" />
+          </div>
+          <span className="text-[12px] font-black uppercase tracking-widest text-primary">Profit Estimator</span>
+        </div>
+        <Badge variant="outline" className="bg-background/50 border-primary/20 text-[10px] font-black uppercase tracking-widest">Per 1k Orders</Badge>
+      </div>
+
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1">
+          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">User Price</span>
+          <div className="flex flex-col">
+            <span className="text-[16px] font-black text-foreground">
+              {currency === 'NGN' ? '₦' : '$'}{userPriceLocal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            <span className="text-[11px] font-bold text-muted-foreground/40">${userPriceUSD.toFixed(2)} USD</span>
+          </div>
+        </div>
+        <div className="space-y-1">
+          <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">Your Profit</span>
+          <div className="flex flex-col">
+            <span className="text-[16px] font-black text-emerald-500">
+              +{currency === 'NGN' ? '₦' : '$'}{profitLocal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
+            <span className="text-[11px] font-bold text-emerald-500/40">+${profitUSD.toFixed(2)} USD</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
   const ServiceRow = memo(({ 
   svc, 
   adminCurrency,
@@ -54,9 +97,12 @@ const resolveIcon = (icon: string | undefined) => {
   amountInAdminCurrency,
   effectiveMarkup,
   handleOpenEdit,
+  handleDuplicate,
   handleDelete,
   handleResetHealth,
-  confirmDeleteId
+  confirmDeleteId,
+  isSelected,
+  onToggleSelect
 }: { 
   svc: Service, 
   adminCurrency: string,
@@ -66,15 +112,29 @@ const resolveIcon = (icon: string | undefined) => {
   amountInAdminCurrency: (usd: number) => number,
   effectiveMarkup: { val: number, source: string },
   handleOpenEdit: (s: Service) => void,
+  handleDuplicate: (s: Service) => void,
   handleDelete: (id: number) => void,
   handleResetHealth: (id: number) => void,
-  confirmDeleteId: number | null
+  confirmDeleteId: number | null,
+  isSelected: boolean,
+  onToggleSelect: (id: number) => void
 }) => {
   const icon = getServiceIcon({ ...svc, categories: category, platforms: platform });
   const resolvedIcon = resolveIcon(icon);
 
   return (
-    <TableRow className="group hover:bg-muted/30 transition-all duration-500 border-border">
+    <TableRow className={cn(
+      "group hover:bg-muted/30 transition-all duration-500 border-border",
+      isSelected && "bg-primary/5 hover:bg-primary/10"
+    )}>
+      <TableCell className="w-10 px-4">
+        <input 
+          type="checkbox"
+          checked={isSelected}
+          onChange={() => onToggleSelect(svc.id)}
+          className="w-5 h-5 rounded-lg border-border bg-muted/50 text-primary focus:ring-primary/20 transition-all cursor-pointer"
+        />
+      </TableCell>
       <TableCell className="font-mono text-[14px] text-muted-foreground whitespace-nowrap py-4 px-4">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1">
@@ -188,25 +248,35 @@ const resolveIcon = (icon: string | undefined) => {
         )}
       </TableCell>
       <TableCell className="text-right py-4 px-4">
-        <div className="flex justify-end gap-2 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-x-2 group-hover:translate-x-0">
+        <div className="flex justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-x-2 group-hover:translate-x-0">
           <Button 
             onClick={() => handleResetHealth(svc.id)} 
             variant="ghost" 
             size="icon" 
             title="Reset Health"
-            className="h-10 w-10 rounded-xl hover:bg-emerald-500/10 hover:text-emerald-500 transition-all active:scale-90"
+            className="h-9 w-9 rounded-xl hover:bg-emerald-500/10 hover:text-emerald-500 transition-all active:scale-90"
           >
             <RefreshCw className="h-4 w-4" />
           </Button>
-          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" className="h-10 w-10 rounded-xl hover:bg-primary/10 hover:text-primary transition-all active:scale-90">
+          <Button 
+            onClick={() => handleDuplicate(svc)} 
+            variant="ghost" 
+            size="icon" 
+            title="Duplicate Service"
+            className="h-9 w-9 rounded-xl hover:bg-blue-500/10 hover:text-blue-500 transition-all active:scale-90"
+          >
+            <Plus className="h-5 w-5" />
+          </Button>
+          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" title="Edit" className="h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary transition-all active:scale-90">
             <Pencil className="h-5 w-5" />
           </Button>
           <Button 
             onClick={() => handleDelete(svc.id)} 
             variant="ghost" 
             size="icon" 
+            title="Delete"
             className={cn(
-              "h-10 w-10 rounded-xl transition-all active:scale-90",
+              "h-9 w-9 rounded-xl transition-all active:scale-90",
               confirmDeleteId === svc.id 
                 ? "bg-amber-500/10 text-amber-500 hover:bg-amber-500/20 w-auto px-4 gap-2" 
                 : "hover:bg-destructive/10 hover:text-destructive"
@@ -324,6 +394,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const [sortField, setSortField] = useState<'name' | 'rate' | 'popularity' | 'speed' | 'sort_order'>('sort_order');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
   const sortedServices = useMemo(() => {
     // Pre-calculate data for O(1) access during sort and render
@@ -456,6 +527,33 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     setCurrentService(service);
     setFormData({ ...service });
     setIsModalOpen(true);
+  };
+
+  const handleDuplicate = (service: Service) => {
+    setCurrentService(null);
+    setFormData({ 
+      ...service, 
+      id: undefined as any,
+      name: `${service.name} (Copy)`,
+      popularity: 0,
+      sort_order: (service.sort_order || 0) + 1
+    });
+    setIsModalOpen(true);
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.size === filteredServices.length) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(filteredServices.map(s => s.id)));
+    }
+  };
+
+  const toggleSelectOne = (id: number) => {
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedIds(next);
   };
 
   const handleDelete = async (id: number) => {
@@ -713,6 +811,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     <AdminPageShell 
       title="Services & Structure" 
       subtitle="Manage services, platforms, and categories."
+      showStats={true}
       actions={
         <div className="relative w-full md:w-80">
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
@@ -764,6 +863,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>
+                    <TableHead className="w-10 px-4">
+                      <input 
+                        type="checkbox"
+                        checked={selectedIds.size === filteredServices.length && filteredServices.length > 0}
+                        onChange={toggleSelectAll}
+                        className="w-5 h-5 rounded-lg border-border bg-muted/50 text-primary focus:ring-primary/20 transition-all cursor-pointer"
+                      />
+                    </TableHead>
                     <TableHead 
                       className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-primary h-11 px-4"
                       onClick={() => toggleSort('sort_order')}
@@ -813,15 +920,71 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       amountInAdminCurrency={getAmountInAdminCurrency}
                       effectiveMarkup={(svc as any).effectiveMarkup}
                       handleOpenEdit={handleOpenEdit}
+                      handleDuplicate={handleDuplicate}
                       handleDelete={handleDelete}
                       handleResetHealth={handleResetHealth}
                       confirmDeleteId={confirmDeleteId}
+                      isSelected={selectedIds.has(svc.id)}
+                      onToggleSelect={toggleSelectOne}
                     />
                   ))}
                 </TableBody>
               </Table>
             </div>
           </div>
+          
+          {/* Floating Bulk Action Bar */}
+          {selectedIds.size > 0 && (
+            <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[50] animate-in slide-in-from-bottom-8 duration-500">
+              <div className="bg-background/80 backdrop-blur-xl border border-primary/20 rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-6">
+                <div className="flex flex-col">
+                  <span className="text-[13px] font-black uppercase tracking-widest text-primary">{selectedIds.size} Selected</span>
+                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Bulk Actions</span>
+                </div>
+                <div className="w-px h-8 bg-border" />
+                <div className="flex items-center gap-2">
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-emerald-500/10 hover:text-emerald-500 hover:border-emerald-500/20"
+                    onClick={() => {
+                      (window as any)?.bpToast?.show?.(`Enabling ${selectedIds.size} services...`, 'info');
+                    }}
+                  >
+                    Enable
+                  </Button>
+                  <Button 
+                    variant="outline" 
+                    size="sm"
+                    className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/20"
+                    onClick={() => {
+                      (window as any)?.bpToast?.show?.(`Disabling ${selectedIds.size} services...`, 'info');
+                    }}
+                  >
+                    Disable
+                  </Button>
+                  <Button 
+                    variant="destructive" 
+                    size="sm"
+                    className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest shadow-lg shadow-destructive/20"
+                    onClick={() => {
+                      if (confirm(`Are you sure you want to delete ${selectedIds.size} services?`)) {
+                        (window as any)?.bpToast?.show?.(`Deleting ${selectedIds.size} services...`, 'info');
+                      }
+                    }}
+                  >
+                    Delete
+                  </Button>
+                </div>
+                <button 
+                  onClick={() => setSelectedIds(new Set())}
+                  className="p-2 hover:bg-muted rounded-full transition-colors"
+                >
+                  <X size={16} className="text-muted-foreground" />
+                </button>
+              </div>
+            </div>
+          )}
         </TabsContent>
 
         <TabsContent value="platforms">
@@ -932,8 +1095,8 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {isModalOpen && (
         <ClientPortal>
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-5xl sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
-            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-border bg-gradient-to-b from-primary/5 to-transparent">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-5xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-border bg-muted/20">
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -955,7 +1118,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-8 sm:p-10 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-6 sm:p-8 custom-scrollbar">
               {mode === 'automatic' && providerServices.length > 0 && (
                 <div className="mb-8 space-y-3">
                   <div className="flex items-center gap-2 px-1">
@@ -1129,16 +1292,25 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   <div className="space-y-2.5">
                     <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Markup %</label>
                     <div className="relative">
-                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[15px]">%</span>
+                      <span className="absolute right-4 top-1/2 -translate-y-1/2 text-primary font-black text-[15px]">%</span>
                       <input
                         type="number"
                         step="0.01"
                         name="markup_pct"
                         value={formData.markup_pct ?? ''}
                         onChange={handleChange}
-                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono font-bold text-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono font-bold text-primary focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                       />
                     </div>
+                  </div>
+
+                  <div className="col-span-1 sm:col-span-2">
+                    <ProfitEstimator 
+                      baseRate={formData.rate_per_1000_base || 0} 
+                      markup={formData.markup_pct || 0} 
+                      currency={adminCurrency} 
+                      fxRates={fxRateMap}
+                    />
                   </div>
 
                   <ImagePicker 
@@ -1155,7 +1327,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.sort_order ?? ''}
                       onChange={handleChange}
                       placeholder="e.g. 10"
-                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                      className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                     />
                   </div>
 
@@ -1167,7 +1339,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.popularity ?? ''}
                       onChange={handleChange}
                       placeholder="e.g. 100"
-                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                      className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                     />
                   </div>
 
@@ -1179,7 +1351,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.min_qty ?? ''}
                       onChange={handleChange}
                       required
-                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                      className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                     />
                   </div>
 
@@ -1191,7 +1363,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.max_qty ?? ''}
                       onChange={handleChange}
                       required
-                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                      className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                     />
                   </div>
 
@@ -1202,7 +1374,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       name="refill_days"
                       value={formData.refill_days ?? 0}
                       onChange={handleChange}
-                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                      className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                     />
                   </div>
 
@@ -1213,7 +1385,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         name="provider_id"
                         value={formData.provider_id || ''}
                         onChange={handleChange}
-                        className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                        className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
                       >
                         <option value="">Select Provider</option>
                         {providers.map(p => (
@@ -1234,12 +1406,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         value={formData.provider_service_id || ''}
                         onChange={handleChange}
                         required
-                        className="flex-1 h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                        className="flex-1 h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                       />
                       <button
                         type="button"
                         onClick={prefillFromProviderId}
-                        className="h-12 px-5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 hover:border-blue-500/30 hover:text-blue-400"
+                        className="h-12 px-5 rounded-xl bg-muted/50 hover:bg-muted border border-border text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 hover:border-primary/30 hover:text-primary"
                       >
                         Prefill
                       </button>
@@ -1247,7 +1419,6 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         type="button"
                         onClick={async () => {
                           await prefillFromProviderId();
-                          // The backend will handle category creation if category_id is null but category name is present
                           setFormData(prev => ({ ...prev, category_id: null }));
                         }}
                         className="h-12 px-5 rounded-xl bg-primary/10 hover:bg-primary/20 border border-primary/20 text-[11px] font-black uppercase tracking-widest transition-all active:scale-95 text-primary"
@@ -1265,7 +1436,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.delivery_time || ''}
                       onChange={handleChange}
                       placeholder="e.g. 0-24 hours"
-                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20"
+                      className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none placeholder:text-muted-foreground/20"
                     />
                   </div>
 
@@ -1276,7 +1447,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       value={formData.eta_hint || ''}
                       onChange={handleChange}
                       placeholder="e.g. Instant - 1 hour"
-                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20"
+                      className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none placeholder:text-muted-foreground/20"
                     />
                   </div>
 
@@ -1288,7 +1459,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       onChange={handleTextAreaChange}
                       rows={3}
                       placeholder="Details shown to users in the bot..."
-                      className="w-full bg-white/[0.03] border border-white/10 rounded-2xl p-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none placeholder:text-muted-foreground/20 resize-none min-h-[120px]"
+                      className="w-full bg-muted/30 border border-border rounded-2xl p-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none placeholder:text-muted-foreground/20 resize-none min-h-[120px]"
                     />
                   </div>
 
@@ -1296,13 +1467,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <button
                       type="button"
                       onClick={() => setShowAdvanced(!showAdvanced)}
-                      className="flex items-center gap-3 text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/40 hover:text-blue-400 transition-all group"
+                      className="flex items-center gap-3 text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/40 hover:text-primary transition-all group"
                     >
-                      <div className={`p-2 rounded-lg bg-white/5 group-hover:bg-blue-500/10 transition-all ${showAdvanced ? 'rotate-90 text-blue-400' : ''}`}>
+                      <div className={`p-2 rounded-lg bg-muted/50 group-hover:bg-primary/10 transition-all ${showAdvanced ? 'rotate-90 text-primary' : ''}`}>
                         <Settings className="w-4 h-4" />
                       </div>
                       Advanced Configuration
-                      <div className="flex-1 h-px bg-white/5 ml-2 group-hover:bg-blue-500/20 transition-all" />
+                      <div className="flex-1 h-px bg-border ml-2 group-hover:bg-primary/20 transition-all" />
                     </button>
                   </div>
 
@@ -1314,7 +1485,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                           name="type"
                           value={formData.type || 'Default'}
                           onChange={handleChange}
-                          className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                          className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
                         >
                           {[
                             'Default',

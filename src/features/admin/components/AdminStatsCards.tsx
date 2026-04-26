@@ -1,0 +1,66 @@
+'use client';
+
+import { TrendingUp, Users, ShoppingCart, AlertCircle, Coins, CreditCard } from 'lucide-react';
+import { cn } from '@/lib/shared/utils';
+
+interface StatCardProps {
+  label: string;
+  value: string;
+  trend?: string;
+  icon: any;
+  color: string;
+}
+
+function StatCard({ label, value, trend, icon: Icon, color }: StatCardProps) {
+  return (
+    <div className="bg-background/40 backdrop-blur-xl border border-border rounded-[1.5rem] p-5 flex items-center gap-5 hover:border-primary/20 transition-all group overflow-hidden relative">
+      <div className={cn("h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 shadow-lg shadow-black/5 transition-transform group-hover:scale-110 duration-500", color)}>
+        <Icon className="h-6 w-6 text-white" />
+      </div>
+      <div className="flex flex-col">
+        <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/60">{label}</span>
+        <div className="flex items-baseline gap-2">
+          <span className="text-xl font-black text-foreground">{value}</span>
+          {trend && (
+            <span className="text-[10px] font-black text-emerald-500 uppercase tracking-tighter">+{trend}</span>
+          )}
+        </div>
+      </div>
+      {/* Subtle background glow */}
+      <div className={cn("absolute -right-4 -bottom-4 w-24 h-24 blur-3xl opacity-[0.03] rounded-full", color)} />
+    </div>
+  );
+}
+
+export default function AdminStatsCards() {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-in fade-in slide-in-from-top-4 duration-1000">
+      <StatCard 
+        label="Total Orders" 
+        value="12,842" 
+        trend="12%" 
+        icon={ShoppingCart} 
+        color="bg-primary"
+      />
+      <StatCard 
+        label="Total Profit" 
+        value="$4,285.40" 
+        trend="8.4%" 
+        icon={TrendingUp} 
+        color="bg-emerald-500"
+      />
+      <StatCard 
+        label="Provider Balance" 
+        value="$1,120.00" 
+        icon={CreditCard} 
+        color="bg-amber-500"
+      />
+      <StatCard 
+        label="Active Tickets" 
+        value="14" 
+        icon={AlertCircle} 
+        color="bg-rose-500"
+      />
+    </div>
+  );
+}

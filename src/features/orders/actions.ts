@@ -65,3 +65,30 @@ export async function updateOrderStatus(id: string, status: string, remains?: nu
     return { success: false, error: error.message || 'Unknown error occurred' };
   }
 }
+
+export async function resubmitOrder(id: string) {
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'orders')) throw new Error('Unauthorized');
+
+    const admin = createAdminClient();
+    
+    const { error } = await admin
+      .from('orders')
+      .update({ 
+        status: 'pending',
+        provider_order_id: null,
+        error_message: null,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', id);
+
+    if (error) throw error;
+
+    revalidatePath('/admin/orders');
+    return { success: true };
+  } catch (error: any) {
+    console.error('Failed to resubmit order:', error);
+    return { success: false, error: error.message || 'Unknown error occurred' };
+  }
+}
