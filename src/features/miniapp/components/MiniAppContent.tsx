@@ -296,6 +296,8 @@ export default function MiniAppContent() {
   const [gatewaysConfig, setGatewaysConfig] = useState<Record<string, any>>({});
   const [paymentAmount, setPaymentAmount] = useState<number>(0);
   const [hasInitializedAmount, setHasInitializedAmount] = useState(false);
+  const channelsRef = useRef<any[]>([]);
+  const supabaseRef = useRef<any>(null);
 
   // Memoize unread notifications count to prevent recalculation on every render
   const unreadNotificationsCount = useMemo(() => 
@@ -683,7 +685,15 @@ export default function MiniAppContent() {
 
     async function setupRealTimeSubscription() {
       const supabase = await createClient();
+      supabaseRef.current = supabase;
       console.log('MiniApp: Subscribing to real-time updates');
+
+      // Clear existing channels before setting up new ones
+      channelsRef.current.forEach(channel => {
+        console.log(`MiniApp: Cleaning up channel ${channel.topic}`);
+        supabase.removeChannel(channel);
+      });
+      channelsRef.current = [];
       
       // Set up periodic sync to ensure data is always up-to-date (every 45 seconds)
       syncInterval = setInterval(() => {
@@ -826,6 +836,7 @@ export default function MiniAppContent() {
           setTimeout(() => fetchInitialData(true), 2000);
         }
       });
+      channelsRef.current.push(ordersChannel);
 
     // User specific transactions
     const transactionsChannel = supabase
@@ -898,6 +909,7 @@ export default function MiniAppContent() {
           setTimeout(() => fetchInitialData(true), 2000);
         }
       });
+      channelsRef.current.push(transactionsChannel);
 
     // Global announcements
     const announcementsChannel = supabase
@@ -940,6 +952,7 @@ export default function MiniAppContent() {
       .subscribe((status) => {
         console.log('MiniApp: Announcements channel status:', status);
       });
+      channelsRef.current.push(announcementsChannel);
 
     // Global services
     const servicesChannel = supabase
@@ -988,6 +1001,7 @@ export default function MiniAppContent() {
       .subscribe((status) => {
         console.log('MiniApp: Services channel status:', status);
       });
+      channelsRef.current.push(servicesChannel);
 
     // Global platforms
     const platformsChannel = supabase
@@ -1028,6 +1042,7 @@ export default function MiniAppContent() {
       .subscribe((status) => {
         console.log('MiniApp: Platforms channel status:', status);
       });
+      channelsRef.current.push(platformsChannel);
 
     // Global categories
     const categoriesChannel = supabase
@@ -1068,6 +1083,7 @@ export default function MiniAppContent() {
       .subscribe((status) => {
         console.log('MiniApp: Categories channel status:', status);
       });
+      channelsRef.current.push(categoriesChannel);
 
     // User specific balance/profile updates - CRITICAL for order deductions
     const userChannel = supabase
@@ -1114,6 +1130,7 @@ export default function MiniAppContent() {
           fetchInitialData(true);
         }
       });
+      channelsRef.current.push(userChannel);
 
     // Tickets real-time updates
     const ticketsChannel = supabase
@@ -1145,6 +1162,7 @@ export default function MiniAppContent() {
         }
       )
       .subscribe();
+      channelsRef.current.push(ticketsChannel);
 
     // Ticket messages (replies from admin)
     const messagesChannel = supabase
@@ -1190,6 +1208,7 @@ export default function MiniAppContent() {
         }
       )
       .subscribe();
+      channelsRef.current.push(messagesChannel);
 
     // Notifications real-time updates (for both bot and miniapp)
     const notificationsChannel = supabase
@@ -1217,6 +1236,7 @@ export default function MiniAppContent() {
         }
       )
       .subscribe();
+      channelsRef.current.push(notificationsChannel);
 
     }
 
@@ -1236,8 +1256,14 @@ export default function MiniAppContent() {
         debouncedFetchInitialDataRef.current = null;
       }
       
-      // TODO: Properly unsubscribe from channels
-      // This would require storing channel references and unsubscribing from each
+      // Properly unsubscribe from all channels
+      if (supabaseRef.current) {
+        channelsRef.current.forEach(channel => {
+          console.log(`MiniApp: Cleaning up channel ${channel.topic}`);
+          supabaseRef.current.removeChannel(channel);
+        });
+      }
+      channelsRef.current = [];
     };
   }, [user?.id, triggerHaptic]);
 

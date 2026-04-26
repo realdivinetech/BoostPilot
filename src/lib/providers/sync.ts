@@ -263,7 +263,7 @@ export async function syncProviderServices(providerId: number, force: boolean = 
   }
 
   const services = await listServices(prov as any)
-  if (!services || services.length === 0) return 0
+  if (!services || services.length === 0) return { updated: 0, inserted: 0 }
 
   // 1. Fetch all existing provider_service_ids for this provider
   const { data: existingServices } = await admin
@@ -271,7 +271,7 @@ export async function syncProviderServices(providerId: number, force: boolean = 
     .select('id, provider_service_id, is_price_locked')
     .eq('provider_id', prov.id)
 
-  if (!existingServices) return 0
+  if (!existingServices) return { updated: 0, inserted: 0 }
 
   const existingMap = new Map(existingServices.map(s => [s.provider_service_id, s]))
   
@@ -340,7 +340,7 @@ export async function syncProviderServices(providerId: number, force: boolean = 
   }
 
   const allWork = [...updates, ...insertions]
-  if (allWork.length === 0) return 0
+  if (allWork.length === 0) return { updated: 0, inserted: 0 }
 
   // 4. Perform bulk upsert
   const { error: upErr } = await admin
