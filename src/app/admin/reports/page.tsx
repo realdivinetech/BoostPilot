@@ -31,7 +31,7 @@ export default async function ReportsPage() {
 
   // Fetch data for reports
   const [ordersRes, usersRes, topServicesRes] = await Promise.all([
-    adminSupabase.from('orders').select('charge, cost, status, created_at'),
+    adminSupabase.from('orders').select('charge, charge_usd, cost, status, created_at'),
     adminSupabase.from('users').select('username, total_spent_usd, balance').order('total_spent_usd', { ascending: false }).limit(10),
     adminSupabase.rpc('get_top_services', { limit_count: 10 }) // I'll check if this RPC exists or use a query
   ]);
@@ -53,8 +53,8 @@ export default async function ReportsPage() {
   const orders = ordersRes.data || [];
   const topUsers = usersRes.data || [];
 
-  // Calculate metrics
-  const totalRevenue = orders.reduce((sum, o) => sum + (o.charge || 0), 0);
+  // Calculate metrics (using charge_usd for canonical USD values)
+  const totalRevenue = orders.reduce((sum, o) => sum + (o.charge_usd || 0), 0);
   const totalCost = orders.reduce((sum, o) => sum + (o.cost || 0), 0);
   const totalProfit = totalRevenue - totalCost;
   
@@ -65,7 +65,7 @@ export default async function ReportsPage() {
     return d > thirtyDaysAgo;
   });
 
-  const rev30d = last30Days.reduce((sum, o) => sum + (o.charge || 0), 0);
+  const rev30d = last30Days.reduce((sum, o) => sum + (o.charge_usd || 0), 0);
   const cost30d = last30Days.reduce((sum, o) => sum + (o.cost || 0), 0);
   const profit30d = rev30d - cost30d;
 

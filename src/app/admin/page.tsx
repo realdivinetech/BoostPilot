@@ -133,7 +133,22 @@ export default async function Home() {
 
   // Calculate Profit (for the loaded charges)
   const periodProfit = (finalCharges || []).reduce((sum, t) => {
-    const chargeUsd = Number(t.charge_usd || 0);
+    let chargeUsd = Number(t.charge_usd || 0);
+    
+    // Fallback if charge_usd is missing
+    if (chargeUsd === 0) {
+      const localCharge = Number(t.charge || 0);
+      const currency = t.currency || 'USD';
+      if (localCharge > 0) {
+        if (currency === 'USD') {
+          chargeUsd = localCharge;
+        } else {
+          const effectiveRate = getEffectiveRate(currency, fxRates);
+          chargeUsd = localCharge / effectiveRate;
+        }
+      }
+    }
+    
     const costUsd = Number(t.cost || 0);
     return sum + (chargeUsd - costUsd);
   }, 0);

@@ -283,7 +283,8 @@ serve(async (req) => {
     }
 
     // 4. Calculate Cost
-    let rate = service.rate_per_1000_base
+    const providerRate = service.rate_per_1000_base
+    let userRate = providerRate
     
     // Hierarchical markup logic: service > category > platform > provider
     let markup = 0
@@ -298,7 +299,7 @@ serve(async (req) => {
     }
 
     if (markup > 0) {
-        rate = rate * (1 + (markup / 100))
+        userRate = providerRate * (1 + (markup / 100))
     }
 
     // Convert to User Currency
@@ -323,8 +324,8 @@ serve(async (req) => {
         spreadPct = fx.spread_pct || 0.0
     }
 
-    const costUSD = (rate / 1000) * totalQuantity
-    let finalCostUSD = costUSD
+    const userCostUSD = (userRate / 1000) * totalQuantity
+    let finalUserCostUSD = userCostUSD
     let discountAmountUSD = 0
 
     // 4b. Apply Promo Code
@@ -360,11 +361,11 @@ serve(async (req) => {
                     
                     if (!promo.per_user_limit || totalUserUses < promo.per_user_limit) {
                         if (promo.type === 'percent') { 
-                            discountAmountUSD = costUSD * (promo.discount_value / 100)
-                            finalCostUSD = costUSD - discountAmountUSD
+                            discountAmountUSD = userCostUSD * (promo.discount_value / 100)
+                            finalUserCostUSD = userCostUSD - discountAmountUSD
                         } else if (promo.type === 'fixed') {
-                            discountAmountUSD = Math.min(costUSD, promo.discount_value)
-                            finalCostUSD = costUSD - discountAmountUSD
+                            discountAmountUSD = Math.min(userCostUSD, promo.discount_value)
+                            finalUserCostUSD = userCostUSD - discountAmountUSD
                         }
                     }
                 }
@@ -373,17 +374,17 @@ serve(async (req) => {
     }
 
     // Round to 6 decimal places for DB compatibility (NUMERIC(15,6))
-    const baseCostUSDRounded = Math.round(((rate / 1000) * totalQuantity) * 1000000) / 1000000
+    const rawProviderCostUSD = Math.round(((providerRate / 1000) * totalQuantity) * 1000000) / 1000000
     const discountAmountUSDRounded = Math.round(discountAmountUSD * 1000000) / 1000000
-    const finalCostUSDRounded = Math.round(finalCostUSD * 1000000) / 1000000
+    const finalUserCostUSDRounded = Math.round(finalUserCostUSD * 1000000) / 1000000
     
     // Calculate User Charge (Apply FX if needed)
-    let finalCharge = finalCostUSD
+    let finalCharge = finalUserCostUSD
     if (user.currency !== 'USD') {
         // Apply exchange rate and spread
         // exchangeRate is target/USD (e.g. 1 USD = 0.92 EUR)
         // finalCharge (EUR) = USD * rate * (1 + spread)
-        finalCharge = finalCostUSD * exchangeRate * (1 + (spreadPct / 100))
+        finalCharge = finalUserCostUSD * exchangeRate * (1 + (spreadPct / 100))
     }
     const finalChargeRounded = Math.round(finalCharge * 1000000) / 1000000
 
@@ -401,8 +402,8 @@ serve(async (req) => {
             const scheduleTime = new Date(now.getTime() + i * interval * 60 * 1000)
             
             // For drip orders, distribute the total cost across all runs
-            const dripCostUSD = costUSD
-            const dripChargeUSD = finalCostUSDRounded / runs
+            const dripCostUSD = userCostUSD
+            const dripChargeUSD = finalUserCostUSDRounded / runs
             const dripCharge = finalChargeRounded / runs
             const dripChargeRounded = Math.round(dripCharge * 1000000) / 1000000
             const dripChargeUSDRounded = Math.round(dripChargeUSD * 1000000) / 1000000
@@ -412,7 +413,7 @@ serve(async (req) => {
                 p_quantity: Math.floor(quantity),
                 p_charge: dripChargeRounded,
                 p_charge_usd: dripChargeUSDRounded,
-                p_cost: Math.round((costUSD / runs) * 1000000) / 1000000,
+                p_cost: Math.round((rawProviderCostUSD / runs) * 1000000) / 1000000,
                 p_currency: user.currency || 'USD',
                 p_link: link || details?.username || '',
                 p_details: details || {},
@@ -498,7 +499,7 @@ serve(async (req) => {
                 quantity: quantity
             })),
             charge: finalChargeRounded,
-            charge_usd: finalCostUSDRounded,
+            charge_usd: finalUserCostUSDRounded,
             currency: user.currency || 'USD',
             total_runs: runs,
             interval_minutes: interval
@@ -524,8 +525,8 @@ serve(async (req) => {
         p_service_id: Number(service_id),
         p_quantity: Math.floor(totalQuantity),
         p_charge: finalChargeRounded,
-        p_charge_usd: finalCostUSDRounded,
-        p_cost: baseCostUSDRounded,
+        p_charge_usd: finalUserCostUSDRounded,
+        p_cost: rawProviderCostUSD,
         p_currency: user.currency || 'USD',
         p_link: link || details?.username || '',
         p_details: details || {},
@@ -600,7 +601,7 @@ serve(async (req) => {
             
             // PRE-CHECK: Platform Provider Balance
             const providerBalance = Number(provider.balance || 0);
-            if (providerBalance < (baseCostUSDRounded)) {
+            if (providerBalance < (rawProviderCostUSD)) {
                 console.error('[Edge Function] Platform balance too low for provider:', provider.name);
                 
                 // Create escalation ticket (notification)
@@ -615,7 +616,7 @@ serve(async (req) => {
                         provider_id: provider.id,
                         requested_quantity: totalQuantity,
                         remaining_credit: providerBalance,
-                        required_credit: baseCostUSDRounded
+                        required_credit: rawProviderCostUSD
                     },
                     status: 'queued'
                 });
@@ -825,7 +826,7 @@ serve(async (req) => {
                 },
                 provider_order_id: providerOrderId,
                 charge: finalChargeRounded,
-                charge_usd: finalCostUSDRounded,
+                charge_usd: finalUserCostUSDRounded,
                 currency: user.currency || 'USD'
             };
 
