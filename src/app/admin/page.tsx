@@ -59,7 +59,8 @@ export default async function Home() {
      fxRatesRes,
      gmvStatsRes,
      ticketsCountRes,
-     allProvidersRes
+     allProvidersRes,
+     lifetimeDepositsRes
    ] = await Promise.all([
      adminSupabase.from('users').select('*', { count: 'exact', head: true }),
      adminSupabase.from('orders').select('*', { count: 'exact', head: true }),
@@ -80,7 +81,8 @@ export default async function Home() {
      adminSupabase.from('fx_rates').select('*'),
      adminSupabase.from('gmv_stats').select('total_gmv').single(),
      adminSupabase.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'open'),
-     adminSupabase.from('providers').select('balance, balance_currency')
+     adminSupabase.from('providers').select('balance, balance_currency'),
+     adminSupabase.from('transactions').select('amount, currency, metadata').eq('type', 'add_fund').eq('status', 'success')
    ]);
  
    if (usersRes.error || ordersRes.error || chargesRes.error || depositsRes.error || usersDataRes.error || gmvStatsRes.error || ticketsCountRes.error || allProvidersRes.error) {
@@ -109,7 +111,7 @@ export default async function Home() {
      return rateData.rate * (1 + spread);
    };
    
-   let totalUsersBalance = (usersDataRes.data || []).reduce((sum, u) => {
+   const totalUsersBalanceUsd = (usersDataRes.data || []).reduce((sum, u) => {
     return sum + Number(u.balance || 0);
   }, 0);
    let fxRates = fxRatesRes.data || [];
@@ -161,7 +163,7 @@ export default async function Home() {
     return sum + (balance / effectiveRate);
   }, 0);
   
-  const totalDeposits = (finalDeposits || []).reduce((sum, tx) => {
+   const totalDepositsLifetime = (lifetimeDepositsRes.data || []).reduce((sum, tx) => {
     // Prefer metadata.payment_amount_usd if it exists (canonical USD)
     const metaAmountUsd = (tx.metadata as any)?.payment_amount_usd;
     if (metaAmountUsd !== undefined && metaAmountUsd !== null) {
@@ -272,26 +274,14 @@ export default async function Home() {
       subtitle={`Welcome back, ${user.email}`}
       showStats={true}
       stats={{
-        totalUsers: {
-          value: usersCount.toLocaleString()
-        },
-        totalOrders: { 
-          value: ordersCount.toLocaleString(), 
-          trend: "12%" 
-        },
-        totalProfit: { 
-          value: `$${periodProfit.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, 
-          trend: "8.4%" 
-        },
-        providerBalance: { 
-          value: `$${totalProviderBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
-        },
-        totalUserBalances: {
-          value: `$${totalUsersBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-        },
-        activeTickets: { 
-          value: openTicketsCount.toString() 
-        }
+        totalUsers: usersCount,
+        totalOrders: ordersCount,
+        totalProfitUSD: periodProfit,
+        providerBalanceUSD: totalProviderBalance,
+        totalUserBalancesUSD: totalUsersBalanceUsd,
+        activeTickets: openTicketsCount,
+        totalGmvUSD: totalGmv,
+        totalDepositsUSD: totalDepositsLifetime
       }}
       actions={
         <div className="flex items-center gap-3">

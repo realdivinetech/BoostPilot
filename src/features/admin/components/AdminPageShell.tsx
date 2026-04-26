@@ -12,12 +12,14 @@ interface AdminPageShellProps {
   className?: string;
   showStats?: boolean;
   stats?: {
-    totalUsers: { value: string };
-    totalOrders: { value: string; trend?: string };
-    totalProfit: { value: string; trend?: string };
-    providerBalance: { value: string };
-    totalUserBalances: { value: string };
-    activeTickets: { value: string };
+    totalUsers: number;
+    totalOrders: number;
+    totalProfitUSD: number;
+    providerBalanceUSD: number;
+    totalUserBalancesUSD: number;
+    activeTickets: number;
+    totalGmvUSD: number;
+    totalDepositsUSD: number;
   };
 }
 

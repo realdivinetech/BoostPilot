@@ -1,7 +1,9 @@
 'use client';
 
-import { TrendingUp, Users, ShoppingCart, AlertCircle, Coins, CreditCard } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { TrendingUp, Users, ShoppingCart, AlertCircle, Coins, CreditCard, Wallet } from 'lucide-react';
 import { cn } from '@/lib/shared/utils';
+import { useCurrency } from '../context/CurrencyContext';
 
 interface StatCardProps {
   label: string;
@@ -34,53 +36,67 @@ function StatCard({ label, value, trend, icon: Icon, color }: StatCardProps) {
 
 interface AdminStatsCardsProps {
   stats: {
-    totalUsers: { value: string };
-    totalOrders: { value: string; trend?: string };
-    totalProfit: { value: string; trend?: string };
-    providerBalance: { value: string };
-    totalUserBalances: { value: string };
-    activeTickets: { value: string };
+    totalUsers: number;
+    totalOrders: number;
+    totalProfitUSD: number;
+    providerBalanceUSD: number;
+    totalUserBalancesUSD: number;
+    activeTickets: number;
+    totalGmvUSD: number;
+    totalDepositsUSD: number;
   };
 }
 
 export default function AdminStatsCards({ stats }: AdminStatsCardsProps) {
+  const { formatPrice } = useCurrency();
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4 animate-in fade-in slide-in-from-top-4 duration-1000">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-in fade-in slide-in-from-top-4 duration-1000">
       <StatCard 
         label="Total Users" 
-        value={stats.totalUsers.value} 
+        value={stats.totalUsers.toLocaleString()} 
         icon={Users} 
         color="bg-blue-500"
       />
       <StatCard 
         label="Total Orders" 
-        value={stats.totalOrders.value} 
-        trend={stats.totalOrders.trend} 
+        value={stats.totalOrders.toLocaleString()} 
         icon={ShoppingCart} 
         color="bg-primary"
       />
       <StatCard 
+        label="GMV (Lifetime)" 
+        value={formatPrice(stats.totalGmvUSD, 'USD')} 
+        icon={Coins} 
+        color="bg-indigo-500"
+      />
+      <StatCard 
+        label="Total Deposits" 
+        value={formatPrice(stats.totalDepositsUSD, 'USD')} 
+        icon={Wallet} 
+        color="bg-purple-500"
+      />
+      <StatCard 
         label="Total Profit" 
-        value={stats.totalProfit.value} 
-        trend={stats.totalProfit.trend} 
+        value={formatPrice(stats.totalProfitUSD, 'USD')} 
         icon={TrendingUp} 
         color="bg-emerald-500"
       />
       <StatCard 
         label="Provider Balance" 
-        value={stats.providerBalance.value} 
+        value={formatPrice(stats.providerBalanceUSD, 'USD')} 
         icon={CreditCard} 
         color="bg-amber-500"
       />
       <StatCard 
         label="User Balances" 
-        value={stats.totalUserBalances.value} 
+        value={formatPrice(stats.totalUserBalancesUSD, 'USD')} 
         icon={Coins} 
         color="bg-emerald-600/80"
       />
       <StatCard 
         label="Active Tickets" 
-        value={stats.activeTickets.value} 
+        value={stats.activeTickets.toString()} 
         icon={AlertCircle} 
         color="bg-rose-500"
       />
