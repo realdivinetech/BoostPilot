@@ -290,8 +290,13 @@ export async function checkDepositStatus(transactionId: string) {
   const heleketStatus = result.status || result.payment_status;
   const isFinal = result.is_final || result.state === 2; // state 2 is usually final in some Heleket versions
 
+  // Calculate how long the transaction has been pending (in hours)
+  const createdAt = new Date(tx.created_at);
+  const now = new Date();
+  const hoursPending = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
+
   const isPaid = ['paid', 'paid_over', 'refund_paid'].includes(heleketStatus);
-  const isFailed = ['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || (isFinal && !isPaid);
+  const isFailed = ['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || (isFinal && !isPaid) || (hoursPending > 24);
 
   if (isPaid) {
     const amountUSD = parseFloat(result.payment_amount_usd || result.amount || tx.amount);

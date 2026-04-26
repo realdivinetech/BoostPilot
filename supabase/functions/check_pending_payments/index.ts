@@ -108,11 +108,21 @@ serve(async (req: Request) => {
             const isFinal = result.is_final || result.state === 2;
             const amountUSD = parseFloat(result.payment_amount_usd || result.amount || tx.amount);
 
+            // Calculate how long the transaction has been pending (in hours)
+            const createdAt = new Date(tx.created_at);
+            const now = new Date();
+            const hoursPending = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
+
             let finalStatus = 'pending';
             if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
               finalStatus = 'success';
             } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
               finalStatus = 'failed';
+            } else if (hoursPending > 24) {
+              // Heleket transactions that are still pending after 24 hours should be marked as failed
+              // per user request "if heleket has been pending for some time that heleket required it is changed to failed"
+              finalStatus = 'failed';
+              console.log(`[Cron] Marking Heleket transaction ${tx.id} as failed due to timeout (Pending for ${hoursPending.toFixed(1)}h)`);
             }
 
             if (finalStatus === 'success') {

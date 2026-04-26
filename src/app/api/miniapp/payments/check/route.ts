@@ -100,15 +100,22 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'Failed to check status with provider' }, { status: 500 });
       }
 
-      const heleketStatus = providerResult.result?.status || providerResult.status;
-      const isFinal = providerResult.result?.is_final || providerResult.is_final;
-      
-      if (['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
+      const result = providerResult.result || providerResult;
+      const heleketStatus = result.status || result.payment_status;
+      const isFinal = result.is_final || result.state === 2;
+
+      // Calculate how long the transaction has been pending (in hours)
+      const createdAt = new Date(transaction.created_at);
+      const now = new Date();
+      const hoursPending = (now.getTime() - createdAt.getTime()) / (1000 * 60 * 60);
+
+      const isPaid = ['paid', 'paid_over', 'refund_paid'].includes(heleketStatus);
+      const isFailed = ['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || (isFinal && !isPaid) || (hoursPending > 24);
+
+      if (isPaid) {
         finalStatus = 'success';
-      } else if (['fail', 'system_fail', 'refund_fail', 'cancel', 'wrong_amount'].includes(heleketStatus) || isFinal === true) {
-        if (!['paid', 'paid_over', 'refund_paid'].includes(heleketStatus)) {
-          finalStatus = 'failed';
-        }
+      } else if (isFailed) {
+        finalStatus = 'failed';
       }
     } else if (gateway === 'korapay') {
       if (!KORAPAY_SECRET_KEY) {
