@@ -69,6 +69,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
 
   const navItems = [
     { href: '/admin', icon: LayoutDashboard, label: 'Dashboard', permission: 'dashboard' },
+    { href: '/admin/reports', icon: LineChart, label: 'Reports', permission: 'dashboard' },
     { href: '/admin/users', icon: Users, label: 'Users', permission: 'users' },
     { href: '/admin/orders', icon: ShoppingCart, label: 'Orders', permission: 'orders' },
     { href: '/admin/services', icon: Package, label: 'Services', permission: 'services' },
