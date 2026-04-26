@@ -4,6 +4,7 @@ import {
   User as UserIcon, ArrowLeft, Layers,
   CheckCircle2, Clock, XCircle, RotateCcw, HelpCircle
 } from 'lucide-react';
+import { cn } from '@/lib/shared/utils';
 import { Badge } from "@/components/ui/badge";
 import Image from 'next/image';
 import { formatPrice, getDisplayHealth } from '../../utils';

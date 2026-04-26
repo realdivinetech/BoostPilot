@@ -66,7 +66,7 @@ export interface Service {
   };
   categories?: Category;
   platforms?: Platform;
-  providers?: { id: number; name: string; markup_pct: number };
+  providers?: { id: number; name: string; markup_pct: number; status?: string };
   icon?: string;
   sort_order?: number;
   platform_id?: number;

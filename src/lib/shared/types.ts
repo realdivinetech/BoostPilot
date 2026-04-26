@@ -51,6 +51,9 @@ export interface Service {
     last_updated: string;
   };
   created_at?: string;
+  providers?: Provider;
+  categories?: Category & { platforms?: Platform };
+  platforms?: Platform;
 }
 
 export interface Order {
