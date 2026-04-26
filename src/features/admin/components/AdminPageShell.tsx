@@ -11,6 +11,12 @@ interface AdminPageShellProps {
   children: ReactNode;
   className?: string;
   showStats?: boolean;
+  stats?: {
+    totalOrders: { value: string; trend?: string };
+    totalProfit: { value: string; trend?: string };
+    providerBalance: { value: string };
+    activeTickets: { value: string };
+  };
 }
 
 export default function AdminPageShell({
@@ -19,7 +25,8 @@ export default function AdminPageShell({
   actions,
   children,
   className,
-  showStats = false
+  showStats = false,
+  stats
 }: AdminPageShellProps) {
   return (
     <div className={cn("space-y-8 pb-8", className)}>
@@ -39,7 +46,7 @@ export default function AdminPageShell({
         )}
       </div>
 
-      {showStats && <AdminStatsCards />}
+      {showStats && stats && <AdminStatsCards stats={stats} />}
       
       <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 delay-150">
         {children}

@@ -201,7 +201,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
     <AdminPageShell 
       title="Orders" 
       subtitle="Track and manage user orders and provider status."
-      showStats={true}
+      showStats={false}
       actions={
         <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
           <div className="relative w-full md:w-56">

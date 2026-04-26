@@ -229,7 +229,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
     <AdminPageShell
       title="Providers"
       subtitle="Manage external SMM API providers and sync services."
-      showStats={true}
+      showStats={false}
       actions={
         <div className="flex items-center gap-2">
           <button 

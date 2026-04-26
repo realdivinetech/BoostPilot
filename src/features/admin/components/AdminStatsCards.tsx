@@ -32,32 +32,41 @@ function StatCard({ label, value, trend, icon: Icon, color }: StatCardProps) {
   );
 }
 
-export default function AdminStatsCards() {
+interface AdminStatsCardsProps {
+  stats: {
+    totalOrders: { value: string; trend?: string };
+    totalProfit: { value: string; trend?: string };
+    providerBalance: { value: string };
+    activeTickets: { value: string };
+  };
+}
+
+export default function AdminStatsCards({ stats }: AdminStatsCardsProps) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-in fade-in slide-in-from-top-4 duration-1000">
       <StatCard 
         label="Total Orders" 
-        value="12,842" 
-        trend="12%" 
+        value={stats.totalOrders.value} 
+        trend={stats.totalOrders.trend} 
         icon={ShoppingCart} 
         color="bg-primary"
       />
       <StatCard 
         label="Total Profit" 
-        value="$4,285.40" 
-        trend="8.4%" 
+        value={stats.totalProfit.value} 
+        trend={stats.totalProfit.trend} 
         icon={TrendingUp} 
         color="bg-emerald-500"
       />
       <StatCard 
         label="Provider Balance" 
-        value="$1,120.00" 
+        value={stats.providerBalance.value} 
         icon={CreditCard} 
         color="bg-amber-500"
       />
       <StatCard 
         label="Active Tickets" 
-        value="14" 
+        value={stats.activeTickets.value} 
         icon={AlertCircle} 
         color="bg-rose-500"
       />
