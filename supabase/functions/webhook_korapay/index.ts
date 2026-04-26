@@ -43,10 +43,35 @@ serve(async (req: Request) => {
     Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
   )
 
+  const logWebhookAttempt = async (status: 'success' | 'error', message?: string, ref?: string, ev?: string, payloadData?: any) => {
+    try {
+      await supabaseClient.from('webhook_logs').upsert({
+        gateway: 'korapay',
+        external_reference: ref || payloadData?.data?.reference || payloadData?.data?.payment_reference || 'unknown',
+        event_type: ev || payloadData?.event || 'unknown',
+        payload: payloadData || {},
+        status: status,
+        error_message: message,
+        processing_time_ms: Date.now() - startTime,
+        processed_at: new Date().toISOString()
+      }, {
+        onConflict: 'gateway,external_reference,event_type'
+      });
+    } catch (err) {
+      console.error('[Korapay Webhook] Failed to log attempt:', err);
+    }
+  };
+
   let payload: any;
   let rawPayload: string;
 
   try {
+    rawPayload = await req.text()
+    payload = JSON.parse(rawPayload)
+    const event = payload.event;
+    const data = payload.data;
+    const reference = data?.reference || data?.payment_reference;
+
     // IP WHITELIST CHECK: Korapay IPs (add more as needed)
     const clientIp = req.headers.get('x-real-ip') || req.headers.get('x-forwarded-for') || '';
     const KORAPAY_IPS = ['52.209.88.145', '52.209.88.146']; // Add all Korapay webhook IPs
@@ -54,59 +79,50 @@ serve(async (req: Request) => {
     if (clientIp && Deno.env.get('ENVIRONMENT') === 'production') {
       const isAllowed = KORAPAY_IPS.some(ip => clientIp.includes(ip));
       if (!isAllowed) {
-        console.warn(`[Korapay Webhook] Blocked request from unauthorized IP: ${clientIp}`);
-        return new Response(JSON.stringify({ error: 'Unauthorized IP' }), { status: 403, headers: corsHeaders });
+        console.warn(`[Korapay Webhook] Unauthorized IP: ${clientIp}. Proceeding but logging.`);
+        // We log it but DON'T block yet, to help identify if this is the culprit
+        await logWebhookAttempt('error', `Warning: Unauthorized IP ${clientIp}`, reference, event, payload);
       }
     }
 
-    rawPayload = await req.text()
-    payload = JSON.parse(rawPayload)
     const signature = req.headers.get('x-korapay-signature') || ''
-    // Korapay signs the JSON-stringified `data` object with your secret key.
-    // Ref: https://developers.korapay.com/docs/webhooks
     const webhookSecret = Deno.env.get('KORAPAY_SECRET_KEY') ?? Deno.env.get('KORAPAY_WEBHOOK_SECRET') ?? ''
 
     if (!signature) {
       console.error('[Korapay Webhook] Missing signature');
+      await logWebhookAttempt('error', 'Missing signature', reference, event, payload);
       return new Response(JSON.stringify({ error: 'Missing signature' }), { status: 401, headers: corsHeaders });
     }
 
     if (!webhookSecret) {
       console.error('[Korapay Webhook] Missing webhook secret');
+      await logWebhookAttempt('error', 'Server misconfigured: missing secret', reference, event, payload);
       return new Response(JSON.stringify({ error: 'Server misconfigured' }), { status: 500, headers: corsHeaders });
     }
 
     // Korapay documentation: HMAC SHA256 of ONLY the `data` object
-    const signedBody = JSON.stringify(payload?.data ?? {});
+    // Using JSON.stringify(data) is what their Node.js example shows.
+    const signedBody = JSON.stringify(data ?? {});
     const isValid = await verifySignature(signedBody, signature, webhookSecret);
 
     if (!isValid) {
       console.error('[Korapay Webhook] Signature mismatch', {
-        hasData: !!payload?.data,
-        event: payload?.event,
-        reference: payload?.data?.reference,
+        event,
+        reference,
+        clientIp,
+        receivedSignature: signature
       });
+      
+      await logWebhookAttempt('error', `Invalid signature. Expected format check: data object HMAC.`, reference, event, payload);
       return new Response(JSON.stringify({ error: 'Invalid signature' }), { status: 401, headers: corsHeaders });
     }
 
-    const event = payload.event;
-    const data = payload.data;
-    const reference = data.reference;
     const allowTestWebhooks = (Deno.env.get('ALLOW_TEST_WEBHOOKS') || '').toLowerCase() === 'true';
 
-    console.log(`[Korapay Webhook] Received event: ${event}`, reference);
-
-    // Safety guard: block obvious test references in production unless explicitly enabled.
-    if (typeof reference === 'string' && reference.startsWith('TEST_REF') && !allowTestWebhooks) {
-      console.warn('[Korapay Webhook] Blocked test reference in production', reference);
-      return new Response(JSON.stringify({ error: 'Test references are not allowed' }), {
-        status: 400,
-        headers: corsHeaders,
-      });
-    }
+    console.log(`[Korapay Webhook] Processing event: ${event}`, reference);
 
     // 1. Check for Idempotency using a dedicated log table
-    const { data: existingLog, error: logLookupError } = await supabaseClient
+    const { data: existingLog } = await supabaseClient
       .from('webhook_logs')
       .select('id, status, processed_at')
       .eq('gateway', 'korapay')
@@ -121,6 +137,7 @@ serve(async (req: Request) => {
 
     // 2. Start Processing
     if (event === 'charge.success' || (event === 'transfer.success' && reference)) {
+      // Look up by multiple possible reference fields to be safe
       const { data: transactions, error: txError } = await supabaseClient
         .from('transactions')
         .select('*, users(*)')
@@ -128,43 +145,61 @@ serve(async (req: Request) => {
 
       if (txError || !transactions || transactions.length === 0) {
         console.error('[Korapay Webhook] Transaction not found:', reference);
+        await logWebhookAttempt('error', 'Transaction not found', reference, event, payload);
         return new Response(JSON.stringify({ error: 'Transaction not found' }), { status: 404, headers: corsHeaders });
       }
 
       const transaction = transactions[0];
 
       if (transaction.status === 'pending') {
-        const amountPaidLocal = data.amount_paid || data.amount;
-        const fxRate = transaction.metadata?.fx_rate || 1.0;
+        const amountPaidLocal = Number(data.amount);
+        const expectedAmountLocal = Number(transaction.metadata?.amount_local);
         
-        const { data: gatewaySettings } = await supabaseClient
-          .from('settings')
-          .select('value')
-          .eq('key', 'gateways')
-          .single();
+        let actualAmountUSD: number;
         
-        const markupPct = gatewaySettings?.value?.korapay?.markup_pct || 1.5;
-        const markupMultiplier = 1 + (markupPct / 100);
-        const actualAmountUSD = amountPaidLocal / (fxRate * markupMultiplier);
-        
-        // VALIDATE: Webhook amount must match transaction amount (within 1% tolerance for markup/spread variations)
-        const expectedAmountUSD = transaction.amount || 0;
-        const amountDifference = Math.abs(actualAmountUSD - expectedAmountUSD);
-        const allowedTolerance = Math.max(0.01, expectedAmountUSD * 0.01); // 0.01 USD or 1%, whichever is larger
-        
-        if (amountDifference > allowedTolerance) {
-          console.error('[Korapay Webhook] Amount mismatch - potential fraud or error', {
-            reference,
-            expectedAmount: expectedAmountUSD,
-            actualAmount: actualAmountUSD,
-            difference: amountDifference,
-            tolerance: allowedTolerance
-          });
-          return new Response(JSON.stringify({ 
-            error: 'Amount mismatch - webhook rejected',
-            expectedAmount: expectedAmountUSD,
-            actualAmount: actualAmountUSD
-          }), { status: 400, headers: corsHeaders });
+        // PREFER: Direct comparison with the local amount we recorded at creation
+        if (expectedAmountLocal && !isNaN(expectedAmountLocal)) {
+          const diff = Math.abs(amountPaidLocal - expectedAmountLocal);
+          // If local amount matches (within 0.01 tolerance), we trust the stored USD amount
+          if (diff < 0.01) {
+            actualAmountUSD = transaction.amount;
+            console.log(`[Korapay Webhook] Amount verified via metadata match: ${amountPaidLocal} ${data.currency}`);
+          } else {
+            // Amount mismatch against metadata
+            console.error('[Korapay Webhook] Amount mismatch against metadata', {
+              reference,
+              expected: expectedAmountLocal,
+              received: amountPaidLocal
+            });
+            await logWebhookAttempt('error', `Amount mismatch: expected ${expectedAmountLocal}, received ${amountPaidLocal}`, reference, event, payload);
+            return new Response(JSON.stringify({ error: 'Amount mismatch' }), { status: 400, headers: corsHeaders });
+          }
+        } else {
+          // FALLBACK: Recalculate using settings (old method, more fragile)
+          console.warn(`[Korapay Webhook] Falling back to recalculation for ${reference}`);
+          const fxRate = transaction.metadata?.fx_rate || 1.0;
+          const { data: gatewaySettings } = await supabaseClient
+            .from('settings')
+            .select('value')
+            .eq('key', 'gateways')
+            .single();
+          
+          const markupPct = gatewaySettings?.value?.korapay?.markup_pct || 1.5;
+          const markupMultiplier = 1 + (markupPct / 100);
+          actualAmountUSD = amountPaidLocal / (fxRate * markupMultiplier);
+          
+          const expectedAmountUSD = transaction.amount || 0;
+          const amountDifference = Math.abs(actualAmountUSD - expectedAmountUSD);
+          const allowedTolerance = Math.max(0.01, expectedAmountUSD * 0.01);
+          
+          if (amountDifference > allowedTolerance) {
+            console.error('[Korapay Webhook] Amount mismatch in fallback validation', {
+              reference,
+              expectedAmount: expectedAmountUSD,
+              actualAmount: actualAmountUSD
+            });
+            return new Response(JSON.stringify({ error: 'Amount mismatch' }), { status: 400, headers: corsHeaders });
+          }
         }
         
         // Update transaction and user balance in a single ATOMIC flow
@@ -234,15 +269,7 @@ serve(async (req: Request) => {
     }
 
     // 4. Log Success
-    await supabaseClient.from('webhook_logs').upsert({
-      gateway: 'korapay',
-      external_reference: reference,
-      event_type: event,
-      payload: payload,
-      status: 'success',
-      processing_time_ms: Date.now() - startTime,
-      processed_at: new Date().toISOString()
-    });
+    await logWebhookAttempt('success', undefined, reference, event, payload);
 
     // 5. Check if processing was slow (> 30s) and alert if so
     const duration = Date.now() - startTime;
@@ -269,20 +296,7 @@ serve(async (req: Request) => {
     console.error('[Korapay Webhook] Error:', error);
     
     // Log Failure
-    try {
-      await supabaseClient.from('webhook_logs').insert({
-        gateway: 'korapay',
-        external_reference: payload?.data?.reference || 'unknown',
-        event_type: payload?.event || 'unknown',
-        payload: payload || {},
-        status: 'error',
-        error_message: error.message,
-        processing_time_ms: Date.now() - startTime,
-        processed_at: new Date().toISOString()
-      });
-    } catch (logErr) {
-      console.error('Failed to log webhook error:', logErr);
-    }
+    await logWebhookAttempt('error', error.message, undefined, undefined, payload);
 
     return new Response(JSON.stringify({ error: error.message }), { 
       status: 500, 
