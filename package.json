@@ -13,8 +13,8 @@
     "test:smoke": "node --max-old-space-size=4096 node_modules/vitest/vitest.mjs run src/tests/smoke",
     "test:all": "node --max-old-space-size=4096 node_modules/vitest/vitest.mjs run src/tests",
     "test:ui": "vitest --ui",
-    "lint": "next lint",
-    "lint:ci": "next lint",
+    "lint": "next lint .",
+    "lint:ci": "next lint .",
     "typecheck": "tsc --noEmit",
     "pyright": "pyright bot/",
     "diagnose": "node diagnose.js"
