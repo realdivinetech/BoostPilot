@@ -15,7 +15,7 @@ import {
 import { createService, updateService, deleteService, resetServiceHealth } from '@/features/services/actions';
 import { createPlatform, updatePlatform, deletePlatform } from '@/features/platforms/actions';
 import { createCategory, updateCategory, deleteCategory } from '@/features/categories/actions';
-import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box, Search, ChevronDown, RefreshCw } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box, Search, ChevronDown, RefreshCw, Coins } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
@@ -932,20 +932,24 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {isModalOpen && (
         <ClientPortal>
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-4xl sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-5xl sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
             <div className="flex justify-between items-center p-8 sm:p-10 border-b border-border bg-gradient-to-b from-primary/5 to-transparent">
-              <div>
-                <h2 className="text-2xl font-black uppercase tracking-tight text-foreground">{currentService ? 'Edit Service' : 'Add Service'}</h2>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <div className="h-1.5 w-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
-                  <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-[0.2em]">
-                    {currentService ? `Service ID: ${currentService.id}` : 'Configure your new service'}
-                  </p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                    <Box className="h-5 w-5 text-primary" />
+                  </div>
+                  <div>
+                    <h2 className="text-2xl font-black uppercase tracking-tight text-foreground">{currentService ? 'Edit Service' : 'Add Service'}</h2>
+                    <p className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest">
+                      {currentService ? `Service ID: ${currentService.id}` : 'Configure your new service'}
+                    </p>
+                  </div>
                 </div>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
-                className="group relative p-3 bg-muted/50 hover:bg-muted rounded-2xl transition-all active:scale-90 border border-border"
+                className="group relative p-2.5 bg-muted/50 hover:bg-muted rounded-xl transition-all active:scale-90 border border-border"
               >
                 <X size={20} className="text-muted-foreground group-hover:text-foreground transition-colors" />
               </button>
@@ -1484,18 +1488,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {isPlatformModalOpen && (
         <ClientPortal>
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[420px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
             <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
-              <div>
-                <h2 className="text-xl font-black uppercase tracking-tight text-white">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <div className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Configure service platforms</p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                    <Layers className="h-5 w-5 text-blue-500" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black uppercase tracking-tight text-white">{currentPlatform ? 'Edit Platform' : 'New Platform'}</h2>
+                    <p className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest">Configure service platforms</p>
+                  </div>
                 </div>
               </div>
               <button 
                 onClick={() => setIsPlatformModalOpen(false)} 
-                className="group relative p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90 border border-white/5"
+                className="group relative p-2.5 bg-white/5 hover:bg-white/10 rounded-xl transition-all active:scale-90 border border-white/5"
               >
                 <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
@@ -1503,14 +1511,19 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <form onSubmit={handlePlatformSubmit} className="p-8 sm:p-10 space-y-8">
               <div className="space-y-2.5">
                 <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform Name</label>
-                <input
-                  name="name"
-                  value={platformFormData.name || ''}
-                  onChange={(e) => setPlatformFormData(prev => ({ ...prev, name: e.target.value }))}
-                  required
-                  placeholder="e.g. Instagram"
-                  className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
-                />
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                    <Layers className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <input
+                    name="name"
+                    value={platformFormData.name || ''}
+                    onChange={(e) => setPlatformFormData(prev => ({ ...prev, name: e.target.value }))}
+                    required
+                    placeholder="e.g. Instagram"
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-11 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-6">
                 <ImagePicker 
@@ -1520,22 +1533,29 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 />
                 <div className="space-y-2.5">
                   <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
-                  <input
-                    name="sort_order"
-                    type="number"
-                    value={platformFormData.sort_order ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value === '' ? '' : parseInt(e.target.value);
-                      setPlatformFormData(prev => ({ ...prev, sort_order: val as any }));
-                    }}
-                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
-                  />
+                  <div className="relative group">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                      <Settings className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <input
+                      name="sort_order"
+                      type="number"
+                      value={platformFormData.sort_order ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value === '' ? '' : parseInt(e.target.value);
+                        setPlatformFormData(prev => ({ ...prev, sort_order: val as any }));
+                      }}
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-11 pr-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="space-y-2.5">
                 <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Markup %</label>
-                <div className="relative">
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[15px]">%</span>
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                    <Coins className="h-4 w-4 text-muted-foreground" />
+                  </div>
                   <input
                     name="markup_pct"
                     type="number"
@@ -1546,8 +1566,9 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       setPlatformFormData(prev => ({ ...prev, markup_pct: val as any }));
                     }}
                     required
-                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono font-bold text-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-11 pr-12 text-[15px] font-mono font-bold text-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
                   />
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[13px]">%</div>
                 </div>
               </div>
               <div className="pt-4 space-y-4">
@@ -1573,14 +1594,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   type="button" 
                   variant="ghost" 
                   onClick={() => setIsPlatformModalOpen(false)} 
-                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] hover:bg-white/5"
+                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] hover:bg-white/5 active:scale-95"
                 >
                   Cancel
                 </Button>
                 <Button 
                   type="submit" 
                   disabled={loading} 
-                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95"
+                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95 flex items-center justify-center gap-2"
                 >
                   {loading ? 'Saving...' : 'Save Platform'}
                 </Button>
@@ -1595,18 +1616,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {isCategoryModalOpen && (
         <ClientPortal>
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[440px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
             <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
-              <div>
-                <h2 className="text-xl font-black uppercase tracking-tight text-white">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <div className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Group your services</p>
+              <div className="space-y-2">
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
+                    <Settings className="h-5 w-5 text-blue-500" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-black uppercase tracking-tight text-white">{currentCategory ? 'Edit Category' : 'New Category'}</h2>
+                    <p className="text-[13px] font-bold text-muted-foreground uppercase tracking-widest">Group your services</p>
+                  </div>
                 </div>
               </div>
               <button 
                 onClick={() => setIsCategoryModalOpen(false)} 
-                className="group relative p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90 border border-white/5"
+                className="group relative p-2.5 bg-white/5 hover:bg-white/10 rounded-xl transition-all active:scale-90 border border-white/5"
               >
                 <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
@@ -1614,32 +1639,40 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <form onSubmit={handleCategorySubmit} className="p-8 sm:p-10 space-y-8">
               <div className="space-y-2.5">
                 <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform</label>
-                <div className="relative">
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                    <Layers className="h-4 w-4 text-muted-foreground" />
+                  </div>
                   <select
                     name="platform_id"
                     value={categoryFormData.platform_id || ''}
                     onChange={(e) => setCategoryFormData(prev => ({ ...prev, platform_id: parseInt(e.target.value) }))}
                     required
-                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-11 pr-12 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
                   >
                     <option value="">Select Platform</option>
                     {localPlatforms.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
-                    <Layers size={16} />
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground group-focus-within:text-blue-500 transition-colors">
+                    <Layers className="h-4 w-4" />
                   </div>
                 </div>
               </div>
               <div className="space-y-2.5">
                 <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Category Name</label>
-                <input
-                  name="name"
-                  value={categoryFormData.name || ''}
-                  onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
-                  required
-                  placeholder="e.g. Real Likes"
-                  className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
-                />
+                <div className="relative group">
+                  <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                    <Settings className="h-4 w-4 text-muted-foreground" />
+                  </div>
+                  <input
+                    name="name"
+                    value={categoryFormData.name || ''}
+                    onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
+                    required
+                    placeholder="e.g. Real Likes"
+                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-11 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-6">
                 <ImagePicker 
@@ -1649,23 +1682,30 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 />
                 <div className="space-y-2.5">
                   <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
-                  <input
-                    name="sort_order"
-                    type="number"
-                    value={categoryFormData.sort_order ?? ''}
-                    onChange={(e) => {
-                      const val = e.target.value === '' ? '' : parseInt(e.target.value);
-                      setCategoryFormData(prev => ({ ...prev, sort_order: val as any }));
-                    }}
-                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
-                  />
+                  <div className="relative group">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                      <Settings className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <input
+                      name="sort_order"
+                      type="number"
+                      value={categoryFormData.sort_order ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value === '' ? '' : parseInt(e.target.value);
+                        setCategoryFormData(prev => ({ ...prev, sort_order: val as any }));
+                      }}
+                      className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl pl-11 pr-4 text-[15px] font-mono focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
+                    />
+                  </div>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-6">
                 <div className="space-y-2.5">
                   <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Markup %</label>
-                  <div className="relative">
-                    <span className="absolute right-4 top-1/2 -translate-y-1/2 text-blue-500 font-black text-[15px]">%</span>
+                  <div className="relative group">
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
+                      <Coins className="h-4 w-4 text-muted-foreground" />
+                    </div>
                     <input
                       name="markup_pct"
                       type="number"

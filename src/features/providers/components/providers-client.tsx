@@ -380,33 +380,40 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
       {isModalOpen && (
         <ClientPortal>
           <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-md sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-4 duration-300">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-lg sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-4 duration-300">
             <div className="relative p-6 sm:p-8 pb-0">
               <div className="flex justify-between items-start mb-6">
-                <div className="space-y-1">
-                  <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
-                    {currentProvider ? 'Edit Provider' : 'New Provider'}
-                  </h2>
-                  <p className="text-[12px] sm:text-[14px] font-bold text-muted-foreground uppercase tracking-widest">
-                    {currentProvider ? 'Update external API connection' : 'Connect a new SMM provider'}
-                  </p>
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <Activity className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">
+                        {currentProvider ? 'Edit Provider' : 'New Provider'}
+                      </h2>
+                      <p className="text-[12px] sm:text-[14px] font-bold text-muted-foreground uppercase tracking-widest">
+                        {currentProvider ? 'Update external API connection' : 'Connect a new SMM provider'}
+                      </p>
+                    </div>
+                  </div>
                 </div>
                 <button 
                   onClick={() => setIsModalOpen(false)} 
-                  className="p-2 sm:p-3 hover:bg-muted rounded-full transition-all group"
+                  className="p-2.5 hover:bg-muted rounded-xl transition-all group active:scale-90"
                 >
                   <X size={24} className="text-muted-foreground group-hover:text-foreground transition-colors" />
                 </button>
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-0 space-y-6 overflow-y-auto">
+            <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-0 space-y-6 overflow-y-auto custom-scrollbar">
               <div className="space-y-6">
-                <div className="space-y-2">
-                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Name</label>
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Provider Name</label>
                   <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary">
-                      <Globe className="h-5.5 w-5.5 text-muted-foreground" />
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
+                      <Globe className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <input
                       name="name"
@@ -414,16 +421,16 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                       onChange={handleChange}
                       required
                       placeholder="e.g. SMM Main"
-                      className="w-full h-14 bg-muted/50 border border-border rounded-xl pl-13 pr-4 text-[16px] font-bold text-foreground placeholder:text-muted-foreground/50 focus:ring-1 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
+                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup</label>
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Default Markup</label>
                   <div className="relative group">
-                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary">
-                      <Coins className="h-5.5 w-5.5 text-muted-foreground" />
+                    <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
+                      <Coins className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <input
                       name="markup_pct"
@@ -433,20 +440,20 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                       onChange={handleChange}
                       required
                       placeholder="0.00"
-                      className="w-full h-14 bg-muted/50 border border-border rounded-xl pl-13 pr-12 text-[16px] font-mono text-foreground focus:ring-1 focus:ring-primary/50 transition-all outline-none"
+                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-12 text-[14px] font-medium text-foreground focus:ring-2 focus:ring-primary/50 transition-all outline-none"
                     />
-                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[14px]">%</div>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-[13px]">%</div>
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1 flex items-center justify-between">
-                    API Endpoint
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1 flex items-center justify-between">
+                    <span>API Endpoint</span>
                     <span className="text-[10px] font-bold text-primary/60 lowercase tracking-normal">e.g. /api/v2</span>
                   </label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Activity className="h-5.5 w-5.5 text-muted-foreground" />
+                      <Activity className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <input
                       name="api_url"
@@ -454,16 +461,16 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                       onChange={handleChange}
                       required
                       placeholder="https://provider.com/api/v2"
-                      className="w-full h-14 bg-muted/50 border border-border rounded-xl pl-13 pr-4 text-[16px] font-bold text-foreground placeholder:text-muted-foreground/30 focus:ring-1 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
+                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/30 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">API Key</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Key className="h-5.5 w-5.5 text-muted-foreground" />
+                      <Key className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <input
                       name="api_key"
@@ -471,43 +478,45 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                       onChange={handleChange}
                       type="password"
                       placeholder="••••••••••••••••"
-                      className="w-full h-14 bg-muted/50 border border-border rounded-xl pl-13 pr-4 text-[16px] font-mono text-foreground placeholder:text-muted-foreground/30 focus:ring-1 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
+                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-4 text-[14px] font-medium text-foreground placeholder:text-muted-foreground/30 focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <label className="text-[14px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
-                      <Activity className="h-5.5 w-5.5 text-muted-foreground" />
+                      <Activity className="h-5 w-5 text-muted-foreground" />
                     </div>
                     <select
                       name="status"
                       value={formData.status || 'active'}
                       onChange={handleChange}
-                      className="w-full h-14 bg-muted/50 border border-border rounded-xl pl-13 pr-12 text-[16px] font-bold text-foreground focus:ring-1 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none appearance-none cursor-pointer"
+                      className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-11 pr-12 text-[14px] font-medium text-foreground focus:ring-2 focus:ring-primary/50 focus:border-primary/50 transition-all outline-none appearance-none cursor-pointer"
                     >
                       <option value="active">Active</option>
                       <option value="degraded">Degraded</option>
                       <option value="down">Down</option>
                     </select>
                     <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-muted-foreground group-focus-within:text-primary transition-colors">
-                      <RefreshCw className="h-4.5 w-4.5" />
+                      <RefreshCw className="h-4 w-4" />
                     </div>
                   </div>
                 </div>
 
                 {formData.status === 'down' && (
-                  <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 animate-in fade-in slide-in-from-top-2 duration-300">
-                    <input
-                      type="checkbox"
-                      id="is_intentionally_down"
-                      name="is_intentionally_down"
-                      checked={formData.is_intentionally_down || false}
-                      onChange={handleChange}
-                      className="w-5 h-5 rounded-md border-amber-500/50 text-amber-500 focus:ring-amber-500 focus:ring-offset-0 transition-all cursor-pointer"
-                    />
+                  <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 animate-in fade-in slide-in-from-top-2 duration-300">
+                    <div className="mt-0.5">
+                      <input
+                        type="checkbox"
+                        id="is_intentionally_down"
+                        name="is_intentionally_down"
+                        checked={formData.is_intentionally_down || false}
+                        onChange={handleChange}
+                        className="w-5 h-5 rounded-md border-amber-500/50 text-amber-600 focus:ring-amber-500 focus:ring-offset-0 transition-all cursor-pointer"
+                      />
+                    </div>
                     <label htmlFor="is_intentionally_down" className="flex flex-col cursor-pointer">
                       <span className="text-[13px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">Intentionally Down</span>
                       <span className="text-[11px] font-bold text-amber-600/60 dark:text-amber-400/60 leading-tight">Mute admin alerts for this status</span>
@@ -516,20 +525,25 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                 )}
               </div>
 
-              <div className="pt-2 flex gap-4">
+              <div className="pt-4 flex gap-4">
                 <button 
                   type="button" 
                   onClick={() => setIsModalOpen(false)}
-                  className="flex-1 h-13 rounded-xl font-black uppercase tracking-widest text-[14px] text-muted-foreground hover:bg-muted hover:text-foreground transition-all"
+                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-widest text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground transition-all active:scale-95"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit" 
                   disabled={loading}
-                  className="flex-[2] h-13 bg-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black uppercase tracking-widest text-[14px] text-primary-foreground shadow-lg shadow-primary/20 transition-all active:scale-[0.98]"
+                  className="flex-[2] h-12 bg-primary hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl font-black uppercase tracking-widest text-[13px] text-primary-foreground shadow-lg shadow-primary/20 transition-all active:scale-95 flex items-center justify-center gap-2"
                 >
-                  {loading ? 'Processing...' : currentProvider ? 'Update Provider' : 'Create Provider'}
+                  {loading ? (
+                    <>
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      Processing...
+                    </>
+                  ) : currentProvider ? 'Update Provider' : 'Create Provider'}
                 </button>
               </div>
             </form>

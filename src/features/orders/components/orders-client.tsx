@@ -346,93 +346,101 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[400px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
-            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
-              <div>
-                <h2 className="text-xl font-black uppercase tracking-tight text-white">Update Status</h2>
-                <div className="flex items-center gap-2 mt-1.5">
-                  <div className="h-1.5 w-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]"></div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-[0.2em]">Order identification & control</p>
-                </div>
-              </div>
-              <button 
-                onClick={() => setIsModalOpen(false)} 
-                className="group relative p-3 bg-white/5 hover:bg-white/10 rounded-2xl transition-all active:scale-90 border border-white/5"
-              >
-                <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
-              </button>
-            </div>
-            <form onSubmit={handleSubmit} className="p-8 sm:p-10 space-y-8">
-              <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
-                <div className="relative">
-                  <select
-                    aria-label="Order status"
-                    value={newStatus}
-                    onChange={(e) => setNewStatus(e.target.value)}
-                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none appearance-none cursor-pointer"
-                  >
-                    <option value="pending">Pending</option>
-                    <option value="processing">Processing</option>
-                    <option value="in_progress">In Progress</option>
-                    <option value="completed">Completed</option>
-                    <option value="partial">Partial</option>
-                    <option value="awaiting">Awaiting</option>
-                    <option value="cancelled">Cancelled</option>
-                    <option value="refilling">Refilling</option>
-                    <option value="failed">Failed</option>
-                  </select>
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
-                    <ChevronDown size={16} />
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-lg sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-4 duration-300">
+            <div className="relative p-6 sm:p-8 pb-0">
+              <div className="flex justify-between items-start mb-6">
+                <div className="space-y-2">
+                  <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+                      <Edit className="h-5 w-5 text-primary" />
+                    </div>
+                    <div>
+                      <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground">Edit Order</h2>
+                      <p className="text-[12px] sm:text-[14px] font-bold text-muted-foreground uppercase tracking-widest">
+                        #{currentOrder?.id.slice(0, 8)}
+                      </p>
+                    </div>
                   </div>
                 </div>
+                <button 
+                  onClick={() => setIsModalOpen(false)} 
+                  className="p-2.5 hover:bg-muted rounded-xl transition-all group active:scale-90"
+                >
+                  <X size={24} className="text-muted-foreground group-hover:text-foreground transition-colors" />
+                </button>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
+            </div>
+            <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-0 space-y-6 overflow-y-auto custom-scrollbar">
+              <div className="space-y-4">
                 <div className="space-y-2.5">
-                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Start Count</label>
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Status</label>
+                  <div className="relative group">
+                    <select
+                      value={newStatus}
+                      onChange={(e) => setNewStatus(e.target.value)}
+                      className="w-full h-14 bg-muted/50 border-2 border-transparent hover:border-border focus:border-primary focus:bg-background rounded-2xl px-4 text-[15px] font-bold transition-all outline-none appearance-none cursor-pointer"
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="processing">Processing</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                      <option value="partial">Partial</option>
+                      <option value="awaiting">Awaiting</option>
+                      <option value="cancelled">Cancelled</option>
+                      <option value="failed">Failed</option>
+                      <option value="refilling">Refilling</option>
+                    </select>
+                    <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none opacity-40">
+                      <ChevronDown size={20} />
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="space-y-2.5">
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Start Count</label>
                   <input
                     type="number"
                     value={newStartCount}
                     onChange={(e) => setNewStartCount(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
-                    placeholder="0"
+                    className="w-full h-14 bg-muted/50 border-2 border-transparent hover:border-border focus:border-primary focus:bg-background rounded-2xl px-4 text-[15px] font-bold transition-all outline-none"
+                    placeholder="e.g. 100"
                   />
                 </div>
+
                 <div className="space-y-2.5">
-                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Remains</label>
+                  <label className="text-[13px] font-black uppercase tracking-widest text-muted-foreground ml-1">Remains</label>
                   <input
                     type="number"
                     value={newRemains}
                     onChange={(e) => setNewRemains(e.target.value === '' ? '' : Number(e.target.value))}
-                    className="w-full h-12 bg-white/[0.03] border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all outline-none"
-                    placeholder="0"
+                    className="w-full h-14 bg-muted/50 border-2 border-transparent hover:border-border focus:border-primary focus:bg-background rounded-2xl px-4 text-[15px] font-bold transition-all outline-none"
+                    placeholder="e.g. 50"
                   />
                 </div>
               </div>
 
-              <div className="pt-4 flex gap-3">
+              <div className="pt-2 sm:pt-4 flex flex-col-reverse sm:flex-row gap-3">
                 <Button 
-                  type="button" 
-                  variant="ghost" 
-                  onClick={() => setIsModalOpen(false)} 
-                  className="flex-1 h-12 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] hover:bg-white/5 transition-all"
+                  type="button"
+                  variant="outline" 
+                  onClick={() => setIsModalOpen(false)}
+                  className="w-full sm:w-1/2 h-14 rounded-2xl font-black uppercase tracking-widest text-[13px] border-2 hover:bg-muted"
                 >
                   Cancel
                 </Button>
                 <Button 
-                  type="submit" 
-                  disabled={loading} 
-                  className="flex-1 h-12 px-6 rounded-xl font-black uppercase tracking-[0.2em] text-[11px] bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_20px_rgba(37,99,235,0.3)] transition-all active:scale-95"
+                  type="submit"
+                  disabled={loading}
+                  className="w-full sm:w-1/2 h-14 rounded-2xl font-black uppercase tracking-widest text-[13px] bg-primary hover:bg-primary/90 text-primary-foreground shadow-xl shadow-primary/20"
                 >
-                  {loading ? 'Updating...' : 'Save Changes'}
+                  {loading ? 'Saving...' : 'Save Changes'}
                 </Button>
               </div>
             </form>
           </div>
-        </div>
-      </ClientPortal>
+          </div>
+        </ClientPortal>
       )}
     </AdminPageShell>
   );
