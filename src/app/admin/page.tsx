@@ -272,6 +272,9 @@ export default async function Home() {
       subtitle={`Welcome back, ${user.email}`}
       showStats={true}
       stats={{
+        totalUsers: {
+          value: usersCount.toLocaleString()
+        },
         totalOrders: { 
           value: ordersCount.toLocaleString(), 
           trend: "12%" 
@@ -282,6 +285,9 @@ export default async function Home() {
         },
         providerBalance: { 
           value: `$${totalProviderBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` 
+        },
+        totalUserBalances: {
+          value: `$${totalUsersBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
         },
         activeTickets: { 
           value: openTicketsCount.toString() 
