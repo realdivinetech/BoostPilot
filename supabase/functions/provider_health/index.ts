@@ -83,8 +83,8 @@ serve(async (req: Request) => {
             
         results.push({ id: provider.id, name: provider.name, status, latency });
         
-        // Alert Admin if provider just went down
-        if (status === 'down' && provider.status !== 'down') {
+        // Alert Admin if provider just went down and it's not intentional
+        if (status === 'down' && provider.status !== 'down' && !provider.is_intentionally_down) {
             await supabaseClient.from('notifications').insert({
                 type: 'provider_down',
                 payload: { provider_id: provider.id, name: provider.name, latency },

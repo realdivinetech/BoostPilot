@@ -116,6 +116,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
       api_url: '',
       api_key: '',
       status: 'active',
+      is_intentionally_down: false,
       latency_ms: 0,
       error_rate: 0,
       markup_pct: 0
@@ -212,7 +213,9 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     let val: any = value;
-    if (type === 'number') {
+    if (type === 'checkbox') {
+      val = (e.target as HTMLInputElement).checked;
+    } else if (type === 'number') {
       // Allow empty string for better UX during typing
       if (value === '') {
         val = '';
@@ -319,6 +322,9 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                         prov.status === 'active' ? 'bg-emerald-500' : prov.status === 'degraded' ? 'bg-amber-500' : 'bg-red-500'
                       }`} />
                       {prov.status}
+                      {prov.status === 'down' && prov.is_intentionally_down && (
+                        <span className="ml-2 text-[8px] font-black bg-amber-500/20 text-amber-600 px-1.5 py-0.5 rounded border border-amber-500/30">MUTED</span>
+                      )}
                     </div>
                   </td>
                   <td className="px-6 py-6 whitespace-nowrap text-right">
@@ -491,6 +497,23 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                     </div>
                   </div>
                 </div>
+
+                {formData.status === 'down' && (
+                  <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 animate-in fade-in slide-in-from-top-2 duration-300">
+                    <input
+                      type="checkbox"
+                      id="is_intentionally_down"
+                      name="is_intentionally_down"
+                      checked={formData.is_intentionally_down || false}
+                      onChange={handleChange}
+                      className="w-5 h-5 rounded-md border-amber-500/50 text-amber-500 focus:ring-amber-500 focus:ring-offset-0 transition-all cursor-pointer"
+                    />
+                    <label htmlFor="is_intentionally_down" className="flex flex-col cursor-pointer">
+                      <span className="text-[13px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">Intentionally Down</span>
+                      <span className="text-[11px] font-bold text-amber-600/60 dark:text-amber-400/60 leading-tight">Mute admin alerts for this status</span>
+                    </label>
+                  </div>
+                )}
               </div>
 
               <div className="pt-2 flex gap-4">

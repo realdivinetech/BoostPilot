@@ -146,13 +146,19 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </h2>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
-            {sortedOrders.slice(0, 5).map(order => (
-              <div 
-                key={order.id || Math.random()} 
-                onClick={() => {
-                  if (!order) return;
-                  const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
-                  if (svc) {
+            {sortedOrders.slice(0, 5).map(order => {
+              const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
+              const isDown = svc?.providers?.status === 'down';
+              
+              return (
+                <div 
+                  key={order.id || Math.random()} 
+                  onClick={() => {
+                    if (!order || !svc) return;
+                    if (isDown) {
+                      triggerHaptic('error');
+                      return;
+                    }
                     setSelectedService(svc);
                     handleTabChange('new-order');
                     setOrderFormData({ 
@@ -164,64 +170,84 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                       details: {}
                     });
                     triggerHaptic('selection');
-                  }
-                }}
-                className={`${theme === 'dark' ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md'} p-4 rounded-xl transition-all border cursor-pointer group active:scale-[0.98] w-[240px] flex-shrink-0 hover:scale-[1.02]`}
-              >
-                <div className="flex justify-between items-start mb-3 gap-2">
-                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200 shadow-sm'
-                  }`}>
-                    <ServiceIcon 
-                      service={order.services} 
-                      className="w-6 h-6" 
-                    />
+                  }}
+                  className={cn(
+                    "p-4 rounded-xl transition-all border cursor-pointer group w-[240px] flex-shrink-0 active:scale-[0.98] hover:scale-[1.02]",
+                    theme === 'dark' 
+                      ? 'bg-white/5 border-white/10 hover:bg-white/[0.08] hover:border-white/20' 
+                      : 'bg-white border-gray-200 hover:bg-gray-50 hover:border-gray-300 shadow-sm hover:shadow-md',
+                    isDown && "opacity-40 grayscale cursor-not-allowed bg-black/5"
+                  )}
+                >
+                  <div className="flex justify-between items-start mb-3 gap-2">
+                    <div className={cn(
+                      "w-10 h-10 rounded-xl flex items-center justify-center shrink-0",
+                      theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200 shadow-sm'
+                    )}>
+                      <ServiceIcon 
+                        service={order.services} 
+                        className="w-6 h-6" 
+                      />
+                    </div>
+                    <Badge className={cn(
+                      "uppercase text-[8px] font-black tracking-widest px-2 py-1 rounded-full flex items-center gap-1 shrink-0",
+                      (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
+                      ['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
+                      (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
+                      (order.status || '').toLowerCase() === 'awaiting' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
+                      ['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes((order.status || '').toLowerCase()) ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
+                      'bg-gray-500/10 text-gray-500 border border-gray-500/20'
+                    )}>
+                      {(() => {
+                        const s = (order.status || '').toLowerCase();
+                        if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
+                        if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
+                        if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
+                        if (s === 'partial') return <RotateCcw className="w-2.5 h-2.5" />;
+                        return <HelpCircle className="w-2.5 h-2.5" />;
+                      })()}
+                      <span>{order.status || 'unknown'}</span>
+                    </Badge>
                   </div>
-                  <Badge className={`uppercase text-[8px] font-black tracking-widest px-2 py-1 rounded-full flex items-center gap-1 shrink-0 ${
-                    (order.status || '').toLowerCase() === 'completed' ? 'bg-green-500/10 text-green-500 border border-green-500/20' : 
-                    ['pending', 'processing', 'in_progress', 'inprogress', 'refilling'].includes((order.status || '').toLowerCase()) ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
-                    (order.status || '').toLowerCase() === 'partial' ? 'bg-amber-500/10 text-amber-500 border border-amber-500/20' :
-                    (order.status || '').toLowerCase() === 'awaiting' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
-                    ['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes((order.status || '').toLowerCase()) ? 'bg-red-500/10 text-red-500 border border-red-500/20' :
-                    'bg-gray-500/10 text-gray-500 border border-gray-500/20'
-                  }`}>
-                    {(() => {
-                      const s = (order.status || '').toLowerCase();
-                      if (s === 'completed') return <CheckCircle2 className="w-2.5 h-2.5" />;
-                      if (['pending', 'processing', 'in_progress', 'inprogress', 'awaiting', 'refilling'].includes(s)) return <Clock className="w-2.5 h-2.5" />;
-                      if (['canceled', 'cancelled', 'failed', 'error', 'refunded'].includes(s)) return <XCircle className="w-2.5 h-2.5" />;
-                      if (s === 'partial') return <RotateCcw className="w-2.5 h-2.5" />;
-                      return <HelpCircle className="w-2.5 h-2.5" />;
-                    })()}
-                    <span>{order.status || 'unknown'}</span>
-                  </Badge>
+                  <h4 className={cn(
+                    "text-xs font-black uppercase mb-1.5 flex items-start gap-1.5 line-clamp-3 leading-tight",
+                    theme === 'dark' ? 'text-white' : 'text-gray-900',
+                    isDown && "opacity-60"
+                  )}>
+                    {order.services?.name || 'Unknown Service'}
+                    {isDown ? (
+                      <span className="text-[8px] text-red-500 font-bold">(Down)</span>
+                    ) : (
+                      (() => {
+                        if (!svc?.health_status) return null;
+                        const health = getDisplayHealth(svc);
+                        return (
+                          <span className={cn(
+                            "w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1",
+                            health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
+                            health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
+                            health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' :
+                            'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
+                          )} />
+                        );
+                      })()
+                    )}
+                  </h4>
+                  <p className={`text-[9px] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} font-bold mb-3 break-all line-clamp-1 opacity-60`}>{order.link || 'No link'}</p>
+                  <div className={`flex items-center justify-between pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
+                    <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/80' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
+                    <span className={cn(
+                      "text-[10px] font-black",
+                      theme === 'dark' ? 'text-blue-400' : 'text-blue-600',
+                      isDown && "text-gray-400"
+                    )}>{(() => {
+                      const price = getPrice(order.charge || 0, order.currency || 'USD', true);
+                      return formatPrice(price.amount, price.currency);
+                    })()}</span>
+                  </div>
                 </div>
-                <h4 className={`text-xs font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase mb-1.5 flex items-start gap-1.5 line-clamp-3 leading-tight`}>
-                  {order.services?.name || 'Unknown Service'}
-                  {(() => {
-                    const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
-                    if (!svc?.health_status) return null;
-                    const health = getDisplayHealth(svc);
-                    return (
-                      <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 mt-1 ${
-                        health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.4)]' :
-                        health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
-                        health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' :
-                        'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
-                      }`} />
-                    );
-                  })()}
-                </h4>
-                <p className={`text-[9px] ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} font-bold mb-3 break-all line-clamp-1 opacity-60`}>{order.link || 'No link'}</p>
-                <div className={`flex items-center justify-between pt-3 border-t ${theme === 'dark' ? 'border-white/5' : 'border-gray-100'}`}>
-                  <span className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/80' : 'text-gray-500'}`}>{(order.quantity || 0).toLocaleString()} units</span>
-                  <span className="text-[10px] font-black text-blue-400">{(() => {
-                    const price = getPrice(order.charge || 0, order.currency || 'USD', true);
-                    return formatPrice(price.amount, price.currency);
-                  })()}</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

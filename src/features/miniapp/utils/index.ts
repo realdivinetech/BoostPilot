@@ -53,6 +53,11 @@ export const formatDateTimeUTC1 = (dateString: string | Date) => {
 export const getDisplayHealth = (service: Service | null | undefined) => {
   if (!service) return { label: 'NEW', color: 'blue' };
   
+  // If provider is down, force RED status with UNAVAILABLE label
+  if (service.providers?.status === 'down') {
+    return { label: 'UNAVAILABLE', color: 'red' };
+  }
+  
   const status = (service.health_status || 'Unknown').toUpperCase();
   const lastUpdated = service.health_metrics?.last_updated;
   

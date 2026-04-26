@@ -245,108 +245,135 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
         ) : (
           <div className="divide-y divide-white/5 dark:divide-white/5 divide-gray-100">
             {sortedServices.map(service => (
-              <div 
-                key={service.id}
-                onClick={() => {
-                  setSelectedService(service);
-                  handleTabChange('new-order');
-                  triggerHaptic('selection');
-                }}
-                className={`flex items-center gap-3 p-4 hover:bg-blue-500/5 transition-all cursor-pointer group active:bg-blue-500/10`}
-              >
-                <div className="w-8 h-8 flex-shrink-0 flex items-center justify-center">
-                  <ServiceIcon 
-                    service={service} 
-                    name={service.name}
-                    size="sm"
-                    theme={theme}
-                    version={service.id}
-                  />
-                </div>
+              {(() => {
+                const isDown = service.providers?.status === 'down';
+                return (
+                  <div 
+                    key={service.id}
+                    onClick={() => {
+                      if (isDown) {
+                        triggerHaptic('error');
+                        return;
+                      }
+                      setSelectedService(service);
+                      handleTabChange('new-order');
+                      triggerHaptic('selection');
+                    }}
+                    className={cn(
+                      "flex items-center gap-3 p-4 transition-all cursor-pointer group",
+                      isDown 
+                        ? "opacity-40 grayscale cursor-not-allowed bg-black/5" 
+                        : "hover:bg-blue-500/5 active:bg-blue-500/10"
+                    )}
+                  >
+                    <div className="w-8 h-8 flex-shrink-0 flex items-center justify-center">
+                      <ServiceIcon 
+                        service={service} 
+                        name={service.name}
+                        size="sm"
+                        theme={theme}
+                        version={service.id}
+                      />
+                    </div>
 
-                <div 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFavorite(service.id);
-                  }}
-                  className="w-8 h-8 flex-shrink-0 flex items-center justify-center cursor-pointer active:scale-75 transition-all hover:bg-red-500/10 rounded-full"
-                >
-                  <Heart className={`w-4 h-4 transition-colors ${favorites.includes(service.id) ? 'fill-red-500 text-red-500 opacity-100' : 'text-foreground/20 opacity-40'}`} />
-                </div>
-                
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
-                      {(() => {
-                        const sCategoryId = service.category_id || service.categories?.id;
-                        const dbCat = dbCategories.find(c => String(c.id) === String(sCategoryId));
-                        return dbCat?.name || service.categories?.name || service.category || '';
-                      })()}
-                    </span>
-                    {(() => {
-                      const health = getDisplayHealth(service);
-                      return (
-                        <div className={`flex items-center gap-1 px-1.5 py-0.5 rounded-full border shadow-[0_0_8px_rgba(0,0,0,0.05)] ${
-                          health.color === 'green' ? 'bg-green-500/10 border-green-500/20' :
-                          health.color === 'amber' ? 'bg-amber-500/10 border-amber-500/20' :
-                          health.color === 'red' ? 'bg-red-500/10 border-red-500/20' :
-                          'bg-blue-500/10 border-blue-500/20'
-                        }`}>
-                          <div className={`w-1 h-1 rounded-full animate-pulse shadow-sm ${
-                            health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.8)]' :
-                            health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.8)]' :
-                            health.color === 'red' ? 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.8)]' :
-                            'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.8)]'
-                          }`} />
-                          <span className={`text-[8px] font-black uppercase tracking-widest ${
-                            health.color === 'green' ? 'text-green-500' :
-                            health.color === 'amber' ? 'text-amber-500' :
-                            health.color === 'red' ? 'text-red-500' :
-                            'text-blue-500'
-                          }`}>
-                            {health.label}
-                          </span>
-                        </div>
-                      );
-                    })()}
+                    <div 
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(service.id);
+                      }}
+                      className="w-8 h-8 flex-shrink-0 flex items-center justify-center cursor-pointer active:scale-75 transition-all hover:bg-red-500/10 rounded-full"
+                    >
+                      <Heart className={`w-4 h-4 transition-colors ${favorites.includes(service.id) ? 'fill-red-500 text-red-500 opacity-100' : 'text-foreground/20 opacity-40'}`} />
+                    </div>
+                    
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
+                          {(() => {
+                            const sCategoryId = service.category_id || service.categories?.id;
+                            const dbCat = dbCategories.find(c => String(c.id) === String(sCategoryId));
+                            return dbCat?.name || service.categories?.name || service.category || '';
+                          })()}
+                        </span>
+                        {(() => {
+                          const health = getDisplayHealth(service);
+                          return (
+                            <div className={cn(
+                              "flex items-center gap-1 px-1.5 py-0.5 rounded-full border shadow-[0_0_8px_rgba(0,0,0,0.05)]",
+                              health.color === 'green' ? 'bg-green-500/10 border-green-500/20' :
+                              health.color === 'amber' ? 'bg-amber-500/10 border-amber-500/20' :
+                              health.color === 'red' ? 'bg-red-500/10 border-red-500/20' :
+                              health.color === 'gray' ? 'bg-gray-500/10 border-gray-500/20' :
+                              'bg-blue-500/10 border-blue-500/20'
+                            )}>
+                              <div className={cn(
+                                "w-1 h-1 rounded-full animate-pulse shadow-sm",
+                                health.color === 'green' ? 'bg-green-500 shadow-[0_0_4px_rgba(34,197,94,0.8)]' :
+                                health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.8)]' :
+                                health.color === 'red' ? 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.8)]' :
+                                health.color === 'gray' ? 'bg-gray-500 shadow-[0_0_4px_rgba(107,114,128,0.8)]' :
+                                'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.8)]'
+                              )} />
+                              <span className={cn(
+                                "text-[8px] font-black uppercase tracking-widest",
+                                health.color === 'green' ? 'text-green-500' :
+                                health.color === 'amber' ? 'text-amber-500' :
+                                health.color === 'red' ? 'text-red-500' :
+                                health.color === 'gray' ? 'text-gray-500' :
+                                'text-blue-500'
+                              )}>
+                                {health.label}
+                              </span>
+                            </div>
+                          );
+                        })()}
 
-                    {/* Refill & Cancel Badges */}
-                    {(service.has_refill || service.has_cancel) && (
-                      <div className="flex items-center gap-1">
-                        {service.has_refill && (
-                          <div className={`px-1.5 py-0.5 rounded-full border text-[8px] font-black uppercase tracking-widest ${
-                            theme === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'
-                          }`}>
-                            REFILL
-                          </div>
-                        )}
-                        {service.has_cancel && (
-                          <div className={`px-1.5 py-0.5 rounded-full border text-[8px] font-black uppercase tracking-widest ${
-                            theme === 'dark' ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-100 text-purple-600'
-                          }`}>
-                            CANCEL
+                        {/* Refill & Cancel Badges */}
+                        {!isDown && (service.has_refill || service.has_cancel) && (
+                          <div className="flex items-center gap-1">
+                            {service.has_refill && (
+                              <div className={`px-1.5 py-0.5 rounded-full border text-[8px] font-black uppercase tracking-widest ${
+                                theme === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'
+                              }`}>
+                                REFILL
+                              </div>
+                            )}
+                            {service.has_cancel && (
+                              <div className={`px-1.5 py-0.5 rounded-full border text-[8px] font-black uppercase tracking-widest ${
+                                theme === 'dark' ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-100 text-purple-600'
+                              }`}>
+                                CANCEL
+                              </div>
+                            )}
                           </div>
                         )}
                       </div>
-                    )}
-                  </div>
-                  <h3 className={`text-[11px] font-black uppercase leading-tight tracking-tight ${
-                    theme === 'dark' ? 'text-white/90 group-hover:text-white' : 'text-gray-900'
-                  }`}>
-                    {service.name}
-                  </h3>
-                </div>
+                      <h3 className={cn(
+                        "text-[11px] font-black uppercase leading-tight tracking-tight",
+                        theme === 'dark' ? 'text-white/90 group-hover:text-white' : 'text-gray-900',
+                        isDown && "opacity-60"
+                      )}>
+                        {service.name}
+                        {isDown && <span className="ml-2 text-[9px] lowercase font-medium opacity-60">(Temporarily Unavailable)</span>}
+                      </h3>
+                    </div>
 
-                <div className="text-right flex flex-col items-end">
-                  <div className={`text-[12px] font-black ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
-                    {(() => {
-                      const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD', true);
-                      return formatPrice(price.amount, price.currency);
-                    })()}
+                    <div className="text-right flex flex-col items-end">
+                      <div className={cn(
+                        "text-[12px] font-black",
+                        theme === 'dark' ? 'text-blue-400' : 'text-blue-600',
+                        isDown && "text-gray-400"
+                      )}>
+                        {(() => {
+                          const price = getPrice(service.rate_per_1000_base * (1 + (getEffectiveMarkup(service) / 100)), 'USD', true);
+                          return formatPrice(price.amount, price.currency);
+                        })()}
+                      </div>
+                      <div className="text-[10px] font-black uppercase tracking-widest opacity-40 leading-none">Per 1k</div>
+                    </div>
                   </div>
-                  <div className="text-[10px] font-black uppercase tracking-widest opacity-40 leading-none">Per 1k</div>
-                </div>
-              </div>
+                );
+              })()}
             ))}
           </div>
         )}

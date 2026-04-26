@@ -169,7 +169,7 @@ serve(async (req) => {
       }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 404 })
     }
 
-    // 1a. Validate Service, Category, and Platform Status
+    // 1a. Validate Service, Category, Platform, and Provider Status
     if (!service.is_active) {
         return new Response(JSON.stringify({ success: false, error: 'Service is currently unavailable', code: 'SERVICE_INACTIVE' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
     }
@@ -178,6 +178,13 @@ serve(async (req) => {
     }
     if (service.platforms && !service.platforms.is_active) {
         return new Response(JSON.stringify({ success: false, error: 'Platform is currently unavailable', code: 'PLATFORM_INACTIVE' }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
+    }
+    if (service.providers && service.providers.status === 'down') {
+        return new Response(JSON.stringify({ 
+            success: false, 
+            error: 'This service is currently unavailable. Please try another service or check back later.', 
+            code: 'PROVIDER_DOWN' 
+        }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 503 })
     }
 
     console.log('[Edge Function] Service validated');
@@ -598,22 +605,26 @@ serve(async (req) => {
                 
                 // Create escalation ticket (notification)
                 await supabaseClient.from('notifications').insert({
-                    user_id: null,
+                    user_id: null, // Admin/System notification
                     type: 'admin_alert',
                     payload: {
                         title: 'LOW_PROVIDER_BALANCE_ESCALATION',
                         message: `URGENT: Insufficient platform credit with provider "${provider.name}". Order ${orderId} failed.`,
-                        userId: user_id,
-                        serviceId: service.id,
-                        providerId: provider.id,
-                        requestedQuantity: totalQuantity,
-                        remainingCredit: providerBalance,
-                        requiredCredit: baseCostUSDRounded
+                        user_id: user_id,
+                        service_id: service.id,
+                        provider_id: provider.id,
+                        requested_quantity: totalQuantity,
+                        remaining_credit: providerBalance,
+                        required_credit: baseCostUSDRounded
                     },
                     status: 'queued'
                 });
 
-                throw new Error('SERVICE_TEMPORARILY_UNAVAILABLE');
+                return new Response(JSON.stringify({ 
+                    success: false, 
+                    error: 'This service is currently not available. Please select another service; this service will be back later. Our admin has been notified.', 
+                    code: 'INSUFFICIENT_PROVIDER_BALANCE' 
+                }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 503 })
             }
 
             console.log('[Edge Function] Attempting to place order with provider:', {
@@ -835,8 +846,9 @@ serve(async (req) => {
             const errorMessage = e instanceof Error ? e.message : String(e);
 
             // ATOMIC REFUND and Status Update
-            const finalErrorMessage = errorMessage === 'SERVICE_TEMPORARILY_UNAVAILABLE' 
-                ? 'Service is temporarily unavailable. The issue has been escalated automatically.' 
+            const isEscalation = errorMessage === 'SERVICE_TEMPORARILY_UNAVAILABLE' || errorMessage.toLowerCase().includes('balance') || errorMessage.toLowerCase().includes('funds') || errorMessage.toLowerCase().includes('money');
+            const finalErrorMessage = isEscalation
+                ? 'This service is currently not available. Please select another service; this service will be back later. Our admin has been notified.' 
                 : errorMessage;
 
             await supabaseClient.rpc('sync_order_status', {

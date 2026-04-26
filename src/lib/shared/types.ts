@@ -9,6 +9,7 @@ export interface Provider {
   markup_pct: number;
   balance?: number;
   balance_currency?: string;
+  is_intentionally_down?: boolean;
   metadata?: any;
   created_at?: string;
 }
