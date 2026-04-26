@@ -1,6 +1,3 @@
--- Migration: Enhanced Webhook Idempotency and Korapay Fixes
--- Date: 2026-04-26
-
 CREATE OR REPLACE FUNCTION public.process_webhook_deposit_atomic(
   p_transaction_id UUID,
   p_user_id UUID,
@@ -26,8 +23,6 @@ DECLARE
   v_webhook_log_id UUID;
   v_log_status TEXT;
 BEGIN
-  -- 1. CHECK FOR IDEMPOTENCY: Lock webhook_logs row if exists
-  -- This prevents concurrent processing of same event
   SELECT id, status INTO v_webhook_log_id, v_log_status
   FROM public.webhook_logs
   WHERE gateway = p_gateway
@@ -36,13 +31,11 @@ BEGIN
   FOR UPDATE;
 
   IF v_webhook_log_id IS NOT NULL AND v_log_status = 'success' THEN
-    -- Already successfully processed this exact event - return early
     v_already_processed := TRUE;
     RETURN QUERY SELECT true, p_transaction_id::UUID, v_already_processed, 'Webhook already processed successfully';
     RETURN;
   END IF;
 
-  -- 2. LOCK TRANSACTION ROW: Prevent concurrent modifications
   SELECT status INTO v_transaction_status
   FROM public.transactions
   WHERE id = p_transaction_id
@@ -53,10 +46,8 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Check if already processed
   IF v_transaction_status != 'pending' THEN
     v_already_processed := TRUE;
-    -- Still update the log to success if it wasn't already, just in case
     INSERT INTO public.webhook_logs (
       gateway, external_reference, event_type, status, payload, processed_at
     ) VALUES (
@@ -72,8 +63,6 @@ BEGIN
     RETURN;
   END IF;
 
-  -- 3. ATOMIC UPDATE: Process deposit in single transaction
-  -- Update transaction status
   UPDATE public.transactions
   SET
     status = 'success',
@@ -82,14 +71,12 @@ BEGIN
     updated_at = NOW()
   WHERE id = p_transaction_id;
 
-  -- Credit user balance
   UPDATE public.users
   SET
     balance = balance + p_amount_usd,
     updated_at = NOW()
   WHERE id = p_user_id;
 
-  -- 4. LOG WEBHOOK: Prevent reprocessing
   INSERT INTO public.webhook_logs (
     gateway, external_reference, event_type, status, payload, processed_at
   ) VALUES (
@@ -101,12 +88,6 @@ BEGIN
     payload = p_metadata,
     processed_at = NOW();
 
-  -- 5. Return success
   RETURN QUERY SELECT true, p_transaction_id::UUID, false, 'Deposit processed successfully';
 END;
 $$;
-
--- Ensure permissions are set correctly
-GRANT EXECUTE ON FUNCTION public.process_webhook_deposit_atomic TO service_role;
-GRANT EXECUTE ON FUNCTION public.process_webhook_deposit_atomic TO authenticated;
-GRANT EXECUTE ON FUNCTION public.process_webhook_deposit_atomic TO anon;
