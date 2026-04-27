@@ -31,20 +31,29 @@ export default async function ReportsPage() {
 
   // Fetch data for reports
   const [ordersRes, usersRes, topServicesRes] = await Promise.all([
-    adminSupabase.from('orders').select('charge, charge_usd, cost, status, created_at'),
+    adminSupabase.from('orders')
+      .select('charge, charge_usd, cost, status, created_at')
+      .not('status', 'in', '("cancelled","failed","refunded")'),
     adminSupabase.from('users').select('username, total_spent_usd, balance').order('total_spent_usd', { ascending: false }).limit(10),
-    adminSupabase.rpc('get_top_services', { limit_count: 10 }) // I'll check if this RPC exists or use a query
+    adminSupabase.rpc('get_top_services', { limit_count: 10 })
   ]);
+
+  // Also fetch ALL order statuses for the success rate calculation
+  const { data: allOrdersStatus } = await adminSupabase.from('orders').select('status');
 
   // If RPC doesn't exist, we fallback to a manual aggregation (not ideal but works for small/medium DBs)
   let topServices = topServicesRes.data || [];
-  if (!topServicesRes.data) {
-     // Fallback query
-     const { data: allOrders } = await adminSupabase.from('orders').select('service_id, services(name)').limit(1000);
+  if (!topServices || topServices.length === 0) {
+     const { data: allOrders } = await adminSupabase
+       .from('orders')
+       .select('service_id, service:services(name)')
+       .limit(1000);
+     
      const counts: Record<number, { name: string, count: number }> = {};
      allOrders?.forEach(o => {
         if (!o.service_id) return;
-        if (!counts[o.service_id]) counts[o.service_id] = { name: (o.services as any)?.name || 'Unknown', count: 0 };
+        const serviceName = (o.service as any)?.name || `Service #${o.service_id}`;
+        if (!counts[o.service_id]) counts[o.service_id] = { name: serviceName, count: 0 };
         counts[o.service_id].count++;
      });
      topServices = Object.values(counts).sort((a, b) => b.count - a.count).slice(0, 10);
@@ -101,8 +110,8 @@ export default async function ReportsPage() {
         />
         <MetricCard 
           title="Order Success" 
-          value={`${((orders.filter(o => o.status === 'completed').length / orders.length) * 100).toFixed(1)}%`}
-          subValue={`${orders.length} total orders`}
+          value={`${((allOrdersStatus?.filter(o => ['completed', 'partial', 'processing', 'inprogress'].includes(o.status)).length || 0) / (allOrdersStatus?.length || 1) * 100).toFixed(1)}%`}
+          subValue={`${allOrdersStatus?.length || 0} total orders`}
           icon={<ShoppingBag className="h-6 w-6" />}
           trend="+5%"
           color="purple"
