@@ -17,11 +17,26 @@ serve(async (req: Request) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? ""
     )
 
-    const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD")
-    const data = await res.json()
+    let data;
+    let attempts = 0;
+    const maxAttempts = 3;
+
+    while (attempts < maxAttempts) {
+      try {
+        const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD");
+        if (!res.ok) throw new Error(`API returned ${res.status}`);
+        data = await res.json();
+        if (data && data.rates) break;
+      } catch (err) {
+        attempts++;
+        console.warn(`FX Refresh: Attempt ${attempts} failed:`, err.message);
+        if (attempts >= maxAttempts) throw err;
+        await new Promise(r => setTimeout(r, 2000 * attempts)); // Backoff
+      }
+    }
 
     if (!data || !data.rates) {
-      throw new Error("Failed to fetch FX rates")
+      throw new Error("Failed to fetch FX rates after multiple attempts");
     }
 
     const targets = [

@@ -378,6 +378,16 @@ serve(async (req) => {
     const discountAmountUSDRounded = Math.round(discountAmountUSD * 1000000) / 1000000
     const finalUserCostUSDRounded = Math.round(finalUserCostUSD * 1000000) / 1000000
     
+    // CRITICAL: Ensure we have finite numbers to prevent database corruption (NaN)
+    if (!Number.isFinite(finalUserCostUSDRounded) || !Number.isFinite(rawProviderCostUSD)) {
+      console.error('[Edge Function] Non-finite cost calculated:', { finalUserCostUSDRounded, rawProviderCostUSD, totalQuantity, userRate });
+      return new Response(JSON.stringify({ 
+        success: false, 
+        error: 'Invalid order cost calculation', 
+        code: 'CALCULATION_ERROR' 
+      }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' }, status: 400 })
+    }
+    
     // Calculate User Charge (Apply FX if needed)
     let finalCharge = finalUserCostUSD
     if (user.currency !== 'USD') {

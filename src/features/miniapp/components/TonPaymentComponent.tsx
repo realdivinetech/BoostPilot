@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTonWallet } from '@/lib/ton/useTonWallet';
 import { Wallet, Zap, Check, AlertCircle, Loader2, LogOut } from 'lucide-react';
+import { formatPrice } from '../utils';
 
 interface TonPaymentProps {
   theme: 'dark' | 'light';
@@ -212,7 +213,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
           <h3 className="text-sm font-black uppercase tracking-tight">TON Wallet Payment</h3>
           <p className={`text-[10px] font-bold uppercase tracking-widest ${
             theme === 'dark' ? 'text-white/50' : 'text-gray-500'
-          }`}>Pay {tonAmount} TON (~${paymentAmount})</p>
+          }`}>Pay {tonAmount} TON (~{formatPrice(paymentAmount, 'USD', true)})</p>
         </div>
       </div>
 
@@ -335,7 +336,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
         <p className={`text-[9px] font-bold uppercase tracking-widest ${
           theme === 'dark' ? 'text-white/40' : 'text-gray-500'
         }`}>
-          💡 Current TON price: ${tonPrice.toFixed(2)} | 1 TON = ${tonPrice.toFixed(2)}
+          💡 Current TON price: {formatPrice(tonPrice, 'USD', true)} | 1 TON = {formatPrice(tonPrice, 'USD', true)}
         </p>
       )}
     </div>

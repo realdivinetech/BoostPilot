@@ -13,6 +13,10 @@ interface Notification {
   created_at: string;
 }
 
+interface NotificationsTabProps {
+  triggerHaptic?: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
+}
+
 const getNotificationIcon = (type: string) => {
   switch (type) {
     case 'deposit_success':
@@ -66,7 +70,7 @@ const formatTime = (dateString: string) => {
   return `${diffDays}d ago`;
 };
 
-export function NotificationsTab() {
+export function NotificationsTab({ triggerHaptic }: NotificationsTabProps) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [markingRead, setMarkingRead] = useState<string | null>(null);
@@ -95,7 +99,16 @@ export function NotificationsTab() {
   };
 
   const markAsRead = async (notificationId: string) => {
+    const originalNotifications = [...notifications];
+    
+    // Optimistic update
+    setNotifications(prev =>
+      prev.map(n =>
+        n.id === notificationId ? { ...n, status: 'sent' } : n
+      )
+    );
     setMarkingRead(notificationId);
+
     try {
       const { error } = await supabase
         .from('notifications')
@@ -103,14 +116,12 @@ export function NotificationsTab() {
         .eq('id', notificationId);
 
       if (error) throw error;
-
-      setNotifications(prev =>
-        prev.map(n =>
-          n.id === notificationId ? { ...n, status: 'sent' } : n
-        )
-      );
+      triggerHaptic?.('light');
     } catch (error) {
       console.error('Error marking notification as read:', error);
+      // Rollback on error
+      setNotifications(originalNotifications);
+      triggerHaptic?.('error');
     } finally {
       setMarkingRead(null);
     }

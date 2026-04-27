@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Wallet, Zap, Check, AlertCircle, Loader2, LogOut, Copy, ExternalLink, ShieldCheck } from 'lucide-react';
+import { formatPrice } from '../utils';
 import { useSolanaWallet } from '@/lib/solana/useSolanaWallet';
 
 interface SolanaPaymentProps {
@@ -156,7 +157,7 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
           <h3 className="text-sm font-black uppercase tracking-tight">Solana Payment</h3>
           <p className={`text-[10px] font-bold uppercase tracking-widest ${
             theme === 'dark' ? 'text-white/50' : 'text-gray-500'
-          }`}>Pay {solAmount} SOL (~${paymentAmount})</p>
+          }`}>Pay {solAmount} SOL (~{formatPrice(paymentAmount, 'USD', true)})</p>
         </div>
       </div>
 
@@ -330,7 +331,7 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
           <p className={`text-[9px] font-bold uppercase tracking-widest ${
             theme === 'dark' ? 'text-white/40' : 'text-gray-500'
           }`}>
-            💡 Current SOL price: ${solPrice.toFixed(2)} | 1 SOL = ${solPrice.toFixed(2)}
+            💡 Current SOL price: {formatPrice(solPrice, 'USD', true)} | 1 SOL = {formatPrice(solPrice, 'USD', true)}
           </p>
         )}
         <p className={`text-[8px] font-medium leading-tight ${
