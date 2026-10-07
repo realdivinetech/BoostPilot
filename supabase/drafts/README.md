@@ -9,7 +9,7 @@ timestamp prefix; the review copy stays here as the audit trail.
 
 | Draft | Severity | Status | What it fixes |
 |---|---|---|---|
-| `DRAFT_S1_purge_service_role_key.sql` | **Critical** | **Blocked — needs key rotation** | Live service-role JWT is committed to git. Rewrites the affected function bodies to read the key from the vault. |
+| `DRAFT_S1_purge_service_role_key.sql` | **Critical** | ⚠️ **Accepted risk — deferred** (see S1 section below) | Live service-role JWT is committed to git. Rewrites the affected function bodies to read the key from the vault. |
 | `DRAFT_S4_revoke_anon_function_exec.sql` | **Critical** | ✅ Applied as `20261007000009` | Every function in `public` was `EXECUTE`-able by anyone holding the anon key. `get_vault_secret()` let anon read secrets; `increment_balance` / `process_successful_deposit` / `create_order_atomic_v2` let anon mint money. |
 | `DRAFT_S5_enable_rls_on_internal_tables.sql` | **High** | ✅ Applied as `20261007000007` | `webhook_logs`, `idempotency` and `service_health_history` never got `ENABLE ROW LEVEL SECURITY`, so anon could read and delete deposit-idempotency evidence. |
 | `DRAFT_S2_admin_roles_hardening.sql` | **High** | ✅ Applied as `20261007000010` | `admin_roles` carried `FOR ALL USING (public.is_admin())`, so any admin could INSERT/UPDATE themselves to `owner`. Now owner-only writes + self-row read. |
@@ -28,27 +28,49 @@ timestamp prefix; the review copy stays here as the audit trail.
 first and **falls back to the old queries if the RPC is missing or errors** — deploying
 either side alone is safe.
 
-## Mandatory action that is NOT a migration — S1 key rotation
+## S1 key rotation — accepted risk, deferred
 
-The literal has been purged from the working tree (8 files, 10 occurrences: the sync/cron
-fallbacks in the migrations plus `consolidated/full_schema.sql`) and `README.md` no longer
-tells people to paste `full_schema.sql` into a live project. **The key is still in git
-history, so rotation is the real fix and remains outstanding:**
+**Decision 2026-10-07: deferred by choice, not blocked.** The repository is private with a
+single owner, so the residual exposure of the key sitting in git history was judged
+acceptable. Recorded here so a later audit pass does not re-report it.
 
-1. Supabase Dashboard → Settings → API → **Regenerate** the service_role key.
-2. Store the new value in the database vault so no SQL carries it:
+The literal is already purged from the working tree (8 files, 10 occurrences: the sync/cron
+fallbacks in the migrations plus `consolidated/full_schema.sql`), and the top-level
+`README.md` no longer tells people to paste `full_schema.sql` into a live project. **The key
+remains in git history.**
+
+### What actually forces this, and when
+
+Supabase removes the legacy `anon` / `service_role` keys at the **end of 2026**, so the swap
+is mandatory regardless of the leak — at that point every `eyJ…` in `.env`, `.env.local`,
+`bot/.env`, the Vercel project env vars and the bot server's `.env` stops working at once.
+Doing it then closes S1 as a side effect.
+
+> **Correction:** an earlier version of this section said to click **Regenerate** on the
+> `service_role` key. That control no longer exists — Supabase's docs state it is "no longer
+> possible to rotate the legacy anon, service and JWT secrets". Current procedure:
+
+1. Dashboard → **Project Settings → API Keys** → **Publishable and secret API keys** tab →
+   **Create new API keys**. Non-breaking — the new keys are added alongside the legacy ones
+   and nothing goes down:
+   - `sb_publishable_…` replaces `anon`
+   - `sb_secret_…` replaces `service_role`
+2. Replace the values in `.env`, `.env.local`, `bot/.env`, **the Vercel project env vars and
+   the bot server's `.env`**. `NEXT_PUBLIC_*` is baked at build time, so the Next app needs a
+   redeploy. Store the secret key in the vault so no SQL carries it:
    ```sql
-   SELECT vault.create_secret('<new-key>', 'SUPABASE_SERVICE_ROLE_KEY');
+   SELECT vault.create_secret('<sb_secret_…>', 'SUPABASE_SERVICE_ROLE_KEY');
    ```
-3. Update the new value in `.env`, `.env.local` and `bot/.env` (all three currently hold
-   the old value).
-4. Only then apply `DRAFT_S1` — it rewrites the function bodies to read the vault. Running
-   it before the vault entry exists would break the sync/cron helpers.
-5. Re-run the verification queries at the bottom of `DRAFT_S1`; both must return 0.
+3. Apply `DRAFT_S1` — it rewrites the function bodies to read from the vault. Running it
+   before the vault entry exists would break the sync/cron helpers.
+4. Re-run the verification queries at the bottom of `DRAFT_S1`; both must return 0.
+5. **Deactivate the legacy keys** in Settings → API Keys (reversible). This is the step that
+   actually kills the leaked key — until it runs, the JWT in git history is still valid.
 
 ## Remaining recommended order
 
-**S1 only** — after the key rotation above. Every other draft in this directory is applied.
+**Nothing actionable.** Every draft in this directory is applied. S1 is deferred by decision;
+its trigger is Supabase's end-of-2026 legacy-key removal, not a human TODO.
 
 ## Promoted-file conventions
 
