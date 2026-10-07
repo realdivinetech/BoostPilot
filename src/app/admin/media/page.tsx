@@ -7,8 +7,11 @@ export const dynamic = 'force-dynamic';
 export default async function MediaPage() {
   const { user, role } = await getAdminContext();
   
-  if (!user || !canAccess(role, 'services')) {
+  if (!user) {
     redirect('/login');
+  }
+  if (!canAccess(role, 'services')) {
+    redirect('/access-denied');
   }
 
   const { createAdminClient } = await import('@/lib/supabase/admin');

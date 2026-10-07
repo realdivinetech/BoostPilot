@@ -2,7 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
+
 import { getAdminContext, canAccess } from '@/lib/auth';
 
 const VALID_SERVICE_FIELDS = [

@@ -1,17 +1,11 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { createClient } from '@/lib/supabase/client';
-import { Bell, Check, X, Clock, CheckCircle, AlertCircle, DollarSign } from 'lucide-react';
+import { Bell, Check, Clock, CheckCircle, AlertCircle, DollarSign } from 'lucide-react';
 import { Skeleton } from "@/components/ui/skeleton";
+import { MiniAppNotification } from '@/lib/miniapp/notifications';
 
-interface Notification {
-  id: string;
-  type: string;
-  payload: any;
-  status: 'queued' | 'sent' | 'failed';
-  created_at: string;
-}
+interface Notification extends MiniAppNotification {}
 
 interface NotificationsTabProps {
   triggerHaptic?: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
@@ -75,28 +69,30 @@ export function NotificationsTab({ triggerHaptic }: NotificationsTabProps) {
   const [loading, setLoading] = useState(true);
   const [markingRead, setMarkingRead] = useState<string | null>(null);
 
-  const supabase = createClient();
-
   useEffect(() => {
-    fetchNotifications();
+    let cancelled = false;
+
+    // Served by /api/miniapp/notifications, which scopes rows to the caller's
+    // Telegram identity server-side. Querying `notifications` directly from
+    // the browser returns nothing (RLS is `auth.uid() = user_id` and mini-app
+    // clients have no Supabase session).
+    fetch('/api/miniapp/notifications', { cache: 'no-store' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        if (!cancelled) setNotifications(Array.isArray(rows) ? rows : []);
+      })
+      .catch((error) => {
+        if (!cancelled) console.error('Error fetching notifications:', error);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  const fetchNotifications = async () => {
-    try {
-      const { data, error } = await supabase
-        .from('notifications')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .limit(50);
-
-      if (error) throw error;
-      setNotifications(data || []);
-    } catch (error) {
-      console.error('Error fetching notifications:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const markAsRead = async (notificationId: string) => {
     const originalNotifications = [...notifications];
@@ -104,18 +100,19 @@ export function NotificationsTab({ triggerHaptic }: NotificationsTabProps) {
     // Optimistic update
     setNotifications(prev =>
       prev.map(n =>
-        n.id === notificationId ? { ...n, status: 'sent' } : n
+        n.id === notificationId ? { ...n, status: 'sent', read: true } : n
       )
     );
     setMarkingRead(notificationId);
 
     try {
-      const { error } = await supabase
-        .from('notifications')
-        .update({ status: 'sent' })
-        .eq('id', notificationId);
+      const res = await fetch('/api/miniapp/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: notificationId }),
+      });
 
-      if (error) throw error;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       triggerHaptic?.('light');
     } catch (error) {
       console.error('Error marking notification as read:', error);
@@ -174,7 +171,7 @@ export function NotificationsTab({ triggerHaptic }: NotificationsTabProps) {
           <Bell className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
           <h3 className="text-lg font-medium mb-2">No notifications yet</h3>
           <p className="text-muted-foreground">
-            You'll see your deposit confirmations and order updates here.
+            You&apos;ll see your deposit confirmations and order updates here.
           </p>
         </div>
       ) : (

@@ -30,7 +30,21 @@ export default function GatewaysGrid({ gateways, error }: GatewaysGridProps) {
 
   return (
     <div className="grid gap-6">
+      {/* Error State */}
+      {error && (
+        <div className="border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/40 text-red-700 dark:text-red-300 p-4 rounded-lg" role="alert">
+          <p className="font-medium">Error loading gateways</p>
+          <p className="text-sm">{error.message}</p>
+        </div>
+      )}
+
       {/* Gateway Status Overview */}
+      {!error && (!gateways || gateways.length === 0) ? (
+        <div className="border-2 border-dashed border-muted-foreground/20 rounded-lg p-12 text-center">
+          <p className="font-semibold text-muted-foreground">No gateways yet</p>
+          <p className="text-sm text-muted-foreground/60 mt-1">Payment gateways will appear here once they are configured.</p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         {gateways?.map(gateway => (
           <div key={gateway.id} className="border rounded-lg p-4 bg-card hover:shadow-lg transition-shadow">
@@ -40,7 +54,9 @@ export default function GatewaysGrid({ gateways, error }: GatewaysGridProps) {
                 <p className="text-sm text-muted-foreground capitalize">{gateway.status}</p>
               </div>
               <span className={`px-2 py-1 rounded text-xs font-medium ${
-                gateway.enabled ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                gateway.enabled
+                  ? 'bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-400'
+                  : 'bg-gray-100 text-gray-700 dark:bg-gray-500/15 dark:text-gray-300'
               }`}>
                 {gateway.enabled ? 'Enabled' : 'Disabled'}
               </span>
@@ -70,13 +86,6 @@ export default function GatewaysGrid({ gateways, error }: GatewaysGridProps) {
           </div>
         ))}
       </div>
-
-      {/* Error State */}
-      {error && (
-        <div className="border border-red-200 bg-red-50 text-red-700 p-4 rounded-lg">
-          <p className="font-medium">Error loading gateways</p>
-          <p className="text-sm">{error.message}</p>
-        </div>
       )}
 
       {/* Documentation */}

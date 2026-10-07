@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
-import { siteConfig } from "@/config/site";
+
 import { Zap, Menu, X, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/shared/utils";
 
@@ -17,6 +17,13 @@ export function Navbar() {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    document.body.style.overflow = isOpen ? "hidden" : "";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [isOpen]);
 
   const navLinks = [
     { name: "Home", href: "/" },
@@ -69,18 +76,23 @@ export function Navbar() {
 
         {/* Mobile Toggle */}
         <button
-          className="md:hidden text-white p-2"
+          type="button"
+          className="md:hidden text-white p-2.5"
           onClick={() => setIsOpen(!isOpen)}
+          aria-label={isOpen ? "Close menu" : "Open menu"}
+          aria-expanded={isOpen}
+          aria-controls="mobile-menu"
         >
-          {isOpen ? <X /> : <Menu />}
+          {isOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
         </button>
       </div>
 
       {/* Mobile Menu */}
       <div
+        id="mobile-menu"
         className={cn(
-          "fixed inset-0 bg-black z-40 md:hidden transition-transform duration-500 pt-24 px-6",
-          isOpen ? "translate-x-0" : "translate-x-full"
+          "fixed inset-0 bg-black z-40 md:hidden transition-[transform,visibility] duration-500 pt-24 px-6",
+          isOpen ? "translate-x-0" : "translate-x-full invisible"
         )}
       >
         <div className="flex flex-col gap-6">

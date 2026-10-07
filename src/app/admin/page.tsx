@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
-import { Users, ShoppingCart, DollarSign, Wallet, Server, ArrowUpRight, ArrowDownRight, Megaphone, Ticket as TicketIcon, Coins } from 'lucide-react';
-import Sparkline from '@/features/admin/components/sparkline';
+import { Server, ArrowUpRight, Megaphone, Ticket as TicketIcon } from 'lucide-react';
+import _Sparkline from '@/features/admin/components/sparkline';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { getAdminContext, canAccess } from '@/lib/auth';
@@ -50,6 +50,22 @@ export default async function Home() {
   const fourteenDaysAgo = new Date();
   fourteenDaysAgo.setDate(fourteenDaysAgo.getDate() - 14);
 
+  // Two of the queries below pull an entire table into Node only to reduce it to one
+  // number (every user's balance; every successful deposit ever). Prefer the SQL
+  // aggregate when DRAFT_D11 has been deployed, and skip those two pulls entirely.
+  // If the RPC is missing or errors we fall back to the original queries, so this is
+  // a no-op until the migration lands.
+  let aggregates: { total_users_balance_usd?: number; lifetime_deposits_usd?: number } | null = null;
+  try {
+    const aggRes = await adminSupabase.rpc('admin_dashboard_aggregates');
+    if (aggRes.error) throw new Error(aggRes.error.message);
+    aggregates = (aggRes.data ?? null) as { total_users_balance_usd?: number; lifetime_deposits_usd?: number } | null;
+  } catch (e) {
+    console.warn('[Admin] admin_dashboard_aggregates unavailable, using full-table sums:', (e as Error)?.message ?? e);
+  }
+
+  const skipped = Promise.resolve({ data: null, error: null });
+
   const [
      usersRes,
      ordersRes,
@@ -77,12 +93,12 @@ export default async function Home() {
        .gte('created_at', fourteenDaysAgo.toISOString())
        .order('created_at', { ascending: false })
        .limit(10000),
-     adminSupabase.from('users').select('balance, currency'),
+     aggregates ? skipped : adminSupabase.from('users').select('balance, currency'),
      adminSupabase.from('fx_rates').select('*'),
      adminSupabase.from('gmv_stats').select('total_gmv').single(),
      adminSupabase.from('tickets').select('*', { count: 'exact', head: true }).eq('status', 'open'),
      adminSupabase.from('providers').select('balance, balance_currency'),
-     adminSupabase.from('transactions').select('amount, currency, metadata').eq('type', 'add_fund').eq('status', 'success')
+     aggregates ? skipped : adminSupabase.from('transactions').select('amount, currency, metadata').eq('type', 'add_fund').eq('status', 'success')
    ]);
  
    if (usersRes.error || ordersRes.error || chargesRes.error || depositsRes.error || usersDataRes.error || gmvStatsRes.error || ticketsCountRes.error || allProvidersRes.error) {
@@ -111,7 +127,7 @@ export default async function Home() {
      return rateData.rate * (1 + spread);
    };
    
-   const totalUsersBalanceUsd = (usersDataRes.data || []).reduce((sum, u) => {
+   const totalUsersBalanceUsd = aggregates?.total_users_balance_usd ?? (usersDataRes.data || []).reduce((sum, u) => {
     return sum + Number(u.balance || 0);
   }, 0);
    let fxRates = fxRatesRes.data || [];
@@ -119,7 +135,7 @@ export default async function Home() {
    let finalCharges = chargesRes.data || [];
    let totalGmv = Number(gmvStatsRes.data?.total_gmv || 0);
 
-  const gmv = (finalCharges || []).reduce((sum, t) => {
+  const _gmv = (finalCharges || []).reduce((sum, t) => {
     const chargeUsd = (t as any).charge_usd;
     if (chargeUsd !== undefined && chargeUsd !== null && Number(chargeUsd) !== 0) {
       return sum + Number(chargeUsd || 0);
@@ -163,7 +179,7 @@ export default async function Home() {
     return sum + (balance / effectiveRate);
   }, 0);
   
-   const totalDepositsLifetime = (lifetimeDepositsRes.data || []).reduce((sum, tx) => {
+   const totalDepositsLifetime = aggregates?.lifetime_deposits_usd ?? (lifetimeDepositsRes.data || []).reduce((sum, tx) => {
     // Prefer metadata.payment_amount_usd if it exists (canonical USD)
     const metaAmountUsd = (tx.metadata as any)?.payment_amount_usd;
     if (metaAmountUsd !== undefined && metaAmountUsd !== null) {
@@ -224,8 +240,8 @@ export default async function Home() {
     });
   }
 
-  const gmvSeries = seriesByDay(finalCharges || [], 14, true);
-  const depositSeries = seriesByDay(finalDeposits || [], 14, false);
+  const _gmvSeries = seriesByDay(finalCharges || [], 14, true);
+  const _depositSeries = seriesByDay(finalDeposits || [], 14, false);
 
   let { data: recentOrders, error: recentOrdersError } = await adminSupabase
     .from('orders')
@@ -239,7 +255,7 @@ export default async function Home() {
 
   let { data: recentTx, error: recentTxError } = await adminSupabase
     .from('transactions')
-    .select('type, amount, currency, status, created_at')
+    .select('id, type, amount, currency, status, created_at')
     .order('created_at', { ascending: false })
     .limit(6);
 
@@ -325,7 +341,7 @@ export default async function Home() {
                     <td className="p-5">
                       <div className="flex flex-col">
                         <span className="font-mono text-[13px] text-muted-foreground">#{String(o.id).slice(0, 8)}</span>
-                        <span className="text-[10px] text-muted-foreground/60 uppercase font-black tracking-widest mt-1">
+                        <span className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mt-1">
                           {new Date(o.created_at).toLocaleDateString()} {new Date(o.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })}
                         </span>
                       </div>
@@ -345,14 +361,21 @@ export default async function Home() {
                     </td>
                     <td className="p-5">
                       <span className={`px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider ${
-                        o.status === 'completed' ? 'bg-green-500/10 text-green-500' :
-                        o.status === 'processing' ? 'bg-yellow-500/10 text-yellow-500' :
-                        o.status === 'failed' ? 'bg-red-500/10 text-red-500' :
+                        o.status === 'completed' ? 'bg-green-500/10 text-green-700 dark:text-green-400' :
+                        o.status === 'processing' ? 'bg-yellow-500/10 text-amber-700 dark:text-amber-400' :
+                        o.status === 'failed' ? 'bg-red-500/10 text-red-600 dark:text-red-400' :
                         'bg-muted text-muted-foreground'
                       }`}>{o.status}</span>
                     </td>
                   </tr>
                 ))}
+                {(!recentOrders || recentOrders.length === 0) && (
+                  <tr>
+                    <td colSpan={5} className="p-10 text-center text-[12px] font-black uppercase tracking-widest text-muted-foreground">
+                      No orders yet
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -404,12 +427,17 @@ export default async function Home() {
                     <div className="text-[11px] text-muted-foreground font-medium">Lat {p.latency_ms}ms • Err {Number(p.error_rate || 0).toFixed(2)}%</div>
                   </div>
                   <span className={`px-3 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider ${
-                    p.status === 'active' ? 'bg-green-500/10 text-green-500' :
-                    p.status === 'degraded' ? 'bg-yellow-500/10 text-yellow-500' :
-                    'bg-red-500/10 text-red-500'
+                    p.status === 'active' ? 'bg-green-500/10 text-green-700 dark:text-green-400' :
+                    p.status === 'degraded' ? 'bg-yellow-500/10 text-amber-700 dark:text-amber-400' :
+                    'bg-red-500/10 text-red-600 dark:text-red-400'
                   }`}>{p.status}</span>
                 </div>
               ))}
+              {(!providers || providers.length === 0) && (
+                <div className="text-center py-6 text-[11px] font-black uppercase tracking-widest text-muted-foreground">
+                  No providers configured
+                </div>
+              )}
             </div>
           </div>
           )}
@@ -420,8 +448,8 @@ export default async function Home() {
         <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
           <div className="px-6 py-4 border-b bg-muted/50 text-[13px] font-black uppercase tracking-widest">Recent Activity</div>
           <div className="p-6 space-y-4">
-            {(recentTx || []).map((t, i) => (
-              <div key={i} className="flex items-center justify-between">
+            {(recentTx || []).map((t) => (
+              <div key={t.id} className="flex items-center justify-between">
                 <div className="text-[15px]">
                   <span className="font-black uppercase text-[11px] mr-2">{t.type}</span>{" "}
                   <span className="font-bold">
@@ -429,11 +457,16 @@ export default async function Home() {
                   </span>
                 </div>
                 <div className={`text-[11px] font-black uppercase tracking-widest ${
-                  t.status === 'success' ? 'text-green-500' :
-                  t.status === 'failed' ? 'text-red-500' : 'text-yellow-500'
+                  t.status === 'success' ? 'text-green-700 dark:text-green-400' :
+                  t.status === 'failed' ? 'text-red-600 dark:text-red-400' : 'text-amber-700 dark:text-amber-400'
                 }`}>{t.status}</div>
               </div>
             ))}
+            {(!recentTx || recentTx.length === 0) && (
+              <div className="text-center py-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground">
+                No recent activity
+              </div>
+            )}
           </div>
         </div>
         <div className="rounded-2xl border bg-card shadow-sm overflow-hidden lg:col-span-2">

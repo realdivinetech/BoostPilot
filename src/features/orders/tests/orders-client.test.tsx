@@ -70,7 +70,7 @@ describe('OrdersClient', () => {
   it('filters orders by search query', () => {
     renderWithProvider(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
-    const searchInput = screen.getByPlaceholderText('Search orders...');
+    const searchInput = screen.getByPlaceholderText('Search orders, IDs, users...');
     fireEvent.change(searchInput, { target: { value: 'user2' } });
 
     expect(screen.getByText(/ord_2/)).toBeInTheDocument();
@@ -83,12 +83,10 @@ describe('OrdersClient', () => {
     renderWithProvider(<OrdersClient initialOrders={mockOrders} fxRates={mockFxRates} />);
 
     // Use a more robust way to find the edit button
-    const editButtons = screen.getAllByRole('button').filter(btn => 
-      btn.querySelector('svg')
-    );
+    const editButtons = screen.getAllByTitle('Edit Order');
     fireEvent.click(editButtons[0]);
 
-    expect(screen.getByText('Update Status')).toBeInTheDocument();
+    expect(screen.getByText('Edit Order')).toBeInTheDocument();
 
     // Select new status (modal combobox)
     const statusSelect = screen.getByLabelText('Order status');
@@ -99,7 +97,7 @@ describe('OrdersClient', () => {
 
     await waitFor(() => {
       expect(updateOrderStatus).toHaveBeenCalledWith('ord_1', 'processing', null, null);
-      expect(screen.queryByText('Edit Order Status')).not.toBeInTheDocument();
+      expect(screen.queryByText('Edit Order')).not.toBeInTheDocument();
     });
   });
 });

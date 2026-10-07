@@ -10,14 +10,13 @@ import {
   ExternalLink,
   Image as ImageIcon,
   Loader2,
-  FileText,
   Calendar,
   HardDrive
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { uploadMedia, deleteMedia } from '../actions';
-import { cn, toast } from '@/lib/shared/utils';
+import { toast } from '@/lib/shared/utils';
 import Image from 'next/image';
 
 interface MediaItem {
@@ -110,15 +109,16 @@ export default function MediaClient({ initialMedia }: MediaClientProps) {
       title="Media Library"
       subtitle="Manage your icons, logos, and images"
       actions={
-        <div className="flex items-center gap-4">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="relative w-full sm:w-auto">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={20} />
             <input
               type="text"
               placeholder="Search images..."
+              aria-label="Search images"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-11 pr-4 h-12 w-80 bg-muted/50 border border-white/10 rounded-xl text-[15px] focus:ring-2 focus:ring-blue-500/50 outline-none transition-all font-medium"
+              className="pl-11 pr-4 h-12 w-full sm:w-80 bg-muted/50 border border-white/10 rounded-xl text-[15px] focus:ring-2 focus:ring-blue-500/50 outline-none transition-all font-medium"
             />
           </div>
           <label htmlFor="media-upload-main" className="cursor-pointer">
@@ -155,11 +155,12 @@ export default function MediaClient({ initialMedia }: MediaClientProps) {
               />
               
               {/* Quick Actions Overlay */}
-              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+              <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center justify-center gap-4">
                 <Button 
                   size="icon" 
                   variant="secondary" 
                   className="h-11 w-11 rounded-full shadow-xl"
+                  aria-label={`Open ${item.file_name} in a new tab`}
                   onClick={() => window.open(item.file_url, '_blank')}
                 >
                   <ExternalLink size={20} />
@@ -168,6 +169,7 @@ export default function MediaClient({ initialMedia }: MediaClientProps) {
                   size="icon" 
                   variant="secondary" 
                   className="h-11 w-11 rounded-full shadow-xl"
+                  aria-label={`Copy URL for ${item.file_name}`}
                   onClick={() => copyToClipboard(item.file_url, item.id)}
                 >
                   {copiedId === item.id ? <Check size={20} className="text-green-500" /> : <Copy size={20} />}
@@ -176,6 +178,7 @@ export default function MediaClient({ initialMedia }: MediaClientProps) {
                   size="icon" 
                   variant="destructive" 
                   className="h-11 w-11 rounded-full shadow-xl"
+                  aria-label={`Delete ${item.file_name}`}
                   onClick={() => handleDelete(item)}
                   disabled={deletingId === item.id}
                 >

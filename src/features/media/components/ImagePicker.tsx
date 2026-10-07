@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Image as ImageIcon, Plus, RefreshCw } from 'lucide-react';
+import { Image as ImageIcon, RefreshCw } from 'lucide-react';
 import MediaLibraryModal from './MediaLibraryModal';
 import { cn } from '@/lib/shared/utils';
 import Image from 'next/image';
@@ -24,10 +24,12 @@ export default function ImagePicker({ value, onChange, label, className }: Image
         </label>
       )}
       
-      <div 
+      <button 
+        type="button"
         onClick={() => setIsModalOpen(true)}
+        aria-label={label ? `${label} — change image` : value ? 'Change image' : 'Pick image'}
         className={cn(
-          "relative group cursor-pointer overflow-hidden rounded-lg border border-white/5 bg-muted/30 transition-all hover:border-blue-500/50",
+          "relative group cursor-pointer overflow-hidden rounded-lg border border-white/5 bg-muted/30 transition-all hover:border-blue-500/50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/40",
           !value ? "aspect-square w-28 flex flex-col items-center justify-center gap-2" : "w-full aspect-video"
         )}
       >
@@ -56,7 +58,7 @@ export default function ImagePicker({ value, onChange, label, className }: Image
             </span>
           </>
         )}
-      </div>
+      </button>
 
       <MediaLibraryModal 
         isOpen={isModalOpen}

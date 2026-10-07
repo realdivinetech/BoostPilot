@@ -20,6 +20,7 @@ import { apiGet, apiPost } from '@/lib/api/client';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
 import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 import { Service, SimpleProvider, ServicesClientProps, Platform, Category } from '@/lib/shared/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
@@ -248,12 +249,13 @@ const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: nu
         )}
       </TableCell>
       <TableCell className="text-right py-4 px-4">
-        <div className="flex justify-end gap-1.5 opacity-0 group-hover:opacity-100 transition-all duration-500 translate-x-2 group-hover:translate-x-0">
+        <div className="flex justify-end gap-1.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-within:opacity-100 transition-all duration-500 translate-x-2 group-hover:translate-x-0 focus-within:translate-x-0">
           <Button 
             onClick={() => handleResetHealth(svc.id)} 
             variant="ghost" 
             size="icon" 
             title="Reset Health"
+            aria-label={`Reset health for ${svc.name}`}
             className="h-9 w-9 rounded-xl hover:bg-emerald-500/10 hover:text-emerald-500 transition-all active:scale-90"
           >
             <RefreshCw className="h-4 w-4" />
@@ -263,11 +265,12 @@ const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: nu
             variant="ghost" 
             size="icon" 
             title="Duplicate Service"
+            aria-label={`Duplicate ${svc.name}`}
             className="h-9 w-9 rounded-xl hover:bg-blue-500/10 hover:text-blue-500 transition-all active:scale-90"
           >
             <Plus className="h-5 w-5" />
           </Button>
-          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" title="Edit" className="h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary transition-all active:scale-90">
+          <Button onClick={() => handleOpenEdit(svc)} variant="ghost" size="icon" title="Edit" aria-label={`Edit ${svc.name}`} className="h-9 w-9 rounded-xl hover:bg-primary/10 hover:text-primary transition-all active:scale-90">
             <Pencil className="h-5 w-5" />
           </Button>
           <Button 
@@ -275,6 +278,7 @@ const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: nu
             variant="ghost" 
             size="icon" 
             title="Delete"
+            aria-label={confirmDeleteId === svc.id ? `Confirm delete ${svc.name}` : `Delete ${svc.name}`}
             className={cn(
               "h-9 w-9 rounded-xl transition-all active:scale-90",
               confirmDeleteId === svc.id 
@@ -298,7 +302,7 @@ ServiceRow.displayName = 'ServiceRow';
 export default function ServicesClient({ initialServices, providers, platforms, categories }: ServicesClientProps) {
   const router = useRouter();
   const { currency: adminCurrency } = useCurrency();
-  const [services, setServices] = useState<Service[]>(initialServices);
+  const [_services, _setServices] = useState<Service[]>(initialServices);
   const [fxRates, setFxRates] = useState<any[]>([]);
 
   useEffect(() => {
@@ -310,8 +314,8 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     fetchRates();
   }, []);
 
-  const [localPlatforms, setLocalPlatforms] = useState<Platform[]>(platforms);
-  const [localCategories, setLocalCategories] = useState<Category[]>(categories);
+  const [localPlatforms, _setLocalPlatforms] = useState<Platform[]>(platforms);
+  const [localCategories, _setLocalCategories] = useState<Category[]>(categories);
   const [searchQuery, setSearchQuery] = useState('');
   
   // --- Memoized Lookups ---
@@ -395,6 +399,9 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const serviceModalRef = useModalDismiss<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
+  const platformModalRef = useModalDismiss<HTMLDivElement>(isPlatformModalOpen, () => setIsPlatformModalOpen(false));
+  const categoryModalRef = useModalDismiss<HTMLDivElement>(isCategoryModalOpen, () => setIsCategoryModalOpen(false));
 
   const sortedServices = useMemo(() => {
     // Pre-calculate data for O(1) access during sort and render
@@ -568,7 +575,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       await deleteService(id);
       router.refresh();
     } catch (e) {
-      alert('Failed to delete service');
+      (window as any)?.bpToast?.show?.('Failed to delete service', 'error');
       console.error(e);
     }
   };
@@ -613,19 +620,19 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       (window as any)?.bpToast?.show?.('Service name must be 200 characters or less', 'error');
       return;
     }
-    if (formData.rate_per_1000_base < 0) {
+    if ((formData.rate_per_1000_base ?? 0) < 0) {
       (window as any)?.bpToast?.show?.('Rate must be non-negative', 'error');
       return;
     }
-    if (formData.rate_per_1000_base > 999999999) {
+    if ((formData.rate_per_1000_base ?? 0) > 999999999) {
       (window as any)?.bpToast?.show?.('Rate exceeds maximum limit', 'error');
       return;
     }
-    if (formData.min_qty < 1 || formData.max_qty < 1) {
+    if ((formData.min_qty ?? 1) < 1 || (formData.max_qty ?? 1) < 1) {
       (window as any)?.bpToast?.show?.('Min and Max quantities must be at least 1', 'error');
       return;
     }
-    if (formData.min_qty > formData.max_qty) {
+    if ((formData.min_qty ?? 1) > (formData.max_qty ?? 1)) {
       (window as any)?.bpToast?.show?.('Min quantity cannot exceed Max quantity', 'error');
       return;
     }
@@ -660,7 +667,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       (window as any)?.bpToast?.show?.('Platform name must be 100 characters or less', 'error');
       return;
     }
-    if (platformFormData.markup_pct < 0 || platformFormData.markup_pct > 100) {
+    if ((platformFormData.markup_pct ?? 0) < 0 || (platformFormData.markup_pct ?? 0) > 100) {
       (window as any)?.bpToast?.show?.('Markup percentage must be between 0 and 100', 'error');
       return;
     }
@@ -693,7 +700,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       (window as any)?.bpToast?.show?.('Category name must be 100 characters or less', 'error');
       return;
     }
-    if (categoryFormData.markup_pct < 0 || categoryFormData.markup_pct > 100) {
+    if ((categoryFormData.markup_pct ?? 0) < 0 || (categoryFormData.markup_pct ?? 0) > 100) {
       (window as any)?.bpToast?.show?.('Markup percentage must be between 0 and 100', 'error');
       return;
     }
@@ -751,7 +758,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const fetchProviderServices = async () => {
     if (!selectedProvider) {
-      alert('Please select a provider first.');
+      (window as any)?.bpToast?.show?.('Please select a provider first.', 'error');
       return;
     }
     try {
@@ -770,7 +777,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
   const prefillFromProviderId = async () => {
     if (!selectedProvider || !formData.provider_service_id) {
-      alert('Select provider and enter provider service ID');
+      (window as any)?.bpToast?.show?.('Select provider and enter provider service ID', 'error');
       return;
     }
     try {
@@ -796,16 +803,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     }
   };
 
-  const filteredServices = useMemo(() => {
-    const query = searchQuery.toLowerCase();
-    return sortedServices.filter(s => 
-      s.name.toLowerCase().includes(query) ||
-      s.id.toString().includes(query) ||
-      (s.provider_service_id && s.provider_service_id.toLowerCase().includes(query)) ||
-      (s.category_id && categoryMap[s.category_id]?.name.toLowerCase().includes(query)) ||
-      (s.platform_id && platformMap[s.platform_id]?.name.toLowerCase().includes(query))
-    );
-  }, [sortedServices, categoryMap, platformMap, searchQuery]);
+  const filterQuery = searchQuery.toLowerCase();
+  const filteredServices = sortedServices.filter(s =>
+    s.name.toLowerCase().includes(filterQuery) ||
+    s.id.toString().includes(filterQuery) ||
+    (s.provider_service_id && s.provider_service_id.toLowerCase().includes(filterQuery)) ||
+    (s.category_id && categoryMap[s.category_id]?.name.toLowerCase().includes(filterQuery)) ||
+    (s.platform_id && platformMap[s.platform_id]?.name.toLowerCase().includes(filterQuery))
+  );
 
   return (
     <AdminPageShell 
@@ -817,6 +822,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <input
             placeholder="Search services..."
+            aria-label="Search services"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full h-12 bg-muted/50 border border-border rounded-xl pl-12 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/50 transition-all outline-none"
@@ -826,7 +832,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     >
       <Tabs defaultValue="services" className="space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <TabsList className="bg-muted/50 p-1.5 h-12 rounded-2xl border border-border">
+          <TabsList className="bg-muted/50 p-1.5 h-12 rounded-2xl border border-border w-full sm:w-auto overflow-x-auto">
             <TabsTrigger value="services" className="rounded-xl px-6 h-9 text-[11px] font-black uppercase tracking-[0.2em] data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all duration-300">
               <Box className="h-3.5 w-3.5 mr-2" /> Services
             </TabsTrigger>
@@ -866,41 +872,52 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <TableHead className="w-10 px-4">
                       <input 
                         type="checkbox"
+                        aria-label="Select all services"
                         checked={selectedIds.size === filteredServices.length && filteredServices.length > 0}
                         onChange={toggleSelectAll}
                         className="w-5 h-5 rounded-lg border-border bg-muted/50 text-primary focus:ring-primary/20 transition-all cursor-pointer"
                       />
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-primary h-11 px-4"
-                      onClick={() => toggleSort('sort_order')}
+                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4"
+                      aria-sort={sortField === 'sort_order' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                     >
-                      Order {sortField === 'sort_order' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      <button type="button" onClick={() => toggleSort('sort_order')} className="cursor-pointer hover:text-primary transition-colors">
+                        Order {sortField === 'sort_order' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      </button>
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-primary h-11 px-4"
-                      onClick={() => toggleSort('name')}
+                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4"
+                      aria-sort={sortField === 'name' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                     >
-                      Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      <button type="button" onClick={() => toggleSort('name')} className="cursor-pointer hover:text-primary transition-colors">
+                        Name {sortField === 'name' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      </button>
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-primary h-11 px-4 hidden md:table-cell"
-                      onClick={() => toggleSort('speed')}
+                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden md:table-cell"
+                      aria-sort={sortField === 'speed' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                     >
-                      Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      <button type="button" onClick={() => toggleSort('speed')} className="cursor-pointer hover:text-primary transition-colors">
+                        Platform/Category {sortField === 'speed' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      </button>
                     </TableHead>
                     <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden lg:table-cell">Provider</TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-primary h-11 px-4"
-                      onClick={() => toggleSort('rate')}
+                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4"
+                      aria-sort={sortField === 'rate' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                     >
-                      Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      <button type="button" onClick={() => toggleSort('rate')} className="cursor-pointer hover:text-primary transition-colors">
+                        Rate (Base) {sortField === 'rate' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      </button>
                     </TableHead>
                     <TableHead 
-                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap cursor-pointer hover:text-primary h-11 px-4 hidden xl:table-cell"
-                      onClick={() => toggleSort('popularity')}
+                      className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden xl:table-cell"
+                      aria-sort={sortField === 'popularity' ? (sortOrder === 'asc' ? 'ascending' : 'descending') : 'none'}
                     >
-                      Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      <button type="button" onClick={() => toggleSort('popularity')} className="cursor-pointer hover:text-primary transition-colors">
+                        Popularity {sortField === 'popularity' && (sortOrder === 'asc' ? '↑' : '↓')}
+                      </button>
                     </TableHead>
                     <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden md:table-cell">Health</TableHead>
                     <TableHead className="font-black uppercase text-[13px] tracking-widest whitespace-nowrap h-11 px-4 hidden sm:table-cell">Markup</TableHead>
@@ -909,7 +926,16 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredServices.map((svc) => (
+                  {filteredServices.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={12} className="py-16 text-center">
+                        <p className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">No services found</p>
+                        <p className="text-sm text-muted-foreground/60 mt-2">
+                          {searchQuery ? `Nothing matches "${searchQuery}".` : 'Add your first service to get started.'}
+                        </p>
+                      </TableCell>
+                    </TableRow>
+                  ) : filteredServices.map((svc) => (
                     <ServiceRow
                       key={svc.id}
                       svc={svc}
@@ -936,16 +962,17 @@ export default function ServicesClient({ initialServices, providers, platforms, 
           {/* Floating Bulk Action Bar */}
           {selectedIds.size > 0 && (
             <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[50] animate-in slide-in-from-bottom-8 duration-500">
-              <div className="bg-background/80 backdrop-blur-xl border border-primary/20 rounded-2xl px-6 py-4 shadow-2xl flex items-center gap-6">
+              <div className="bg-background/80 backdrop-blur-xl border border-primary/20 rounded-2xl px-4 sm:px-6 py-4 shadow-2xl flex flex-wrap items-center justify-center gap-x-6 gap-y-3 max-w-[calc(100vw-2rem)]">
                 <div className="flex flex-col">
                   <span className="text-[13px] font-black uppercase tracking-widest text-primary">{selectedIds.size} Selected</span>
                   <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Bulk Actions</span>
                 </div>
-                <div className="w-px h-8 bg-border" />
+                <div className="w-px h-8 bg-border hidden sm:block" />
                 <div className="flex items-center gap-2">
                   <Button 
                     variant="outline" 
                     size="sm"
+                    aria-label={`Enable ${selectedIds.size} selected services`}
                     className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-emerald-500/10 hover:text-emerald-500 hover:border-emerald-500/20"
                     onClick={() => {
                       (window as any)?.bpToast?.show?.(`Enabling ${selectedIds.size} services...`, 'info');
@@ -956,6 +983,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   <Button 
                     variant="outline" 
                     size="sm"
+                    aria-label={`Disable ${selectedIds.size} selected services`}
                     className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/20"
                     onClick={() => {
                       (window as any)?.bpToast?.show?.(`Disabling ${selectedIds.size} services...`, 'info');
@@ -966,6 +994,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   <Button 
                     variant="destructive" 
                     size="sm"
+                    aria-label={`Delete ${selectedIds.size} selected services`}
                     className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest shadow-lg shadow-destructive/20"
                     onClick={() => {
                       if (confirm(`Are you sure you want to delete ${selectedIds.size} services?`)) {
@@ -978,6 +1007,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </div>
                 <button 
                   onClick={() => setSelectedIds(new Set())}
+                  aria-label="Clear selection"
                   className="p-2 hover:bg-muted rounded-full transition-colors"
                 >
                   <X size={16} className="text-muted-foreground" />
@@ -989,6 +1019,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
         <TabsContent value="platforms">
           <div className="border rounded-lg bg-card overflow-hidden">
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
@@ -1000,7 +1031,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedPlatforms.map((p) => (
+                {sortedPlatforms.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-16 text-center">
+                      <p className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">No platforms yet</p>
+                      <p className="text-sm text-muted-foreground/60 mt-2">Create a platform to organise your services.</p>
+                    </TableCell>
+                  </TableRow>
+                ) : sortedPlatforms.map((p) => (
                   <TableRow key={p.id} className="group hover:bg-muted/30 transition-colors border-border">
                     <TableCell className="font-mono text-[14px] text-primary font-black px-4 py-2.5">#{p.sort_order || 0}</TableCell>
                     <TableCell className="px-4 py-2.5">
@@ -1024,11 +1062,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                       )}
                     </TableCell>
                     <TableCell className="text-right px-4 py-1.5">
-                      <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                        <Button onClick={() => handleOpenPlatformEdit(p)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-primary/10 hover:text-primary">
+                      <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                        <Button onClick={() => handleOpenPlatformEdit(p)} aria-label={`Edit platform ${p.name}`} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-primary/10 hover:text-primary">
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button onClick={() => handleDeletePlatform(p.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
+                        <Button onClick={() => handleDeletePlatform(p.id)} aria-label={`Delete platform ${p.name}`} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -1037,11 +1075,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 ))}
               </TableBody>
             </Table>
+            </div>
           </div>
         </TabsContent>
 
         <TabsContent value="categories">
           <div className="border rounded-lg bg-card overflow-hidden">
+            <div className="overflow-x-auto">
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
@@ -1053,7 +1093,14 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {sortedCategories.map((c) => (
+                {sortedCategories.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="py-16 text-center">
+                      <p className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">No categories yet</p>
+                      <p className="text-sm text-muted-foreground/60 mt-2">Create a category to group related services.</p>
+                    </TableCell>
+                  </TableRow>
+                ) : sortedCategories.map((c) => (
                   <TableRow key={c.id} className="group hover:bg-muted/30 transition-colors border-border">
                     <TableCell className="font-mono text-[13px] text-primary font-black px-4 py-2.5">#{c.sort_order || 0}</TableCell>
                     <TableCell className="px-4 py-2.5">
@@ -1075,11 +1122,11 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     </TableCell>
                     <TableCell className="font-black text-green-600 text-[14px] px-4 py-2.5">+{c.markup_pct}%</TableCell>
                     <TableCell className="text-right px-4 py-1.5">
-                      <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                        <Button onClick={() => handleOpenCategoryEdit(c)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-primary/10 hover:text-primary">
+                      <div className="flex justify-end gap-0.5 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                        <Button onClick={() => handleOpenCategoryEdit(c)} aria-label={`Edit category ${c.name}`} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-primary/10 hover:text-primary">
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button onClick={() => handleDeleteCategory(c.id)} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
+                        <Button onClick={() => handleDeleteCategory(c.id)} aria-label={`Delete category ${c.name}`} variant="ghost" size="icon" className="h-8 w-8 rounded-md hover:bg-destructive/10 hover:text-destructive">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -1088,15 +1135,19 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 ))}
               </TableBody>
             </Table>
+            </div>
           </div>
         </TabsContent>
       </Tabs>
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-5xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
-            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-border bg-muted/20">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsModalOpen(false); }}
+          >
+          <div ref={serviceModalRef} className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-5xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-border bg-muted/20 shrink-0">
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -1112,6 +1163,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
+                aria-label="Close dialog"
                 className="group relative p-2.5 bg-muted/50 hover:bg-muted rounded-xl transition-all active:scale-90 border border-border"
               >
                 <X size={20} className="text-muted-foreground group-hover:text-foreground transition-colors" />
@@ -1123,7 +1175,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 <div className="mb-8 space-y-3">
                   <div className="flex items-center gap-2 px-1">
                     <Layers className="w-4 h-4 text-primary" />
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">Provider Services Available</label>
+                    <span className="text-[11px] font-black uppercase tracking-[0.2em] text-primary">Provider Services Available</span>
                   </div>
                   <div className="grid grid-cols-1 gap-2 max-h-[220px] overflow-y-auto p-2 rounded-2xl border border-border bg-muted/30">
                     {providerServices.map((s) => (
@@ -1205,6 +1257,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Service Name</label>
                     <input
                       name="name"
+                      aria-label="Service Name"
                       value={formData.name || ''}
                       onChange={handleChange}
                       required
@@ -1218,6 +1271,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <div className="relative">
                       <select
                         name="platform_id"
+                        aria-label="Platform"
                         value={formData.platform_id || ''}
                         onChange={handleChange}
                         className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
@@ -1238,6 +1292,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <div className="relative">
                       <select
                         name="category_id"
+                        aria-label="Category"
                         value={formData.category_id || ''}
                         onChange={handleChange}
                         className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
@@ -1278,6 +1333,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         type="number"
                         step="0.0001"
                         name="rate_per_1000_base"
+                        aria-label="Rate ($ / 1k)"
                         value={formData.rate_per_1000_base ?? ''}
                         onChange={handleChange}
                         required
@@ -1297,6 +1353,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         type="number"
                         step="0.01"
                         name="markup_pct"
+                        aria-label="Markup %"
                         value={formData.markup_pct ?? ''}
                         onChange={handleChange}
                         className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono font-bold text-primary focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
@@ -1324,6 +1381,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <input
                       type="number"
                       name="sort_order"
+                      aria-label="Sort Order"
                       value={formData.sort_order ?? ''}
                       onChange={handleChange}
                       placeholder="e.g. 10"
@@ -1336,6 +1394,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <input
                       type="number"
                       name="popularity"
+                      aria-label="Popularity Weight"
                       value={formData.popularity ?? ''}
                       onChange={handleChange}
                       placeholder="e.g. 100"
@@ -1348,6 +1407,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <input
                       type="number"
                       name="min_qty"
+                      aria-label="Min Qty"
                       value={formData.min_qty ?? ''}
                       onChange={handleChange}
                       required
@@ -1360,6 +1420,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <input
                       type="number"
                       name="max_qty"
+                      aria-label="Max Qty"
                       value={formData.max_qty ?? ''}
                       onChange={handleChange}
                       required
@@ -1372,6 +1433,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <input
                       type="number"
                       name="refill_days"
+                      aria-label="Refill Days (0=No Exp)"
                       value={formData.refill_days ?? 0}
                       onChange={handleChange}
                       className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-mono focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
@@ -1383,6 +1445,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <div className="relative">
                       <select
                         name="provider_id"
+                        aria-label="Provider"
                         value={formData.provider_id || ''}
                         onChange={handleChange}
                         className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
@@ -1403,6 +1466,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <div className="flex gap-2">
                       <input
                         name="provider_service_id"
+                        aria-label="Provider Service ID"
                         value={formData.provider_service_id || ''}
                         onChange={handleChange}
                         required
@@ -1433,6 +1497,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Delivery Time</label>
                     <input
                       name="delivery_time"
+                      aria-label="Delivery Time"
                       value={formData.delivery_time || ''}
                       onChange={handleChange}
                       placeholder="e.g. 0-24 hours"
@@ -1444,6 +1509,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">ETA Hint</label>
                     <input
                       name="eta_hint"
+                      aria-label="ETA Hint"
                       value={formData.eta_hint || ''}
                       onChange={handleChange}
                       placeholder="e.g. Instant - 1 hour"
@@ -1455,6 +1521,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                     <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Description</label>
                     <textarea
                       name="description"
+                      aria-label="Description"
                       value={formData.description || ''}
                       onChange={handleTextAreaChange}
                       rows={3}
@@ -1483,6 +1550,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Form Type</label>
                         <select
                           name="type"
+                          aria-label="Form Type"
                           value={formData.type || 'Default'}
                           onChange={handleChange}
                           className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
@@ -1508,6 +1576,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         <input
                           type="text"
                           name="required_fields"
+                          aria-label="Required Fields (comma-separated)"
                           value={formData.required_fields?.join(', ') || ''}
                           onChange={(e) => setFormData({ ...formData, required_fields: e.target.value.split(',').map(s => s.trim()).filter(Boolean) })}
                           placeholder="e.g. link, quantity, comments"
@@ -1522,6 +1591,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         </div>
                         <textarea
                           name="extra_parameters"
+                          aria-label="Extra Parameters (JSON)"
                           value={JSON.stringify(formData.extra_parameters || {}, null, 2)}
                           onChange={(e) => {
                             try {
@@ -1541,6 +1611,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         </div>
                         <textarea
                           name="field_labels"
+                          aria-label="Field Labels (JSON)"
                           value={JSON.stringify(formData.field_labels || {}, null, 2)}
                           onChange={(e) => {
                             try {
@@ -1560,6 +1631,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                         </div>
                         <textarea
                           name="field_descriptions"
+                          aria-label="Field Descriptions (JSON)"
                           value={JSON.stringify(formData.field_descriptions || {}, null, 2)}
                           onChange={(e) => {
                             try {
@@ -1658,9 +1730,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {/* Platform Modal */}
       {isPlatformModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
-            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsPlatformModalOpen(false); }}
+          >
+          <div ref={platformModalRef} className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent shrink-0">
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
@@ -1674,19 +1749,21 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               </div>
               <button 
                 onClick={() => setIsPlatformModalOpen(false)} 
+                aria-label="Close dialog"
                 className="group relative p-2.5 bg-white/5 hover:bg-white/10 rounded-xl transition-all active:scale-90 border border-white/5"
               >
                 <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
             </div>
-            <form onSubmit={handlePlatformSubmit} className="p-8 sm:p-10 space-y-8">
+            <form onSubmit={handlePlatformSubmit} className="p-8 sm:p-10 space-y-8 flex-1 min-h-0 overflow-y-auto">
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform Name</label>
+                <label htmlFor="platform-name" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform Name</label>
                 <div className="relative group">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                     <Layers className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <input
+                    id="platform-name"
                     name="name"
                     value={platformFormData.name || ''}
                     onChange={(e) => setPlatformFormData(prev => ({ ...prev, name: e.target.value }))}
@@ -1696,19 +1773,20 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <ImagePicker 
                   label="Icon"
                   value={platformFormData.icon || ''}
                   onChange={(url) => setPlatformFormData(prev => ({ ...prev, icon: url }))}
                 />
                 <div className="space-y-2.5">
-                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
+                  <label htmlFor="platform-sort-order" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                       <Settings className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <input
+                      id="platform-sort-order"
                       name="sort_order"
                       type="number"
                       value={platformFormData.sort_order ?? ''}
@@ -1722,12 +1800,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </div>
               </div>
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Markup %</label>
+                <label htmlFor="platform-markup" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Markup %</label>
                 <div className="relative group">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                     <Coins className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <input
+                    id="platform-markup"
                     name="markup_pct"
                     type="number"
                     step="0.01"
@@ -1786,9 +1865,12 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       {/* Category Modal */}
       {isCategoryModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
-            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsCategoryModalOpen(false); }}
+          >
+          <div ref={categoryModalRef} className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-[2.5rem] shadow-[0_0_50px_-12px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent shrink-0">
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
@@ -1802,19 +1884,21 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               </div>
               <button 
                 onClick={() => setIsCategoryModalOpen(false)} 
+                aria-label="Close dialog"
                 className="group relative p-2.5 bg-white/5 hover:bg-white/10 rounded-xl transition-all active:scale-90 border border-white/5"
               >
                 <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
             </div>
-            <form onSubmit={handleCategorySubmit} className="p-8 sm:p-10 space-y-8">
+            <form onSubmit={handleCategorySubmit} className="p-8 sm:p-10 space-y-8 flex-1 min-h-0 overflow-y-auto">
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform</label>
+                <label htmlFor="category-platform" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Platform</label>
                 <div className="relative group">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                     <Layers className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <select
+                    id="category-platform"
                     name="platform_id"
                     value={categoryFormData.platform_id || ''}
                     onChange={(e) => setCategoryFormData(prev => ({ ...prev, platform_id: parseInt(e.target.value) }))}
@@ -1830,12 +1914,13 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                 </div>
               </div>
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Category Name</label>
+                <label htmlFor="category-name" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Category Name</label>
                 <div className="relative group">
                   <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                     <Settings className="h-4 w-4 text-muted-foreground" />
                   </div>
                   <input
+                    id="category-name"
                     name="name"
                     value={categoryFormData.name || ''}
                     onChange={(e) => setCategoryFormData(prev => ({ ...prev, name: e.target.value }))}
@@ -1845,19 +1930,20 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <ImagePicker 
                   label="Category Icon"
                   value={categoryFormData.icon || ''}
                   onChange={(url) => setCategoryFormData(prev => ({ ...prev, icon: url }))}
                 />
                 <div className="space-y-2.5">
-                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
+                  <label htmlFor="category-sort-order" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Sort Order</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                       <Settings className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <input
+                      id="category-sort-order"
                       name="sort_order"
                       type="number"
                       value={categoryFormData.sort_order ?? ''}
@@ -1870,14 +1956,15 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 <div className="space-y-2.5">
-                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Markup %</label>
+                  <label htmlFor="category-markup" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Markup %</label>
                   <div className="relative group">
                     <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-blue-500 pointer-events-none">
                       <Coins className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <input
+                      id="category-markup"
                       name="markup_pct"
                       type="number"
                       step="0.01"
@@ -1892,9 +1979,10 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   </div>
                 </div>
                 <div className="space-y-2.5">
-                  <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Sort</label>
+                  <label htmlFor="category-default-sort" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Sort</label>
                   <div className="relative">
                     <select
+                      id="category-default-sort"
                       name="default_sort"
                       value={categoryFormData.default_sort || 'default'}
                       onChange={(e) => setCategoryFormData(prev => ({ ...prev, default_sort: e.target.value }))}

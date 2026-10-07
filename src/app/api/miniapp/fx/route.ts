@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { createClient } from '@/lib/supabase/server';
+
 import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';

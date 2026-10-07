@@ -5,6 +5,7 @@ import { X, Upload, Trash2, Check, Search, Image as ImageIcon, Loader2 } from 'l
 import { Button } from '@/components/ui/button';
 import { getMediaLibrary, uploadMedia, deleteMedia } from '@/features/media/actions';
 import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 import { cn, toast } from '@/lib/shared/utils';
 import Image from 'next/image';
 
@@ -32,6 +33,8 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedUrl, setSelectedUrl] = useState(currentValue || '');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const panelRef = useModalDismiss<HTMLDivElement>(isOpen, onClose);
 
   useEffect(() => {
     if (isOpen) {
@@ -42,10 +45,13 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
   async function fetchMedia() {
     try {
       setLoading(true);
+      setLoadError(null);
       const data = await getMediaLibrary();
       setMedia(data);
     } catch (error) {
       console.error('Failed to fetch media:', error);
+      setLoadError('Could not load your media library. Please try again.');
+      toast.error('Failed to load media library');
     } finally {
       setLoading(false);
     }
@@ -105,25 +111,29 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
 
   return (
     <ClientPortal>
-      <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="bg-background w-full max-w-4xl h-[80vh] rounded-xl shadow-2xl flex flex-col overflow-hidden border border-white/10 animate-in zoom-in-95 duration-200">
+      <div
+        className="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+        onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      >
+      <div ref={panelRef} className="bg-background w-full max-w-4xl h-[80vh] rounded-xl shadow-2xl flex flex-col overflow-hidden border border-white/10 animate-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="flex justify-between items-center p-5 border-b border-white/5 bg-muted/30">
+        <div className="flex justify-between items-center p-5 border-b border-white/5 bg-muted/30 shrink-0">
           <div>
             <h2 className="text-xl font-black uppercase tracking-tight">Image Library</h2>
             <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Select or upload icons and logos</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-white/10 rounded-full transition-all">
+          <button onClick={onClose} aria-label="Close dialog" className="p-2 hover:bg-white/10 rounded-full transition-all">
             <X size={24} />
           </button>
         </div>
 
         {/* Toolbar */}
-        <div className="p-5 border-b border-white/5 flex flex-col sm:flex-row gap-5 justify-between items-center">
+        <div className="p-5 border-b border-white/5 flex flex-col sm:flex-row gap-5 justify-between items-center shrink-0">
           <div className="relative w-full sm:w-80">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <input
               placeholder="Search images..."
+              aria-label="Search images"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-11 bg-muted/50 border border-white/5 rounded-lg pl-11 pr-4 text-[13px] font-medium focus:ring-1 focus:ring-blue-500 outline-none"
@@ -161,6 +171,14 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
               <Loader2 className="h-10 w-10 animate-spin text-blue-500" />
               <p className="text-[11px] font-black uppercase tracking-widest">Loading Library...</p>
             </div>
+          ) : loadError ? (
+            <div className="h-full flex flex-col items-center justify-center text-red-500 gap-4">
+              <ImageIcon size={64} strokeWidth={1} className="opacity-40" />
+              <p className="text-[13px] font-bold max-w-xs text-center">{loadError}</p>
+              <Button variant="outline" onClick={fetchMedia} className="h-10 px-6 text-[11px] font-black uppercase tracking-widest">
+                Retry
+              </Button>
+            </div>
           ) : filteredMedia.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center text-muted-foreground gap-4 opacity-50">
               <ImageIcon size={64} strokeWidth={1} />
@@ -171,9 +189,19 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
               {filteredMedia.map((item) => (
                 <div 
                   key={item.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Select ${item.file_name}`}
+                  aria-pressed={selectedUrl === item.file_url}
                   onClick={() => setSelectedUrl(item.file_url)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedUrl(item.file_url);
+                    }
+                  }}
                   className={cn(
-                    "group relative aspect-square rounded-xl border-2 overflow-hidden cursor-pointer transition-all",
+                    "group relative aspect-square rounded-xl border-2 overflow-hidden cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-500/40",
                     selectedUrl === item.file_url ? "border-blue-500 ring-4 ring-blue-500/20" : "border-white/5 hover:border-white/20"
                   )}
                 >
@@ -187,10 +215,11 @@ export default function MediaLibraryModal({ isOpen, onClose, onSelect, currentVa
                   />
                   
                   {/* Overlay */}
-                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center justify-center gap-2">
                     <button 
                       onClick={(e) => handleDelete(e, item)}
                       disabled={deletingId === item.id}
+                      aria-label={`Delete ${item.file_name}`}
                       className={cn(
                         "p-2 rounded-lg text-white transition-all flex items-center gap-2",
                         confirmDeleteId === item.id 

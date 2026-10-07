@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import Link from 'next/link';
 import { getAdminContext, canAccess } from '@/lib/auth';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import FXRefreshButton from '@/features/fx/components/FXRefreshButton';
@@ -14,7 +15,7 @@ export default async function FXPage() {
     return (
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+        <p>Please <Link className="underline" href="/login">sign in</Link> as an admin.</p>
       </div>
     );
   }

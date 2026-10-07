@@ -1,4 +1,5 @@
 import { getAdminContext, canAccess } from '@/lib/auth';
+import Link from 'next/link';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export const dynamic = 'force-dynamic';
@@ -24,13 +25,13 @@ export default async function UsersPage() {
     return (
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+        <p>Please <Link className="underline" href="/login">sign in</Link> as an admin.</p>
       </div>
     );
   }
 
   console.log('[UsersPage] Fetching users, FX rates and referral stats');
-  let users = [], fxRates = [], referralStats = [];
+  let users: any[] = [], fxRates: any[] = [], referralStats: any[] = [];
   try {
     const [usersRes, fxRes, statsRes] = await Promise.all([
       adminSupabase.from('users').select('*').order('created_at', { ascending: false }),

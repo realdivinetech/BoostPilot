@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { syncProviderServices } from '@/lib/providers/sync'
 import { requireAdminAuth } from '@/lib/api/auth'
-import { revalidatePath } from 'next/cache'
 
 export async function POST(req: Request) {
   const auth = await requireAdminAuth(req)

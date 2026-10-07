@@ -2,7 +2,7 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
-import { getAdminContext, canAccess } from '@/lib/auth';
+import { getAdminContext } from '@/lib/auth';
 
 const BUCKET_NAME = 'media';
 

@@ -48,8 +48,8 @@ describe('TicketDetail', () => {
     render(<TicketDetail ticket={mockTicket as any} />);
 
     expect(screen.getByText('Test Subject')).toBeInTheDocument();
-    expect(screen.getByText(/Billing/)).toBeInTheDocument();
-    expect(screen.getByText(/@testuser/)).toBeInTheDocument();
+    expect(screen.getByText('Billing')).toBeInTheDocument();
+    expect(screen.getAllByText('@testuser').length).toBeGreaterThan(0);
     expect(screen.getByText('Hello, I have a question.')).toBeInTheDocument();
     expect(screen.getByText('Sure, how can I help?')).toBeInTheDocument();
   });

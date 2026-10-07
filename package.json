@@ -13,11 +13,10 @@
     "test:smoke": "node --max-old-space-size=4096 node_modules/vitest/vitest.mjs run src/tests/smoke",
     "test:all": "node --max-old-space-size=4096 node_modules/vitest/vitest.mjs run src/tests",
     "test:ui": "vitest --ui",
-    "lint": "next lint",
-    "lint:ci": "next lint",
+    "lint": "eslint .",
+    "lint:ci": "eslint . --max-warnings 0",
     "typecheck": "tsc --noEmit",
-    "pyright": "pyright bot/",
-    "diagnose": "node diagnose.js"
+    "pyright": ".venv\\Scripts\\pyright bot/"
   },
   "dependencies": {
     "@radix-ui/react-label": "^2.1.8",
@@ -25,25 +24,19 @@
     "@radix-ui/react-slot": "^1.0.2",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.101.1",
-    "@ton/crypto": "^3.3.0",
-    "@ton/ton": "^16.1.0",
     "@tonconnect/ui": "^2.3.1",
     "@twa-dev/sdk": "^8.0.2",
     "@types/crypto-js": "^4.2.2",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.0",
     "crypto-js": "^4.2.0",
-    "dotenv": "^17.4.0",
     "framer-motion": "^12.38.0",
     "lucide-react": "^0.344.0",
     "next": "^16.2.2",
-    "pg": "^8.17.1",
     "react": "^18",
     "react-dom": "^18",
     "tailwind-merge": "^2.2.1",
-    "tailwindcss-animate": "^1.0.7",
-    "ton-core": "^0.53.0",
-    "zod": "^3.22.4"
+    "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
     "@testing-library/dom": "^10.0.0",

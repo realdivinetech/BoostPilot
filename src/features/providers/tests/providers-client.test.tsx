@@ -33,15 +33,15 @@ const mockProviders = [
 
 describe('ProvidersClient', () => {
   it('renders initial providers', () => {
-    render(<ProvidersClient initialProviders={mockProviders} />);
+    render(<ProvidersClient initialProviders={mockProviders} platforms={[]} />);
     
     expect(screen.getByText('Provider 1')).toBeInTheDocument();
     expect(screen.getByText(/10% Base Markup/i)).toBeInTheDocument();
-    expect(screen.getByText(/100ms/i)).toBeInTheDocument();
+    expect(screen.getByText(/100.50 USD/)).toBeInTheDocument();
   });
 
   it('opens add provider modal', () => {
-    render(<ProvidersClient initialProviders={mockProviders} />);
+    render(<ProvidersClient initialProviders={mockProviders} platforms={[]} />);
     
     const addButton = screen.getByText('Add Provider');
     fireEvent.click(addButton);
@@ -50,7 +50,7 @@ describe('ProvidersClient', () => {
   });
 
   it('opens edit provider modal', () => {
-    render(<ProvidersClient initialProviders={mockProviders} />);
+    render(<ProvidersClient initialProviders={mockProviders} platforms={[]} />);
     
     // Find the edit button (pencil icon)
     const editButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-pencil'));
@@ -76,7 +76,7 @@ describe('ProvidersClient', () => {
       ]
     });
 
-    render(<ProvidersClient initialProviders={mockProviders} />);
+    render(<ProvidersClient initialProviders={mockProviders} platforms={[]} />);
     
     // Find browser button (search icon)
     const browserButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-search'));
@@ -90,14 +90,14 @@ describe('ProvidersClient', () => {
 
   it('calls deleteProvider when delete button is clicked', async () => {
     const { deleteProvider } = await import('@/features/providers/actions');
-    window.confirm = vi.fn(() => true);
     
-    render(<ProvidersClient initialProviders={mockProviders} />);
+    render(<ProvidersClient initialProviders={mockProviders} platforms={[]} />);
     
     const deleteButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-trash2'));
     fireEvent.click(deleteButtons[0]);
-    
-    expect(window.confirm).toHaveBeenCalled();
+    expect(deleteProvider).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete Provider 1' }));
     expect(deleteProvider).toHaveBeenCalledWith(1);
   });
 });

@@ -174,7 +174,7 @@ export async function POST(req: NextRequest) {
       
       // Use atomic RPC to process the successful deposit and avoid duplicate credits
       const manualReference = `manual_check_${transaction.id}_${new Date().toISOString()}`;
-      const { data: rpcResult, error: rpcError } = await adminSupabase.rpc('process_webhook_deposit_atomic', {
+      const { data: _rpcResult, error: rpcError } = await adminSupabase.rpc('process_webhook_deposit_atomic', {
         p_transaction_id: transaction.id,
         p_user_id: transaction.user_id,
         p_gateway: gateway || 'manual',

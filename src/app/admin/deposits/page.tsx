@@ -1,6 +1,8 @@
 import { getAdminContext, canAccess } from '@/lib/auth';
+import Link from 'next/link';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import DepositsClient from '@/features/admin/components/deposits-client';
+import { TruncatedNotice } from '@/features/admin/components/TruncatedNotice';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +14,7 @@ export default async function DepositsPage() {
     return (
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+        <p>Please <Link className="underline" href="/login">sign in</Link> as an admin.</p>
       </div>
     );
   }
@@ -40,17 +42,23 @@ export default async function DepositsPage() {
       )
     `)
     .eq('type', 'add_fund')
-    .order('created_at', { ascending: false });
+    .order('created_at', { ascending: false })
+    // Bounded fetch: this page previously pulled every deposit on every load.
+    // Newest-first, so the window is always the most relevant.
+    .limit(2000);
 
   if (error) {
     console.error('[Admin Deposits] Error fetching transactions:', error);
   }
+
+  const truncated = (txs?.length ?? 0) >= 2000;
 
   return (
     <AdminPageShell
       title="Deposits"
       subtitle="View and manage user deposit transactions."
     >
+      {truncated && <TruncatedNotice resource="deposits" loaded={txs!.length} />}
       <DepositsClient initialTransactions={txs || []} />
     </AdminPageShell>
   );

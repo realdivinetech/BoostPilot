@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { updateGatewayFees, updateGatewayLimits, toggleGateway, updateGatewayDepositLimits, updateGatewayDescription } from '../actions';
 import { Switch } from '@/components/ui/switch';
+import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 interface GatewayConfigModalProps {
   isOpen: boolean;
@@ -39,6 +41,7 @@ export default function GatewayConfigModal({
   const [isEnabled, setIsEnabled] = useState(gateway.enabled);
   const [description, setDescription] = useState(gateway.description || '');
   const [activeTab, setActiveTab] = useState<'settings' | 'fees' | 'limits' | 'deposit'>('settings');
+  const panelRef = useModalDismiss<HTMLDivElement>(isOpen, onClose);
 
   const handleToggleGateway = async () => {
     setIsLoading(true);
@@ -156,8 +159,12 @@ export default function GatewayConfigModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center">
-      <div className="bg-white dark:bg-slate-900 rounded-lg shadow-lg max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+    <ClientPortal>
+    <div
+      className="fixed inset-0 z-[100] bg-black/50 flex items-center justify-center"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      <div ref={panelRef} className="bg-white dark:bg-slate-900 rounded-lg shadow-lg max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-slate-700 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-slate-800 dark:to-slate-700">
           <div>
@@ -168,6 +175,7 @@ export default function GatewayConfigModal({
           </div>
           <button
             onClick={onClose}
+            aria-label="Close dialog"
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 text-2xl font-light"
           >
             ×
@@ -226,10 +234,11 @@ export default function GatewayConfigModal({
               {/* Description Field */}
               <div className="space-y-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label htmlFor="gw-description" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     Gateway Description
                   </label>
                   <textarea
+                    id="gw-description"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Enter a description for users (e.g., 'Fast delivery, supports all local banks')"
@@ -266,10 +275,11 @@ export default function GatewayConfigModal({
           {activeTab === 'fees' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="gw-fee-pct" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Fee Percentage (%)
                 </label>
                 <input
+                  id="gw-fee-pct"
                   type="number"
                   min="0"
                   max="100"
@@ -284,10 +294,11 @@ export default function GatewayConfigModal({
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="gw-fixed-fee" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Fixed Fee (cents, optional)
                 </label>
                 <input
+                  id="gw-fixed-fee"
                   type="number"
                   min="0"
                   value={fixedFeeCents}
@@ -313,10 +324,11 @@ export default function GatewayConfigModal({
           {activeTab === 'limits' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="gw-daily-limit" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Daily Limit (USD)
                 </label>
                 <input
+                  id="gw-daily-limit"
                   type="number"
                   min="0"
                   value={dailyLimit}
@@ -329,10 +341,11 @@ export default function GatewayConfigModal({
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="gw-monthly-limit" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Monthly Limit (USD)
                 </label>
                 <input
+                  id="gw-monthly-limit"
                   type="number"
                   min="0"
                   value={monthlyLimit}
@@ -358,10 +371,11 @@ export default function GatewayConfigModal({
           {activeTab === 'deposit' && (
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                <label htmlFor="gw-limit-currency" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   Limit Currency
                 </label>
                 <select
+                  id="gw-limit-currency"
                   value={limitCurrency}
                   onChange={(e) => setLimitCurrency(e.target.value)}
                   className="w-full px-4 py-2 border border-gray-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
@@ -377,12 +391,13 @@ export default function GatewayConfigModal({
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label htmlFor="gw-min-deposit" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     Min Deposit
                   </label>
                   <input
+                    id="gw-min-deposit"
                     type="number"
                     step="0.01"
                     min="0"
@@ -392,10 +407,11 @@ export default function GatewayConfigModal({
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                  <label htmlFor="gw-max-deposit" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     Max Deposit
                   </label>
                   <input
+                    id="gw-max-deposit"
                     type="number"
                     step="0.01"
                     min="0"
@@ -434,5 +450,6 @@ export default function GatewayConfigModal({
         </div>
       </div>
     </div>
+    </ClientPortal>
   );
 }

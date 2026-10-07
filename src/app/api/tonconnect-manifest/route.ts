@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-export async function GET(req: NextRequest) {
+export async function GET(_req: NextRequest) {
   const productionUrl = 'https://boost-pilot-three.vercel.app';
   
   // Hardcode the origin for production to be absolutely sure no backticks are injected

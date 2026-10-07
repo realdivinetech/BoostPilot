@@ -5,7 +5,7 @@ import { mockUser, mockOrders, mockServices } from '../mocks/data';
 import React from 'react';
 
 // Use vi.hoisted for variables used in vi.mock
-const { mockOn, mockSubscribe, mockChannel } = vi.hoisted(() => {
+const { mockOn, _mockSubscribe, mockChannel } = vi.hoisted(() => {
   const on = vi.fn().mockReturnThis();
   const subscribe = vi.fn().mockImplementation((cb) => {
     if (typeof cb === 'function') {

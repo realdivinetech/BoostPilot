@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/server';
+
 import { getTelegramUser } from '@/lib/telegram';
 import { getOrCreateUser } from '@/lib/supabase/user';
 
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     const referralLink = `https://t.me/${botUsername}?start=${dbUser.referral_code}`;
 
     // 3. Get leaderboard (top 5 referrers) - using admin client because this spans all users
-    const { data: leaderboardData, error: leaderboardError } = await adminSupabase
+    const { data: leaderboardData, error: _leaderboardError } = await adminSupabase
       .rpc('get_referral_leaderboard', { limit_count: 5 });
 
     let leaderboard = leaderboardData || [];

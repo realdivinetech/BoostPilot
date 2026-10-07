@@ -71,7 +71,8 @@ describe('UsersClient', () => {
 
     expect(screen.getByText('Test User 1')).toBeInTheDocument();
     expect(screen.getByText('@testuser1')).toBeInTheDocument();
-    expect(screen.getByText('USD 100.00')).toBeInTheDocument();
+    const balanceCell = screen.getByText('100.00').closest('td');
+    expect(balanceCell).toHaveTextContent(/USD/);
     expect(screen.getByText('Blocked')).toBeInTheDocument();
     expect(screen.getByText('Active')).toBeInTheDocument();
   });
@@ -89,7 +90,7 @@ describe('UsersClient', () => {
   it('opens edit modal and updates user', async () => {
     const { updateUser } = await import('@/features/users/actions');
     
-    const { container } = renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} adminRole="owner" />);
+    const { _container } = renderWithProvider(<UsersClient initialUsers={mockUsers} fxRates={mockFxRates} adminRole="owner" />);
 
     // Find all buttons. The edit buttons are usually the first ones in the action group.
     const buttons = screen.getAllByRole('button');

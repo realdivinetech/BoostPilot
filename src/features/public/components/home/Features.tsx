@@ -1,4 +1,4 @@
-import { siteConfig } from "@/config/site";
+
 import { Zap, Shield, Clock, TrendingUp, Search, Smartphone } from "lucide-react";
 
 export function Features() {
@@ -10,7 +10,7 @@ export function Features() {
 
       <div className="container mx-auto px-6">
         <div className="text-center mb-24">
-          <h4 className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 text-xs font-black uppercase tracking-[0.5em] mb-6">Core Capabilities</h4>
+          <p className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 text-xs font-black uppercase tracking-[0.5em] mb-6">Core Capabilities</p>
           <h2 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase leading-none">
             Everything You Need <br /><span className="text-white/10">To Scale</span>
           </h2>
@@ -25,7 +25,8 @@ export function Features() {
               color: "text-blue-400",
               bg: "bg-blue-400/10",
               border: "hover:border-blue-500/50",
-              shadow: "hover:shadow-[0_0_40px_rgba(59,130,246,0.1)]"
+              shadow: "hover:shadow-[0_0_40px_rgba(59,130,246,0.1)]",
+              glow: "to-blue-500/5"
             },
             {
               title: "Secure Payments",
@@ -34,7 +35,8 @@ export function Features() {
               color: "text-purple-400",
               bg: "bg-purple-400/10",
               border: "hover:border-purple-500/50",
-              shadow: "hover:shadow-[0_0_40px_rgba(168,85,247,0.1)]"
+              shadow: "hover:shadow-[0_0_40px_rgba(168,85,247,0.1)]",
+              glow: "to-purple-500/5"
             },
             {
               title: "24/7 Support",
@@ -43,7 +45,8 @@ export function Features() {
               color: "text-orange-400",
               bg: "bg-orange-400/10",
               border: "hover:border-orange-500/50",
-              shadow: "hover:shadow-[0_0_40px_rgba(249,115,22,0.1)]"
+              shadow: "hover:shadow-[0_0_40px_rgba(249,115,22,0.1)]",
+              glow: "to-orange-500/5"
             },
             {
               title: "Growth Analytics",
@@ -52,7 +55,8 @@ export function Features() {
               color: "text-green-400",
               bg: "bg-green-400/10",
               border: "hover:border-green-500/50",
-              shadow: "hover:shadow-[0_0_40px_rgba(34,197,94,0.1)]"
+              shadow: "hover:shadow-[0_0_40px_rgba(34,197,94,0.1)]",
+              glow: "to-green-500/5"
             },
             {
               title: "Massive Catalog",
@@ -61,7 +65,8 @@ export function Features() {
               color: "text-pink-400",
               bg: "bg-pink-400/10",
               border: "hover:border-pink-500/50",
-              shadow: "hover:shadow-[0_0_40px_rgba(236,72,153,0.1)]"
+              shadow: "hover:shadow-[0_0_40px_rgba(236,72,153,0.1)]",
+              glow: "to-pink-500/5"
             },
             {
               title: "Mobile First",
@@ -70,7 +75,8 @@ export function Features() {
               color: "text-cyan-400",
               bg: "bg-cyan-400/10",
               border: "hover:border-cyan-500/50",
-              shadow: "hover:shadow-[0_0_40px_rgba(6,182,212,0.1)]"
+              shadow: "hover:shadow-[0_0_40px_rgba(6,182,212,0.1)]",
+              glow: "to-cyan-500/5"
             }
           ].map((feature) => (
             <div 
@@ -78,7 +84,7 @@ export function Features() {
               className={`p-12 rounded-[3.5rem] bg-white/[0.03] border border-white/5 ${feature.border} ${feature.shadow} transition-all duration-500 group relative overflow-hidden`}
             >
               {/* Hover gradient background */}
-              <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10 bg-gradient-to-br from-transparent to-${feature.color.split('-')[1]}-500/5`}></div>
+              <div className={`absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10 bg-gradient-to-br from-transparent ${feature.glow}`}></div>
               
               <div className={`w-20 h-20 rounded-3xl ${feature.bg} flex items-center justify-center mb-10 group-hover:scale-110 group-hover:rotate-3 transition-all duration-500 shadow-xl`}>
                 <feature.icon className={`w-10 h-10 ${feature.color} drop-shadow-[0_0_8px_currentColor]`} />

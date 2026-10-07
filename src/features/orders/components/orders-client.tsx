@@ -11,12 +11,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
-import { Edit, X, Search, CheckCircle, Clock, AlertCircle, ChevronDown, RefreshCw, Undo, DollarSign, ArrowUpCircle } from 'lucide-react';
+import { Edit, X, Search, ChevronDown, RefreshCw, Undo, ArrowUpCircle } from 'lucide-react';
 import { updateOrderStatus, resubmitOrder } from '@/features/orders/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { TruncatedNotice } from '@/features/admin/components/TruncatedNotice';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { cn } from '@/lib/shared/utils';
+
 
 interface Order {
   id: string;
@@ -54,9 +55,11 @@ interface OrdersClientProps {
   initialOrders: Order[];
   fxRates: FXRate[];
   role?: string;
+  /** True when the server capped the fetch — see TruncatedNotice. */
+  truncated?: boolean;
 }
 
-export default function OrdersClient({ initialOrders, fxRates, role }: OrdersClientProps) {
+export default function OrdersClient({ initialOrders, fxRates, role, truncated = false }: OrdersClientProps) {
   const { currency: adminCurrency } = useCurrency();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentOrder, setCurrentOrder] = useState<Order | null>(null);
@@ -239,6 +242,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
         </div>
       }
     >
+      {truncated && <TruncatedNotice resource="orders" loaded={initialOrders.length} />}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm font-medium">Showing {filteredOrders.length} of {initialOrders.length} orders</p>
         <p className="text-sm text-muted-foreground">Admin currency: {adminCurrency}</p>
@@ -421,6 +425,7 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
+                aria-label="Close edit order"
                 className="p-2.5 bg-muted/50 hover:bg-muted rounded-xl transition-all active:scale-90 border border-border"
               >
                 <X size={20} className="text-muted-foreground" />
@@ -431,9 +436,11 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="space-y-6">
                   <div className="space-y-2.5">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
+                    <label htmlFor="order-status" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
                     <div className="relative group">
                       <select
+                        id="order-status"
+                        aria-label="Order status"
                         value={newStatus}
                         onChange={(e) => setNewStatus(e.target.value)}
                         className="w-full h-12 bg-muted/30 border border-border rounded-xl px-4 text-[14px] font-bold text-foreground focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none appearance-none cursor-pointer"
@@ -456,8 +463,9 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                   
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2.5">
-                      <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Start Count</label>
+                      <label htmlFor="order-start-count" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Start Count</label>
                       <input
+                        id="order-start-count"
                         type="number"
                         value={newStartCount}
                         onChange={(e) => setNewStartCount(e.target.value === '' ? '' : Number(e.target.value))}
@@ -467,8 +475,9 @@ export default function OrdersClient({ initialOrders, fxRates, role }: OrdersCli
                     </div>
 
                     <div className="space-y-2.5">
-                      <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Remains</label>
+                      <label htmlFor="order-remains" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Remains</label>
                       <input
+                        id="order-remains"
                         type="number"
                         value={newRemains}
                         onChange={(e) => setNewRemains(e.target.value === '' ? '' : Number(e.target.value))}

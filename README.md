@@ -6,7 +6,7 @@ BoostPilot is a professional, private Social Media Marketing (SMM) automation pl
 
 BoostPilot is built with a modern, distributed architecture:
 
--   **Frontend (Next.js 14)**:
+-   **Frontend (Next.js 16)**:
     -   **Public Website**: `/` - Official landing page, service catalog, and legal documentation.
     -   **Admin Dashboard**: `/admin` - Management interface for services, users, orders, and system settings.
     -   **Telegram Mini App (TWA)**: `/miniapp` - Responsive, tab-based mobile interface for end-users.
@@ -75,8 +75,20 @@ BoostPilot is built with a modern, distributed architecture:
 -   **Telegram Bot Token** (from @BotFather)
 
 ### 1. Database Setup
-1.  Run the consolidated schema in your Supabase SQL Editor: `supabase/consolidated/full_schema.sql`.
-2.  Deploy Edge Functions:
+1.  The database is defined by `supabase/migrations/` — apply them in order with the CLI:
+    ```bash
+    supabase link --project-ref <ref>
+    supabase db push
+    ```
+    For a brand-new project only, you may bootstrap from `supabase/consolidated/full_schema.sql`
+    instead and then run `supabase migration repair --status applied` to mark the migrations as
+    applied. Do not run both.
+2.  Store the service-role key in the database vault so no SQL carries it in plaintext:
+    ```sql
+    SELECT vault.create_secret('<service-role-key>', 'SUPABASE_SERVICE_ROLE_KEY');
+    ```
+    The sync/cron helper functions read it from `vault.decrypted_secrets`. Never hardcode it.
+3.  Deploy Edge Functions:
     ```bash
     cd supabase
     supabase functions deploy place_order

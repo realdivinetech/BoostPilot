@@ -45,7 +45,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ show, success, error, info, warning }}>
       {children}
-      <div className="fixed bottom-4 right-4 z-[1000] flex flex-col gap-2 pointer-events-none">
+      <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-[1000] flex flex-col gap-2 pointer-events-none">
         {toasts.map(toast => (
           <ToastItem key={toast.id} toast={toast} onClose={() => removeToast(toast.id)} />
         ))}
@@ -78,8 +78,13 @@ function ToastItem({ toast, onClose }: { toast: Toast; onClose: () => void }) {
     )}>
       <Icon className="h-5 w-5 shrink-0" />
       <span className="text-[13px] font-bold flex-1">{toast.message}</span>
-      <button onClick={onClose} className="p-1 hover:bg-black/5 dark:hover:bg-white/10 rounded-lg transition-colors shrink-0">
-        <X className="h-4 w-4" />
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Dismiss notification"
+        className="p-1 hover:bg-black/5 dark:hover:bg-white/10 rounded-lg transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+      >
+        <X className="h-4 w-4" aria-hidden="true" />
       </button>
     </div>
   );

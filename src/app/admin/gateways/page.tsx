@@ -1,4 +1,5 @@
 import { getAdminContext, canAccess } from '@/lib/auth';
+import Link from 'next/link';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { createAdminClient } from '@/lib/supabase/admin';
 import GatewaysGrid from '@/features/gateways/components/GatewaysGrid';
@@ -12,7 +13,7 @@ export default async function GatewaysPage() {
     return (
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+        <p>Please <Link className="underline" href="/login">sign in</Link> as an admin.</p>
       </div>
     );
   }

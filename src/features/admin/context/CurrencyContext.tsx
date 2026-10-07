@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useSyncExternalStore } from 'react';
 
 type CurrencyContextType = {
   currency: string;
@@ -13,30 +13,54 @@ type CurrencyContextType = {
 
 const CurrencyContext = createContext<CurrencyContextType | undefined>(undefined);
 
-export function CurrencyProvider({ children, initialFxRates = [] }: { children: React.ReactNode, initialFxRates?: any[] }) {
-  const [currency, setCurrencyState] = useState('USD');
-  const [fxRates, setFxRates] = useState<any[]>(initialFxRates);
-  const [isReady, setIsReady] = useState(false);
+const DISPLAY_CURRENCY_KEY = 'admin_display_currency';
+const currencyListeners = new Set<() => void>();
 
-  useEffect(() => {
-    const saved = localStorage.getItem('admin_display_currency');
-    if (saved) {
-      setCurrencyState(saved);
-    }
-    if (initialFxRates && initialFxRates.length > 0) {
-      setFxRates(initialFxRates);
-    }
-    setIsReady(true);
-  }, [initialFxRates]);
+function readDisplayCurrency(): string {
+  if (typeof window === 'undefined') return 'USD';
+  return window.localStorage.getItem(DISPLAY_CURRENCY_KEY) || 'USD';
+}
+
+function subscribeDisplayCurrency(onStoreChange: () => void): () => void {
+  currencyListeners.add(onStoreChange);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === DISPLAY_CURRENCY_KEY || event.key === null) onStoreChange();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    currencyListeners.delete(onStoreChange);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+const subscribeNothing = () => () => {};
+const clientMounted = () => true;
+const serverMounted = () => false;
+const serverCurrency = () => 'USD';
+
+export function CurrencyProvider({ children, initialFxRates = [] }: { children: React.ReactNode, initialFxRates?: any[] }) {
+  // localStorage cannot be read during SSR, so both values come from a store
+  // that reports the server answer during hydration and the live answer after.
+  const currency = useSyncExternalStore(subscribeDisplayCurrency, readDisplayCurrency, serverCurrency);
+  const isReady = useSyncExternalStore(subscribeNothing, clientMounted, serverMounted);
+
+  const [fxRates, setFxRates] = useState<any[]>(initialFxRates);
+  const [prevInitialFxRates, setPrevInitialFxRates] = useState(initialFxRates);
+  if (initialFxRates.length > 0 && prevInitialFxRates !== initialFxRates) {
+    setPrevInitialFxRates(initialFxRates);
+    setFxRates(initialFxRates);
+  }
 
   const setCurrency = (curr: string) => {
-    setCurrencyState(curr);
-    localStorage.setItem('admin_display_currency', curr);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(DISPLAY_CURRENCY_KEY, curr);
+    }
+    currencyListeners.forEach((listener) => listener());
   };
 
   const formatPrice = (amount: number, fromCurrency: string = 'USD') => {
     if (!amount) return `${currency} 0.00`;
-    
+
     // 1. Convert to USD first if not already USD
     let amountInUsd = amount;
     if (fromCurrency !== 'USD') {

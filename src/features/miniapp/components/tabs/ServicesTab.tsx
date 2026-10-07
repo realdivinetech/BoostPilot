@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Search, Heart, Plus, ChevronDown } from 'lucide-react';
+import React from 'react';
+import { Search, Heart, Plus } from 'lucide-react';
 import { ServiceIcon } from '../ServiceIcon';
-import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice, getDisplayHealth } from '../../utils';
+import { getPlatformIcon, getEffectiveMarkup, formatPrice, getDisplayHealth } from '../../utils';
 import {
   Select,
   SelectContent,
@@ -44,8 +44,8 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   setSearchQuery,
   showFavoritesOnly,
   setShowFavoritesOnly,
-  sortBy,
-  setSortBy,
+  sortBy: _sortBy,
+  setSortBy: _setSortBy,
   sortedServices,
   selectedPlatformId,
   setSelectedPlatformId,
@@ -58,7 +58,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
   setSelectedService,
   triggerHaptic,
   getPrice,
-  canSeeProviders,
+  canSeeProviders: _canSeeProviders,
   ServicesSkeleton,
   handleTabChange
 }) => {
@@ -76,7 +76,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             <input 
               type="text"
               placeholder="SEARCH SERVICES..."
-              className={`w-full text-[11px] font-black uppercase tracking-widest rounded-xl py-3 pl-10 pr-10 focus:outline-none transition-all border ${
+              className={`w-full text-base font-black uppercase tracking-widest rounded-xl py-3 pl-10 pr-10 focus:outline-none transition-all border ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
                   : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-blue-500/50'
@@ -86,6 +86,9 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             />
           </div>
           <button
+            type="button"
+            aria-label="Show favorites only"
+            aria-pressed={showFavoritesOnly}
             onClick={() => {
               setShowFavoritesOnly(!showFavoritesOnly);
               triggerHaptic('selection');
@@ -243,12 +246,25 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
             No Services Found
           </div>
         ) : (
-          <div className="divide-y divide-white/5 dark:divide-white/5 divide-gray-100">
+          <div className={`divide-y ${theme === 'dark' ? 'divide-white/5' : 'divide-gray-100'}`}>
             {sortedServices.map(service => {
               const isDown = service.providers?.status === 'down';
               return (
                 <div 
                   key={service.id}
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    if (isDown) {
+                      triggerHaptic('error');
+                      return;
+                    }
+                    setSelectedService(service);
+                    handleTabChange('new-order');
+                    triggerHaptic('selection');
+                  }}
                   onClick={() => {
                     if (isDown) {
                       triggerHaptic('error');
@@ -275,15 +291,18 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
                     />
                   </div>
 
-                  <div 
+                  <button 
+                    type="button"
+                    aria-label={favorites.includes(service.id) ? `Remove ${service.name} from favorites` : `Add ${service.name} to favorites`}
+                    aria-pressed={favorites.includes(service.id)}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleFavorite(service.id);
                     }}
-                    className="w-8 h-8 flex-shrink-0 flex items-center justify-center cursor-pointer active:scale-75 transition-all hover:bg-red-500/10 rounded-full"
+                    className="relative w-8 h-8 flex-shrink-0 flex items-center justify-center cursor-pointer active:scale-75 transition-all hover:bg-red-500/10 rounded-full before:absolute before:-inset-2 before:content-['']"
                   >
                     <Heart className={`w-4 h-4 transition-colors ${favorites.includes(service.id) ? 'fill-red-500 text-red-500 opacity-100' : 'text-foreground/20 opacity-40'}`} />
-                  </div>
+                  </button>
                   
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5 flex-wrap">

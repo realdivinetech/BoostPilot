@@ -52,7 +52,7 @@ export default function HowItWorksPage() {
       <div className="container mx-auto px-6">
         {/* Header */}
         <div className="text-center mb-24">
-          <h4 className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Simple Process</h4>
+          <p className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Simple Process</p>
           <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase mb-8">
             How It <span className="text-white/40">Works</span>
           </h1>
@@ -75,7 +75,7 @@ export default function HowItWorksPage() {
                   </div>
                   <span className="text-4xl font-black text-white/5 tracking-tighter group-hover:text-white/10 transition-colors">0{index + 1}</span>
                 </div>
-                <h3 className="text-2xl font-black text-white uppercase tracking-tight mb-4">{step.title}</h3>
+                <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-4">{step.title}</h2>
                 <p className="text-white/40 text-sm font-medium leading-relaxed">{step.description}</p>
               </div>
             </div>
@@ -89,13 +89,13 @@ export default function HowItWorksPage() {
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
             <Link
               href={siteConfig.links.bot}
-              className="w-full sm:w-auto px-10 py-5 bg-white text-black text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-blue-500 hover:text-white transition-all shadow-xl"
+              className="w-full sm:w-auto px-10 py-5 bg-white text-black text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-blue-500 hover:text-white transition-all shadow-xl active:scale-95"
             >
               Start via Telegram
             </Link>
             <Link
               href="/login"
-              className="w-full sm:w-auto px-10 py-5 bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-white/10 transition-all flex items-center justify-center gap-2 group"
+              className="w-full sm:w-auto px-10 py-5 bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-white/10 transition-all flex items-center justify-center gap-2 group active:scale-95"
             >
               Access Mini App <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </Link>

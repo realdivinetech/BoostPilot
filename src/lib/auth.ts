@@ -1,5 +1,4 @@
 import { createClient } from '@/lib/supabase/server'
-import { AdminRole } from './auth-shared'
 import { getAdminRole } from './auth-db'
 
 export * from './auth-shared'

@@ -11,9 +11,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Button } from '@/components/ui/button';
-import { MessageSquare, ExternalLink, Search, Filter, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ExternalLink, Search, Filter, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import Link from 'next/link';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
+import { TruncatedNotice } from '@/features/admin/components/TruncatedNotice';
 import { cn } from '@/lib/shared/utils';
 
 interface Ticket {
@@ -28,9 +29,11 @@ interface Ticket {
 
 interface TicketsClientProps {
   initialTickets: Ticket[];
+  /** True when the server capped the fetch — see TruncatedNotice. */
+  truncated?: boolean;
 }
 
-export default function TicketsClient({ initialTickets }: TicketsClientProps) {
+export default function TicketsClient({ initialTickets, truncated = false }: TicketsClientProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -61,6 +64,7 @@ export default function TicketsClient({ initialTickets }: TicketsClientProps) {
             <Filter className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <select
               value={statusFilter}
+              aria-label="Filter tickets by status"
               onChange={(e) => setStatusFilter(e.target.value)}
               className="w-full h-12 bg-white/5 border border-white/10 rounded-xl pl-11 pr-4 text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer"
             >
@@ -74,6 +78,7 @@ export default function TicketsClient({ initialTickets }: TicketsClientProps) {
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <input
               placeholder="Search tickets, subjects, users..."
+              aria-label="Search tickets"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full h-12 bg-white/5 border border-white/10 rounded-xl pl-12 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
@@ -82,6 +87,7 @@ export default function TicketsClient({ initialTickets }: TicketsClientProps) {
         </div>
       }
     >
+      {truncated && <TruncatedNotice resource="tickets" loaded={initialTickets.length} />}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
         <div className="bg-blue-500/5 border border-blue-500/10 rounded-2xl p-6 flex items-center justify-between group hover:bg-blue-500/10 transition-all">
           <div className="space-y-1">

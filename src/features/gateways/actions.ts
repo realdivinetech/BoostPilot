@@ -50,7 +50,7 @@ export async function updateGatewayStatus(
     const adminClient = createAdminClient();
 
     // Use the stored procedure to update status and log it
-    const { data, error } = await adminClient.rpc('update_gateway_status', {
+    const { error } = await adminClient.rpc('update_gateway_status', {
       p_gateway_id: gatewayId,
       p_new_status: newStatus,
       p_reason: reason || `Status changed to ${newStatus} by admin`,
@@ -89,7 +89,7 @@ export async function updateGatewayFees(
 
     const adminClient = createAdminClient();
 
-    const { data, error } = await adminClient.rpc('update_gateway_fees', {
+    const { error } = await adminClient.rpc('update_gateway_fees', {
       p_gateway_id: gatewayId,
       p_fee_percentage: feePercentage,
       p_fixed_fee_cents: fixedFeeCents || null,

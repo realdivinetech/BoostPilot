@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 
 interface ClientPortalProps {
@@ -8,13 +8,19 @@ interface ClientPortalProps {
   selector?: string;
 }
 
-export function ClientPortal({ children, selector = 'body' }: ClientPortalProps) {
-  const [mounted, setMounted] = useState(false);
+const noop = () => () => {};
 
-  useEffect(() => {
-    setMounted(true);
-    return () => setMounted(false);
-  }, []);
+/**
+ * Portal children can only be attached after hydration, so we read "am I
+ * mounted?" from a subscription instead of flipping a `useState` inside an
+ * effect (which schedules a cascading re-render).
+ */
+export function ClientPortal({ children, selector = 'body' }: ClientPortalProps) {
+  const mounted = useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 
   if (!mounted) return null;
 

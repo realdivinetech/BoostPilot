@@ -1,58 +1,83 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { listServices, getBalance } from './adapters'
 
-export async function findOrCreatePlatformAndCategory(serviceName: string, categoryName: string) {
+export interface PlatformCategoryCache {
+  platforms: Map<string, number>;
+  categories: Map<string, number>;
+}
+
+export async function findOrCreatePlatformAndCategory(serviceName: string, categoryName: string, cache?: PlatformCategoryCache) {
   const admin = createAdminClient();
-  
-  // 1. Try to find platform from name
+
   const platforms = ['Instagram', 'Facebook', 'Twitter', 'X', 'TikTok', 'YouTube', 'Telegram', 'Spotify', 'LinkedIn', 'Snapchat', 'Discord', 'Twitch', 'Threads'];
-  let platformName = platforms.find(p => 
-    serviceName.toLowerCase().includes(p.toLowerCase()) || 
+  let platformName = platforms.find(p =>
+    serviceName.toLowerCase().includes(p.toLowerCase()) ||
     categoryName.toLowerCase().includes(p.toLowerCase())
   ) || 'Other';
 
   if (platformName === 'X') platformName = 'Twitter';
 
-  // Get or create platform
-  let { data: platform } = await admin
-    .from('platforms')
-    .select('id')
-    .eq('name', platformName)
-    .maybeSingle();
+  const platformKey = platformName.toLowerCase();
+  const categoryKey = `${platformKey}|${categoryName.toLowerCase()}`;
 
-  if (!platform) {
-    const { data: newPlatform } = await admin
+  // Resolved entirely from cache: skip both queries.
+  const cachedPlatformId = cache?.platforms.get(platformKey);
+  if (cachedPlatformId !== undefined && cache?.categories.has(categoryKey)) {
+    return { platformId: cachedPlatformId, categoryId: cache.categories.get(categoryKey) };
+  }
+
+  // Get or create platform
+  let platformId = cachedPlatformId;
+  if (platformId === undefined) {
+    const { data: platform } = await admin
       .from('platforms')
-      .insert({ name: platformName, is_active: true })
       .select('id')
-      .single();
-    platform = newPlatform;
+      .eq('name', platformName)
+      .maybeSingle();
+
+    if (platform) {
+      platformId = platform.id;
+    } else {
+      const { data: newPlatform } = await admin
+        .from('platforms')
+        .insert({ name: platformName, is_active: true })
+        .select('id')
+        .single();
+      platformId = newPlatform?.id;
+    }
+    if (platformId !== undefined) cache?.platforms.set(platformKey, platformId);
   }
 
   // Get or create category
-  let { data: category } = await admin
-    .from('categories')
-    .select('id')
-    .eq('name', categoryName)
-    .eq('platform_id', platform?.id)
-    .maybeSingle();
-
-  if (!category && platform) {
-    const { data: newCategory } = await admin
+  let categoryId = platformId !== undefined ? cache?.categories.get(categoryKey) : undefined;
+  if (categoryId === undefined && platformId !== undefined) {
+    const { data: category } = await admin
       .from('categories')
-      .insert({ 
-        name: categoryName, 
-        platform_id: platform.id,
-        is_active: true,
-        sort_order: 0,
-        markup_pct: 0
-      })
       .select('id')
-      .single();
-    category = newCategory;
+      .eq('name', categoryName)
+      .eq('platform_id', platformId)
+      .maybeSingle();
+
+    if (category) {
+      categoryId = category.id;
+    } else {
+      const { data: newCategory } = await admin
+        .from('categories')
+        .insert({
+          name: categoryName,
+          platform_id: platformId,
+          is_active: true,
+          sort_order: 0,
+          markup_pct: 0
+        })
+        .select('id')
+        .single();
+      categoryId = newCategory?.id;
+    }
+    if (categoryId !== undefined) cache?.categories.set(categoryKey, categoryId);
   }
 
-  return { platformId: platform?.id, categoryId: category?.id };
+  return { platformId, categoryId };
 }
 
 export async function importProviderServices(
@@ -189,7 +214,10 @@ export async function importProviderServices(
     }
   }
 
-  // Final pass: import services
+  // Final pass: import services.
+  // Collected first, then written in one bulk upsert (provider_id, provider_service_id
+  // is NOT NULL + UNIQUE) so a 500-service import is 1 round trip instead of 500.
+  const writes: any[] = [];
   for (const s of selectedServices) {
     try {
       const platformName = detectPlatform(s.name, s.category);
@@ -218,26 +246,47 @@ export async function importProviderServices(
         updated_at: new Date().toISOString()
       };
 
-      const existingId = existingMap.get(s.provider_service_id);
-      
-      let res;
-      if (existingId) {
-        res = await admin.from('services').update(serviceData).eq('id', existingId);
-      } else {
+      if (!existingMap.has(s.provider_service_id)) {
         serviceData.markup_pct = 0;
         serviceData.is_price_locked = false;
-        res = await admin.from('services').insert(serviceData);
       }
 
-      if (res.error) {
-        console.error(`Error importing service ${s.name}:`, res.error);
-      } else {
-        importedCount++;
-      }
+      writes.push(serviceData);
     } catch (e) {
       console.error(`Exception importing service ${s.name}:`, e);
     }
   }
+
+  if (writes.length > 0) {
+    const { error: bulkErr } = await admin
+      .from('services')
+      .upsert(writes, {
+        onConflict: 'provider_id,provider_service_id',
+        ignoreDuplicates: false
+      });
+
+    if (bulkErr) {
+      // One bad row would otherwise sink the whole batch; retry row by row so a
+      // partial import still lands.
+      console.error(`Bulk import failed for provider ${prov.name}, retrying row by row:`, bulkErr);
+      for (const row of writes) {
+        const { error } = await admin
+          .from('services')
+          .upsert(row, {
+            onConflict: 'provider_id,provider_service_id',
+            ignoreDuplicates: false
+          });
+        if (error) {
+          console.error(`Error importing service ${row.name}:`, error);
+        } else {
+          importedCount++;
+        }
+      }
+    } else {
+      importedCount = writes.length;
+    }
+  }
+
 
   console.log(`[Sync] Finished importing ${importedCount}/${selectedServices.length} services for provider ${prov.name}`);
   return importedCount;
@@ -280,8 +329,8 @@ export async function syncProviderServices(providerId: number, force: boolean = 
   const newServices: any[] = []
   
   // Cache for platforms and categories to avoid redundant DB calls
-  const platformCache = new Map<string, number>();
-  const categoryCache = new Map<string, number>();
+  const _platformCache = new Map<string, number>();
+  const _categoryCache = new Map<string, number>();
 
   for (const s of services) {
     const local = existingMap.get(s.provider_service_id)
@@ -313,9 +362,11 @@ export async function syncProviderServices(providerId: number, force: boolean = 
   const insertions: any[] = []
   if (newServices.length > 0) {
     console.log(`[Sync] Found ${newServices.length} new services for provider ${prov.name}. Importing...`)
+    // Memoised platform/category resolution: without it every new service costs 2-4 queries.
+    const pcCache: PlatformCategoryCache = { platforms: new Map(), categories: new Map() };
     for (const s of newServices) {
       try {
-        const { platformId, categoryId } = await findOrCreatePlatformAndCategory(s.name, s.category);
+        const { platformId, categoryId } = await findOrCreatePlatformAndCategory(s.name, s.category, pcCache);
         insertions.push({
           provider_id: prov.id,
           provider_service_id: s.provider_service_id,
@@ -388,6 +439,10 @@ export async function syncProviderBalance(providerId: number) {
 
   try {
     const balanceData = await getBalance(prov as any)
+    if (!balanceData) {
+      console.error(`No balance data returned for provider ${prov.name}`)
+      return null
+    }
     
     // Update provider table with latest balance
     const { error: upErr } = await admin
@@ -423,8 +478,26 @@ export async function syncProviderBalance(providerId: number) {
  * @param force If true, syncs even if updated recently
  * @param intervalMinutes How often to sync (default 60 mins)
  */
+const AUTO_SYNC_MIN_GAP_MS = 60_000;
+let autoSyncInFlight: Promise<void> | null = null;
+let autoSyncLastStartedAt = 0;
+
 export async function syncAllProvidersIfNeeded(force = false, intervalMinutes = 60) {
+  // /api/miniapp/init and /api/miniapp/services both fire-and-forget this on every
+  // request. Without a guard, N simultaneous requests start N full provider syncs.
+  if (autoSyncInFlight) return autoSyncInFlight;
+  if (!force && Date.now() - autoSyncLastStartedAt < AUTO_SYNC_MIN_GAP_MS) return;
+
+  autoSyncLastStartedAt = Date.now();
+  autoSyncInFlight = runAutoSync(force, intervalMinutes).finally(() => {
+    autoSyncInFlight = null;
+  });
+  return autoSyncInFlight;
+}
+
+async function runAutoSync(force: boolean, intervalMinutes: number) {
   const admin = createAdminClient();
+
   
   // 1. Fetch active providers
   const { data: providers, error } = await admin

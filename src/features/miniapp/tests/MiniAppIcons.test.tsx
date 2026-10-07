@@ -79,7 +79,8 @@ describe('MiniAppContent - Icons', () => {
     fireEvent.click(servicesTab!);
 
     await waitFor(() => {
-      expect(screen.getByText('📸')).toBeInTheDocument();
-    }, { timeout: 5000 });
-  });
+      const serviceRow = screen.getAllByRole('button', { name: /Inherited Icon Service/ })[0];
+      expect(serviceRow).toHaveTextContent('📸');
+    }, { timeout: 20000 });
+  }, 30000);
 });

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/features/announcements/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 interface Announcement {
   id: string;
@@ -32,6 +33,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
     is_active: true
   });
   const [loading, setLoading] = useState(false);
+  const modalRef = useModalDismiss<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
 
   const handleOpenAdd = () => {
     setCurrentAnn(null);
@@ -141,11 +143,11 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 sm:opacity-0 sm:group-hover:opacity-100 transition-all justify-end border-t sm:border-t-0 pt-4 sm:pt-0">
-                <Button onClick={() => handleOpenEdit(ann)} variant="ghost" size="icon" className="h-11 w-11 rounded-xl hover:bg-white/10">
+              <div className="flex items-center gap-2 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition-all justify-end border-t sm:border-t-0 pt-4 sm:pt-0">
+                <Button onClick={() => handleOpenEdit(ann)} aria-label={`Edit announcement ${ann.title}`} variant="ghost" size="icon" className="h-11 w-11 rounded-xl hover:bg-white/10">
                   <Pencil className="h-5 w-5" />
                 </Button>
-                <Button onClick={() => handleDelete(ann.id)} variant="ghost" size="icon" className="h-11 w-11 rounded-xl text-red-500 hover:text-red-600 hover:bg-red-500/10">
+                <Button onClick={() => handleDelete(ann.id)} aria-label={`Delete announcement ${ann.title}`} variant="ghost" size="icon" className="h-11 w-11 rounded-xl text-red-500 hover:text-red-600 hover:bg-red-500/10">
                   <Trash2 className="h-5 w-5" />
                 </Button>
               </div>
@@ -156,8 +158,11 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md animate-in fade-in duration-300">
-            <div className="bg-background w-full max-w-[450px] h-auto max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-white/10 animate-in zoom-in-95 duration-300">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-md animate-in fade-in duration-300"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsModalOpen(false); }}
+          >
+            <div ref={modalRef} className="bg-background w-full max-w-[450px] h-auto max-h-[92vh] rounded-2xl shadow-2xl flex flex-col overflow-hidden border border-white/10 animate-in zoom-in-95 duration-300">
               <div className="flex justify-between items-center p-7 sm:p-8 border-b border-white/5 bg-muted/30 shrink-0">
               <div>
                 <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight">{currentAnn ? 'Edit Announcement' : 'New Announcement'}</h2>
@@ -165,15 +170,17 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
+                aria-label="Close dialog"
                 className="p-2.5 hover:bg-white/10 rounded-full transition-all active:scale-90"
               >
                 <X size={20} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-7 sm:p-9 space-y-6 overflow-y-auto custom-scrollbar">
+            <form onSubmit={handleSubmit} className="p-7 sm:p-9 space-y-6 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Title</label>
+                <label htmlFor="announcement-list-title" className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Title</label>
                 <input
+                  id="announcement-list-title"
                   name="title"
                   value={formData.title || ''}
                   onChange={handleChange}
@@ -183,9 +190,10 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                 />
               </div>
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Type</label>
+                <label htmlFor="announcement-list-type" className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Type</label>
                 <div className="relative">
                   <select
+                    id="announcement-list-type"
                     name="type"
                     value={formData.type || 'info'}
                     onChange={handleChange}
@@ -199,8 +207,9 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                 </div>
               </div>
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Content</label>
+                <label htmlFor="announcement-list-content" className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Content</label>
                 <textarea
+                  id="announcement-list-content"
                   name="content"
                   value={formData.content || ''}
                   onChange={handleChange}

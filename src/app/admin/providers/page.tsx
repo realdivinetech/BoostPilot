@@ -1,4 +1,5 @@
 import { getAdminContext, canAccess } from '@/lib/auth';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,7 +11,7 @@ export default async function ProvidersPage() {
     return (
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+        <p>Please <Link className="underline" href="/login">sign in</Link> as an admin.</p>
       </div>
     );
   }
@@ -37,7 +38,7 @@ export default async function ProvidersPage() {
       <ProvidersClient 
         initialProviders={providers || []} 
         platforms={platforms || []}
-        role={role} 
+        role={role ?? undefined} 
       />
     </div>
   );

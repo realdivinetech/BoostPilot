@@ -1,4 +1,5 @@
 import { getAdminContext, canAccess } from '@/lib/auth';
+import Link from 'next/link';
 
 export const dynamic = 'force-dynamic';
 import PromotionsClient from '@/features/promotions/components/promotions-client';
@@ -11,7 +12,7 @@ export default async function PromotionsPage() {
     return (
       <div className="container mx-auto py-10">
         <h1 className="text-3xl font-bold mb-4">Unauthorized</h1>
-        <p>Please <a className="underline" href="/login">sign in</a> as an admin.</p>
+        <p>Please <Link className="underline" href="/login">sign in</Link> as an admin.</p>
       </div>
     );
   }

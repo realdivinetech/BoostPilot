@@ -11,6 +11,8 @@ import { createPromotion, updatePromotion, deletePromotion } from '../actions';
 import { useRouter } from 'next/navigation';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { toast } from '@/lib/shared/utils';
 
 interface Promo {
   id: string;
@@ -26,7 +28,7 @@ interface Promo {
   created_at: string;
 }
 
-const INITIAL_FORM = {
+const _INITIAL_FORM = {
   code: '',
   type: 'fixed' as const,
   discount_value: 0,
@@ -55,6 +57,7 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
   });
   const [loading, setLoading] = useState(false);
   const router = useRouter();
+  const modalRef = useModalDismiss<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
 
   const handleOpenAdd = () => {
     setCurrentPromo(null);
@@ -89,6 +92,7 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
       }
     } catch (error) {
       console.error(error);
+      toast.error('Failed to delete promotion');
     }
   };
 
@@ -113,6 +117,7 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
       }
     } catch (error) {
       console.error(error);
+      toast.error('Failed to save promotion');
     } finally {
       setLoading(false);
     }
@@ -168,11 +173,11 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
                       {(p.expires_at && new Date(p.expires_at).toLocaleDateString()) || 'FOREVER'}
                     </TableCell>
                     <TableCell className="py-3 text-right">
-                      <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
-                        <Button onClick={() => handleOpenEdit(p)} variant="ghost" size="icon" className="h-9 w-9 rounded-full">
+                      <div className="flex justify-end gap-1 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
+                        <Button onClick={() => handleOpenEdit(p)} variant="ghost" size="icon" aria-label={`Edit promo ${p.code}`} className="h-9 w-9 rounded-full">
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button onClick={() => handleDelete(p.code)} variant="ghost" size="icon" className="h-9 w-9 rounded-full text-red-500/70 hover:text-red-500">
+                        <Button onClick={() => handleDelete(p.code)} variant="ghost" size="icon" aria-label={`Delete promo ${p.code}`} className="h-9 w-9 rounded-full text-red-500/70 hover:text-red-500">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -195,18 +200,21 @@ export default function PromotionsClient({ initialPromos }: PromotionsClientProp
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background rounded-2xl shadow-2xl w-full max-w-[420px] overflow-hidden border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
-            <div className="flex justify-between items-center p-5 sm:p-6 border-b border-white/5 bg-muted/30">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in duration-200"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsModalOpen(false); }}
+          >
+          <div ref={modalRef} className="bg-background rounded-2xl shadow-2xl w-full max-w-[420px] max-h-[85vh] flex flex-col overflow-hidden border border-white/10 animate-in slide-in-from-bottom-4 duration-300">
+            <div className="flex justify-between items-center p-5 sm:p-6 border-b border-white/5 bg-muted/30 shrink-0">
               <div>
                 <h2 className="text-lg font-black uppercase tracking-tight">{currentPromo ? 'Edit Promotion' : 'New Promotion'}</h2>
                 <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest mt-0.5">Configure discount codes</p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="p-2 hover:bg-white/10 rounded-full transition-all active:scale-90">
+              <button onClick={() => setIsModalOpen(false)} aria-label="Close dialog" className="p-2 hover:bg-white/10 rounded-full transition-all active:scale-90">
                 <X size={20} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1.5">
                   <Label className="text-[11px] font-black uppercase tracking-widest text-muted-foreground ml-1">Promo Code</Label>

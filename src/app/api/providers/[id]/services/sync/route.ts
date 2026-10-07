@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server'
 import { syncProviderServices } from '@/lib/providers/sync'
 import { requireAdminAuth } from '@/lib/api/auth'
-import { revalidatePath } from 'next/cache'
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)

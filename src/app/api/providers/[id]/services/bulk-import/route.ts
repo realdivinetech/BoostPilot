@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireAdminAuth } from '@/lib/api/auth'
 import { NormalizedService } from '@/lib/providers/adapters'
-import { findOrCreatePlatformAndCategory } from '@/lib/providers/sync'
+import { findOrCreatePlatformAndCategory, PlatformCategoryCache } from '@/lib/providers/sync'
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
@@ -29,14 +29,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   }
 
   // Cache platforms and categories to avoid redundant DB calls during bulk processing
-  const platformCache = new Map<string, number>();
-  const categoryCache = new Map<string, number>();
+  const pcCache: PlatformCategoryCache = { platforms: new Map(), categories: new Map() };
 
   const servicesToUpsert = [];
 
   for (const service of services) {
     try {
-      const { platformId, categoryId } = await findOrCreatePlatformAndCategory(service.name, service.category);
+      const { platformId, categoryId } = await findOrCreatePlatformAndCategory(service.name, service.category, pcCache);
       
       servicesToUpsert.push({
         name: service.name,

@@ -1,4 +1,4 @@
-import { siteConfig } from "@/config/site";
+
 import { Star, Quote } from "lucide-react";
 
 export function Testimonials() {
@@ -11,7 +11,7 @@ export function Testimonials() {
       <div className="container mx-auto px-6">
         <div className="flex flex-col md:flex-row items-end justify-between gap-8 mb-24">
           <div className="max-w-2xl">
-            <h4 className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 text-xs font-black uppercase tracking-[0.5em] mb-6">Client Feedback</h4>
+            <p className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 text-xs font-black uppercase tracking-[0.5em] mb-6">Client Feedback</p>
             <h2 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase leading-[0.85]">
               Trusted By <br /><span className="text-white/10">Digital Creators</span>
             </h2>
@@ -24,7 +24,7 @@ export function Testimonials() {
             </div>
             <div className="flex flex-col">
               <div className="text-lg font-black text-white tracking-tighter">
-                4.9/5 <span className="text-white/20 uppercase text-xs tracking-widest ml-1">Rating</span>
+                4.9/5 <span className="text-white/50 uppercase text-xs tracking-widest ml-1">Rating</span>
               </div>
               <div className="flex gap-0.5 mt-1">
                 {[1, 2, 3, 4, 5].map((i) => (
@@ -42,33 +42,45 @@ export function Testimonials() {
               role: "Content Creator",
               text: "BoostPilot has completely changed how I manage my social media growth. The speed of delivery is unmatched.",
               rating: 5,
-              color: "blue"
+              card: "hover:border-blue-500/30",
+              glow: "from-blue-500/5",
+              quote: "group-hover:text-blue-500/20",
+              star: "text-blue-500",
+              avatar: "bg-blue-500/10 text-blue-500"
             },
             {
               name: "Sarah Jenkins",
               role: "Digital Marketer",
               text: "The best SMM panel I've used. Their Telegram Mini App is so convenient for placing orders on the go.",
               rating: 5,
-              color: "purple"
+              card: "hover:border-purple-500/30",
+              glow: "from-purple-500/5",
+              quote: "group-hover:text-purple-500/20",
+              star: "text-purple-500",
+              avatar: "bg-purple-500/10 text-purple-500"
             },
             {
               name: "David Chen",
               role: "E-commerce Owner",
               text: "Reliable, fast, and great support. BoostPilot is my go-to for all my social media automation needs.",
               rating: 5,
-              color: "pink"
+              card: "hover:border-pink-500/30",
+              glow: "from-pink-500/5",
+              quote: "group-hover:text-pink-500/20",
+              star: "text-pink-500",
+              avatar: "bg-pink-500/10 text-pink-500"
             }
           ].map((testimonial) => (
             <div 
               key={testimonial.name} 
-              className={`p-12 rounded-[3.5rem] bg-white/[0.03] border border-white/5 relative group hover:border-${testimonial.color}-500/30 transition-all duration-500 overflow-hidden`}
+              className={`p-12 rounded-[3.5rem] bg-white/[0.03] border border-white/5 relative group ${testimonial.card} transition-all duration-500 overflow-hidden`}
             >
-              <div className={`absolute inset-0 bg-gradient-to-br from-${testimonial.color}-500/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10`}></div>
-              <Quote className={`w-12 h-12 text-white/5 absolute top-10 right-10 group-hover:text-${testimonial.color}-500/20 transition-colors duration-500`} />
+              <div className={`absolute inset-0 bg-gradient-to-br ${testimonial.glow} to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10`}></div>
+              <Quote className={`w-12 h-12 text-white/5 absolute top-10 right-10 ${testimonial.quote} transition-colors duration-500`} />
               
               <div className="flex gap-1.5 mb-8">
                 {[...Array(testimonial.rating)].map((_, i) => (
-                  <Star key={i} className={`w-4 h-4 text-${testimonial.color}-500 fill-current drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]`} />
+                  <Star key={i} className={`w-4 h-4 ${testimonial.star} fill-current drop-shadow-[0_0_8px_rgba(59,130,246,0.5)]`} />
                 ))}
               </div>
               
@@ -77,12 +89,12 @@ export function Testimonials() {
               </p>
               
               <div className="flex items-center gap-4">
-                <div className={`w-12 h-12 rounded-2xl bg-${testimonial.color}-500/10 flex items-center justify-center font-black text-${testimonial.color}-500`}>
+                <div className={`w-12 h-12 rounded-2xl ${testimonial.avatar} flex items-center justify-center font-black`}>
                   {testimonial.name[0]}
                 </div>
                 <div>
                   <div className="text-base font-black text-white uppercase tracking-wider mb-0.5">{testimonial.name}</div>
-                  <div className="text-[10px] font-black text-white/30 uppercase tracking-[0.3em]">{testimonial.role}</div>
+                  <div className="text-[10px] font-black text-white/50 uppercase tracking-[0.3em]">{testimonial.role}</div>
                 </div>
               </div>
             </div>

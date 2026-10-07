@@ -41,7 +41,7 @@ export default async function LoginPage({ searchParams }: { searchParams?: Promi
           <div className="text-sm text-muted-foreground mt-1">Sign in to continue</div>
         </div>
         {!!resolvedSearchParams?.error && (
-          <div className="mb-4 rounded-md border border-red-300 bg-red-50 text-red-700 px-3 py-2 text-sm">
+          <div role="alert" className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 text-destructive px-3 py-2 text-sm">
             {resolvedSearchParams.error}
           </div>
         )}

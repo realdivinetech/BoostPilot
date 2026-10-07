@@ -3,17 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
-import { Button } from '@/components/ui/button';
 import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 import { createProvider, updateProvider, deleteProvider } from '@/features/providers/actions';
 import { importServices } from '@/features/services/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins, Search, Check, Info, Download, ChevronDown } from 'lucide-react';
@@ -22,7 +14,7 @@ import { cn } from '@/lib/shared/utils';
 import { Provider, ProvidersClientProps } from '@/lib/shared/types';
 import { NormalizedService } from '@/lib/providers/adapters';
 
-export default function ProvidersClient({ initialProviders, platforms, role }: ProvidersClientProps) {
+export default function ProvidersClient({ initialProviders, platforms, role: _role }: ProvidersClientProps) {
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isBrowserOpen, setIsBrowserOpen] = useState(false);
@@ -40,6 +32,8 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<Record<string, boolean>>({});
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const modalRef = useModalDismiss<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
+  const browserRef = useModalDismiss<HTMLDivElement>(isBrowserOpen, () => setIsBrowserOpen(false));
 
   const setBtnLoading = (id: string, isLoading: boolean) => {
     setActionLoading(prev => ({ ...prev, [id]: isLoading }));
@@ -263,7 +257,14 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
               </tr>
             </thead>
             <tbody className="divide-y border-border">
-              {initialProviders.map((prov) => (
+              {initialProviders.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-6 py-16 text-center">
+                    <p className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">No providers yet</p>
+                    <p className="text-sm text-muted-foreground/60 mt-2">Connect a provider to start browsing and importing services.</p>
+                  </td>
+                </tr>
+              ) : initialProviders.map((prov) => (
                 <tr key={prov.id} className="group hover:bg-muted/30 transition-colors">
                   <td className="px-6 py-6 whitespace-nowrap">
                     <span className="text-[14px] font-mono font-bold text-muted-foreground/50">#{prov.id}</span>
@@ -289,6 +290,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                           <button 
                             onClick={() => handleFetchBalance(prov.id)} 
                             disabled={actionLoading[`balance-${prov.id}`]}
+                            aria-label={`Refresh balance for ${prov.name}`}
                             className="p-1 hover:bg-amber-500/10 rounded text-muted-foreground/40 hover:text-amber-500 transition-all disabled:opacity-50"
                             title="Refresh Balance"
                           >
@@ -336,6 +338,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                         onClick={() => handleOpenBrowser(prov)} 
                         disabled={actionLoading[`browser-${prov.id}`]}
                         className="p-2.5 hover:bg-primary/10 rounded-xl text-muted-foreground/60 hover:text-primary transition-all disabled:opacity-50"
+                        aria-label={`Browse services for ${prov.name}`}
                         title="Browse Services"
                       >
                         <Search className={`h-5 w-5 ${actionLoading[`browser-${prov.id}`] ? 'animate-pulse' : ''}`} />
@@ -344,6 +347,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                         onClick={() => handleSync(prov.id)} 
                         disabled={actionLoading[`sync-${prov.id}`]}
                         className="p-2.5 hover:bg-emerald-500/10 rounded-xl text-muted-foreground/60 hover:text-emerald-500 transition-all disabled:opacity-50"
+                        aria-label={`Sync services for ${prov.name}`}
                         title="Sync Services"
                       >
                         <RefreshCw className={`h-5 w-5 ${actionLoading[`sync-${prov.id}`] ? 'animate-spin' : ''}`} />
@@ -351,6 +355,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                       <button 
                         onClick={() => handleOpenEdit(prov)} 
                         className="p-2.5 hover:bg-accent rounded-xl text-muted-foreground/60 hover:text-foreground transition-all"
+                        aria-label={`Edit ${prov.name}`}
                         title="Edit Provider"
                       >
                         <Pencil className="h-5 w-5" />
@@ -364,6 +369,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                             ? "bg-amber-500/10 text-amber-600 dark:text-amber-500 px-4" 
                             : "hover:bg-destructive/10 text-muted-foreground/60 hover:text-destructive"
                         )}
+                        aria-label={confirmDeleteId === prov.id ? `Confirm delete ${prov.name}` : `Delete ${prov.name}`}
                         title={confirmDeleteId === prov.id ? "Click again to confirm" : "Delete Provider"}
                       >
                         <Trash2 className={`h-5 w-5 ${actionLoading[`delete-${prov.id}`] ? 'animate-spin' : ''}`} />
@@ -382,9 +388,12 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-            <div className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
-              <div className="flex justify-between items-center p-6 sm:p-8 border-b border-border bg-muted/20">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsModalOpen(false); }}
+          >
+            <div ref={modalRef} className="bg-background w-full h-full sm:h-auto sm:max-h-[95vh] sm:max-w-xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+              <div className="flex justify-between items-center p-6 sm:p-8 border-b border-border bg-muted/20 shrink-0">
                 <div className="space-y-1">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
@@ -402,6 +411,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                 </div>
                 <button 
                   onClick={() => setIsModalOpen(false)} 
+                  aria-label="Close dialog"
                   className="p-2.5 bg-muted/50 hover:bg-muted rounded-xl transition-all active:scale-90 border border-border"
                 >
                   <X size={20} className="text-muted-foreground" />
@@ -411,12 +421,13 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
               <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6 custom-scrollbar">
                 <div className="space-y-6">
                   <div className="space-y-2.5">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Provider Name</label>
+                    <label htmlFor="provider-name" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Provider Name</label>
                     <div className="relative group">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
                         <Globe className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <input
+                        id="provider-name"
                         name="name"
                         value={formData.name || ''}
                         onChange={handleChange}
@@ -428,12 +439,13 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Markup</label>
+                    <label htmlFor="provider-markup" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Default Markup</label>
                     <div className="relative group">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
                         <Coins className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <input
+                        id="provider-markup"
                         name="markup_pct"
                         type="number"
                         step="0.01"
@@ -448,7 +460,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1 flex items-center justify-between">
+                    <label htmlFor="provider-api-url" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1 flex items-center justify-between">
                       <span>API Endpoint</span>
                       <span className="text-[9px] font-bold text-primary/40 lowercase tracking-normal">e.g. /api/v2</span>
                     </label>
@@ -457,6 +469,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                         <Activity className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <input
+                        id="provider-api-url"
                         name="api_url"
                         value={formData.api_url || ''}
                         onChange={handleChange}
@@ -468,12 +481,13 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">API Key</label>
+                    <label htmlFor="provider-api-key" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">API Key</label>
                     <div className="relative group">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
                         <Key className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <input
+                        id="provider-api-key"
                         name="api_key"
                         value={formData.api_key || ''}
                         onChange={handleChange}
@@ -485,12 +499,13 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                   </div>
 
                   <div className="space-y-2.5">
-                    <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
+                    <label htmlFor="provider-status" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Status</label>
                     <div className="relative group">
                       <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-primary pointer-events-none">
                         <Activity className="h-5 w-5 text-muted-foreground" />
                       </div>
                       <select
+                        id="provider-status"
                         name="status"
                         value={formData.status || 'active'}
                         onChange={handleChange}
@@ -552,10 +567,13 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
 
       {isBrowserOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-            <div className="bg-background w-full h-full sm:h-[85vh] sm:max-w-6xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsBrowserOpen(false); }}
+          >
+            <div ref={browserRef} className="bg-background w-full h-full sm:h-[85vh] sm:max-w-6xl sm:rounded-[2rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-border animate-in slide-in-from-bottom-12 duration-500">
               {/* Header */}
-              <div className="p-6 sm:p-8 border-b border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-muted/20">
+              <div className="p-6 sm:p-8 border-b border-border flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-muted/20 shrink-0">
                 <div className="space-y-1">
                   <h2 className="text-xl sm:text-2xl font-black uppercase tracking-tight text-foreground flex items-center gap-3">
                     <Search className="h-6 w-6 text-primary" />
@@ -577,6 +595,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                     <input 
                       type="text"
                       placeholder="Search name or ID..."
+                      aria-label="Search services"
                       className="h-12 w-full sm:w-80 bg-background border border-border rounded-xl pl-12 pr-4 text-[15px] font-medium text-foreground placeholder:text-muted-foreground/30 focus:ring-2 focus:ring-primary/20 focus:border-primary/40 transition-all outline-none"
                       value={browserSearch}
                       onChange={(e) => setBrowserSearch(e.target.value)}
@@ -584,6 +603,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                   </div>
                   <button 
                     onClick={() => setIsBrowserOpen(false)} 
+                    aria-label="Close dialog"
                     className="p-3 bg-muted/50 hover:bg-muted rounded-xl transition-all group shrink-0 border border-border"
                   >
                     <X size={20} className="text-muted-foreground group-hover:text-foreground transition-colors" />
@@ -619,6 +639,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                             <th className="px-6 py-4 text-left w-14">
                               <input 
                                 type="checkbox" 
+                                aria-label="Select all services"
                                 className="w-5 h-5 rounded-lg border-border bg-background text-primary focus:ring-primary/20 transition-all cursor-pointer"
                                 checked={selectedServiceIds.size === filteredBrowserServices.length && filteredBrowserServices.length > 0}
                                 onChange={(e) => {
@@ -650,6 +671,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                               <td className="px-6 py-5 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                 <input 
                                   type="checkbox" 
+                                  aria-label={`Select ${s.name}`}
                                   className="w-5 h-5 rounded-lg border-border bg-background text-primary focus:ring-primary/20 transition-all cursor-pointer"
                                   checked={selectedServiceIds.has(s.provider_service_id)}
                                   onChange={() => toggleServiceSelection(s.provider_service_id)}
@@ -735,6 +757,7 @@ export default function ProvidersClient({ initialProviders, platforms, role }: P
                     <div className="relative flex-1 sm:flex-initial">
                       <select
                         value={selectedPlatformId}
+                        aria-label="Import platform"
                         onChange={(e) => setSelectedPlatformId(e.target.value === 'auto' ? 'auto' : Number(e.target.value))}
                         className="h-12 w-full sm:w-48 bg-background border border-border rounded-xl px-4 text-[12px] font-black uppercase tracking-widest focus:ring-2 focus:ring-primary/20 focus:border-primary/40 outline-none appearance-none cursor-pointer"
                       >

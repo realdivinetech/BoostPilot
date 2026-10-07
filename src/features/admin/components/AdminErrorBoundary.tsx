@@ -40,8 +40,8 @@ export class AdminErrorBoundary extends React.Component<Props, State> {
               An unexpected error occurred in the admin panel. Our team has been notified.
             </p>
             {this.state.error && (
-              <div className="mt-4 p-3 bg-muted/50 rounded-lg text-left overflow-auto max-h-32 border border-white/5">
-                <code className="text-[10px] font-mono text-red-400">
+              <div className="mt-4 p-3 bg-muted/50 rounded-lg text-left overflow-auto max-h-32 border border-border">
+                <code className="text-[10px] font-mono text-red-600 dark:text-red-400">
                   {this.state.error.message}
                 </code>
               </div>

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { updateReferralConfig } from '../actions';
 import { cn, toast } from "@/lib/shared/utils";
-import { Save, Users, Percent, Wallet, ArrowRight } from "lucide-react";
+import { Save, Users, Percent, Wallet } from "lucide-react";
 import Image from "next/image";
 
 interface ReferralConfig {
@@ -57,16 +57,17 @@ export default function ReferralSettingsClient({
               <Percent className="w-6 h-6 text-blue-500" />
             </div>
             <div>
-              <h3 className="text-lg font-black uppercase tracking-tight">Display Settings</h3>
+              <h2 className="text-lg font-black uppercase tracking-tight">Display Settings</h2>
               <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest">How the program looks to users</p>
             </div>
           </div>
           
           <div className="space-y-6">
             <div className="space-y-2.5">
-              <Label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Commission Display (%)</Label>
+              <Label htmlFor="ref-commission-pct" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Commission Display (%)</Label>
               <div className="relative">
                 <Input
+                  id="ref-commission-pct"
                   type="number"
                   value={config.commission_pct}
                   onChange={(e) => setConfig({ ...config, commission_pct: parseFloat(e.target.value) })}
@@ -74,7 +75,7 @@ export default function ReferralSettingsClient({
                 />
                 <span className="absolute right-5 top-1/2 -translate-y-1/2 text-muted-foreground font-black">%</span>
               </div>
-              <p className="text-[11px] font-bold text-muted-foreground/60 uppercase tracking-widest ml-1">This value is shown in the Mini-App UI (e.g. &quot;Earn 10% Commission&quot;)</p>
+              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest ml-1">This value is shown in the Mini-App UI (e.g. &quot;Earn 10% Commission&quot;)</p>
             </div>
           </div>
         </Card>
@@ -85,7 +86,7 @@ export default function ReferralSettingsClient({
               <Wallet className="w-6 h-6 text-green-500" />
             </div>
             <div>
-              <h3 className="text-lg font-black uppercase tracking-tight">Reward Logic</h3>
+              <h2 className="text-lg font-black uppercase tracking-tight">Reward Logic</h2>
               <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest">How bonuses are calculated</p>
             </div>
           </div>
@@ -93,12 +94,12 @@ export default function ReferralSettingsClient({
           <div className="space-y-6">
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2.5">
-                <Label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bonus Type</Label>
+                <Label htmlFor="ref-bonus-type" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bonus Type</Label>
                 <Select 
                   value={config.bonus_type} 
                   onValueChange={(v: 'percentage' | 'fixed') => setConfig({ ...config, bonus_type: v })}
                 >
-                  <SelectTrigger className="h-14 bg-background/50 border-white/10 rounded-2xl px-5 text-[15px] font-bold">
+                  <SelectTrigger id="ref-bonus-type" className="h-14 bg-background/50 border-white/10 rounded-2xl px-5 text-[15px] font-bold">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className="rounded-2xl border-white/10 bg-background/95 backdrop-blur-xl">
@@ -109,9 +110,10 @@ export default function ReferralSettingsClient({
               </div>
 
               <div className="space-y-2.5">
-                <Label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bonus Value</Label>
+                <Label htmlFor="ref-bonus-value" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bonus Value</Label>
                 <div className="relative">
                   <Input
+                    id="ref-bonus-value"
                     type="number"
                     value={config.bonus_value}
                     onChange={(e) => setConfig({ ...config, bonus_value: parseFloat(e.target.value) })}
@@ -125,9 +127,10 @@ export default function ReferralSettingsClient({
             </div>
 
             <div className="space-y-2.5">
-              <Label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Min. Order for Bonus (USD)</Label>
+              <Label htmlFor="ref-min-order" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Min. Order for Bonus (USD)</Label>
               <div className="relative">
                 <Input
+                  id="ref-min-order"
                   type="number"
                   value={config.min_order_for_bonus}
                   onChange={(e) => setConfig({ ...config, min_order_for_bonus: parseFloat(e.target.value) })}
@@ -135,7 +138,7 @@ export default function ReferralSettingsClient({
                 />
                 <span className="absolute right-5 top-1/2 -translate-y-1/2 text-muted-foreground font-black">USD</span>
               </div>
-              <p className="text-[11px] font-bold text-muted-foreground/60 uppercase tracking-widest ml-1">Referral bonus will only be granted if the order amount exceeds this value</p>
+              <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest ml-1">Referral bonus will only be granted if the order amount exceeds this value</p>
             </div>
           </div>
         </Card>
@@ -162,7 +165,7 @@ export default function ReferralSettingsClient({
             <Users className="w-6 h-6 text-blue-500" />
           </div>
           <div>
-            <h3 className="text-lg font-black uppercase tracking-tight text-blue-500">How it works</h3>
+            <h2 className="text-lg font-black uppercase tracking-tight text-blue-600 dark:text-blue-400">How it works</h2>
             <p className="text-[13px] font-medium text-muted-foreground mt-2 leading-relaxed">
               When a user makes a purchase, the system checks if they were referred by someone. 
               If so, and if the order meets the <span className="text-foreground font-bold">minimum amount</span>, the referrer receives a bonus.
@@ -180,12 +183,12 @@ export default function ReferralSettingsClient({
             <Users className="w-6 h-6 text-amber-500" />
           </div>
           <div>
-            <h3 className="text-lg font-black uppercase tracking-tight">Referral Leaderboard</h3>
+            <h2 className="text-lg font-black uppercase tracking-tight">Referral Leaderboard</h2>
             <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest">Top referrers by count</p>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-white/5 bg-background/50">
+        <div className="overflow-x-auto rounded-2xl border border-white/5 bg-background/50">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-white/5">
@@ -213,19 +216,19 @@ export default function ReferralSettingsClient({
                         {entry.photo_url ? (
                           <Image src={entry.photo_url} width={32} height={32} className="rounded-full bg-muted" alt="" />
                         ) : (
-                          <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center text-[10px] font-black text-blue-500">
-                            {entry.first_name[0]}
+                          <div className="w-8 h-8 rounded-full bg-blue-500/20 flex items-center justify-center text-[10px] font-black text-blue-600 dark:text-blue-400">
+                            {(entry.first_name || entry.username || '?').charAt(0).toUpperCase()}
                           </div>
                         )}
                         <div>
-                          <p className="text-[14px] font-bold leading-none">{entry.first_name}</p>
+                          <p className="text-[14px] font-bold leading-none">{entry.first_name || entry.username || 'Unknown'}</p>
                           {entry.username && <p className="text-[11px] font-medium text-muted-foreground mt-1">@{entry.username}</p>}
                         </div>
                       </div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2">
-                        <span className="text-[16px] font-black text-foreground">{entry.referral_count}</span>
+                        <span className="text-[16px] font-black text-foreground">{Number(entry.referral_count || 0).toLocaleString()}</span>
                         <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-widest">users</span>
                       </div>
                     </td>

@@ -3,6 +3,7 @@ Error handling utilities for bot handlers
 Ensures consistent error handling and logging across all handlers
 """
 
+import functools
 import logging
 import traceback
 from typing import Optional, Callable, Any
@@ -104,10 +105,16 @@ def handler_error_wrapper(handler_fn: Callable) -> Callable:
     """
     Decorator to wrap handlers with consistent error handling.
     Catches exceptions and returns appropriate conversation state.
+
+    Accepts and forwards any positional/keyword arguments so the wrapper can
+    decorate handlers with extra parameters (e.g. a trailing amount).
     """
-    async def wrapped(update: Update, context: ContextTypes.DEFAULT_TYPE):
+
+    @functools.wraps(handler_fn)
+    async def wrapped(*args, **kwargs):
+        update = args[0] if args else kwargs.get('update')
         try:
-            return await handler_fn(update, context)
+            return await handler_fn(*args, **kwargs)
         except Exception as e:
             user_id = "Unknown"
             try:
@@ -130,11 +137,12 @@ def handler_error_wrapper(handler_fn: Callable) -> Callable:
                     pass
 
             try:
-                await safe_reply(update, 
-                    "⚠️ An error occurred. Please try again later.\n"
-                    "If the problem persists, contact support.",
-                    parse_mode='Markdown'
-                )
+                if update:
+                    await safe_reply(update, 
+                        "?? An error occurred. Please try again later.\n"
+                        "If the problem persists, contact support.",
+                        parse_mode='Markdown'
+                    )
             except Exception as reply_err:
                 logger.error(f"Failed to send error reply: {reply_err}")
 

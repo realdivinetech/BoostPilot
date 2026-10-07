@@ -16,6 +16,8 @@ import { updateUser, toggleBlockUser } from '@/features/users/actions';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
 import { type AdminRole, canEditUsers } from '@/lib/auth-shared';
+import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 interface User {
   id: string;
@@ -53,11 +55,14 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [formData, setFormData] = useState<Partial<User>>({});
   const [loading, setLoading] = useState(false);
-  const [isInitialLoading, setIsInitialLoading] = useState(false);
+  const [isInitialLoading, _setIsInitialLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [adjustAmount, setAdjustAmount] = useState('');
   const [adjustCurrency, setAdjustCurrency] = useState('USD');
+
+  const closeEditModal = () => setIsModalOpen(false);
+  const modalRef = useModalDismiss<HTMLDivElement>(isModalOpen, closeEditModal);
 
   const filteredUsers = initialUsers.filter(u => 
     (u.username?.toLowerCase() || '').includes(searchQuery.toLowerCase()) ||
@@ -181,6 +186,7 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
           <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <input
             placeholder="Search users..."
+            aria-label="Search users"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full h-12 bg-white/5 border border-white/10 rounded-xl pl-12 pr-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
@@ -211,13 +217,15 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
                     <TableCell className="py-6 px-6 hidden sm:table-cell"><div className="h-6 w-32 bg-white/5 animate-pulse rounded-xl" /></TableCell>
                     <TableCell className="py-6 px-6"><div className="h-6 w-24 bg-white/5 animate-pulse rounded-xl" /></TableCell>
                     <TableCell className="py-6 px-6 hidden md:table-cell"><div className="h-6 w-20 bg-white/5 animate-pulse rounded-xl" /></TableCell>
-                    <TableCell className="py-6 px-6"><div className="h-6 w-20 bg-white/5 animate-pulse rounded-xl" /></TableCell>
+                    <TableCell className="py-6 px-6 hidden lg:table-cell"><div className="h-6 w-16 bg-white/5 animate-pulse rounded-xl" /></TableCell>
+                    <TableCell className="py-6 px-6 hidden lg:table-cell"><div className="h-6 w-24 bg-white/5 animate-pulse rounded-xl" /></TableCell>
+                    <TableCell className="py-6 px-6"><div className="h-7 w-20 bg-white/5 animate-pulse rounded-xl" /></TableCell>
                     <TableCell className="py-6 px-6"><div className="h-10 w-24 bg-white/5 animate-pulse rounded-xl ml-auto" /></TableCell>
                   </TableRow>
                 ))
               ) : filteredUsers.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center py-20 text-[13px] font-bold text-muted-foreground uppercase tracking-widest">
+                  <TableCell colSpan={8} className="text-center py-20 text-[13px] font-bold text-muted-foreground uppercase tracking-widest">
                     No users found
                   </TableCell>
                 </TableRow>
@@ -273,16 +281,18 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
                     )}
                   </TableCell>
                   <TableCell className="text-right py-5 px-6">
-                    <div className="flex justify-end gap-2 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                    <div className="flex justify-end gap-2 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100 transition-opacity">
                       {canEdit && (
                         <>
-                          <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" className="h-11 w-11 rounded-xl hover:bg-white/10">
+                          <Button onClick={() => handleOpenEdit(user)} variant="ghost" size="icon" aria-label={`Edit ${user.username || 'user'}`} className="h-11 w-11 rounded-xl hover:bg-white/10">
                             <Edit className="h-5 w-5" />
                           </Button>
                           <Button 
                             onClick={() => handleToggleBlock(user)} 
                             variant="ghost" 
                             size="icon" 
+                            disabled={loading}
+                            aria-label={`${user.is_blocked ? 'Unblock' : 'Block'} ${user.username || 'user'}`}
                             className={`h-11 w-11 rounded-xl hover:bg-white/10 ${user.is_blocked ? 'text-green-500' : 'text-red-500'}`}
                           >
                             {user.is_blocked ? <CheckCircle className="h-5 w-5" /> : <Ban className="h-5 w-5" />}
@@ -299,21 +309,26 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
       </div>
 
       {isModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
-            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-white/5 bg-muted/30">
+        <ClientPortal>
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) closeEditModal(); }}
+        >
+          <div ref={modalRef} className="bg-background w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[480px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-8 duration-300">
+            <div className="flex justify-between items-center p-6 sm:p-8 border-b border-white/5 bg-muted/30 shrink-0">
               <div>
                 <h2 className="text-xl font-black uppercase tracking-tight">Edit User</h2>
                 <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest mt-1">Manage user status and balance</p>
               </div>
               <button 
-                onClick={() => setIsModalOpen(false)} 
+                onClick={closeEditModal} 
+                aria-label="Close dialog"
                 className="p-2 hover:bg-white/10 rounded-full transition-all active:scale-90"
               >
                 <X size={24} />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
+            <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6 overflow-y-auto flex-1 min-h-0">
               {error && (
                 <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-3 animate-in fade-in zoom-in duration-200">
                   <div className="w-5 h-5 rounded-full border-2 border-red-500 mt-0.5 shrink-0" />
@@ -321,12 +336,13 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
                 </div>
               )}
               <div className="space-y-2.5">
-                <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Balance ({currentUser?.currency})</label>
+                <label htmlFor="user-balance" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Balance ({currentUser?.currency})</label>
                 <div className="flex gap-3">
                   <input
                     type="number"
                     step="0.01"
                     name="balance"
+                    id="user-balance"
                     value={formData.balance ?? ''}
                     onChange={(e) => setFormData(prev => ({ 
                       ...prev, 
@@ -335,6 +351,7 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
                     className="flex-1 h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
                   />
                   <select
+                    aria-label="Balance display currency"
                     value={formData.currency || currentUser?.currency || 'USD'}
                     onChange={(e) => {
                       const newCurrency = e.target.value;
@@ -371,19 +388,21 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
               {/* Quick Adjustment */}
               <div className="space-y-2.5">
                 <div className="flex justify-between items-center ml-1">
-                  <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground">Quick Adjustment</label>
+                  <label htmlFor="user-adjust" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground">Quick Adjustment</label>
                   <span className="text-[10px] font-bold text-muted-foreground/60 uppercase tracking-tighter">Use negative to deduct</span>
                 </div>
                 <div className="flex gap-3">
                   <input
                     type="number"
                     step="0.01"
+                    id="user-adjust"
                     placeholder="Amount (+/-)..."
                     value={adjustAmount}
                     onChange={(e) => setAdjustAmount(e.target.value)}
                     className="flex-1 h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none"
                   />
                   <select
+                    aria-label="Adjustment currency"
                     value={adjustCurrency}
                     onChange={(e) => setAdjustCurrency(e.target.value)}
                     className="w-28 h-12 bg-white/5 border border-white/10 rounded-xl px-3 text-[13px] font-black uppercase tracking-widest focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer"
@@ -405,9 +424,10 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
               </div>
 
               <div className="space-y-2.5">
-                <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Loyalty Tier</label>
+                <label htmlFor="user-loyalty-tier" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Loyalty Tier</label>
                 <select
                   name="loyalty_tier"
+                  id="user-loyalty-tier"
                   value={formData.loyalty_tier || 'bronze'}
                   onChange={(e) => setFormData(prev => ({ ...prev, loyalty_tier: e.target.value }))}
                   className="w-full h-12 bg-white/5 border border-white/10 rounded-xl px-4 text-[15px] font-medium focus:ring-2 focus:ring-blue-500/50 transition-all outline-none appearance-none cursor-pointer"
@@ -437,6 +457,7 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
             </form>
           </div>
         </div>
+        </ClientPortal>
       )}
     </AdminPageShell>
   );

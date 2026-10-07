@@ -28,7 +28,7 @@ BEGIN
   -- 2. Fallback to instance-specific values if vault is not accessible
   -- These match the instance slhabalxiecobkzbkiqd
   v_url := COALESCE(v_url, 'https://slhabalxiecobkzbkiqd.supabase.co');
-  v_key := COALESCE(v_key, 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGFiYWx4aWVjb2JremJraXFkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzAwNDkzMSwiZXhwIjoyMDgyNTgwOTMxfQ.HzfZ0uYvxbw7SxQAH9htLcrUEXbA3pNI-zEi3BpkuAA');
+  v_key := COALESCE(v_key, COALESCE(v_key, (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY' LIMIT 1)));
 
   IF v_url IS NOT NULL AND v_key IS NOT NULL THEN
     PERFORM net.http_post(

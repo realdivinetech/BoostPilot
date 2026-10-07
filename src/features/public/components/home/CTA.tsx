@@ -14,11 +14,11 @@ export function CTA() {
       <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-purple-500/10 blur-[120px] rounded-full translate-y-1/2 -translate-x-1/2 -z-10"></div>
 
       <div className="container mx-auto px-6 text-center">
-        <div className="max-w-4xl mx-auto p-16 md:p-24 rounded-[4rem] bg-white/[0.02] border border-white/5 relative overflow-hidden">
+        <div className="max-w-4xl mx-auto p-8 sm:p-16 md:p-24 rounded-[4rem] bg-white/[0.02] border border-white/5 relative overflow-hidden">
           <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-purple-500/5 -z-10"></div>
           
-          <h4 className="text-blue-400 text-[10px] font-black uppercase tracking-[0.5em] mb-8">Get Started Now</h4>
-          <h2 className="text-6xl md:text-8xl font-black text-white tracking-tighter uppercase mb-10 leading-[0.85]">
+          <p className="text-blue-400 text-[10px] font-black uppercase tracking-[0.5em] mb-8">Get Started Now</p>
+          <h2 className="text-4xl sm:text-6xl md:text-8xl font-black text-white tracking-tighter uppercase mb-10 leading-[0.85]">
             Ready to <br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">Take Flight?</span>
           </h2>
           <p className="text-xl md:text-2xl text-white/50 font-medium max-w-2xl mx-auto mb-16 leading-relaxed">

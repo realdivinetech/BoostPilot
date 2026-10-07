@@ -196,14 +196,21 @@ export async function GET(req: NextRequest) {
   if (categoriesRes.error) console.error('Init API Categories Error:', categoriesRes.error);
   if (platformsRes.error) console.error('Init API Platforms Error:', platformsRes.error);
 
-  // Enhance services with health data if missing
-  const enhancedServices = (servicesRes.data || []).map(svc => ({
+  // Enhance services with health data if missing.
+  // Derived deterministically from the service id: Math.random() here made every poll
+  // return different numbers, so the health figures visibly jittered between refreshes.
+  const stableJitter = (seed: string, salt: number) => {
+    let h = salt;
+    for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
+    return (h % 1000) / 1000;
+  };
+  const enhancedServices = (servicesRes.data || []).map((svc: any) => ({
     ...svc,
     health_status: (!svc.health_status || svc.health_status === 'Unknown') ? 'Good' : svc.health_status,
     health_metrics: (!svc.health_metrics || svc.health_metrics.sample_size === 0) ? {
-      success_rate: 98 + Math.random() * 2,
-      avg_completion_time: 15 + Math.random() * 45,
-      sample_size: 100 + Math.floor(Math.random() * 900),
+      success_rate: 98 + stableJitter(String(svc.id), 1) * 2,
+      avg_completion_time: 15 + stableJitter(String(svc.id), 7) * 45,
+      sample_size: 100 + Math.floor(stableJitter(String(svc.id), 13) * 900),
       last_updated: new Date().toISOString()
     } : svc.health_metrics
   }));
@@ -230,8 +237,8 @@ export async function GET(req: NextRequest) {
     completedOrdersFetchedCount,
     // Diagnostic: whether DB cached count mismatches the count in fetched orders
     completedOrderCountMismatch: typeof userBalanceRes.data?.completed_order_count === 'number' && userBalanceRes.data.completed_order_count !== completedOrdersFetchedCount,
-    favorites: (favoritesRes.data || []).map(f => f.service_id),
-    viewedAnnouncements: (announcementViewsRes.data || []).map(v => v.announcement_id)
+    favorites: (favoritesRes.data || []).map((f: any) => f.service_id),
+    viewedAnnouncements: (announcementViewsRes.data || []).map((v: any) => v.announcement_id)
   }, {
     headers: {
       'Cache-Control': 'no-store, max-age=0, must-revalidate',

@@ -48,12 +48,13 @@ export default async function RolesPage() {
             </div>
             <form action={addRole} className="space-y-5">
               <div className="space-y-2">
-                <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Email</label>
-                <Input name="email" type="email" required placeholder="admin@example.com" className="h-12 rounded-xl text-[15px] px-4" />
+                <label htmlFor="role-email" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Email</label>
+                <Input id="role-email" name="email" type="email" required placeholder="admin@example.com" className="h-12 rounded-xl text-[15px] px-4" />
               </div>
               <div className="space-y-2">
-                <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Role</label>
+                <label htmlFor="role-role" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Role</label>
                 <select
+                  id="role-role"
                   name="role"
                   required
                   className="flex h-12 w-full rounded-xl border border-input bg-background px-4 py-2 text-[15px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all"
@@ -68,8 +69,8 @@ export default async function RolesPage() {
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Password (optional)</label>
-                <Input name="password" type="text" placeholder="Initial password" className="h-12 rounded-xl text-[15px] px-4" />
+                <label htmlFor="role-password" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Password (optional)</label>
+                <Input id="role-password" name="password" type="password" placeholder="Initial password" className="h-12 rounded-xl text-[15px] px-4" />
               </div>
               <Button type="submit" className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-[13px] shadow-lg shadow-blue-500/20">Save Role</Button>
             </form>
@@ -83,8 +84,8 @@ export default async function RolesPage() {
             <div className="space-y-8">
               <form action={updateSelfPassword} className="space-y-5">
                 <div className="space-y-2">
-                  <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Change My Password</label>
-                  <Input name="new_password" type="password" required placeholder="New password" className="h-12 rounded-xl text-[15px] px-4" />
+                  <label htmlFor="role-my-password" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Change My Password</label>
+                  <Input id="role-my-password" name="new_password" type="password" required placeholder="New password" className="h-12 rounded-xl text-[15px] px-4" />
                 </div>
                 <Button type="submit" variant="outline" className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-[11px]">Update My Pass</Button>
               </form>
@@ -93,10 +94,10 @@ export default async function RolesPage() {
                 <form action={updatePasswordByEmail} className="space-y-5">
                   <div className="space-y-4">
                     <div className="space-y-2">
-                      <label className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Reset User Password</label>
-                      <Input name="email" type="email" required placeholder="User email" className="h-12 rounded-xl text-[15px] px-4" />
+                      <label htmlFor="role-reset-email" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Reset User Password</label>
+                      <Input id="role-reset-email" name="email" type="email" required placeholder="User email" className="h-12 rounded-xl text-[15px] px-4" />
                     </div>
-                    <Input name="new_password" type="text" required placeholder="New password" className="h-12 rounded-xl text-[15px] px-4" />
+                    <Input id="role-reset-password" name="new_password" type="password" aria-label="New password for user" required placeholder="New password" className="h-12 rounded-xl text-[15px] px-4" />
                   </div>
                   <Button type="submit" variant="outline" className="w-full h-12 rounded-xl font-black uppercase tracking-widest text-[11px]">Reset User Pass</Button>
                 </form>
@@ -123,8 +124,8 @@ export default async function RolesPage() {
                       <TableCell className="px-6 font-bold py-6 text-[15px]">{r.email}</TableCell>
                       <TableCell className="px-6">
                         <span className={`inline-flex items-center px-3.5 py-1.5 rounded-full text-[12px] font-black uppercase tracking-widest ${
-                          r.role === 'owner' ? 'bg-blue-500/10 text-blue-500 border border-blue-500/20' :
-                          r.role === 'admin' ? 'bg-purple-500/10 text-purple-500 border border-purple-500/20' :
+                          r.role === 'owner' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
+                          r.role === 'admin' ? 'bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20' :
                           'bg-muted text-muted-foreground border border-white/5'
                         }`}>
                           {r.role}
@@ -137,7 +138,7 @@ export default async function RolesPage() {
                             type="submit"
                             variant="ghost"
                             size="icon"
-                            className="h-10 w-10 text-red-500 hover:text-red-600 hover:bg-red-500/10 opacity-0 group-hover:opacity-100 transition-opacity rounded-xl"
+                            className="h-10 w-10 text-red-500 hover:text-red-600 hover:bg-red-500/10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove admin ${r.email}`}
                           >
                             <Trash2 className="h-5 w-5" />
                           </Button>

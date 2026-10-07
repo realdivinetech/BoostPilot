@@ -39,11 +39,14 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
   const [reply, setReply] = useState('');
   const [status, setStatus] = useState(ticket.status);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isStatusUpdating, setIsStatusUpdating] = useState(false);
   const router = useRouter();
 
   const handleStatusChange = async (newStatus: string) => {
+    if (isStatusUpdating || newStatus === status) return;
     const prevStatus = status;
     setStatus(newStatus);
+    setIsStatusUpdating(true);
     try {
       const result = await updateTicketStatus(ticket.id, newStatus);
       if (result?.success) {
@@ -56,6 +59,8 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
     } catch (error: any) {
       (window as any)?.bpToast?.show?.(error.message || 'Failed to update status', 'error');
       setStatus(prevStatus);
+    } finally {
+      setIsStatusUpdating(false);
     }
   };
 
@@ -94,6 +99,8 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
           <div className="flex items-center bg-white/5 border border-white/10 rounded-xl px-2">
              <select
               value={status}
+              aria-label="Ticket status"
+              disabled={isStatusUpdating}
               onChange={(e) => handleStatusChange(e.target.value)}
               className="h-10 bg-transparent text-[12px] font-black uppercase tracking-widest focus:outline-none cursor-pointer pr-2"
             >
@@ -106,6 +113,7 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
                 onClick={() => handleStatusChange('closed')}
                 variant="ghost" 
                 size="sm" 
+                disabled={isStatusUpdating}
                 className="h-8 px-3 rounded-lg bg-emerald-500/10 text-emerald-500 hover:bg-emerald-500/20 font-black text-[10px] uppercase"
               >
                 <CheckCircle2 className="h-3 w-3 mr-1.5" /> Close
@@ -119,6 +127,13 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
         <div className="flex-1 space-y-6">
           <div className="border border-white/5 rounded-[2rem] bg-card/30 overflow-hidden flex flex-col min-h-[500px] md:min-h-[600px] shadow-2xl backdrop-blur-md">
             <div className="flex-1 p-6 md:p-10 space-y-10 overflow-y-auto max-h-[650px] scrollbar-thin scrollbar-thumb-white/10">
+              {ticket.ticket_messages.length === 0 && (
+                <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center gap-3 text-muted-foreground">
+                  <MessageSquare className="h-10 w-10 opacity-20" />
+                  <p className="text-[12px] font-black uppercase tracking-widest">No messages yet</p>
+                  <p className="text-[13px] font-medium opacity-60 max-w-xs">Start the conversation by sending the first reply below.</p>
+                </div>
+              )}
               {ticket.ticket_messages.map((msg) => (
                 <div key={msg.id} className={`flex ${msg.sender === 'admin' ? 'justify-end' : 'justify-start'}`}>
                   <div className={`max-w-[85%] md:max-w-[75%] space-y-3 ${msg.sender === 'admin' ? 'items-end' : 'items-start'} flex flex-col`}>
@@ -171,6 +186,7 @@ export default function TicketDetail({ ticket }: { ticket: Ticket }) {
                 <div className="relative group">
                   <Textarea
                     placeholder="Type your reply here..."
+                    aria-label="Reply message"
                     value={reply}
                     onChange={(e) => setReply(e.target.value)}
                     className="min-h-[140px] bg-white/[0.03] border-white/10 focus-visible:ring-2 focus-visible:ring-blue-500/50 text-[15px] rounded-[1.5rem] p-6 resize-none transition-all"

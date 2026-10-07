@@ -1,4 +1,4 @@
-import { siteConfig } from "@/config/site";
+
 
 export function Stats() {
   return (
@@ -8,7 +8,7 @@ export function Stats() {
       <div className="container mx-auto px-6">
         <div className="flex flex-col md:flex-row items-center justify-between gap-16">
           <div className="max-w-md">
-            <h4 className="text-blue-400 text-[10px] font-black uppercase tracking-[0.4em] mb-4">Real-time Metrics</h4>
+            <p className="text-blue-400 text-[10px] font-black uppercase tracking-[0.4em] mb-4">Real-time Metrics</p>
             <h2 className="text-4xl md:text-5xl font-black text-white tracking-tighter uppercase leading-[0.9] mb-6">
               Unmatched <br /><span className="text-white/10">Performance</span>
             </h2>
@@ -32,7 +32,7 @@ export function Stats() {
                 <div className={`absolute inset-0 bg-gradient-to-br ${stat.color} opacity-0 group-hover:opacity-100 transition-opacity duration-500 -z-10`}></div>
                 
                 <div className={`text-3xl font-black text-white mb-2 ${stat.iconColor} transition-colors duration-500 tracking-tighter`}>{stat.value}</div>
-                <div className="text-[10px] font-black text-white/30 uppercase tracking-[0.3em]">{stat.label}</div>
+                <div className="text-[10px] font-black text-white/50 uppercase tracking-[0.3em]">{stat.label}</div>
               </div>
             ))}
           </div>

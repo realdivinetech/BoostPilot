@@ -1,14 +1,14 @@
 import React from 'react';
 import { 
-  Zap, Search, FileText, Wallet, Plus, Bell, X, 
-  User as UserIcon, ArrowLeft, Layers,
+  Zap, FileText, Wallet, Bell, X, Layers,
   CheckCircle2, Clock, XCircle, RotateCcw, HelpCircle
 } from 'lucide-react';
 import { cn } from '@/lib/shared/utils';
 import { Badge } from "@/components/ui/badge";
-import Image from 'next/image';
+import _Image from 'next/image';
 import { formatPrice, getDisplayHealth } from '../../utils';
 import { ServiceIcon } from '../ServiceIcon';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 interface HomeTabProps {
   theme: 'dark' | 'light';
@@ -49,6 +49,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
 }) => {
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
   const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
+  const announcementModalRef = useModalDismiss<HTMLDivElement>(isAnnouncementModalOpen, () => setIsAnnouncementModalOpen(false));
 
   const sortedOrders = React.useMemo(() => {
     if (!Array.isArray(orders)) return [];
@@ -147,13 +148,20 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </h2>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
-            {sortedOrders.slice(0, 5).map(order => {
+            {sortedOrders.slice(0, 5).map((order, idx) => {
               const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
               const isDown = svc?.providers?.status === 'down';
               
               return (
                 <div 
-                  key={order.id || Math.random()} 
+                  key={order.id || `order-${idx}`} 
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    e.currentTarget.click();
+                  }}
                   onClick={() => {
                     if (!order || !svc) return;
                     if (isDown) {
@@ -298,7 +306,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   <button 
                     onClick={() => {
                       if (!promo.code) return;
-                      setOrderFormData(prev => ({ ...prev, promo_code: promo.code }));
+                      setOrderFormData((prev: any) => ({ ...prev, promo_code: promo.code }));
                       handleTabChange('services');
                       triggerHaptic('success');
                     }}
@@ -339,9 +347,16 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </button>
           </div>
           <div className="grid gap-3">
-            {announcements.filter(ann => ann && ann.is_active !== false).slice(0, 3).map(ann => (
+            {announcements.filter(ann => ann && ann.is_active !== false).slice(0, 3).map((ann, idx) => (
               <div 
-                key={ann.id || Math.random()} 
+                key={ann.id || `ann-${idx}`} 
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
+                  e.currentTarget.click();
+                }}
                 onClick={() => {
                   setSelectedAnnouncement(ann);
                   setIsAnnouncementModalOpen(true);
@@ -380,8 +395,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <button onClick={() => handleTabChange('orders')} className="text-[10px] font-black text-blue-400 uppercase tracking-widest">View All</button>
           </div>
           <div className="space-y-3">
-            {sortedOrders.slice(0, 5).map(order => (
-              <div key={order.id || Math.random()} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-xl flex items-center justify-between border gap-3`}>
+            {sortedOrders.slice(0, 5).map((order, idx) => (
+              <div key={order.id || `order-${idx}`} className={`${theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-white border-gray-100 shadow-sm'} p-4 rounded-xl flex items-center justify-between border gap-3`}>
                 <div className="flex items-center gap-3 overflow-hidden">
                   <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
                     theme === 'dark' ? 'bg-white/5 border border-white/10' : 'bg-gray-100 border border-gray-200'
@@ -446,7 +461,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             className="absolute inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setIsAnnouncementModalOpen(false)}
           />
-          <div className={`relative w-full max-w-lg overflow-hidden rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-10 duration-500 ${
+          <div ref={announcementModalRef} className={`relative w-full max-w-lg overflow-hidden rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-10 duration-500 ${
             theme === 'dark' ? 'bg-[#0A0B14] border-white/10' : 'bg-white border-gray-100'
           }`}>
             <div className="p-8 space-y-6">
@@ -472,8 +487,10 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   </h3>
                 </div>
                 <button 
+                  type="button"
+                  aria-label="Close announcement"
                   onClick={() => setIsAnnouncementModalOpen(false)}
-                  className={`p-2 rounded-full transition-all active:scale-90 ${
+                  className={`relative p-2 rounded-full transition-all active:scale-90 before:absolute before:-inset-2 before:content-[''] ${
                     theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
                   }`}
                 >

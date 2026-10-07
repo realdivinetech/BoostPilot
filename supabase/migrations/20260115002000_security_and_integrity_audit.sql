@@ -94,7 +94,7 @@ BEGIN
   -- 3. If still NULL, use the hardcoded values as a LAST resort (to maintain availability)
   -- These should be replaced by the user in the database
   v_url := COALESCE(v_url, 'https://slhabalxiecobkzbkiqd.supabase.co');
-  v_key := COALESCE(v_key, 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaGFiYWx4aWVjb2JremJraXFkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzAwNDkzMSwiZXhwIjoyMDgyNTgwOTMxfQ.HzfZ0uYvxbw7SxQAH9htLcrUEXbA3pNI-zEi3BpkuAA');
+  v_key := COALESCE(v_key, COALESCE(v_key, (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY' LIMIT 1)));
 
   PERFORM net.http_post(
     url := v_url || '/functions/v1/sync_orders',

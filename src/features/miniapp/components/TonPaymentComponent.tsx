@@ -8,7 +8,7 @@ interface TonPaymentProps {
   paymentAmount: number;
   onPaymentSuccess: (amountUsd: number) => void;
   onPaymentError: (error: string) => void;
-  triggerHaptic: (style: string) => void;
+  triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
 }
 
 export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
@@ -24,6 +24,12 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
   const [txStatus, setTxStatus] = useState<'pending' | 'verifying' | 'success' | 'failed' | null>(null);
   const [verificationProgress, setVerificationProgress] = useState(0);
   const [tonPrice, setTonPrice] = useState<number | null>(null);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+
+  const reportError = (message: string) => {
+    setPaymentError(message);
+    onPaymentError(message);
+  };
 
   // Estimate TON amount needed
   const tonAmount = tonPrice ? (paymentAmount / tonPrice).toFixed(3) : '...';
@@ -66,6 +72,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
   const handleConnectWallet = async () => {
     try {
       setLoading(true);
+      setPaymentError(null);
       triggerHaptic('selection');
       console.log('Starting wallet connection...');
       await wallet.connect();
@@ -73,7 +80,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to connect wallet';
       console.error('Connection failed:', message);
-      onPaymentError(message);
+      reportError(message);
       triggerHaptic('error');
     } finally {
       setLoading(false);
@@ -82,12 +89,13 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
 
   const handleSendPayment = async () => {
     if (!wallet.address) {
-      onPaymentError('Wallet not connected');
+      reportError('Wallet not connected');
       return;
     }
 
     try {
       setLoading(true);
+      setPaymentError(null);
       triggerHaptic('selection');
 
       // Recipient wallet address (from env)
@@ -115,7 +123,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
       verifyTransaction(txHash);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Payment failed';
-      onPaymentError(message);
+      reportError(message);
       setTxStatus('failed');
       triggerHaptic('error');
     } finally {
@@ -174,7 +182,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
           setTimeout(poll, delay);
         } else {
           setTxStatus('failed');
-          onPaymentError('Transaction verification timeout');
+          reportError('Transaction verification timeout');
           triggerHaptic('error');
         }
       } catch (error) {
@@ -184,7 +192,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
           setTimeout(poll, 5000);
         } else {
           setTxStatus('failed');
-          onPaymentError('Verification failed');
+          reportError('Verification failed');
           triggerHaptic('error');
         }
       }
@@ -216,6 +224,15 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
           }`}>Pay {tonAmount} TON (~{formatPrice(paymentAmount, 'USD', true)})</p>
         </div>
       </div>
+
+      {paymentError && (
+        <div role="alert" className={`p-3 rounded-xl border flex items-start gap-2 ${
+          theme === 'dark' ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-red-200 bg-red-50 text-red-600'
+        }`}>
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span className="text-[11px] font-bold leading-snug break-words">{paymentError}</span>
+        </div>
+      )}
 
       {/* Wallet Connection Status */}
       {!wallet.isConnected ? (

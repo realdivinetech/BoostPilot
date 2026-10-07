@@ -3,7 +3,6 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { 
   TrendingUp, 
-  Users, 
   ShoppingBag, 
   DollarSign, 
   ArrowUpRight, 
@@ -34,7 +33,7 @@ export default async function ReportsPage() {
     adminSupabase.from('orders')
       .select('charge, charge_usd, cost, status, created_at')
       .not('status', 'in', '("cancelled","failed","refunded")'),
-    adminSupabase.from('users').select('username, total_spent_usd, balance').order('total_spent_usd', { ascending: false }).limit(10),
+    adminSupabase.from('users').select('id, username, total_spent_usd, balance').order('total_spent_usd', { ascending: false }).limit(10),
     adminSupabase.rpc('get_top_services', { limit_count: 10 })
   ]);
 
@@ -42,7 +41,7 @@ export default async function ReportsPage() {
   const { data: allOrdersStatus } = await adminSupabase.from('orders').select('status');
 
   // If RPC doesn't exist, we fallback to a manual aggregation (not ideal but works for small/medium DBs)
-  let topServices = topServicesRes.data || [];
+  let topServices: any[] = topServicesRes.data || [];
   if (!topServices || topServices.length === 0) {
      const { data: allOrders } = await adminSupabase
        .from('orders')
@@ -102,7 +101,7 @@ export default async function ReportsPage() {
         />
         <MetricCard 
           title="Avg. Margin" 
-          value={`${((totalProfit / totalRevenue) * 100).toFixed(1)}%`}
+          value={`${totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : '0.0'}%`}
           subValue="On all orders"
           icon={<Activity className="h-6 w-6" />}
           trend="-2%"
@@ -111,7 +110,7 @@ export default async function ReportsPage() {
         <MetricCard 
           title="Order Success" 
           value={`${((allOrdersStatus?.filter(o => ['completed', 'partial', 'processing', 'inprogress'].includes(o.status)).length || 0) / (allOrdersStatus?.length || 1) * 100).toFixed(1)}%`}
-          subValue={`${allOrdersStatus?.length || 0} total orders`}
+          subValue={`${(allOrdersStatus?.length || 0).toLocaleString()} total orders`}
           icon={<ShoppingBag className="h-6 w-6" />}
           trend="+5%"
           color="purple"
@@ -123,37 +122,45 @@ export default async function ReportsPage() {
         <section className="space-y-6">
           <div className="flex items-center justify-between">
             <h2 className="text-[14px] font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-3">
-              <Award className="h-5 w-5 text-yellow-500" /> Top Customers
+              <Award className="h-5 w-5 text-amber-600 dark:text-amber-400" /> Top Customers
             </h2>
           </div>
           <div className="border border-white/5 rounded-[2rem] bg-card/30 overflow-hidden backdrop-blur-md">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-white/5 bg-white/5">
-                  <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground">User</th>
-                  <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Spent</th>
-                  <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground text-right">Balance</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {topUsers.map((u, i) => (
-                  <tr key={u.username} className="group hover:bg-white/5 transition-colors">
-                    <td className="py-5 px-8">
-                      <div className="flex items-center gap-3">
-                        <span className="text-[12px] font-bold text-muted-foreground/40 w-4">{i + 1}</span>
-                        <span className="font-black text-[15px]">@{u.username}</span>
-                      </div>
-                    </td>
-                    <td className="py-5 px-8">
-                      <span className="font-black text-[15px] text-emerald-500">${u.total_spent_usd?.toLocaleString()}</span>
-                    </td>
-                    <td className="py-5 px-8 text-right">
-                      <span className="font-mono text-[13px] text-muted-foreground">${u.balance?.toFixed(2)}</span>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-white/5 bg-white/5">
+                    <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground">User</th>
+                    <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground whitespace-nowrap">Spent</th>
+                    <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground text-right whitespace-nowrap">Balance</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {topUsers.length > 0 ? topUsers.map((u, i) => (
+                    <tr key={u.id} className="group hover:bg-white/5 transition-colors">
+                      <td className="py-5 px-8">
+                        <div className="flex items-center gap-3">
+                          <span className="text-[12px] font-bold text-muted-foreground w-4">{i + 1}</span>
+                          <span className="font-black text-[15px]">@{u.username || 'unknown'}</span>
+                        </div>
+                      </td>
+                      <td className="py-5 px-8 whitespace-nowrap">
+                        <span className="font-black text-[15px] text-emerald-700 dark:text-emerald-400">${Number(u.total_spent_usd || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}</span>
+                      </td>
+                      <td className="py-5 px-8 text-right whitespace-nowrap">
+                        <span className="font-mono text-[13px] text-muted-foreground">${Number(u.balance || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                      </td>
+                    </tr>
+                  )) : (
+                    <tr>
+                      <td colSpan={3} className="py-12 px-8 text-center text-[12px] font-black uppercase tracking-widest text-muted-foreground">
+                        No customer data yet
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -165,29 +172,37 @@ export default async function ReportsPage() {
             </h2>
           </div>
           <div className="border border-white/5 rounded-[2rem] bg-card/30 overflow-hidden backdrop-blur-md">
-            <table className="w-full text-left">
-              <thead>
-                <tr className="border-b border-white/5 bg-white/5">
-                  <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Service</th>
-                  <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground text-right">Orders</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {topServices.map((s, i) => (
-                  <tr key={s.name} className="group hover:bg-white/5 transition-colors">
-                    <td className="py-5 px-8">
-                      <div className="flex items-center gap-3">
-                        <span className="text-[12px] font-bold text-muted-foreground/40 w-4">{i + 1}</span>
-                        <span className="font-black text-[15px] line-clamp-1">{s.name}</span>
-                      </div>
-                    </td>
-                    <td className="py-5 px-8 text-right">
-                      <Badge className="bg-blue-500/10 text-blue-500 border-blue-500/20 font-black px-3">{s.count} orders</Badge>
-                    </td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-white/5 bg-white/5">
+                    <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground">Service</th>
+                    <th className="py-5 px-8 text-[11px] font-black uppercase tracking-widest text-muted-foreground text-right whitespace-nowrap">Orders</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {topServices.length > 0 ? topServices.map((s, i) => (
+                    <tr key={`${s.name}-${i}`} className="group hover:bg-white/5 transition-colors">
+                      <td className="py-5 px-8">
+                        <div className="flex items-center gap-3">
+                          <span className="text-[12px] font-bold text-muted-foreground w-4">{i + 1}</span>
+                          <span className="font-black text-[15px] line-clamp-1">{s.name}</span>
+                        </div>
+                      </td>
+                      <td className="py-5 px-8 text-right">
+                        <Badge className="bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 font-black px-3">{Number(s.count || 0).toLocaleString()} orders</Badge>
+                      </td>
+                    </tr>
+                  )) : (
+                    <tr>
+                      <td colSpan={2} className="py-12 px-8 text-center text-[12px] font-black uppercase tracking-widest text-muted-foreground">
+                        No service data yet
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </div>
@@ -195,12 +210,21 @@ export default async function ReportsPage() {
   );
 }
 
-function MetricCard({ title, value, subValue, icon, trend, color }: any) {
-  const colorStyles: any = {
-    blue: "bg-blue-500/10 text-blue-500 border-blue-500/20 shadow-blue-500/10",
-    emerald: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20 shadow-emerald-500/10",
-    amber: "bg-amber-500/10 text-amber-500 border-amber-500/20 shadow-amber-500/10",
-    purple: "bg-purple-500/10 text-purple-500 border-purple-500/20 shadow-purple-500/10",
+type MetricColor = 'blue' | 'emerald' | 'amber' | 'purple';
+
+function MetricCard({ title, value, subValue, icon, trend, color }: {
+  title: string;
+  value: string;
+  subValue: string;
+  icon: React.ReactNode;
+  trend: string;
+  color: MetricColor;
+}) {
+  const colorStyles: Record<MetricColor, string> = {
+    blue: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20 shadow-blue-500/10",
+    emerald: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20 shadow-emerald-500/10",
+    amber: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 shadow-amber-500/10",
+    purple: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20 shadow-purple-500/10",
   };
 
   const isPositive = trend.startsWith('+');
@@ -213,16 +237,16 @@ function MetricCard({ title, value, subValue, icon, trend, color }: any) {
         </div>
         <Badge variant="outline" className={cn(
           "h-7 rounded-lg px-2 text-[10px] font-black border-none",
-          isPositive ? "bg-emerald-500/10 text-emerald-500" : "bg-red-500/10 text-red-500"
+          isPositive ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-red-500/10 text-red-600 dark:text-red-400"
         )}>
           {isPositive ? <ArrowUpRight className="h-3 w-3 mr-1" /> : <ArrowDownRight className="h-3 w-3 mr-1" />}
           {trend}
         </Badge>
       </div>
       <div className="space-y-1">
-        <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">{title}</p>
+        <p className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground">{title}</p>
         <p className="text-3xl font-black">{value}</p>
-        <p className="text-[12px] font-bold text-muted-foreground/40 uppercase tracking-widest">{subValue}</p>
+        <p className="text-[12px] font-bold text-muted-foreground uppercase tracking-widest">{subValue}</p>
       </div>
     </div>
   );

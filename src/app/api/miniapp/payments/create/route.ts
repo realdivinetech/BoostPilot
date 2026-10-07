@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Get the webhook URL for this gateway from the database
-    const { data: gatewayData, error: gatewayError } = await adminSupabase
+    const { data: gatewayData, error: _gatewayError } = await adminSupabase
       .from('payment_gateways')
       .select('webhook_url')
       .eq('name', gateway)
@@ -244,7 +244,7 @@ export async function POST(req: NextRequest) {
 
       // Use 2 decimal places for all currencies as Korapay supports decimals
       const finalAmountFixed = parseFloat(finalAmount.toFixed(2));
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://boostpilot.com');
+      const _appUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://boostpilot.com');
 
       let sanitizedName = (tgUser.first_name || `User ${tgUser.id}`)
         .replace(/[^a-zA-Z0-9\s]/g, '')

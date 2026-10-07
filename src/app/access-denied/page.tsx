@@ -1,4 +1,4 @@
-import { X, ExternalLink, ShieldAlert, LogOut } from 'lucide-react';
+import { ExternalLink, ShieldAlert, LogOut } from 'lucide-react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 

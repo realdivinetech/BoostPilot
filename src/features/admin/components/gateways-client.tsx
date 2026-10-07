@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
-import { Zap, Shield, AlertTriangle, CheckCircle, X, Save, Info, Percent, Globe } from 'lucide-react';
+import { Zap, Shield, AlertTriangle, CheckCircle, Save, Info, Percent, Globe } from 'lucide-react';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { updateGatewaysConfig } from '../actions';
 
@@ -27,7 +27,7 @@ const AVAILABLE_CURRENCIES = [
 export default function GatewaysClient({ initialConfig }: GatewaysClientProps) {
   const [config, setConfig] = useState(initialConfig);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [_error, setError] = useState<string | null>(null);
 
   const handleToggle = (id: string, enabled: boolean) => {
     setConfig(prev => ({

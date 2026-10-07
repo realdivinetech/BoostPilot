@@ -60,7 +60,7 @@ export default function ServicesPage() {
       <div className="container mx-auto px-6">
         {/* Header */}
         <div className="max-w-4xl mb-24">
-          <h4 className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Our Services</h4>
+          <p className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Our Services</p>
           <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase mb-8 leading-[0.9]">
             Premium <span className="text-white/40">Growth</span> Solutions
           </h1>
@@ -76,11 +76,11 @@ export default function ServicesPage() {
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-8 mb-12">
                 <div>
                   <div className={`w-16 h-1 bg-gradient-to-r ${category.color} mb-6 rounded-full`}></div>
-                  <h2 className="text-4xl font-black text-white uppercase tracking-tighter">{category.name} <span className="text-white/20">Services</span></h2>
+                  <h2 className="text-4xl font-black text-white uppercase tracking-tighter">{category.name} <span className="text-white/40">Services</span></h2>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="text-white/20 text-[10px] font-black uppercase tracking-widest">Pricing starts from</span>
-                  <span className="text-white text-2xl font-black tracking-tight">$0.01<span className="text-white/20 text-sm">/1k</span></span>
+                  <span className="text-white/50 text-[10px] font-black uppercase tracking-widest">Pricing starts from</span>
+                  <span className="text-white text-2xl font-black tracking-tight">$0.01<span className="text-white/50 text-sm">/1k</span></span>
                 </div>
               </div>
 
@@ -93,16 +93,17 @@ export default function ServicesPage() {
                     <h3 className="text-xl font-black text-white uppercase tracking-tight mb-2">{service.name}</h3>
                     <div className="flex items-center gap-2 mb-8">
                       <span className="text-blue-500 text-[10px] font-black uppercase tracking-widest px-2 py-1 bg-blue-500/10 rounded-lg">{service.speed}</span>
-                      <span className="text-white/20 text-[10px] font-black uppercase tracking-widest">Delivery</span>
+                      <span className="text-white/50 text-[10px] font-black uppercase tracking-widest">Delivery</span>
                     </div>
                     <div className="pt-6 border-t border-white/5 flex items-center justify-between">
                       <div className="flex flex-col">
-                        <span className="text-white/20 text-[9px] font-black uppercase tracking-widest mb-1">Price per 1k</span>
+                        <span className="text-white/50 text-[9px] font-black uppercase tracking-widest mb-1">Price per 1k</span>
                         <span className="text-white font-black text-lg">${service.price}</span>
                       </div>
                       <Link 
                         href={siteConfig.links.bot}
-                        className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center hover:bg-blue-600 transition-colors group/btn"
+                        aria-label={`Order ${service.name} for ${category.name}`}
+                        className="w-11 h-11 rounded-xl bg-white/5 flex items-center justify-center hover:bg-blue-600 transition-colors group/btn"
                       >
                         <Zap className="w-4 h-4 text-white group-hover/btn:fill-white transition-all" />
                       </Link>
@@ -153,7 +154,7 @@ export default function ServicesPage() {
           </p>
           <Link
             href={siteConfig.links.bot}
-            className="inline-flex items-center gap-3 px-12 py-5 bg-white text-black text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-blue-500 hover:text-white transition-all shadow-2xl"
+            className="inline-flex items-center gap-3 px-12 py-5 bg-white text-black text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-blue-500 hover:text-white transition-all shadow-2xl active:scale-95"
           >
             Explore All Services
           </Link>

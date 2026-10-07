@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { importProviderServices } from '@/lib/providers/sync';
 import { getAdminContext, canAccess } from '@/lib/auth';
-import { revalidatePath } from 'next/cache';
+
 
 export async function POST(req: NextRequest) {
   try {

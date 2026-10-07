@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react';
 
 export interface SolanaWalletConnection {
   address: string | null;
@@ -6,6 +6,11 @@ export interface SolanaWalletConnection {
   isLoading: boolean;
   provider: any;
 }
+
+const subscribeNothing = () => () => {};
+// The server cannot see injected wallets; report "present" there so the first
+// client render matches, then let the client correct it right after hydration.
+const serverHasProvider = () => true;
 
 export const useSolanaWallet = () => {
   const [wallet, setWallet] = useState<SolanaWalletConnection>({
@@ -37,6 +42,12 @@ export const useSolanaWallet = () => {
     }
     return null;
   }, []);
+
+  const hasProvider = useSyncExternalStore(
+    subscribeNothing,
+    () => getProvider() !== null,
+    serverHasProvider,
+  );
 
   useEffect(() => {
     const provider = getProvider();
@@ -76,8 +87,6 @@ export const useSolanaWallet = () => {
         provider.removeListener('connect', handleConnect);
         provider.removeListener('disconnect', handleDisconnect);
       };
-    } else {
-      setWallet(prev => ({ ...prev, isLoading: false }));
     }
   }, [getProvider]);
 
@@ -122,8 +131,12 @@ export const useSolanaWallet = () => {
     return signedMessage;
   }, [getProvider]);
 
+  // Nothing can connect without an injected provider, so stop showing the
+  // loading state as soon as we know there isn't one.
+  const connection = hasProvider ? wallet : { ...wallet, isLoading: false };
+
   return {
-    ...wallet,
+    ...connection,
     connect,
     disconnect,
     signMessage

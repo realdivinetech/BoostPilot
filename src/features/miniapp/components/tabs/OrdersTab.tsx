@@ -50,10 +50,17 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   const [txFilter, setTxFilter] = useState<'all' | 'add_fund' | 'order_charge' | 'refund' | 'adjustment'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Reset page when filter or search changes
-  React.useEffect(() => {
+  // Reset page when filter or search changes (during render, so the new page
+  // of results is what the user actually sees).
+  const [prevFilters, setPrevFilters] = React.useState<[string, string, string]>([
+    orderFilter,
+    txFilter,
+    searchQuery,
+  ]);
+  if (prevFilters[0] !== orderFilter || prevFilters[1] !== txFilter || prevFilters[2] !== searchQuery) {
+    setPrevFilters([orderFilter, txFilter, searchQuery]);
     setCurrentPage(1);
-  }, [orderFilter, txFilter, searchQuery]);
+  }
 
   const filteredTransactions = useMemo(() => {
     let results = txFilter === 'all' ? transactions : transactions.filter(tx => tx.type === txFilter);
@@ -209,14 +216,16 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               placeholder={`Search ${historyView === 'orders' ? 'orders by ID, service, status...' : 'transactions by ID, amount...'}`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className={`flex-1 bg-transparent outline-none text-[13px] font-bold placeholder-opacity-60 ${
+              className={`flex-1 bg-transparent outline-none text-base font-bold placeholder-opacity-60 ${
                 theme === 'dark' ? 'text-white placeholder-white/30' : 'text-gray-900 placeholder-gray-400'
               }`}
             />
             {searchQuery && (
               <button
+                type="button"
+                aria-label="Clear search"
                 onClick={() => setSearchQuery('')}
-                className={`p-1 rounded-lg transition-colors ${
+                className={`relative p-1 rounded-lg transition-all before:absolute before:-inset-2 before:content-[''] ${
                   theme === 'dark' ? 'hover:bg-white/10' : 'hover:bg-gray-100'
                 }`}
               >
@@ -229,7 +238,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
 
       <div className="grid grid-cols-1 gap-4 flex-1 px-1 overscroll-contain">
         {historyView === 'orders' ? (
-          filteredOrders.length === 0 ? (
+          searchedOrders.length === 0 ? (
             <div className={`py-24 text-center space-y-4 rounded-xl border border-dashed ${
               theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
             }`}>
@@ -241,10 +250,10 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               <div className="space-y-1">
                 <p className={`text-sm font-black uppercase tracking-tight ${
                   theme === 'dark' ? 'text-white/80' : 'text-gray-900'
-                }`}>No Orders Found</p>
+                }`}>{filteredOrders.length === 0 ? 'No Orders Found' : 'No Matching Orders'}</p>
                 <p className={`text-[11px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                }`}>You haven&apos;t placed any orders yet</p>
+                }`}>{filteredOrders.length === 0 ? 'You haven&apos;t placed any orders yet' : 'Try a different search or filter'}</p>
               </div>
             </div>
           ) : (
@@ -252,6 +261,26 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               {paginatedOrders.map(order => (
                 <div 
                   key={order.id} 
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter' && e.key !== ' ') return;
+                    e.preventDefault();
+                    const svc = services.find(s => s.id === order.service_id);
+                    if (svc) {
+                      setSelectedService(svc);
+                      handleTabChange('new-order');
+                      setOrderFormData({ 
+                        link: order.link, 
+                        quantity: order.quantity, 
+                        promo_code: '',
+                        runs: 0,
+                        interval: 0,
+                        details: {}
+                      });
+                      triggerHaptic('selection');
+                    }
+                  }}
                   onClick={() => {
                     const svc = services.find(s => s.id === order.service_id);
                     if (svc) {
@@ -436,6 +465,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         theme === 'dark' ? 'text-white/60' : 'text-gray-500'
                       }`}>Show</span>
                         <select 
+                        aria-label="Orders per page"
                         value={pageSize}
                         onChange={(e) => {
                           setPageSize(Number(e.target.value));
@@ -456,12 +486,14 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
 
                     <div className="flex items-center gap-4">
                       <button
+                        type="button"
+                        aria-label="Previous page"
                         disabled={currentPage === 1}
                         onClick={() => {
                           setCurrentPage(prev => Math.max(1, prev - 1));
                           triggerHaptic('light');
                         }}
-                        className={`p-2 rounded-xl border transition-all ${
+                        className={`relative p-2 rounded-xl border transition-all before:absolute before:-inset-1.5 before:content-[''] ${
                           currentPage === 1 
                             ? 'opacity-20 cursor-not-allowed' 
                             : theme === 'dark' ? 'border-white/10 hover:bg-white/5' : 'border-gray-200 hover:bg-white'
@@ -477,12 +509,14 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       </span>
 
                       <button
+                        type="button"
+                        aria-label="Next page"
                         disabled={currentPage === totalPages}
                         onClick={() => {
                           setCurrentPage(prev => Math.min(totalPages, prev + 1));
                           triggerHaptic('light');
                         }}
-                        className={`p-2 rounded-xl border transition-all ${
+                        className={`relative p-2 rounded-xl border transition-all before:absolute before:-inset-1.5 before:content-[''] ${
                           currentPage === totalPages 
                             ? 'opacity-20 cursor-not-allowed' 
                             : theme === 'dark' ? 'border-white/10 hover:bg-white/5' : 'border-gray-200 hover:bg-white'
@@ -497,7 +531,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
             </>
           )
         ) : (
-          transactions.length === 0 ? (
+          filteredTransactions.length === 0 ? (
             <div className={`py-24 text-center space-y-4 rounded-xl border border-dashed ${
               theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
             }`}>
@@ -509,10 +543,10 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
               <div className="space-y-1">
                 <p className={`text-sm font-black uppercase tracking-tight ${
                   theme === 'dark' ? 'text-white' : 'text-gray-900'
-                }`}>Wallet History Empty</p>
+                }`}>{transactions.length === 0 ? 'Wallet History Empty' : 'No Matching Records'}</p>
                 <p className={`text-[11px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/40' : 'text-gray-400'
-                }`}>Your financial records will appear here</p>
+                }`}>{transactions.length === 0 ? 'Your financial records will appear here' : 'Try a different search or filter'}</p>
               </div>
             </div>
           ) : (
@@ -653,12 +687,14 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
 
                     <div className="flex items-center gap-4">
                       <button
+                        type="button"
+                        aria-label="Previous page"
                         disabled={currentPage === 1}
                         onClick={() => {
                           setCurrentPage(prev => Math.max(1, prev - 1));
                           triggerHaptic('light');
                         }}
-                        className={`p-2 rounded-xl border transition-all ${
+                        className={`relative p-2 rounded-xl border transition-all before:absolute before:-inset-1.5 before:content-[''] ${
                           currentPage === 1 
                             ? 'opacity-20 cursor-not-allowed' 
                             : theme === 'dark' ? 'border-white/10 hover:bg-white/5' : 'border-gray-200 hover:bg-white'
@@ -674,12 +710,14 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       </span>
 
                       <button
+                        type="button"
+                        aria-label="Next page"
                         disabled={currentPage === totalPages}
                         onClick={() => {
                           setCurrentPage(prev => Math.min(totalPages, prev + 1));
                           triggerHaptic('light');
                         }}
-                        className={`p-2 rounded-xl border transition-all ${
+                        className={`relative p-2 rounded-xl border transition-all before:absolute before:-inset-1.5 before:content-[''] ${
                           currentPage === totalPages 
                             ? 'opacity-20 cursor-not-allowed' 
                             : theme === 'dark' ? 'border-white/10 hover:bg-white/5' : 'border-gray-200 hover:bg-white'

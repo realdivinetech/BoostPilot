@@ -1,6 +1,5 @@
 'use client';
 
-import { useState, useEffect } from 'react';
 import { TrendingUp, Users, ShoppingCart, AlertCircle, Coins, CreditCard, Wallet } from 'lucide-react';
 import { cn } from '@/lib/shared/utils';
 import { useCurrency } from '../context/CurrencyContext';
@@ -20,11 +19,11 @@ function StatCard({ label, value, trend, icon: Icon, color }: StatCardProps) {
         <Icon className="h-6 w-6 text-white" />
       </div>
       <div className="flex flex-col">
-        <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/60">{label}</span>
+        <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground">{label}</span>
         <div className="flex items-baseline gap-2">
           <span className="text-xl font-black text-foreground">{value}</span>
           {trend && (
-            <span className="text-[10px] font-black text-emerald-500 uppercase tracking-tighter">+{trend}</span>
+            <span className="text-[10px] font-black text-emerald-700 dark:text-emerald-400 uppercase tracking-tighter">+{trend}</span>
           )}
         </div>
       </div>

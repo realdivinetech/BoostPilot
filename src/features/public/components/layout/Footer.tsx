@@ -48,17 +48,18 @@ export function Footer() {
             </p>
             <div className="flex items-center gap-4">
               {[
-                { icon: Send, color: "hover:bg-blue-600", href: siteConfig.links.telegram },
-                { icon: Twitter, color: "hover:bg-blue-400", href: siteConfig.links.twitter },
-                { icon: Facebook, color: "hover:bg-blue-700", href: "#" },
-                { icon: Instagram, color: "hover:bg-pink-600", href: "#" },
-              ].map((social, i) => (
+                { name: "Telegram", icon: Send, color: "hover:bg-blue-600", href: siteConfig.links.telegram },
+                { name: "Twitter", icon: Twitter, color: "hover:bg-blue-400", href: siteConfig.links.twitter },
+                { name: "Facebook", icon: Facebook, color: "hover:bg-blue-700", href: "#" },
+                { name: "Instagram", icon: Instagram, color: "hover:bg-pink-600", href: "#" },
+              ].map((social) => (
                 <a 
-                  key={i} 
+                  key={social.name} 
                   href={social.href} 
+                  aria-label={social.name}
                   className={`w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center text-white/40 ${social.color} hover:text-white transition-all duration-300 hover:scale-110 shadow-xl`}
                 >
-                  <social.icon className="w-5 h-5" />
+                  <social.icon className="w-5 h-5" aria-hidden="true" />
                 </a>
               ))}
             </div>
@@ -66,7 +67,7 @@ export function Footer() {
 
           {/* Links Columns */}
           <div>
-            <h4 className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 text-xs font-black uppercase tracking-[0.4em] mb-10">Platform</h4>
+            <h3 className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-400 text-xs font-black uppercase tracking-[0.4em] mb-10">Platform</h3>
             <ul className="space-y-6">
               {footerLinks.platform.map((link) => (
                 <li key={link.name}>
@@ -80,7 +81,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h4 className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400 text-xs font-black uppercase tracking-[0.4em] mb-10">Support</h4>
+            <h3 className="text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-pink-400 text-xs font-black uppercase tracking-[0.4em] mb-10">Support</h3>
             <ul className="space-y-6">
               {footerLinks.company.map((link) => (
                 <li key={link.name}>
@@ -95,14 +96,14 @@ export function Footer() {
 
           {/* Contact Column */}
           <div className="space-y-10">
-            <h4 className="text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-orange-400 text-xs font-black uppercase tracking-[0.4em] mb-10">Contact Us</h4>
+            <h3 className="text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-orange-400 text-xs font-black uppercase tracking-[0.4em] mb-10">Contact Us</h3>
             <div className="space-y-6">
               <div className="flex items-start gap-4 p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-white/10 transition-colors group">
                 <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center group-hover:scale-110 transition-transform">
                   <Mail className="w-5 h-5 text-blue-500" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Email</div>
+                  <div className="text-[10px] font-black text-white/50 uppercase tracking-widest mb-1">Email</div>
                   <div className="text-white/60 text-sm font-bold">{siteConfig.contact.email}</div>
                 </div>
               </div>
@@ -111,7 +112,7 @@ export function Footer() {
                   <MapPin className="w-5 h-5 text-purple-500" />
                 </div>
                 <div>
-                  <div className="text-[10px] font-black text-white/20 uppercase tracking-widest mb-1">Office</div>
+                  <div className="text-[10px] font-black text-white/50 uppercase tracking-widest mb-1">Office</div>
                   <div className="text-white/60 text-sm font-bold leading-relaxed">{siteConfig.contact.address}</div>
                 </div>
               </div>
@@ -123,19 +124,19 @@ export function Footer() {
         <div className="border-t border-white/5 pt-12 flex flex-col md:flex-row justify-between items-center gap-8">
           <div className="flex flex-wrap justify-center md:justify-start gap-8">
             {footerLinks.legal.map((link) => (
-              <Link key={link.name} href={link.href} className="text-white/20 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors">
+              <Link key={link.name} href={link.href} className="text-white/50 hover:text-white text-[10px] font-black uppercase tracking-widest transition-colors">
                 {link.name}
               </Link>
             ))}
           </div>
-          <p className="text-white/20 text-[10px] font-black uppercase tracking-widest">
+          <p className="text-white/50 text-[10px] font-black uppercase tracking-widest">
             &copy; {currentYear} {siteConfig.legal.entity}. All Rights Reserved.
           </p>
         </div>
 
         {/* Compliance Notice */}
         <div className="mt-12 text-center">
-          <p className="text-white/10 text-[9px] font-bold uppercase tracking-[0.3em] leading-relaxed max-w-3xl mx-auto border-t border-white/[0.02] pt-8">
+          <p className="text-white/50 text-[9px] font-bold uppercase tracking-[0.3em] leading-relaxed max-w-3xl mx-auto border-t border-white/[0.02] pt-8">
             BoostPilot is a social media growth automation platform. We are not affiliated with TikTok, Instagram, YouTube, Telegram, X, or Facebook. 
             All service logos are trademarks of their respective owners. Operating in compliance with Nigeria Data Protection Regulation (NDPR).
           </p>

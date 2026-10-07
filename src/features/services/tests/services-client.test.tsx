@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
 import ServicesClient from '../components/services-client';
 import React from 'react';
 import { CurrencyProvider } from '@/features/admin/context/CurrencyContext';
@@ -119,9 +119,6 @@ describe('ServicesClient', () => {
   it('calls deleteService when delete button is clicked', async () => {
     const { deleteService } = await import('@/features/services/actions');
     
-    // Mock window.confirm
-    const confirmSpy = vi.spyOn(window, 'confirm').mockImplementation(() => true);
-    
     renderWithProvider(
       <ServicesClient 
         initialServices={mockInitialServices} 
@@ -133,11 +130,10 @@ describe('ServicesClient', () => {
     
     const deleteButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-trash2'));
     fireEvent.click(deleteButtons[0]);
-    
-    expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to delete this service?');
+    expect(deleteService).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /Confirm delete Service 1/ }));
     expect(deleteService).toHaveBeenCalledWith(1);
-    
-    confirmSpy.mockRestore();
   });
 
   it('switches between tabs and shows correct content', () => {

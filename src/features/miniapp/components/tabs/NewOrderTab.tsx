@@ -1,5 +1,4 @@
 import React from 'react';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/shared/utils';
 import { ServiceIcon } from '../ServiceIcon';
 import {
@@ -25,7 +24,6 @@ import {
   SelectTrigger, 
   SelectValue 
 } from '@/components/ui/select';
-import Image from 'next/image';
 import { getPlatformIcon, getServiceIcon, getEffectiveMarkup, formatPrice, getDisplayHealth } from '../../utils';
 
 interface NewOrderTabProps {
@@ -50,6 +48,7 @@ interface NewOrderTabProps {
   orderFormData: any;
   setOrderFormData: (data: any) => void;
   validationError: string | null;
+  promoError: string | null;
   handlePlaceOrder: (e?: React.FormEvent) => void;
   canPlaceOrder: boolean;
   isOrdering: boolean;
@@ -76,8 +75,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   setSelectedPlatformId,
   selectedCategory,
   setSelectedCategory,
-  isPlatformCollapsed,
-  setIsPlatformCollapsed,
+  isPlatformCollapsed: _isPlatformCollapsed,
+  setIsPlatformCollapsed: _setIsPlatformCollapsed,
   selectedService,
   setSelectedService,
   services,
@@ -89,6 +88,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   orderFormData,
   setOrderFormData,
   validationError,
+  promoError,
   handlePlaceOrder,
   canPlaceOrder,
   isOrdering,
@@ -105,7 +105,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
   termsAccepted,
   setTermsAccepted
 }) => {
-  const [openDropdown, setOpenDropdown] = React.useState<'platform' | 'category' | 'service' | null>(null);
+  const [_openDropdown, setOpenDropdown] = React.useState<'platform' | 'category' | 'service' | null>(null);
 
   React.useEffect(() => {
     const handleClickOutside = () => setOpenDropdown(null);
@@ -113,7 +113,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     return () => window.removeEventListener('click', handleClickOutside);
   }, []);
 
-  const toggleDropdown = (dropdown: 'platform' | 'category' | 'service', e: React.MouseEvent) => {
+  const _toggleDropdown = (dropdown: 'platform' | 'category' | 'service', e: React.MouseEvent) => {
     e.stopPropagation();
     setOpenDropdown(prev => prev === dropdown ? null : dropdown);
     triggerHaptic('light');
@@ -180,10 +180,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         <div className="relative">
           <input 
             type="text"
+            aria-label={fieldLabel || 'Link'}
             placeholder="https://..."
             value={orderFormData.link}
             onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, link: e.target.value }))}
-            className={`w-full px-3 py-2 rounded-lg text-[11px] font-black focus:outline-none transition-all border ${
+            className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border ${
               linkError
                 ? (theme === 'dark' ? 'bg-red-500/5 border-red-500/50 text-white focus:border-red-500' : 'bg-red-50 border-red-200 text-red-900 focus:border-red-500')
                 : (theme === 'dark' 
@@ -213,13 +214,14 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             <div className="relative">
               <input 
                 type={field.type === 'number' ? 'number' : 'text'}
+                aria-label={field.label}
                 placeholder={field.placeholder || ''}
                 value={orderFormData.details?.[field.key] ?? ''}
                 onChange={(e) => setOrderFormData((prev: any) => ({ 
                   ...prev, 
                   details: { ...prev.details, [field.key]: field.type === 'number' ? (e.target.value === '' ? '' : parseInt(e.target.value) || 0) : e.target.value }
                 }))}
-                className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
+                className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
                     : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50'
@@ -253,10 +255,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           <div className="relative">
             <input 
               type="number"
+              aria-label={selectedService.field_labels?.quantity || 'Quantity'}
               placeholder={`${selectedService.min_qty}+`}
               value={orderFormData.quantity ?? ''}
               onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, quantity: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
-              className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
+              className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
                   : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -287,13 +290,14 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           <div className="relative">
             <textarea 
               rows={3}
+              aria-label="Comments, one per line"
               placeholder="One comment per line..."
               value={orderFormData.details?.comments || ''}
               onChange={(e) => setOrderFormData((prev: any) => ({ 
                 ...prev, 
                 details: { ...prev.details, comments: e.target.value }
               }))}
-              className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border resize-none ${
+              className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border resize-none ${
                 theme === 'dark' 
                   ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
                   : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -326,7 +330,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   ...prev, 
                   details: { ...prev.details, posts: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }
                 }))}
-                className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
+                className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50 focus:bg-white/[0.08]' 
                     : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -350,7 +354,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   ...prev, 
                   details: { ...prev.details, delay: parseInt(e.target.value) || 0 }
                 }))}
-                className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border appearance-none ${
+                className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border appearance-none ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50 focus:bg-white/[0.08]' 
                     : 'bg-white border-gray-100 text-gray-900 shadow-sm focus:border-blue-500/50 focus:bg-gray-50/30'
@@ -437,7 +441,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       placeholder="Min 2"
                       value={orderFormData.runs ?? ''}
                       onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, runs: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
-                      className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
+                      className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border ${
                         theme === 'dark' 
                           ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50' 
                           : 'bg-white border-blue-100 text-gray-900 shadow-sm focus:border-blue-500/50'
@@ -459,7 +463,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       placeholder="Min 1"
                       value={orderFormData.interval ?? ''}
                       onChange={(e) => setOrderFormData((prev: any) => ({ ...prev, interval: e.target.value === '' ? '' : parseInt(e.target.value) || 0 }))}
-                      className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all border ${
+                      className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all border ${
                         theme === 'dark' 
                           ? 'bg-white/5 border-white/5 text-white focus:border-blue-500/50' 
                           : 'bg-white border-blue-100 text-gray-900 shadow-sm focus:border-blue-500/50'
@@ -499,8 +503,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         <div className="relative">
           <input
             type="text"
+            aria-label="Promo code"
             placeholder="OPTIONAL"
-            className={`w-full px-3 py-2 rounded-lg text-[9px] font-black focus:outline-none transition-all uppercase border ${
+            className={`w-full px-3 py-2 rounded-lg text-base font-black focus:outline-none transition-all uppercase border ${
               theme === 'dark' 
                 ? 'bg-white/5 border-white/5 text-white placeholder:text-white/5 focus:border-blue-500/50' 
                 : 'bg-white border-gray-100 text-gray-900 placeholder:text-gray-200 shadow-sm focus:border-blue-500/50'
@@ -533,6 +538,11 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             </div>
           )}
         </div>
+        {promoError && (
+          <p role="alert" className="px-1 text-[9px] font-black uppercase tracking-widest text-red-500 animate-in fade-in slide-in-from-top-1 duration-300">
+            {promoError}
+          </p>
+        )}
       </div>
     );
 
@@ -670,7 +680,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
         <input 
           type="text"
           placeholder="SEARCH SERVICES..."
-          className={`w-full text-[9px] font-black uppercase tracking-[0.2em] rounded-xl py-3 pl-10 pr-10 focus:outline-none transition-all border ${
+          className={`w-full text-base font-black uppercase tracking-[0.2em] rounded-xl py-3 pl-10 pr-10 focus:outline-none transition-all border ${
             theme === 'dark' 
               ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
               : 'bg-white border-gray-100 text-gray-900 shadow-sm placeholder:text-gray-400 focus:border-blue-500/50'
@@ -678,12 +688,14 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
-        {searchQuery && (
-          <button 
-            onClick={() => {
-              setSearchQuery('');
-              triggerHaptic('light');
-            }}
+          {searchQuery && (
+            <button 
+              type="button"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchQuery('');
+                triggerHaptic('light');
+              }}
             className={`absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-full transition-all ${
               theme === 'dark' ? 'hover:bg-white/10 text-white/40' : 'hover:bg-gray-100 text-gray-400'
             }`}
@@ -1280,8 +1292,12 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               {/* Terms Consent Checkbox - Only show if not already accepted */}
               {!user?.terms_accepted && (
                 <div className="flex items-start gap-2.5 px-1 py-1 animate-in fade-in slide-in-from-bottom-2 duration-500">
-                  <div 
-                    className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                  <button 
+                    type="button"
+                    role="checkbox"
+                    aria-checked={termsAccepted}
+                    aria-label="I agree to the Terms of Service and Privacy Policy"
+                    className={`relative w-4 h-4 rounded border flex items-center justify-center shrink-0 transition-all cursor-pointer before:absolute before:-inset-2 before:content-[''] ${
                       termsAccepted 
                         ? 'bg-blue-600 border-blue-600' 
                         : theme === 'dark' ? 'bg-white/5 border-white/10' : 'bg-gray-50 border-gray-200'
@@ -1292,7 +1308,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     }}
                   >
                     {termsAccepted && <Zap className="w-2.5 h-2.5 text-white fill-current" />}
-                  </div>
+                  </button>
                   <p className={`text-[8px] font-medium leading-tight ${theme === 'dark' ? 'text-white/40' : 'text-gray-500'}`}>
                     I agree that using this service constitutes acceptance of the{" "}
                     <a href="/terms" target="_blank" className="text-blue-500 hover:underline">Terms of Service</a>{" "}

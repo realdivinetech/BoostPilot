@@ -77,8 +77,8 @@ describe('MiniAppContent Interactions', () => {
     fireEvent.click(serviceCard);
     
     await waitFor(() => {
-      expect(screen.getByText('Min Order')).toBeInTheDocument();
-      expect(screen.getByPlaceholderText(/e.g. 10/)).toBeInTheDocument();
+      expect(screen.getByPlaceholderText('10+')).toBeInTheDocument();
+      expect(screen.getByText(/Quantity/)).toBeInTheDocument();
     }, { timeout: 10000 });
   }, 30000); // Increase test timeout to 30s
 });

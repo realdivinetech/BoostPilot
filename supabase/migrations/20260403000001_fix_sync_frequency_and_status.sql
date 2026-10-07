@@ -46,7 +46,7 @@ BEGIN
             SELECT decrypted_secret INTO v_key FROM vault.decrypted_secrets WHERE name = 'SUPABASE_SERVICE_ROLE_KEY';
         EXCEPTION WHEN OTHERS THEN
             v_url := 'https://slhabalxiecobkzbkiqd.supabase.co';
-            v_key := 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsaWFiYWx4aWVjb2JremJraXFkIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NzAwNDkzMSwiZXhwIjoyMDgyNTgwOTMxfQ.HzfZ0uYvxbw7SxQAH9htLcrUEXbA3pNI-zEi3BpkuAA';
+            v_key := RAISE EXCEPTION 'SUPABASE_SERVICE_ROLE_KEY is not available from vault; store it first with vault.create_secret() and re-run this function body';
         END;
 
         -- Trigger sync

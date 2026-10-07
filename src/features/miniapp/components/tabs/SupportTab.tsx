@@ -1,8 +1,9 @@
 'use client';
 
 import React from 'react';
-import { LifeBuoy, Plus, MessageSquare, ChevronRight, History, User as UserIcon, X, Send, AlertCircle, Clock, Bell, ExternalLink } from 'lucide-react';
+import { LifeBuoy, Plus, MessageSquare, ChevronRight, History, User as UserIcon, X, Send, Bell } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 interface SupportTabProps {
   theme: 'dark' | 'light';
@@ -43,6 +44,15 @@ export const SupportTab: React.FC<SupportTabProps> = ({
   handleCreateTicket,
   isCreatingTicket
 }) => {
+  const createTicketRef = useModalDismiss<HTMLDivElement>(showTicketModal, () => {
+    setShowTicketModal(false);
+    triggerHaptic('light');
+  });
+  const ticketDetailRef = useModalDismiss<HTMLDivElement>(Boolean(selectedTicket), () => {
+    setSelectedTicket(null);
+    triggerHaptic('light');
+  });
+
   if (loading) {
     return <SupportSkeleton />;
   }
@@ -97,9 +107,16 @@ export const SupportTab: React.FC<SupportTabProps> = ({
             </button>
           </div>
         ) : (
-          (Array.isArray(tickets) ? tickets : []).map(ticket => (
+          (Array.isArray(tickets) ? tickets : []).map((ticket, idx) => (
             <div 
-              key={ticket.id || Math.random().toString()} 
+              key={ticket.id || `ticket-${idx}`} 
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' && e.key !== ' ') return;
+                e.preventDefault();
+                e.currentTarget.click();
+              }}
               onClick={() => {
                 triggerHaptic('medium');
                 setSelectedTicket(ticket);
@@ -145,7 +162,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                 </div>
                 <div className="flex items-center gap-2">
                   <div className="flex -space-x-2">
-                    {(ticket.ticket_messages || []).slice(0, 3).map((_, i) => (
+                    {(ticket.ticket_messages || []).slice(0, 3).map((_: unknown, i: number) => (
                       <div key={i} className={`w-5 h-5 rounded-full border-2 flex items-center justify-center bg-gradient-to-tr from-blue-600 to-purple-600 ${
                         theme === 'dark' ? 'border-[#0A0A0A]' : 'border-white'
                       }`}>
@@ -175,7 +192,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               triggerHaptic('light');
             }}
           ></div>
-          <div className={`relative w-full max-w-lg border-t rounded-t-xl p-8 pb-12 flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl ${
+          <div ref={createTicketRef} className={`relative w-full max-w-lg border-t rounded-t-xl p-8 pb-12 flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
           }`}>
             <div className={`w-12 h-1.5 rounded-full mx-auto mb-8 ${
@@ -199,11 +216,13 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                 }`}>Our team typically responds within 2-4 hours</p>
               </div>
               <button 
+                type="button"
+                aria-label="Close create ticket form"
                 onClick={() => {
                   setShowTicketModal(false);
                   triggerHaptic('light');
                 }} 
-                className={`p-3 rounded-2xl transition-all active:scale-90 ${
+                className={`relative p-3 rounded-2xl transition-all active:scale-90 before:absolute before:-inset-1.5 before:content-[''] ${
                   theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
                 }`}
               >
@@ -213,16 +232,17 @@ export const SupportTab: React.FC<SupportTabProps> = ({
 
             <form onSubmit={handleCreateTicket} className="space-y-6">
               <div className="space-y-3">
-                <label className={`text-[11px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                <label htmlFor="ticket-subject" className={`text-[11px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>
                   <MessageSquare className="w-3.5 h-3.5" /> Subject
                 </label>
                 <input
+                  id="ticket-subject"
                   required
                   type="text"
                   placeholder="E.G. ORDER #12345 NOT DELIVERED"
-                  className={`w-full px-6 py-5 rounded-xl text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
+                  className={`w-full px-6 py-5 rounded-xl text-base font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all uppercase ${
                     theme === 'dark' 
                       ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
                       : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
@@ -243,6 +263,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                     <button
                       key={cat}
                       type="button"
+                      aria-pressed={ticketFormData.category === cat}
                       onClick={() => {
                         setTicketFormData({ ...ticketFormData, category: cat });
                         triggerHaptic('selection');
@@ -262,16 +283,17 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               </div>
 
               <div className="space-y-3">
-                <label className={`text-[11px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
+                <label htmlFor="ticket-message" className={`text-[11px] font-black uppercase tracking-[0.3em] px-1 flex items-center gap-2 ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>
                   <MessageSquare className="w-3.5 h-3.5" /> Message
                 </label>
                 <textarea
+                  id="ticket-message"
                   required
                   rows={4}
                   placeholder="DESCRIBE YOUR ISSUE IN DETAIL..."
-                  className={`w-full px-6 py-5 rounded-xl text-sm font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all resize-none uppercase ${
+                  className={`w-full px-6 py-5 rounded-xl text-base font-bold focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10 transition-all resize-none uppercase ${
                     theme === 'dark' 
                       ? 'bg-white/5 border-white/10 text-white placeholder:text-white/5' 
                       : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-200 shadow-sm'
@@ -313,7 +335,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               triggerHaptic('light');
             }}
           ></div>
-          <div className={`relative w-full max-w-lg border-t rounded-t-xl flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] ${
+          <div ref={ticketDetailRef} className={`relative w-full max-w-lg border-t rounded-t-xl flex flex-col animate-in slide-in-from-bottom duration-500 shadow-2xl max-h-[95vh] ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-200'
           }`}>
             <div className={`w-12 h-1.5 rounded-full mx-auto my-4 flex-shrink-0 ${
@@ -342,11 +364,13 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                 }`}>{selectedTicket.subject}</h3>
               </div>
               <button 
+                type="button"
+                aria-label="Close ticket"
                 onClick={() => {
                   triggerHaptic('light');
                   setSelectedTicket(null);
                 }}
-                className={`p-3 rounded-2xl transition-all active:scale-90 ${
+                className={`relative p-3 rounded-2xl transition-all active:scale-90 before:absolute before:-inset-1.5 before:content-[''] ${
                   theme === 'dark' ? 'bg-white/5 hover:bg-white/10 text-white/40' : 'bg-gray-100 hover:bg-gray-200 text-gray-500'
                 }`}
               >
@@ -388,10 +412,11 @@ export const SupportTab: React.FC<SupportTabProps> = ({
               <form onSubmit={handleSendReply} className="space-y-4">
                 <div className="relative">
                   <textarea
+                    aria-label="Ticket reply"
                     value={replyMessage}
                     onChange={(e) => setReplyMessage(e.target.value)}
                     placeholder="Type your reply..."
-                    className={`w-full px-5 py-4 rounded-2xl text-[11px] font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all resize-none uppercase ${
+                    className={`w-full px-5 py-4 rounded-2xl text-base font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all resize-none uppercase ${
                       theme === 'dark' 
                         ? 'bg-white/5 border border-white/10 text-white placeholder:text-white/10' 
                         : 'bg-white border border-gray-200 text-gray-900 placeholder:text-gray-300 shadow-sm'
@@ -400,6 +425,7 @@ export const SupportTab: React.FC<SupportTabProps> = ({
                   />
                   <button
                     type="submit"
+                    aria-label="Send reply"
                     disabled={isSendingReply || !replyMessage.trim()}
                     className="absolute right-3 bottom-3 p-3 bg-blue-600 hover:bg-blue-500 text-white rounded-xl transition-all active:scale-90 disabled:opacity-50"
                   >

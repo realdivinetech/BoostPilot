@@ -2,23 +2,22 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { syncProviderBalance } from '@/lib/providers/sync'
 import { requireAdminAuth } from '@/lib/api/auth'
+import { requireCronAuth } from '@/lib/api/cron'
 
 /**
  * Sync balances for all providers.
  * This can be called by a cron job to keep provider balances up to date.
  */
 export async function POST(req: Request) {
-  // Check for admin auth OR a specific cron secret if we want to allow automated calls
+  // Admin session first, then the shared fail-closed cron credential.
   const auth = await requireAdminAuth(req)
   if (!auth.ok) {
-    // Check for CRON_SECRET if not an admin
-    const cronSecret = process.env.CRON_SECRET
-    const authHeader = req.headers.get('Authorization')
-    if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
-      return auth.response
+    const cronAuth = requireCronAuth(req)
+    if (cronAuth) {
+      return cronAuth
     }
   }
-  
+
   const admin = createAdminClient()
   const { data: providers } = await admin.from('providers').select('id, name')
   

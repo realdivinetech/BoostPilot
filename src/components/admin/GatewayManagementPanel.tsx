@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
-import { AlertCircle, CheckCircle2, Clock, TrendingUp } from 'lucide-react';
+import { AlertCircle, Clock, TrendingUp } from 'lucide-react';
 
 interface Gateway {
   id: string;
@@ -51,9 +51,10 @@ interface Gateway {
 export function GatewayManagementPanel() {
   const [gateways, setGateways] = useState<Gateway[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editFee, setEditFee] = useState<number>(0);
-  const [auditLogs, setAuditLogs] = useState([]);
+  const [_auditLogs, setAuditLogs] = useState<any[]>([]);
   const [selectedPreset, setSelectedPreset] = useState('standard');
 
   useEffect(() => {
@@ -62,9 +63,17 @@ export function GatewayManagementPanel() {
 
   async function loadGateways() {
     setLoading(true);
-    const result = await getGatewayStatus();
-    if (result.success) {
-      setGateways(result.gateways);
+    setLoadError(null);
+    try {
+      const result = await getGatewayStatus();
+      if (result.success) {
+        setGateways(result.gateways || []);
+      } else {
+        setLoadError('Could not load gateways. Please try again.');
+      }
+    } catch (error) {
+      console.error('Failed to load gateways:', error);
+      setLoadError('Could not load gateways. Please try again.');
     }
     setLoading(false);
   }
@@ -93,10 +102,10 @@ export function GatewayManagementPanel() {
     }
   }
 
-  async function loadAuditLogs() {
+  async function _loadAuditLogs() {
     const result = await getGatewayAuditLog();
     if (result.success) {
-      setAuditLogs(result.logs);
+      setAuditLogs(result.logs || []);
     }
   }
 
@@ -121,7 +130,7 @@ export function GatewayManagementPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center p-8">
+      <div className="flex items-center justify-center p-8" role="status">
         <p>Loading gateways...</p>
       </div>
     );
@@ -138,9 +147,9 @@ export function GatewayManagementPanel() {
         <CardContent className="space-y-4">
           <div className="flex gap-4 items-end">
             <div className="flex-1">
-              <Label htmlFor="preset">Configuration Preset</Label>
+              <Label htmlFor="gateway-preset">Configuration Preset</Label>
               <Select value={selectedPreset} onValueChange={setSelectedPreset}>
-                <SelectTrigger>
+                <SelectTrigger id="gateway-preset" aria-label="Configuration preset">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -154,7 +163,7 @@ export function GatewayManagementPanel() {
             </div>
             <Button onClick={handleApplyPreset}>Apply Preset</Button>
           </div>
-          <p className="text-sm text-gray-500">
+          <p className="text-sm text-muted-foreground">
             Presets automatically enable/disable gateways and configure recommended settings.
           </p>
         </CardContent>
@@ -180,19 +189,35 @@ export function GatewayManagementPanel() {
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {loadError && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-8 text-center text-sm text-red-500">
+                      {loadError}
+                    </TableCell>
+                  </TableRow>
+                )}
+                {!loadError && gateways.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={6} className="py-12 text-center">
+                      <p className="font-medium">No gateways configured</p>
+                      <p className="text-sm text-muted-foreground mt-1">Apply a preset above to set up payment gateways.</p>
+                    </TableCell>
+                  </TableRow>
+                )}
                 {gateways.map((gateway) => (
                   <TableRow key={gateway.id}>
                     <TableCell>
                       <div>
                         <p className="font-medium">{gateway.display_name}</p>
-                        <p className="text-xs text-gray-500">{gateway.name}</p>
+                        <p className="text-xs text-muted-foreground">{gateway.name}</p>
                       </div>
                     </TableCell>
                     <TableCell>{getStatusBadge(gateway.status)}</TableCell>
                     <TableCell>
                       <Switch
                         checked={gateway.enabled}
-                        onCheckedChange={(checked) =>
+                        aria-label={`Enable ${gateway.display_name}`}
+                        onCheckedChange={(_checked) =>
                           handleToggleGateway(gateway.id, gateway.enabled)
                         }
                       />
@@ -205,6 +230,7 @@ export function GatewayManagementPanel() {
                             min="0"
                             max="100"
                             step="0.1"
+                            aria-label={`Fee percentage for ${gateway.display_name}`}
                             value={editFee}
                             onChange={(e) => setEditFee(parseFloat(e.target.value))}
                             className="w-20"
@@ -227,7 +253,7 @@ export function GatewayManagementPanel() {
                         <div>
                           <p className="font-medium">{gateway.fee_percentage.toFixed(2)}%</p>
                           {gateway.fixed_fee_cents > 0 && (
-                            <p className="text-xs text-gray-500">
+                            <p className="text-xs text-muted-foreground">
                               + ${(gateway.fixed_fee_cents / 100).toFixed(2)} fixed
                             </p>
                           )}
@@ -250,7 +276,7 @@ export function GatewayManagementPanel() {
                           <TrendingUp className="w-4 h-4" />
                           <span>{getTodayVolume(gateway.today_volume_usd)}</span>
                         </div>
-                        <div className="flex items-center gap-1 text-gray-500">
+                        <div className="flex items-center gap-1 text-muted-foreground">
                           <Clock className="w-4 h-4" />
                           <span>{gateway.today_transactions} txs</span>
                         </div>
@@ -283,7 +309,7 @@ export function GatewayManagementPanel() {
       </Card>
 
       {/* Info Box */}
-      <Card className="bg-blue-50">
+      <Card className="bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-900">
         <CardHeader>
           <CardTitle className="text-base">Gateway Control Guide</CardTitle>
         </CardHeader>

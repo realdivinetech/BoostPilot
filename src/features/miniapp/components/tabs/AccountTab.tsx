@@ -5,7 +5,6 @@ import Image from 'next/image';
 import { 
   User as UserIcon, 
   Wallet, 
-  ShoppingCart, 
   Copy, 
   Plus, 
   ExternalLink, 
@@ -25,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
 import { TonPaymentComponent } from '../TonPaymentComponent';
 import { SolanaPaymentComponent } from '../SolanaPaymentComponent';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 interface AccountTabProps {
   theme: 'dark' | 'light';
@@ -117,39 +117,41 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   
   const [selectedAnnouncement, setSelectedAnnouncement] = React.useState<any>(null);
   const [isAnnouncementModalOpen, setIsAnnouncementModalOpen] = React.useState(false);
+  const announcementModalRef = useModalDismiss<HTMLDivElement>(isAnnouncementModalOpen, () => setIsAnnouncementModalOpen(false));
   const [selectedDepositCurrency, setSelectedDepositCurrency] = React.useState<string>('USD');
   const [inputValue, setInputValue] = React.useState<string>(paymentAmount && paymentAmount > 0 ? paymentAmount.toString() : '');
 
   // Sync local input value with prop when prop changes from outside (e.g. initialization)
-  React.useEffect(() => {
+  const [prevAmountInput, setPrevAmountInput] = React.useState<[number | undefined, string]>([paymentAmount, inputValue]);
+  if (prevAmountInput[0] !== paymentAmount || prevAmountInput[1] !== inputValue) {
+    setPrevAmountInput([paymentAmount, inputValue]);
     const numericInput = inputValue === '' ? 0 : parseFloat(inputValue);
     if (paymentAmount !== undefined && paymentAmount !== numericInput) {
       setInputValue(paymentAmount > 0 ? paymentAmount.toString() : '');
     }
-  }, [paymentAmount, inputValue]);
+  }
 
-  const allowedCurrenciesMemo = React.useMemo(() => allowedCurrencies, [allowedCurrencies]);
+  const _allowedCurrenciesMemo = React.useMemo(() => allowedCurrencies, [allowedCurrencies]);
 
-  React.useEffect(() => {
-    if (selectedGateway && Array.isArray(gateways)) {
-      const gateway = gateways.find(g => g && g.id === selectedGateway);
-      if (gateway) {
-        const rawAllowed = gateway.allowed_currencies;
-        const currencies = Array.isArray(rawAllowed) && rawAllowed.length > 0 
-          ? rawAllowed 
-          : (gateway.id === 'korapay' ? ['NGN', 'USD'] : ['USD', 'EUR', 'GBP', 'AUD', 'CAD']);
-        // If current selected currency is not in this gateway's allowed list, pick the first one
-        if (!currencies.includes(selectedDepositCurrency)) {
-          // If user currency is in the allowed list, use it, otherwise pick the first allowed one
-          if (user?.currency && currencies.includes(user.currency)) {
-            setSelectedDepositCurrency(user.currency);
-          } else {
-            setSelectedDepositCurrency(currencies[0]);
-          }
-        }
-      }
+  // Which currencies the selected gateway accepts.
+  const gatewayCurrencies = React.useMemo(() => {
+    if (!selectedGateway || !Array.isArray(gateways)) return null;
+    const gateway = gateways.find(g => g && g.id === selectedGateway);
+    if (!gateway) return null;
+    const rawAllowed = gateway.allowed_currencies;
+    return Array.isArray(rawAllowed) && rawAllowed.length > 0
+      ? rawAllowed
+      : (gateway.id === 'korapay' ? ['NGN', 'USD'] : ['USD', 'EUR', 'GBP', 'AUD', 'CAD']);
+  }, [selectedGateway, gateways]);
+
+  // Keep the selected currency inside the gateway's allow-list.
+  if (gatewayCurrencies && !gatewayCurrencies.includes(selectedDepositCurrency)) {
+    if (user?.currency && gatewayCurrencies.includes(user.currency)) {
+      setSelectedDepositCurrency(user.currency);
+    } else {
+      setSelectedDepositCurrency(gatewayCurrencies[0]);
     }
-  }, [selectedGateway, gateways, selectedDepositCurrency, user?.currency]);
+  }
 
   const isRatesMissing = React.useMemo(() => {
     if (!user?.currency || user?.currency === 'USD') return false;
@@ -213,6 +215,8 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
         <div className="flex items-center gap-4 px-1">
           <button 
+            type="button"
+            aria-label="Back to announcements"
             onClick={() => {
               setShowAnnouncements(false);
               triggerHaptic('light');
@@ -233,9 +237,16 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               <p className={`text-[10px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>No announcements yet</p>
             </div>
           ) : (
-            announcements.filter(ann => ann && ann.is_active !== false).map(ann => (
+            announcements.filter(ann => ann && ann.is_active !== false).map((ann, idx) => (
               <div 
-                key={ann.id || Math.random()} 
+                key={ann.id || `ann-${idx}`} 
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
+                  e.currentTarget.click();
+                }}
                 onClick={() => {
                   setSelectedAnnouncement(ann);
                   setIsAnnouncementModalOpen(true);
@@ -289,7 +300,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               className="absolute inset-0 bg-black/60 backdrop-blur-sm"
               onClick={() => setIsAnnouncementModalOpen(false)}
             />
-            <div className={`relative w-full max-w-lg overflow-hidden rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-10 duration-500 ${
+            <div ref={announcementModalRef} className={`relative w-full max-w-lg overflow-hidden rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-10 duration-500 ${
               theme === 'dark' ? 'bg-[#0A0B14] border-white/10' : 'bg-white border-gray-100'
             }`}>
               <div className="p-8 space-y-6">
@@ -315,8 +326,10 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                     </h3>
                   </div>
                   <button 
+                    type="button"
+                    aria-label="Close announcement"
                     onClick={() => setIsAnnouncementModalOpen(false)}
-                    className={`p-2 rounded-full transition-all active:scale-90 ${
+                    className={`relative p-2 rounded-full transition-all active:scale-90 before:absolute before:-inset-2 before:content-[''] ${
                       theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
                     }`}
                   >
@@ -364,6 +377,8 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
         <div className="flex items-center gap-4 px-1">
           <button 
+            type="button"
+            aria-label="Back to account"
             onClick={() => {
               setShowAddFundsForm(false);
               triggerHaptic('light');
@@ -602,7 +617,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
         {/* Amount Input */}
         <div className="space-y-4">
-          <label className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Enter Amount to Deposit</label>
+          <label htmlFor="deposit-amount" className={`text-[9px] font-black uppercase tracking-widest px-1 ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Enter Amount to Deposit</label>
           {isRatesMissing && (
             <div className={`p-4 rounded-2xl border ${theme === 'dark' ? 'bg-amber-500/5 border-amber-500/20' : 'bg-amber-50/50 border-amber-100'}`}>
               <p className="text-[10px] font-black text-amber-500 uppercase tracking-widest text-center">
@@ -616,6 +631,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               {user?.currency || 'USD'}
             </span>
             <input 
+              id="deposit-amount"
               type="number"
               value={inputValue}
               onChange={(e) => {
@@ -634,7 +650,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 }
               }}
               placeholder={`Amount in ${user?.currency || 'USD'}...`}
-              className={`w-full pl-16 pr-6 py-4 rounded-2xl text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}
+              className={`w-full pl-16 pr-6 py-4 rounded-2xl text-base font-black focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all bg-muted/50 border border-border text-foreground placeholder:text-muted-foreground`}
             />
           </div>
         </div>
@@ -644,7 +660,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <TonPaymentComponent
             theme={theme}
             paymentAmount={paymentAmountUSD || 0}
-            onPaymentSuccess={(amountUsd) => {
+            onPaymentSuccess={(_amountUsd) => {
               triggerHaptic('success');
               // Refresh user balance and transactions
               handleAddFunds();
@@ -662,7 +678,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           <SolanaPaymentComponent
             theme={theme}
             paymentAmount={paymentAmountUSD || 0}
-            onPaymentSuccess={(amountUsd) => {
+            onPaymentSuccess={(_amountUsd) => {
               triggerHaptic('success');
               // Refresh user balance and transactions
               handleAddFunds();
@@ -690,7 +706,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               </div>
               
               {(() => {
-                const rates = Array.isArray(fxRates) ? fxRates : [];
+                const _rates = Array.isArray(fxRates) ? fxRates : [];
                 const gateway = Array.isArray(gateways) ? gateways.find(g => g && g.id === selectedGateway) : null;
                 if (!gateway) return null;
                 const markupPct = Number(gateway.markup_pct) || 0;
@@ -762,7 +778,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 isCreatingInvoice || 
                 paymentAmountUSD < 0.1 || 
                 !selectedGateway || 
-                (selectedGatewayLimits && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001))
+                Boolean(selectedGatewayLimits && (paymentAmount < selectedGatewayLimits.min - 0.0001 || paymentAmount > selectedGatewayLimits.max + 0.0001))
               }
               className="w-full py-5 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-black uppercase tracking-[0.3em] rounded-2xl shadow-2xl shadow-blue-600/30 border border-white/10 active:scale-[0.98] transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:grayscale"
             >
@@ -903,6 +919,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
       {/* Stats Cards - Refactored for better NGN support */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div 
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            e.currentTarget.click();
+          }}
           onClick={() => {
             if (setShowBalanceMenu) {
               setShowBalanceMenu(true);
@@ -973,6 +996,13 @@ export const AccountTab: React.FC<AccountTabProps> = ({
 
       {/* App News & Announcements */}
       <div 
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          e.currentTarget.click();
+        }}
         onClick={() => {
           setShowAnnouncements(true);
           triggerHaptic('medium');
@@ -1055,13 +1085,15 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                   {referralLink || 'Generating link...'}
                 </span>
                 <button 
+                  type="button"
+                  aria-label="Copy invite link"
                   onClick={() => {
                     if (referralLink) {
                       navigator.clipboard.writeText(referralLink);
                       triggerHaptic('success');
                     }
                   }}
-                  className={`p-2.5 rounded-xl transition-all active:scale-90 ${
+                  className={`relative p-2.5 rounded-xl transition-all active:scale-90 before:absolute before:-inset-1.5 before:content-[''] ${
                     theme === 'dark' 
                       ? 'bg-blue-500/10 hover:bg-blue-500/20 text-blue-400' 
                       : 'bg-blue-50 hover:bg-blue-100 text-blue-600'
@@ -1123,6 +1155,10 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                 <p className={`text-[9px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'}`}>Order updates & News</p>
               </div>
               <button 
+                type="button"
+                role="switch"
+                aria-checked={notificationsEnabled}
+                aria-label="Notifications"
                 onClick={() => {
                   setNotificationsEnabled(!notificationsEnabled);
                   triggerHaptic('selection');
@@ -1144,6 +1180,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               </div>
               <div className="relative">
                 <select 
+                  aria-label="Interface language"
                   value={selectedLanguage}
                   onChange={(e) => {
                     setSelectedLanguage(e.target.value);
@@ -1174,6 +1211,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               <div className="flex flex-col items-end gap-1">
                 <div className="relative">
                   <select 
+                    aria-label="Display currency"
                     value={user?.currency || 'USD'}
                     onChange={(e) => {
                       handleCurrencyChange(e.target.value);

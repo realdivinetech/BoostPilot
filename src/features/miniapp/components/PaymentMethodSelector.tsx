@@ -35,7 +35,7 @@ export function PaymentMethodSelector({
         if (result.success) {
           setGateways(result.gateways);
         } else {
-          setError(result.error);
+          setError(result.error ?? null);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load payment methods');

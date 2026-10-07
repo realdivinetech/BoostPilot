@@ -1,5 +1,5 @@
 import { siteConfig } from "@/config/site";
-import { Mail, MapPin, Send, MessageSquare, Clock, Globe, ChevronRight } from "lucide-react";
+import { Mail, Send, MessageSquare, Clock, Globe } from "lucide-react";
 import Link from "next/link";
 import ContactForm from "./ContactForm";
 
@@ -14,7 +14,7 @@ export default function ContactPage() {
       <div className="container mx-auto px-6">
         {/* Header */}
         <div className="max-w-4xl mb-24">
-          <h4 className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Get In Touch</h4>
+          <p className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Get In Touch</p>
           <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase mb-8 leading-[0.9]">
             We&apos;re Here to <span className="text-white/40">Help</span>
           </h1>
@@ -31,7 +31,7 @@ export default function ContactPage() {
                 <div className="w-12 h-12 rounded-2xl bg-blue-600/20 flex items-center justify-center">
                   <Mail className="w-6 h-6 text-blue-500" />
                 </div>
-                <h3 className="text-lg font-black text-white uppercase tracking-tight">Email Us</h3>
+                <h2 className="text-lg font-black text-white uppercase tracking-tight">Email Us</h2>
                 <p className="text-white/40 text-sm font-medium leading-relaxed">For general inquiries and business proposals.</p>
                 <a href={`mailto:${siteConfig.contact.email}`} className="text-white font-black hover:text-blue-500 transition-colors">
                   {siteConfig.contact.email}
@@ -42,7 +42,7 @@ export default function ContactPage() {
                 <div className="w-12 h-12 rounded-2xl bg-purple-600/20 flex items-center justify-center">
                   <Send className="w-6 h-6 text-purple-500" />
                 </div>
-                <h3 className="text-lg font-black text-white uppercase tracking-tight">Telegram Support</h3>
+                <h2 className="text-lg font-black text-white uppercase tracking-tight">Telegram Support</h2>
                 <p className="text-white/40 text-sm font-medium leading-relaxed">Direct support via our official Telegram channel.</p>
                 <Link href={siteConfig.links.telegram} className="text-white font-black hover:text-purple-500 transition-colors">
                   @BoostPilotSupport
@@ -53,7 +53,7 @@ export default function ContactPage() {
                 <div className="w-12 h-12 rounded-2xl bg-orange-600/20 flex items-center justify-center">
                   <Clock className="w-6 h-6 text-orange-500" />
                 </div>
-                <h3 className="text-lg font-black text-white uppercase tracking-tight">Availability</h3>
+                <h2 className="text-lg font-black text-white uppercase tracking-tight">Availability</h2>
                 <p className="text-white/40 text-sm font-medium leading-relaxed">Our support team works around the clock.</p>
                 <p className="text-white font-black">24/7/365</p>
               </div>
@@ -62,7 +62,7 @@ export default function ContactPage() {
                 <div className="w-12 h-12 rounded-2xl bg-green-600/20 flex items-center justify-center">
                   <Globe className="w-6 h-6 text-green-500" />
                 </div>
-                <h3 className="text-lg font-black text-white uppercase tracking-tight">Global Office</h3>
+                <h2 className="text-lg font-black text-white uppercase tracking-tight">Global Office</h2>
                 <p className="text-white/40 text-sm font-medium leading-relaxed">{siteConfig.contact.address}</p>
                 <p className="text-white font-black">{siteConfig.legal.entity}</p>
               </div>
@@ -75,7 +75,7 @@ export default function ContactPage() {
                   <MessageSquare className="w-6 h-6 text-white" />
                 </div>
                 <div className="space-y-2">
-                  <h4 className="text-lg font-black text-white uppercase tracking-tight">Quick Tip</h4>
+                  <h3 className="text-lg font-black text-white uppercase tracking-tight">Quick Tip</h3>
                   <p className="text-white/60 text-sm font-medium leading-relaxed">
                     The fastest way to get support for an existing order is through our Telegram bot&apos;s ticket system. Please have your Order ID ready for faster processing.
                   </p>

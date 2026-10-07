@@ -2,9 +2,10 @@
 'use client';
 
 import React from 'react';
-import { Bell, X, Info, AlertTriangle, CheckCircle, Sparkles } from 'lucide-react';
+import { X, Info, AlertTriangle, CheckCircle, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { markAnnouncementAsViewed } from '../actions';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 interface Announcement {
   id: string;
@@ -35,26 +36,28 @@ export const AnnouncementPopup: React.FC<AnnouncementPopupProps> = ({
   const [isOpen, setIsOpen] = React.useState(false);
   const [hasShownThisSession, setHasShownThisSession] = React.useState(false);
 
-  React.useEffect(() => {
-    if (!announcements || announcements.length === 0 || hasShownThisSession) return;
+  // Latest announcement the user has not dismissed yet.
+  const unseen = React.useMemo(() => {
+    if (!announcements || announcements.length === 0) return null;
+    return announcements.find(ann => !viewedAnnouncementIds.includes(ann.id)) ?? null;
+  }, [announcements, viewedAnnouncementIds]);
 
-    // Find the latest announcement that hasn't been viewed
-    const unseen = announcements.find(ann => !viewedAnnouncementIds.includes(ann.id));
-    
-    if (unseen) {
-      setCurrentAnnouncement(unseen);
-      setHasShownThisSession(true);
-      // Small delay to ensure the app is fully loaded
-      const timer = setTimeout(() => {
-        setIsOpen(true);
-        triggerHaptic('medium');
-      }, 1500);
-      return () => clearTimeout(timer);
-    } else {
-      setIsOpen(false);
-      setCurrentAnnouncement(null);
-    }
-  }, [announcements, viewedAnnouncementIds, triggerHaptic, hasShownThisSession]);
+  // Latch onto the first announcement of the session during render instead of
+  // scheduling a second render from an effect.
+  if (!hasShownThisSession && unseen) {
+    setHasShownThisSession(true);
+    setCurrentAnnouncement(unseen);
+  }
+
+  // Small delay to ensure the app is fully loaded
+  React.useEffect(() => {
+    if (!currentAnnouncement) return;
+    const timer = setTimeout(() => {
+      setIsOpen(true);
+      triggerHaptic('medium');
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [currentAnnouncement, triggerHaptic]);
 
   const handleClose = async () => {
     if (!currentAnnouncement || !userId) return;
@@ -70,6 +73,8 @@ export const AnnouncementPopup: React.FC<AnnouncementPopupProps> = ({
       console.error('Failed to mark announcement as viewed:', error);
     }
   };
+
+  const panelRef = useModalDismiss<HTMLDivElement>(isOpen, () => { void handleClose(); });
 
   const getTypeIcon = (type: string) => {
     switch (type) {
@@ -94,8 +99,15 @@ export const AnnouncementPopup: React.FC<AnnouncementPopupProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm">
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) void handleClose(); }}
+        >
           <motion.div
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={currentAnnouncement.title}
             initial={{ scale: 0.9, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -110,6 +122,7 @@ export const AnnouncementPopup: React.FC<AnnouncementPopupProps> = ({
                 </div>
                 <button 
                   onClick={handleClose}
+                  aria-label="Dismiss announcement"
                   className={`p-2 rounded-full transition-colors ${
                     theme === 'dark' ? 'hover:bg-white/10 text-white/40 hover:text-white' : 'hover:bg-gray-100 text-gray-400 hover:text-gray-600'
                   }`}

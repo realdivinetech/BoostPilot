@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Wallet, Zap, Check, AlertCircle, Loader2, LogOut, Copy, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Wallet, Zap, Check, AlertCircle, Loader2, LogOut, Copy, ShieldCheck } from 'lucide-react';
 import { formatPrice } from '../utils';
 import { useSolanaWallet } from '@/lib/solana/useSolanaWallet';
 
@@ -8,7 +8,7 @@ interface SolanaPaymentProps {
   paymentAmount: number;
   onPaymentSuccess: (amountUsd: number) => void;
   onPaymentError: (error: string) => void;
-  triggerHaptic: (style: string) => void;
+  triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
 }
 
 export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
@@ -24,7 +24,13 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
   const [txStatus, setTxStatus] = useState<'pending' | 'verifying' | 'success' | 'failed' | null>(null);
   const [verificationProgress, setVerificationProgress] = useState(0);
   const [solPrice, setSolPrice] = useState<number | null>(null);
-  const [showManualInput, setShowManualInput] = useState(false);
+  const [_showManualInput, _setShowManualInput] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+
+  const reportError = (message: string) => {
+    setPaymentError(message);
+    onPaymentError(message);
+  };
 
   // Estimate SOL amount needed
   const solAmount = solPrice ? (paymentAmount / solPrice).toFixed(4) : '...';
@@ -58,17 +64,18 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
 
   const handleVerifyManual = async () => {
     if (!txHash || txHash.length < 32) {
-      onPaymentError('Please enter a valid Solana transaction hash');
+      reportError('Please enter a valid Solana transaction hash');
       return;
     }
 
     try {
       setLoading(true);
+      setPaymentError(null);
       triggerHaptic('selection');
       await verifyTransaction(txHash);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Verification failed';
-      onPaymentError(message);
+      reportError(message);
     } finally {
       setLoading(false);
     }
@@ -125,7 +132,7 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
           setTimeout(poll, delay);
         } else {
           setTxStatus('failed');
-          onPaymentError('Transaction verification timeout. If you sent the payment, please contact support.');
+          reportError('Transaction verification timeout. If you sent the payment, please contact support.');
           triggerHaptic('error');
         }
       } catch (error) {
@@ -135,7 +142,7 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
           setTimeout(poll, 5000);
         } else {
           setTxStatus('failed');
-          onPaymentError('Verification failed');
+          reportError('Verification failed');
           triggerHaptic('error');
         }
       }
@@ -162,6 +169,15 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
       </div>
 
       {/* Wallet Connection */}
+      {paymentError && (
+        <div role="alert" className={`p-3 rounded-xl border flex items-start gap-2 ${
+          theme === 'dark' ? 'border-red-500/30 bg-red-500/10 text-red-400' : 'border-red-200 bg-red-50 text-red-600'
+        }`}>
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          <span className="text-[11px] font-bold leading-snug break-words">{paymentError}</span>
+        </div>
+      )}
+
       <div className={`p-4 rounded-xl border transition-all ${
         isConnected 
           ? theme === 'dark' ? 'bg-green-500/10 border-green-500/30' : 'bg-green-50 border-green-200'
@@ -183,6 +199,8 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
               </div>
             </div>
             <button 
+              type="button"
+              aria-label="Disconnect wallet"
               onClick={() => {
                 disconnect();
                 triggerHaptic('selection');
@@ -211,6 +229,7 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
             </div>
             <button
               onClick={async () => {
+                setPaymentError(null);
                 triggerHaptic('selection');
                 await connect();
               }}
@@ -238,6 +257,8 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
             {recipientAddress}
           </code>
           <button 
+            type="button"
+            aria-label="Copy payment address"
             onClick={handleCopyAddress}
             className="p-2 rounded-lg bg-purple-600 text-white hover:bg-purple-500 transition-colors"
           >
@@ -255,7 +276,7 @@ export const SolanaPaymentComponent: React.FC<SolanaPaymentProps> = ({
             value={txHash}
             onChange={(e) => setTxHash(e.target.value)}
             placeholder="Paste Solana signature here..."
-            className={`w-full p-3 rounded-xl text-xs font-mono border transition-all ${
+            className={`w-full p-3 rounded-xl text-base font-mono border transition-all ${
               theme === 'dark' 
                 ? 'bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-purple-500/50' 
                 : 'bg-gray-50 border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-purple-300'

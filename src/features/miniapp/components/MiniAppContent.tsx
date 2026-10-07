@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { HomeTab } from './tabs/HomeTab';
@@ -14,24 +14,22 @@ import {
   Search, 
   PlusCircle, 
   ClipboardList, 
-  User as UserIcon, 
-  LifeBuoy,
-  Loader2,
+  User as UserIcon,
   Sun,
   Moon,
   Zap,
-  Layers,
   Wallet,
   Check,
   X,
-  ExternalLink,
   Bell
 } from 'lucide-react';
 import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
 import { getEffectiveMarkup, formatPrice } from '../utils';
+import { toClientNotification, MiniAppNotification } from '@/lib/miniapp/notifications';
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnnouncementPopup } from '../../announcements/components/AnnouncementPopup';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 
 // --- Skeletons ---
 
@@ -185,12 +183,39 @@ function isCompleted(status?: string | null) {
   return COMPLETED_STATUSES.has((status || '').toLowerCase());
 }
 
+// Kept at module scope so the randomness never runs during component render.
+function newIdempotencyKey(userId?: string | null) {
+  return `${userId || 'anon'}-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+}
+
+const subscribeNothing = () => () => {};
+const clientMounted = () => true;
+const serverMounted = () => false;
+
+function readInitialTheme(): 'dark' | 'light' {
+  if (typeof window === 'undefined') return 'dark';
+  try {
+    const stored = window.localStorage.getItem('bp_theme');
+    if (stored === 'light' || stored === 'dark') return stored;
+    const scheme = (window as any).Telegram?.WebApp?.colorScheme;
+    if (scheme === 'light' || scheme === 'dark') return scheme;
+  } catch {
+    // Ignore storage errors and fall back to the dark default.
+  }
+  return 'dark';
+}
+
 export default function MiniAppContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [mounted, setMounted] = useState(false);
+  // The mini-app shell is client-only; report "mounted" from a subscription so
+  // hydration does not need a cascading setState.
+  const mounted = useSyncExternalStore(subscribeNothing, clientMounted, serverMounted);
   const [activeTab, setActiveTab] = useState('home');
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  // Browser-only theming is resolved before the first paint instead of in an
+  // effect: the shell renders nothing until `mounted`, so there is no markup to
+  // mismatch against the server.
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => readInitialTheme());
   const [loading, setLoading] = useState(true);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadingStates, setLoadingStates] = useState({
@@ -239,9 +264,9 @@ export default function MiniAppContent() {
   const [appliedPromo, setAppliedPromo] = useState<any>(null);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [isUpdatingConsent, setIsUpdatingConsent] = useState(false);
-  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [_toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
 
-  const showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
+  const _showToast = useCallback((message: string, type: 'success' | 'error' | 'info' = 'info') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
   }, []);
@@ -263,26 +288,23 @@ export default function MiniAppContent() {
   const [isCheckingPayment, setIsCheckingPayment] = useState(false);
   const [orderActionError, setOrderActionError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (selectedServiceId && services.length > 0) {
-      const service = services.find(s => s.id === selectedServiceId);
-      if (service) {
-        setSelectedService(service);
-        setSelectedServiceId(null);
-      }
+  // Adopt the requested service during render instead of scheduling a second
+  // render from an effect.
+  if (selectedServiceId && services.length > 0) {
+    const requestedService = services.find(s => s.id === selectedServiceId);
+    if (requestedService) {
+      setSelectedService(requestedService);
+      setSelectedServiceId(null);
     }
-  }, [selectedServiceId, services]);
+  }
 
   // Keep selectedService in sync with real-time updates
-  useEffect(() => {
-    if (selectedService && services.length > 0) {
-      const latestService = services.find(s => s.id === selectedService.id);
-      if (latestService && JSON.stringify(latestService) !== JSON.stringify(selectedService)) {
-        console.log('MiniApp: Syncing selectedService with real-time update');
-        setSelectedService(latestService);
-      }
+  if (selectedService && services.length > 0) {
+    const latestService = services.find(s => s.id === selectedService.id);
+    if (latestService && JSON.stringify(latestService) !== JSON.stringify(selectedService)) {
+      setSelectedService(latestService);
     }
-  }, [services, selectedService]);
+  }
   
   // Referral & Settings State
   const [referralStats, setReferralStats] = useState<any>(null);
@@ -305,13 +327,11 @@ export default function MiniAppContent() {
     [notifications]
   );
 
-  // Initialize payment amount to 0
-  useEffect(() => {
-    if (user && Array.isArray(fxRates) && fxRates.length > 0 && !hasInitializedAmount) {
-      setPaymentAmount(0);
-      setHasInitializedAmount(true);
-    }
-  }, [user, fxRates, hasInitializedAmount]);
+  // Initialize payment amount to 0 once rates have arrived
+  if (user && Array.isArray(fxRates) && fxRates.length > 0 && !hasInitializedAmount) {
+    setHasInitializedAmount(true);
+    setPaymentAmount(0);
+  }
   const [selectedGateway, setSelectedGateway] = useState<string>('heleket');
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false);
   const [showAddFundsForm, setShowAddFundsForm] = useState(false);
@@ -334,17 +354,23 @@ export default function MiniAppContent() {
   useEffect(() => { ticketsRef.current = tickets; }, [tickets]);
   useEffect(() => { transactionsRef.current = transactions; }, [transactions]);
 
-  // Scroll to top on tab change
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    // Clear validation error when switching tabs
+  // Clear validation errors when switching tabs (during render, so the new tab
+  // never paints with a stale message).
+  const [prevActiveTab, setPrevActiveTab] = useState(activeTab);
+  if (prevActiveTab !== activeTab) {
+    setPrevActiveTab(activeTab);
     setValidationError(null);
     setCurrencyError(null);
     setPromoError(null);
     setInvoiceError(null);
     setOrderActionError(null);
+  }
+
+  // Scroll to top on tab change
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, [activeTab]);
 
   const getWebApp = useCallback(async () => {
@@ -676,12 +702,45 @@ export default function MiniAppContent() {
     }
   }, [fetchInitialData, fetchTabSpecificData, activeTab]);
 
+  // The subscription below must stay mounted for the life of the screen, so it
+  // reads the latest values through refs instead of resubscribing every time
+  // they change.
+  const fetchInitialDataRef = useRef(fetchInitialData);
+  useEffect(() => { fetchInitialDataRef.current = fetchInitialData; }, [fetchInitialData]);
+  const selectedTicketRef = useRef(selectedTicket);
+  useEffect(() => { selectedTicketRef.current = selectedTicket; }, [selectedTicket]);
+
+  // Notifications are served by /api/miniapp/notifications, which scopes rows to
+  // the caller's Telegram identity server-side. Reading the table directly from
+  // the browser returns nothing (RLS is `auth.uid() = user_id` and the mini-app
+  // has no Supabase session), so this used to render an always-empty panel.
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const WebApp = await getWebApp();
+        const res = await fetch('/api/miniapp/notifications', {
+          headers: { 'x-telegram-init-data': WebApp?.initData || '' },
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const rows = await res.json();
+        if (!cancelled && Array.isArray(rows)) setNotifications(rows);
+      } catch (error) {
+        console.warn('MiniApp: notifications fetch failed', error);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [user?.id, getWebApp]);
+
   // Real-time subscription for orders, announcements, services, platforms and categories
   useEffect(() => {
     if (!user?.id) return;
+    const userId = user.id;
 
-    let syncInterval: NodeJS.Timeout;
-    let channels: any[] = [];
 
     async function setupRealTimeSubscription() {
       const supabase = await createClient();
@@ -695,25 +754,20 @@ export default function MiniAppContent() {
       });
       channelsRef.current = [];
       
-      // Set up periodic sync to ensure data is always up-to-date (every 45 seconds)
-      syncInterval = setInterval(() => {
-        console.log('MiniApp: Periodic data sync triggered');
-        fetchInitialData(true);
-      }, 45000);
       
       // Simple throttle ref to prevent spamming full refreshes
       const immediateSyncRef: { current: null | number } = { current: null };
 
       // User specific orders
       const ordersChannel = supabase
-        .channel(`user-orders-${user.id}`)
+        .channel(`user-orders-${userId}`)
         .on(
           'postgres_changes',
           {
             event: '*', // Listen to all changes (INSERT, UPDATE, DELETE)
             schema: 'public',
             table: 'orders',
-            filter: `user_id=eq.${user.id}`
+            filter: `user_id=eq.${userId}`
           },
           (payload) => {
           console.log('MiniApp: Real-time order change received:', {
@@ -750,7 +804,7 @@ export default function MiniAppContent() {
             if (!immediateSyncRef.current) {
               immediateSyncRef.current = window.setTimeout(() => {
                 console.log('MiniApp: Forced sync after order INSERT');
-                fetchInitialData(true);
+                fetchInitialDataRef.current(true);
                 immediateSyncRef.current = null;
               }, 50);
             }
@@ -799,7 +853,7 @@ export default function MiniAppContent() {
             if (!immediateSyncRef.current) {
               immediateSyncRef.current = window.setTimeout(() => {
                 console.log('MiniApp: Forced sync after order UPDATE');
-                fetchInitialData(true);
+                fetchInitialDataRef.current(true);
                 immediateSyncRef.current = null;
               }, 100);
             }
@@ -818,7 +872,7 @@ export default function MiniAppContent() {
             if (!immediateSyncRef.current) {
               immediateSyncRef.current = window.setTimeout(() => {
                 console.log('MiniApp: Forced sync after order DELETE');
-                fetchInitialData(true);
+                fetchInitialDataRef.current(true);
                 immediateSyncRef.current = null;
               }, 100);
             }
@@ -826,28 +880,28 @@ export default function MiniAppContent() {
         }
       )
       .subscribe((status) => {
-        console.log(`MiniApp: Orders channel status for user ${user.id}:`, status);
+        console.log(`MiniApp: Orders channel status for user ${userId}:`, status);
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('MiniApp: Orders subscription error, triggering full refresh');
           triggerHaptic('error');
           // Force immediate full data refresh on subscription errors
-          fetchInitialData(true);
+          fetchInitialDataRef.current(true);
           // Schedule another refresh in case data is stale
-          setTimeout(() => fetchInitialData(true), 2000);
+          setTimeout(() => fetchInitialDataRef.current(true), 2000);
         }
       });
       channelsRef.current.push(ordersChannel);
 
     // User specific transactions
     const transactionsChannel = supabase
-      .channel(`user-transactions-${user.id}`)
+      .channel(`user-transactions-${userId}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'transactions',
-          filter: `user_id=eq.${user.id}`
+          filter: `user_id=eq.${userId}`
         },
         (payload) => {
           console.log('MiniApp: Real-time transaction change received:', payload);
@@ -868,9 +922,9 @@ export default function MiniAppContent() {
             if (newTx.status === 'success') {
               console.log('MiniApp: Transaction received:', newTx.type, '- ensuring balance in sync');
               // Immediate sync
-              fetchInitialData(true);
+              fetchInitialDataRef.current(true);
               // Retry after brief delay in case of race
-              setTimeout(() => fetchInitialData(true), 500);
+              setTimeout(() => fetchInitialDataRef.current(true), 500);
               if (newTx.type === 'add_fund') {
                 triggerHaptic('success');
               }
@@ -888,7 +942,7 @@ export default function MiniAppContent() {
               }
               debouncedFetchInitialDataRef.current = setTimeout(() => {
                 console.log('MiniApp: Refreshing user balance after transaction status change');
-                fetchInitialData(true);
+                fetchInitialDataRef.current(true);
                 debouncedFetchInitialDataRef.current = null;
               }, 50);
               triggerHaptic('success');
@@ -899,202 +953,29 @@ export default function MiniAppContent() {
         }
       )
       .subscribe((status) => {
-        console.log(`MiniApp: Transactions channel status for user ${user.id}:`, status);
+        console.log(`MiniApp: Transactions channel status for user ${userId}:`, status);
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('MiniApp: Transactions subscription error, triggering full refresh');
           triggerHaptic('error');
           // Critical: Force immediate refresh of user data including balance
-          fetchInitialData(true);
+          fetchInitialDataRef.current(true);
           // Schedule another refresh to ensure balance is synced
-          setTimeout(() => fetchInitialData(true), 2000);
+          setTimeout(() => fetchInitialDataRef.current(true), 2000);
         }
       });
       channelsRef.current.push(transactionsChannel);
 
-    // Global announcements
-    const announcementsChannel = supabase
-      .channel('global-announcements')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'announcements'
-        },
-        (payload) => {
-          console.log('MiniApp: Real-time announcement change:', payload);
-          if (payload.eventType === 'INSERT') {
-            const newAnn = payload.new as Announcement;
-            if (newAnn.is_active !== false) {
-              setAnnouncements(prev => [newAnn, ...prev]);
-              triggerHaptic('light');
-            }
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedAnn = payload.new as Announcement;
-            // Handle both cases: is_active set to false OR row becomes invisible to user (RLS)
-            if (!updatedAnn || updatedAnn.is_active === false) {
-              setAnnouncements(prev => prev.filter(a => a.id !== (updatedAnn?.id || payload.old?.id)));
-            } else {
-              setAnnouncements(prev => {
-                const exists = prev.some(a => a.id === updatedAnn.id);
-                if (exists) {
-                  return prev.map(a => a.id === updatedAnn.id ? { ...a, ...updatedAnn } : a);
-                } else {
-                  return [updatedAnn, ...prev];
-                }
-              });
-            }
-          } else if (payload.eventType === 'DELETE') {
-            setAnnouncements(prev => prev.filter(a => a.id !== payload.old.id));
-          }
-        }
-      )
-      .subscribe((status) => {
-        console.log('MiniApp: Announcements channel status:', status);
-      });
-      channelsRef.current.push(announcementsChannel);
-
-    // Global services
-    const servicesChannel = supabase
-      .channel('global-services')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'services'
-        },
-        (payload) => {
-          console.log('MiniApp: Real-time service change:', payload);
-          if (payload.eventType === 'INSERT') {
-            const newSvc = payload.new as Service;
-            if (newSvc.is_active !== false) {
-              setServices(prev => [...prev, newSvc]);
-            }
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedSvc = payload.new as Service;
-            if (updatedSvc.is_active === false) {
-              setServices(prev => prev.filter(s => s.id !== updatedSvc.id));
-            } else {
-              setServices(prev => {
-                const existing = prev.find(s => s.id === updatedSvc.id);
-                if (existing) {
-                  // Merge carefully: preserve existing join data if new doesn't have it
-                  return prev.map(s => s.id === updatedSvc.id ? { 
-                    ...s, 
-                    ...updatedSvc,
-                    // Explicitly preserve join objects if the new payload doesn't have them
-                    platforms: (updatedSvc as any).platforms || (s as any).platforms,
-                    categories: (updatedSvc as any).categories || (s as any).categories,
-                    providers: (updatedSvc as any).providers || (s as any).providers
-                  } : s);
-                } else {
-                  return [...prev, updatedSvc];
-                }
-              });
-            }
-          } else if (payload.eventType === 'DELETE') {
-            setServices(prev => prev.filter(s => s.id !== payload.old.id));
-          }
-        }
-      )
-      .subscribe((status) => {
-        console.log('MiniApp: Services channel status:', status);
-      });
-      channelsRef.current.push(servicesChannel);
-
-    // Global platforms
-    const platformsChannel = supabase
-      .channel('global-platforms')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'platforms'
-        },
-        (payload) => {
-          console.log('MiniApp: Real-time platform change:', payload);
-          if (payload.eventType === 'INSERT') {
-            const newPlat = payload.new as any;
-            if (newPlat.is_active !== false) {
-              setDbPlatforms(prev => [...prev, newPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
-            }
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedPlat = payload.new as any;
-            if (updatedPlat.is_active === false) {
-              setDbPlatforms(prev => prev.filter(p => p.id !== updatedPlat.id));
-            } else {
-              setDbPlatforms(prev => {
-                const exists = prev.some(p => p.id === updatedPlat.id);
-                if (exists) {
-                  return prev.map(p => p.id === updatedPlat.id ? { ...p, ...updatedPlat } : p).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                } else {
-                  return [...prev, updatedPlat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                }
-              });
-            }
-          } else if (payload.eventType === 'DELETE') {
-            setDbPlatforms(prev => prev.filter(p => p.id !== payload.old.id));
-          }
-        }
-      )
-      .subscribe((status) => {
-        console.log('MiniApp: Platforms channel status:', status);
-      });
-      channelsRef.current.push(platformsChannel);
-
-    // Global categories
-    const categoriesChannel = supabase
-      .channel('global-categories')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'categories'
-        },
-        (payload) => {
-          console.log('MiniApp: Real-time category change:', payload);
-          if (payload.eventType === 'INSERT') {
-            const newCat = payload.new as any;
-            if (newCat.is_active !== false) {
-              setDbCategories(prev => [...prev, newCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)));
-            }
-          } else if (payload.eventType === 'UPDATE') {
-            const updatedCat = payload.new as any;
-            if (updatedCat.is_active === false) {
-              setDbCategories(prev => prev.filter(c => c.id !== updatedCat.id));
-            } else {
-              setDbCategories(prev => {
-                const exists = prev.some(c => c.id === updatedCat.id);
-                if (exists) {
-                  return prev.map(c => c.id === updatedCat.id ? { ...c, ...updatedCat } : c).sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                } else {
-                  return [...prev, updatedCat].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0));
-                }
-              });
-            }
-          } else if (payload.eventType === 'DELETE') {
-            setDbCategories(prev => prev.filter(c => c.id !== payload.old.id));
-          }
-        }
-      )
-      .subscribe((status) => {
-        console.log('MiniApp: Categories channel status:', status);
-      });
-      channelsRef.current.push(categoriesChannel);
 
     // User specific balance/profile updates - CRITICAL for order deductions
     const userChannel = supabase
-      .channel(`user-profile-${user.id}`)
+      .channel(`user-profile-${userId}`)
       .on(
         'postgres_changes',
         {
           event: 'UPDATE',
           schema: 'public',
           table: 'users',
-          filter: `id=eq.${user.id}`
+          filter: `id=eq.${userId}`
         },
         (payload) => {
           console.log('MiniApp: User profile update received - balance:', {
@@ -1127,21 +1008,21 @@ export default function MiniAppContent() {
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('MiniApp: User profile subscription error, triggering refresh');
           triggerHaptic('error');
-          fetchInitialData(true);
+          fetchInitialDataRef.current(true);
         }
       });
       channelsRef.current.push(userChannel);
 
     // Tickets real-time updates
     const ticketsChannel = supabase
-      .channel(`user-tickets-${user.id}`)
+      .channel(`user-tickets-${userId}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'tickets',
-          filter: `user_id=eq.${user.id}`
+          filter: `user_id=eq.${userId}`
         },
         (payload) => {
           console.log('MiniApp: Ticket update received:', payload.eventType, payload.new);
@@ -1166,7 +1047,7 @@ export default function MiniAppContent() {
 
     // Ticket messages (replies from admin)
     const messagesChannel = supabase
-      .channel(`user-ticket-messages-${user.id}`)
+      .channel(`user-ticket-messages-${userId}`)
       .on(
         'postgres_changes',
         {
@@ -1184,7 +1065,7 @@ export default function MiniAppContent() {
               console.log('MiniApp: Real-time ticket message received:', newMessage);
               
               // If we are currently viewing this ticket, add the message
-              if (selectedTicket?.id === newMessage.ticket_id) {
+              if (selectedTicketRef.current?.id === newMessage.ticket_id) {
                 setSelectedTicket((prevTicket: any) => {
                   if (!prevTicket) return null;
                   const messageExists = prevTicket.ticket_messages?.some((m: any) => m.id === newMessage.id);
@@ -1212,23 +1093,23 @@ export default function MiniAppContent() {
 
     // Notifications real-time updates (for both bot and miniapp)
     const notificationsChannel = supabase
-      .channel(`user-notifications-${user.id}`)
+      .channel(`user-notifications-${userId}`)
       .on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
           table: 'notifications',
-          filter: `user_id=eq.${user.id}`
+          filter: `user_id=eq.${userId}`
         },
         (payload) => {
           console.log('MiniApp: Notification update received:', payload.eventType);
           if (payload.eventType === 'INSERT') {
-            const newNotif = payload.new as any;
+            const newNotif = toClientNotification(payload.new as MiniAppNotification);
             setNotifications(prev => [newNotif, ...prev]);
             triggerHaptic('light');
           } else if (payload.eventType === 'UPDATE') {
-            const updatedNotif = payload.new as any;
+            const updatedNotif = toClientNotification(payload.new as MiniAppNotification);
             setNotifications(prev => prev.map(n => n.id === updatedNotif.id ? { ...n, ...updatedNotif } : n));
           } else if (payload.eventType === 'DELETE') {
             setNotifications(prev => prev.filter(n => n.id !== payload.old.id));
@@ -1245,10 +1126,6 @@ export default function MiniAppContent() {
     return () => {
       console.log('MiniApp: Unsubscribing from real-time updates');
       
-      // Clear periodic sync interval
-      if (syncInterval) {
-        clearInterval(syncInterval);
-      }
       
       // Clear any pending debounce timers to prevent memory leaks
       if (debouncedFetchInitialDataRef.current) {
@@ -1323,7 +1200,7 @@ export default function MiniAppContent() {
           }
         }
 
-        if (!shouldContinueWithoutWebApp) {
+        if (WebApp && !shouldContinueWithoutWebApp) {
           WebApp.ready();
           WebApp.expand();
 
@@ -1361,21 +1238,6 @@ export default function MiniAppContent() {
 
     initWebApp();
   }, [getWebApp, handleTabChange, router, fetchData]);
-
-  useEffect(() => {
-    setMounted(true);
-    // Theme initialization
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem('bp_theme');
-        if (stored === 'light' || stored === 'dark') {
-          setTheme(stored);
-        } else if ((window as any).Telegram?.WebApp?.colorScheme) {
-          setTheme((window as any).Telegram.WebApp.colorScheme);
-        }
-      } catch (e) {}
-    }
-  }, []);
 
   // Sync theme to document class
   useEffect(() => {
@@ -1550,7 +1412,7 @@ export default function MiniAppContent() {
 
     try {
       const WebApp = await getWebApp();
-      const idempotencyKey = `${user?.id || 'anon'}-${Date.now()}-${Math.random().toString(36).substring(7)}`;
+      const idempotencyKey = newIdempotencyKey(user?.id);
       
       // Calculate pre-order estimate (including promo)
       const rate = selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100));
@@ -1569,7 +1431,7 @@ export default function MiniAppContent() {
         }
       }
 
-      const userCurrency = user?.currency || 'USD';
+      const _userCurrency = user?.currency || 'USD';
       if (!termsAccepted) {
         setValidationError('You must accept the Terms of Service to place an order.');
         triggerHaptic('error');
@@ -1780,7 +1642,13 @@ export default function MiniAppContent() {
 
   useEffect(() => {
     if (user && !user.currency && !isUpdatingCurrency) {
-      handleCurrencyChange('USD');
+      // Deferred past the commit: the default-currency command mutates a lot of
+      // state, and doing it synchronously here would cascade re-renders before
+      // the current one has even painted.
+      const timer = window.setTimeout(() => {
+        handleCurrencyChange('USD');
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
   }, [user, handleCurrencyChange, isUpdatingCurrency]);
 
@@ -1963,7 +1831,7 @@ export default function MiniAppContent() {
     }
   };
 
-  const paymentAmountUSD = useMemo(() => {
+  const _paymentAmountUSD = useMemo(() => {
     if (!user?.currency || user.currency === 'USD') return paymentAmount;
     const rates = Array.isArray(fxRates) ? fxRates : [];
     const rate = rates.find((r: any) => r && r.target_currency === user.currency)?.rate || 1;
@@ -2009,7 +1877,7 @@ export default function MiniAppContent() {
         
         // Use a small delay before redirecting to allow state to settle
         setTimeout(() => {
-          if (WebApp && WebApp.openLink) {
+          if (WebApp && typeof WebApp.openLink === 'function') {
             console.log('Opening link via WebApp.openLink');
             (WebApp as any).openLink(data.paymentUrl, { try_browser: true });
           } else {
@@ -2285,7 +2153,7 @@ export default function MiniAppContent() {
       } else {
         const matchesName = selectedCategory && categoryName.trim().toLowerCase() === selectedCategory.trim().toLowerCase();
         const matchesId = selectedCategory && String(sCategoryId) === String(selectedCategory);
-        matchesCategory = isAll || matchesName || matchesId;
+        matchesCategory = Boolean(isAll || matchesName || matchesId);
       }
 
       // 4. Favorites Toggle
@@ -2480,6 +2348,13 @@ export default function MiniAppContent() {
     return user.role === 'owner' || user.role === 'admin';
   }, [user]);
 
+  const balanceMenuRef = useModalDismiss<HTMLDivElement>(showBalanceMenu, () => setShowBalanceMenu(false));
+  const successModalRef = useModalDismiss<HTMLDivElement>(showSuccessModal, () => {
+    setShowSuccessModal(false);
+    setLastOrder(null);
+  });
+  const notificationsPanelRef = useModalDismiss<HTMLDivElement>(showNotificationsPanel, () => setShowNotificationsPanel(false));
+
   if (!mounted) return null;
 
   if (isInitialLoading) {
@@ -2586,6 +2461,7 @@ export default function MiniAppContent() {
             orderFormData={orderFormData}
             setOrderFormData={setOrderFormData}
             validationError={validationError}
+            promoError={promoError}
             handlePlaceOrder={handlePlaceOrder}
             canPlaceOrder={canPlaceOrder}
             isOrdering={isOrdering}
@@ -2702,7 +2578,9 @@ export default function MiniAppContent() {
       <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-500 ease-in-out">
         <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div 
+            <button 
+              type="button"
+              aria-label="Open profile"
               onClick={() => handleTabChange('account')}
               className="relative group cursor-pointer active:scale-95 transition-all shrink-0"
             >
@@ -2720,7 +2598,7 @@ export default function MiniAppContent() {
                 </div>
               )}
               <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-background"></div>
-            </div>
+            </button>
             <div className="flex flex-col -space-y-0.5 min-w-0">
               <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Welcome</span>
               <span className="text-xs font-black truncate max-w-[80px] sm:max-w-[120px]">
@@ -2730,12 +2608,14 @@ export default function MiniAppContent() {
           </div>
 
           <div className="flex items-center gap-2 min-w-0 justify-end flex-1">
-            <div 
+            <button 
+              type="button"
+              aria-label="Open balance menu"
               onClick={() => {
                 setShowBalanceMenu(true);
                 triggerHaptic('medium');
               }}
-              className="flex items-center gap-2 px-3 py-2 min-h-[38px] max-w-[140px] sm:max-w-[180px] rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm group/balance overflow-hidden"
+              className="flex items-center gap-2 px-3 py-2 min-h-[44px] max-w-[140px] sm:max-w-[180px] rounded-2xl cursor-pointer active:scale-95 transition-all border bg-card/50 border-border hover:bg-accent shadow-sm group/balance overflow-hidden"
             >
               <Wallet className="w-3.5 h-3.5 text-primary shrink-0 group-hover/balance:scale-110 transition-transform" />
               <span className="text-[10px] font-black text-foreground leading-none">
@@ -2745,11 +2625,13 @@ export default function MiniAppContent() {
                   return formatPrice(price.amount, price.currency, true);
                 })()}
               </span>
-            </div>
+            </button>
             
             <button 
+              type="button"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               onClick={toggleTheme}
-              className="w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm shrink-0"
+              className="relative w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm shrink-0 before:absolute before:-inset-1.5 before:content-['']"
             >
               {theme === 'dark' ? (
                 <Sun className="w-4 h-4 text-yellow-400 animate-in spin-in-90 duration-500" />
@@ -2759,11 +2641,13 @@ export default function MiniAppContent() {
             </button>
             
             <button 
+              type="button"
+              aria-label={unreadNotificationsCount > 0 ? `Open notifications, ${unreadNotificationsCount} unread` : 'Open notifications'}
               onClick={() => {
                 setShowNotificationsPanel(true);
                 triggerHaptic('medium');
               }}
-              className="relative w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm shrink-0"
+              className="relative w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm shrink-0 before:absolute before:-inset-1.5 before:content-['']"
             >
               <Bell className="w-4 h-4 text-primary" />
               {unreadNotificationsCount > 0 && (
@@ -2799,6 +2683,8 @@ export default function MiniAppContent() {
             return (
               <button
                 key={tab.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
                 onClick={() => {
                   handleTabChange(tab.id);
                   triggerHaptic('light');
@@ -2835,12 +2721,13 @@ export default function MiniAppContent() {
             className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setShowBalanceMenu(false)}
           />
-          <div className={`relative w-full max-w-sm overflow-y-auto max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
+          <div ref={balanceMenuRef} className={`relative w-full max-w-sm overflow-y-auto max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
           }`}>
             <button 
               onClick={() => setShowBalanceMenu(false)}
-              className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${
+              aria-label="Close balance menu"
+              className={`absolute top-6 right-6 p-2 rounded-full transition-colors before:absolute before:-inset-1.5 before:content-[''] ${
                 theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
               } z-20`}
             >
@@ -2950,7 +2837,7 @@ export default function MiniAppContent() {
               setLastOrder(null);
             }}
           />
-          <div className={`relative w-full max-w-sm overflow-hidden rounded-3xl border shadow-2xl animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 ${
+          <div ref={successModalRef} className={`relative w-full max-w-sm overflow-hidden rounded-3xl border shadow-2xl animate-in zoom-in-95 slide-in-from-bottom-10 duration-500 ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
           }`}>
             <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500" />
@@ -2960,7 +2847,8 @@ export default function MiniAppContent() {
                 setShowSuccessModal(false);
                 setLastOrder(null);
               }}
-              className={`absolute top-4 right-4 p-2 rounded-full transition-colors ${
+              aria-label="Close order confirmation"
+              className={`absolute top-4 right-4 p-2 rounded-full transition-colors before:absolute before:-inset-1.5 before:content-[''] ${
                 theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
               }`}
             >
@@ -3072,12 +2960,13 @@ export default function MiniAppContent() {
             className="absolute inset-0 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300"
             onClick={() => setShowNotificationsPanel(false)}
           />
-          <div className={`relative w-full max-w-sm overflow-y-auto max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
+          <div ref={notificationsPanelRef} className={`relative w-full max-w-sm overflow-y-auto max-h-[85vh] rounded-t-[2.5rem] sm:rounded-[2.5rem] border shadow-2xl animate-in slide-in-from-bottom-full sm:zoom-in-95 duration-500 ${
             theme === 'dark' ? 'bg-[#0A0A0A] border-white/10' : 'bg-white border-gray-100'
           }`}>
             <button 
               onClick={() => setShowNotificationsPanel(false)}
-              className={`absolute top-6 right-6 p-2 rounded-full transition-colors ${
+              aria-label="Close notifications"
+              className={`absolute top-6 right-6 p-2 rounded-full transition-colors before:absolute before:-inset-1.5 before:content-[''] ${
                 theme === 'dark' ? 'hover:bg-white/5 text-white/40' : 'hover:bg-gray-100 text-gray-400'
               } z-20`}
             >
@@ -3117,15 +3006,23 @@ export default function MiniAppContent() {
                     <p className={`text-[10px] font-black uppercase tracking-widest mt-1 ${
                       theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                     }`}>
-                      We'll notify you when something happens
+                      We&apos;ll notify you when something happens
                     </p>
                   </div>
                 ) : (
                   notifications
+                    .slice()
                     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
                     .map((notification) => (
                       <div
                         key={notification.id}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key !== 'Enter' && e.key !== ' ') return;
+                          e.preventDefault();
+                          e.currentTarget.click();
+                        }}
                         className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                           !notification.read
                             ? theme === 'dark'
@@ -3139,16 +3036,20 @@ export default function MiniAppContent() {
                           if (!notification.read) {
                             // Mark as read
                             try {
-                              const supabase = await createClient();
-                              await supabase
-                                .from('notifications')
-                                .update({ read: true })
-                                .eq('id', notification.id);
-                              
+                              // The table has no `read` column — acknowledgement
+                              // is `status = 'sent'`, and ownership is enforced
+                              // server-side by /api/miniapp/notifications.
+                              const res = await fetch('/api/miniapp/notifications', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: notification.id }),
+                              });
+                              if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
                               setNotifications(prev => 
                                 prev.map(n => 
                                   n.id === notification.id 
-                                    ? { ...n, read: true } 
+                                    ? { ...n, read: true, status: 'sent' } 
                                     : n
                                 )
                               );

@@ -65,7 +65,7 @@ class TonWalletAdapter implements WalletAdapter {
     this.address = null;
   }
 
-  async sendTransaction(to: string, amount: string): Promise<string> {
+  async sendTransaction(_to: string, _amount: string): Promise<string> {
     throw new Error('Use client-side TonConnect for transactions');
   }
 
@@ -103,7 +103,7 @@ class EthereumWalletAdapter implements WalletAdapter {
     this.address = null;
   }
 
-  async sendTransaction(to: string, amount: string): Promise<string> {
+  async sendTransaction(_to: string, _amount: string): Promise<string> {
     throw new Error('Use client-side ethers.js for transactions');
   }
 
@@ -137,7 +137,7 @@ class SolanaWalletAdapter implements WalletAdapter {
     this.address = null;
   }
 
-  async sendTransaction(to: string, amount: string): Promise<string> {
+  async sendTransaction(_to: string, _amount: string): Promise<string> {
     throw new Error('Use client-side Solana libraries for transactions');
   }
 

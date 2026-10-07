@@ -3,11 +3,12 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Trash2, Edit, PlusCircle, Megaphone, X, Bell, AlertTriangle, CheckCircle2, Info, LayoutGrid } from 'lucide-react';
+import { Trash2, Edit, PlusCircle, Megaphone, X, AlertTriangle, CheckCircle2, Info } from 'lucide-react';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/features/announcements/actions';
 import { useRouter } from 'next/navigation';
 import { ClientPortal } from '@/components/ui/client-portal';
+import { useModalDismiss } from '@/components/use-modal-dismiss';
 import { cn } from '@/lib/shared/utils';
 
 interface Announcement {
@@ -34,6 +35,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
     is_active: true
   });
   const router = useRouter();
+  const modalRef = useModalDismiss<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
 
   const handleOpenCreate = () => {
     setCurrentAnnouncement(null);
@@ -138,10 +140,10 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                   {getTypeIcon(a.type)}
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => handleOpenEdit(a)} className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white transition-all">
+                  <button onClick={() => handleOpenEdit(a)} aria-label={`Edit announcement ${a.title}`} className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-muted-foreground hover:text-white transition-all">
                     <Edit className="h-4.5 w-4.5" />
                   </button>
-                  <button onClick={() => handleDelete(a.id)} className="p-2.5 rounded-xl bg-red-500/5 hover:bg-red-500/10 text-red-500/50 hover:text-red-500 transition-all">
+                  <button onClick={() => handleDelete(a.id)} aria-label={`Delete announcement ${a.title}`} className="p-2.5 rounded-xl bg-red-500/5 hover:bg-red-500/10 text-red-500/50 hover:text-red-500 transition-all">
                     <Trash2 className="h-4.5 w-4.5" />
                   </button>
                 </div>
@@ -170,9 +172,12 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
 
       {isModalOpen && (
         <ClientPortal>
-          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300">
-          <div className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[500px] sm:rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
-            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent">
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-0 sm:p-4 backdrop-blur-md animate-in fade-in duration-300"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) setIsModalOpen(false); }}
+          >
+          <div ref={modalRef} className="bg-[#0A0A0B] w-full h-full sm:h-auto sm:max-h-[90vh] sm:max-w-[500px] sm:rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden border-none sm:border border-white/10 animate-in slide-in-from-bottom-12 duration-500">
+            <div className="flex justify-between items-center p-8 sm:p-10 border-b border-white/5 bg-gradient-to-b from-white/[0.02] to-transparent shrink-0">
               <div className="space-y-2">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-blue-500/10 flex items-center justify-center">
@@ -186,14 +191,15 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)} 
+                aria-label="Close dialog"
                 className="p-2.5 bg-white/5 hover:bg-white/10 rounded-xl transition-all active:scale-90 border border-white/5"
               >
                 <X size={18} className="text-muted-foreground group-hover:text-white transition-colors" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-8 sm:p-10 space-y-8 overflow-y-auto">
-              <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Type</label>
+            <form onSubmit={handleSubmit} className="p-8 sm:p-10 space-y-8 overflow-y-auto flex-1 min-h-0">
+              <div className="space-y-2.5" role="group" aria-label="Announcement type">
+                <span className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Type</span>
                 <div className="grid grid-cols-2 gap-3">
                   {['info', 'warning', 'success', 'promotion'].map((type) => (
                     <button
@@ -214,8 +220,9 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
               </div>
 
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Title</label>
+                <label htmlFor="announcement-title" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Title</label>
                 <input
+                  id="announcement-title"
                   value={formData.title}
                   onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
                   required
@@ -225,8 +232,9 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
               </div>
 
               <div className="space-y-2.5">
-                <label className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Message Content</label>
+                <label htmlFor="announcement-content" className="text-[11px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 ml-1">Message Content</label>
                 <textarea
+                  id="announcement-content"
                   value={formData.content}
                   onChange={(e) => setFormData(prev => ({ ...prev, content: e.target.value }))}
                   required
@@ -244,6 +252,7 @@ export default function AnnouncementsClient({ initialAnnouncements }: Announceme
                 <label className="relative inline-flex items-center cursor-pointer">
                   <input
                     type="checkbox"
+                    aria-label="Active status"
                     checked={formData.is_active}
                     onChange={(e) => setFormData(prev => ({ ...prev, is_active: e.target.checked }))}
                     className="sr-only peer"

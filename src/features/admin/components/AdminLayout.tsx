@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useSyncExternalStore } from 'react';
 import Link from "next/link";
 import { usePathname } from 'next/navigation';
 import { 
@@ -31,10 +31,41 @@ function NavItem({ href, icon: Icon, label, active, onClick }: NavItemProps) {
           : 'hover:bg-accent hover:text-accent-foreground text-muted-foreground hover:translate-x-1'
       }`}
     >
-      <Icon className={`h-4 w-4 ${active ? 'text-primary-foreground' : 'text-muted-foreground/70'}`} />
+      <Icon className={`h-4 w-4 ${active ? 'text-primary-foreground' : 'text-muted-foreground'}`} />
       <span className="text-[11px] font-black uppercase tracking-widest">{label}</span>
     </Link>
   );
+}
+
+// Theme is kept in an external store so the server snapshot ("dark") and the
+// client snapshot can differ without a hydration mismatch. `bp_theme` is the
+// key the rest of the site uses (pre-paint script in the root layout), so it
+// wins over the legacy `theme` key to keep both surfaces in sync.
+const THEME_KEY = 'theme';
+const BP_THEME_KEY = 'bp_theme';
+const themeListeners = new Set<() => void>();
+
+function readTheme(): 'light' | 'dark' {
+  if (typeof window === 'undefined') return 'dark';
+  const stored = window.localStorage.getItem(BP_THEME_KEY) ?? window.localStorage.getItem(THEME_KEY);
+  if (stored === 'light' || stored === 'dark') return stored;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function readServerTheme(): 'light' | 'dark' {
+  return 'dark';
+}
+
+function subscribeTheme(onStoreChange: () => void) {
+  themeListeners.add(onStoreChange);
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === THEME_KEY || event.key === BP_THEME_KEY || event.key === null) onStoreChange();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    themeListeners.delete(onStoreChange);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 export default function AdminLayout({ role, children, fxRates }: { role: string; children: React.ReactNode; fxRates: any[] }) {
@@ -47,24 +78,41 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
     }
   }, [fxRates, setFxRates]);
 
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    if (typeof window !== 'undefined') {
-      return (localStorage.getItem('theme') as 'light' | 'dark') || 'dark';
-    }
-    return 'dark';
-  });
   const pathname = usePathname();
+
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, readServerTheme);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
-    localStorage.setItem('theme', theme);
   }, [theme]);
+
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isMobileMenuOpen]);
+
+  const drawerCloseRef = useRef<HTMLButtonElement>(null);
+  const drawerOpenerRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      drawerOpenerRef.current = document.activeElement as HTMLElement | null;
+      drawerCloseRef.current?.focus();
+    } else if (drawerOpenerRef.current) {
+      drawerOpenerRef.current.focus();
+      drawerOpenerRef.current = null;
+    }
+  }, [isMobileMenuOpen]);
 
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light';
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-    document.documentElement.classList.toggle('dark', newTheme === 'dark');
+    window.localStorage.setItem(THEME_KEY, newTheme);
+    window.localStorage.setItem(BP_THEME_KEY, newTheme);
+    themeListeners.forEach((listener) => listener());
   };
 
   const navItems = [
@@ -133,7 +181,8 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full bg-muted/50 hover:bg-muted border border-transparent hover:border-border rounded-xl pl-10 pr-10 py-2.5 text-[11px] font-black uppercase tracking-widest text-muted-foreground focus:text-foreground outline-none cursor-pointer transition-all appearance-none"
+                aria-label="Display currency"
+                className="w-full bg-muted/50 hover:bg-muted border border-transparent hover:border-border rounded-xl pl-10 pr-10 py-2.5 text-[11px] font-black uppercase tracking-widest text-muted-foreground focus:text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer transition-all appearance-none"
               >
                 <option value="NGN">NGN (₦)</option>
                 <option value="USD">USD ($)</option>
@@ -146,25 +195,31 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
               <ChevronDown className="absolute right-4 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             </div>
             <button
+              type="button"
               onClick={toggleTheme}
-              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-accent text-muted-foreground hover:text-foreground transition-all"
+              className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-accent text-muted-foreground hover:text-foreground transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {theme === 'light' ? (
                 <>
-                  <Moon className="h-4 w-4" />
+                  <Moon className="h-4 w-4" aria-hidden="true" />
                   <span className="text-[11px] font-black uppercase tracking-widest">Dark Mode</span>
                 </>
               ) : (
                 <>
-                  <Sun className="h-4 w-4" />
+                  <Sun className="h-4 w-4" aria-hidden="true" />
                   <span className="text-[11px] font-black uppercase tracking-widest">Light Mode</span>
                 </>
               )}
             </button>
-            <button className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-destructive/10 text-destructive transition-all">
-              <LogOut className="h-4 w-4" />
-              <span className="text-[11px] font-black uppercase tracking-widest">Logout</span>
-            </button>
+            <form action="/auth/signout" method="post">
+              <button
+                type="submit"
+                className="w-full flex items-center gap-3 px-4 py-2.5 rounded-xl hover:bg-destructive/10 text-destructive transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span className="text-[11px] font-black uppercase tracking-widest">Logout</span>
+              </button>
+            </form>
           </div>
         </div>
       </aside>
@@ -180,11 +235,28 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
             <span className="font-black tracking-tight uppercase text-lg text-foreground">BoostPilot</span>
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={toggleTheme} className="h-10 w-10 rounded-xl hover:bg-accent transition-colors">
-              {theme === 'dark' ? <Sun className="h-5 w-5 text-yellow-500" /> : <Moon className="h-5 w-5 text-blue-600" />}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              className="h-10 w-10 rounded-xl hover:bg-accent transition-colors"
+            >
+              {theme === 'dark' ? <Sun className="h-5 w-5 text-yellow-500" aria-hidden="true" /> : <Moon className="h-5 w-5 text-blue-600" aria-hidden="true" />}
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(true)} className="h-10 w-10 rounded-xl hover:bg-accent transition-colors">
-              <Menu className="h-6 w-6" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open navigation menu"
+              aria-expanded={isMobileMenuOpen}
+              title="Open navigation menu"
+              className="h-10 w-10 rounded-xl hover:bg-accent transition-colors"
+            >
+              <Menu className="h-6 w-6" aria-hidden="true" />
             </Button>
           </div>
         </header>
@@ -196,7 +268,12 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
               className="md:hidden fixed inset-0 bg-black/40 backdrop-blur-[2px] z-[60] animate-in fade-in duration-300"
               onClick={() => setIsMobileMenuOpen(false)}
             />
-            <aside className="md:hidden fixed left-0 top-0 h-full w-[300px] bg-card border-r z-[70] animate-in slide-in-from-left duration-300 flex flex-col shadow-2xl">
+            <aside
+              role="dialog"
+              aria-modal="true"
+              aria-label="Admin navigation"
+              className="md:hidden fixed left-0 top-0 h-full w-[300px] bg-card border-r z-[70] animate-in slide-in-from-left duration-300 flex flex-col shadow-2xl"
+            >
               <div className="p-6 flex items-center justify-between border-b mb-2">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-primary rounded-xl flex items-center justify-center shadow-xl shadow-primary/30">
@@ -204,8 +281,17 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
                   </div>
                   <span className="font-black tracking-tight uppercase text-xl text-foreground">Admin</span>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setIsMobileMenuOpen(false)} className="h-11 w-11 rounded-xl">
-                  <X className="h-6 w-6" />
+                <Button
+                  type="button"
+                  ref={drawerCloseRef}
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  aria-label="Close navigation menu"
+                  title="Close navigation menu"
+                  className="h-11 w-11 rounded-xl"
+                >
+                  <X className="h-6 w-6" aria-hidden="true" />
                 </Button>
               </div>
               <nav className="flex-1 overflow-y-auto p-4 flex flex-col gap-1 no-scrollbar">
@@ -228,7 +314,8 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
                   <select
                     value={currency}
                     onChange={(e) => setCurrency(e.target.value)}
-                    className="w-full bg-background border rounded-xl pl-12 pr-10 py-3.5 text-[13px] font-black uppercase tracking-widest outline-none cursor-pointer text-foreground shadow-sm appearance-none"
+                    aria-label="Display currency"
+                    className="w-full bg-background border rounded-xl pl-12 pr-10 py-3.5 text-[13px] font-black uppercase tracking-widest outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer text-foreground shadow-sm appearance-none"
                   >
                     <option value="NGN">NGN (₦)</option>
                     <option value="USD">USD ($)</option>
