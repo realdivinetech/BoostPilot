@@ -58,12 +58,13 @@ history, so rotation is the real fix and remains outstanding:**
 - The `-v2` suffix on `000014` exists because `000013` reported success while changing
   nothing. Always confirm a migration's `NOTICE` counts, not just its exit status.
 
-## Incident migrations — `20261007000015`–`000018` (Data API outage)
+## Incident migrations — `20261007000015`–`000023` (Data API outage)
 
 Not from this draft set. Immediately after `000014`, every `/rest/v1/*` request began
 returning **503 PGRST002** ("Could not query the database for the schema cache"), which
-took the Telegram bot down (`bot` log: `GET /rest/v1/users → 503`). Four migrations were
-added while isolating it; each is read-only apart from `NOTIFY`:
+took the Telegram bot down (`bot` log: `GET /rest/v1/users → 503`). Nine migrations were
+added while isolating it. Apart from `000015`'s `NOTIFY` and `000022`'s conditional re-pin
+they are read-only.
 
 | # | Purpose | Outcome |
 |---|---|---|
@@ -71,14 +72,44 @@ added while isolating it; each is read-only apart from `NOTIFY`:
 | `000016` | read `authenticator`'s `pgrst.db_schemas` + check `pg_namespace` | **documented cause ruled out** — all 5 candidate schemas exist, no override set |
 | `000017` | connection audit | **ruled out** — 15/60 connections, `authenticator` holds 2 live sessions, no idle-in-transaction, no runaway query |
 | `000018` | catalog sweep (functions, arg defaults, views, constraints, generated columns, `information_schema`) | **ruled out** — 0 failures everywhere |
+| `000019` | privileges + relation bloat | catalog bloat modest; reported `_http_response` = 331 MB |
+| `000020` | time trivial queries | **cause located** — `count(*)` on `public.services` (1080 rows) took **4573 ms**, a `pg_proc` scan **11 s**, while `select1` = 0.1 ms and `pg_class` = 0.6 ms |
+| `000021` | sizes, live cron schedule, D1/S2/S3 post-checks | cron schedules correct, legacy job gone, D1/S3 confirmed; `000019`'s 331 MB figure **did not reproduce** (`_http_response` is 32 kB / 394 rows) — only `cron.job_run_details` (103 MB) held up |
+| `000022` | scope split + policy audit + `get_top_services` signature | **S3 complete** — 0 unpinned `SECURITY DEFINER`; the 6 unpinned are `INVOKER`, out of scope by design |
+| `000023` | full text of the 5 `admin_roles` policies | all `roles={authenticated}`; every write gated by `check_is_owner()` |
 
-Conclusion: PostgREST reaches the database but its own introspection query fails, so the
-cause is outside Postgres. Remaining candidates are in the Dashboard: **Logs → Data API**
-(actual error text), **Project Settings → Data API → Exposed Schemas** (a stale entry
-breaks the cache build; re-Saving reloads config), or a project pause/resume.
+### Resolution
 
-The 503 was already present *before* `000014` was pushed, so the search_path rewrite is
-exonerated; the last known-healthy PostgREST response was after `000009`.
+The Data API recovered when the project was **paused and resumed**. Immediately after:
+
+```
+count(*) public.services   4573 ms  ->  3.68 ms     (1243x)
+pg_cron                    7 consecutive `job startup timeout` failures -> 9.6 ms success
+GoTrue health              502 -> 200
+```
+
+So this was **database/resource exhaustion, not PostgREST configuration** — every
+documented `PGRST002` cause had already been ruled out. During the outage a migration
+push also failed with `FATAL: Failed to connect to database: timeout`, and auth degraded
+to 502; both cleared on restart.
+
+Two caveats on the evidence gathered while degraded:
+
+- The churn figures from `000019` (`orders` 1.3 M updates, `providers` 1.17 M seq scans)
+  are **cumulative since stats were reset**, not measurements of the failing window — the
+  restart reset them. They do not identify a runaway writer.
+- The 331 MB `_http_response` figure could not be reproduced after recovery. What
+  actually starved the database (CPU vs. disk I/O) was never captured; it would have to
+  come from **Dashboard → Database → Metrics** if this recurs.
+
+### Recurrence playbook
+
+1. **Pause → resume the project first.** That is what fixed it, and it stops PostgREST's
+   retry storm from compounding the load.
+2. Do **not** push migrations while it is unhealthy — every `db push` triggers a schema
+   reload, which re-runs the introspection query that is already failing.
+3. Capture **Dashboard → Database → Metrics** and **Logs → Data API** before further
+   diagnostics.
 
 ## Post-apply verification
 
@@ -86,19 +117,26 @@ Every migration ends with a **POST-CHECK** query block. The live database was ad
 verified over PostgREST after the push:
 
 ```
-anon  GET  /rest/v1/services                    -> 200   (public reads intact)
-anon  GET  /rest/v1/tickets                     -> 200 []
+anon  GET  /rest/v1/services/categories/platforms -> 200   (public read path intact)
+anon  GET  /rest/v1/announcements/settings        -> 200
+anon  GET  /rest/v1/tickets                       -> 200 []
+anon  GET  /rest/v1/admin_roles                 -> 401 42501  (S2: anon grant revoked)
+anon  GET  /rest/v1/orders                      -> 200 []     (RLS-scoped, empty for anon)
 anon  GET  /rest/v1/webhook_logs                -> 401 42501  (revoked + RLS)
 anon  GET  /rest/v1/service_health_history      -> 401 42501  (revoked + RLS)
 anon  GET  /rest/v1/idempotency                 -> 401 42501  (revoked + RLS)
-anon  POST /rest/v1/rpc/is_admin                -> 200 false   (policy helper re-exposed)
+anon  POST /rest/v1/rpc/check_is_owner          -> 200 false  (narrow helper, scoped)
 anon  POST /rest/v1/rpc/get_top_services        -> 401 42501  (service-role only)
 anon  POST /rest/v1/rpc/admin_dashboard_aggregates -> 401 42501
 anon  POST /rest/v1/rpc/increment_balance       -> 404 PGRST202 (hidden from anon)
-role POST /rest/v1/rpc/get_top_services         -> 200 [ ... ]
-role POST /rest/v1/rpc/admin_dashboard_aggregates -> 200 { ... }
-role GET  /rest/v1/webhook_logs, /orders        -> 200   (service path intact)
+svc   GET  /rest/v1/admin_roles                 -> 200 [ owner row ]  (S2 keeps owner readable)
+svc   POST /rest/v1/rpc/get_top_services        -> 200 [ ... ]
+svc   POST /rest/v1/rpc/admin_dashboard_aggregates -> 200 { ... }
+svc   GET  /rest/v1/webhook_logs, /orders       -> 200   (service path intact)
 ```
+
+Re-run over PostgREST after the pause/resume, all green. Note `get_top_services` takes
+its argument positionally — the probe must not send `?n=1`, which produces `PGRST100`.
 
 ## Findings that were checked and are NOT defects
 
