@@ -23,6 +23,7 @@ export default [
       'bot/**',
       'supabase/**',
       'public/**',
+      '.kilo/**',
       '*.d.ts',
       'diagnose.js',
       'eslint.config.mjs',
