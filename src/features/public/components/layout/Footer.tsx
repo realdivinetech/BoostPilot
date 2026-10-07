@@ -9,7 +9,6 @@ export function Footer() {
     platform: [
       { name: "Services", href: "/services" },
       { name: "How It Works", href: "/how-it-works" },
-      { name: "API Docs", href: "/api-docs" },
     ],
     company: [
       { name: "About Us", href: "/about" },
