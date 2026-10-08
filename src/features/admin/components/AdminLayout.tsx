@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCurrency } from '../context/CurrencyContext';
+import { canAccess, type AdminRole } from '@/lib/auth-shared';
 
 interface NavItemProps {
   href: string;
@@ -135,20 +136,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
 
   const checkAccess = (permission: string, isOwnerOnly?: boolean) => {
     if (isOwnerOnly) return role === 'owner';
-    switch (permission) {
-      case 'providers': return role === 'owner' || role === 'admin';
-      case 'services': return role === 'owner' || role === 'admin';
-      case 'promotions': return role === 'owner' || role === 'admin';
-      case 'notifications': return role === 'owner' || role === 'admin';
-      case 'fx': return role === 'owner' || role === 'admin';
-      case 'gateways': return role === 'owner' || role === 'admin';
-      case 'deposits': return role === 'owner' || role === 'admin' || role === 'finance' || role === 'moderator' || role === 'support';
-      case 'orders': return role !== null && role !== 'viewer';
-      case 'users': return role !== null && role !== 'viewer';
-      case 'tickets': return role !== null && role !== 'viewer';
-      case 'dashboard': return role === 'owner' || role === 'admin' || role === 'analyst';
-      default: return role !== null;
-    }
+    return canAccess((role || null) as AdminRole | null, permission);
   };
 
   return (
