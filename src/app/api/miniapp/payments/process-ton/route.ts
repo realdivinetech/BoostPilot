@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { verifyCryptoPayment } from '@/lib/payments/crypto-verify';
+import { verifyCryptoPayment, type PaymentToken } from '@/lib/payments/crypto-verify';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +12,8 @@ const BOT_INTERNAL_KEY = process.env.BOT_INTERNAL_KEY;
  * The transaction is re-verified server-side and the USD amount is DERIVED
  * from the chain — any amountUsd/amountTon/tonPrice sent by the client is
  * ignored. This closes the fake-payment vector where a caller supplied an
- * arbitrary amountUsd with any txHash.
+ * arbitrary amountUsd with any txHash. `token` selects the asset validated
+ * on-chain (gram = native, usdt = jetton).
  */
 export async function POST(req: NextRequest) {
   try {
@@ -21,14 +22,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { txHash } = await req.json();
+    const { txHash, token } = await req.json();
 
     if (!txHash || typeof txHash !== 'string') {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
+    const payToken: PaymentToken = token === 'usdt' ? 'usdt' : 'gram';
+
     // Verify on-chain and derive amount server-side.
-    const verified = await verifyCryptoPayment(txHash, 'ton');
+    const verified = await verifyCryptoPayment(txHash, 'ton', payToken);
     if (!verified.found) {
       return NextResponse.json({
         error: 'Payment could not be verified on-chain',
@@ -53,7 +56,8 @@ export async function POST(req: NextRequest) {
           txHash,
           amountUsd: verified.amountUsd,
           amountTon: verified.amount,
-          tonPrice: verified.price
+          tonPrice: verified.price,
+          token: payToken // recorded when the edge fn supports it (ignored otherwise)
         })
       }
     );

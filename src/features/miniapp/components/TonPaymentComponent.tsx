@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTonWallet } from '@/lib/ton/useTonWallet';
+import { buildJettonTransferPayload, tokenAmountToQuanta } from '@/lib/ton/jetton';
 import { Wallet, Zap, Check, AlertCircle, Loader2, LogOut } from 'lucide-react';
 import { formatPrice } from '../utils';
 
@@ -10,6 +11,8 @@ interface TonPaymentProps {
   onPaymentError: (error: string) => void;
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
 }
+
+type PayToken = 'gram' | 'usdt';
 
 /** Unix timestamp (seconds) for a TonConnect request's validUntil field. */
 const validUntilInSeconds = (secondsFromNow: number) => Math.floor(Date.now() / 1000) + secondsFromNow;
@@ -27,6 +30,8 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
   const [txStatus, setTxStatus] = useState<'pending' | 'verifying' | 'success' | 'failed' | null>(null);
   const [verificationProgress, setVerificationProgress] = useState(0);
   const [tonPrice, setTonPrice] = useState<number | null>(null);
+  const [usdtPrice, setUsdtPrice] = useState<number | null>(null);
+  const [payToken, setPayToken] = useState<PayToken>('gram');
   const [paymentError, setPaymentError] = useState<string | null>(null);
 
   const reportError = (message: string) => {
@@ -34,43 +39,64 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
     onPaymentError(message);
   };
 
-  // Estimate TON amount needed
-  const tonAmount = tonPrice ? (paymentAmount / tonPrice).toFixed(3) : '...';
+  const tokenSymbol = payToken === 'gram' ? 'GRAM' : 'USDT';
+  const activePrice = payToken === 'gram' ? tonPrice : usdtPrice;
+
+  // Token amount the wallet will send (quoted from the live price)
+  const sendAmount = activePrice
+    ? (paymentAmount / activePrice).toFixed(payToken === 'gram' ? 3 : 2)
+    : '...';
 
   useEffect(() => {
-    // Fetch current TON price from multiple sources for reliability
-    const fetchPrice = async () => {
+    // Fetch current token prices from multiple sources for reliability
+    const fetchPrices = async () => {
+      let gramLoaded = false;
       try {
-        // Primary: Coingecko (same as backend)
+        // GRAM (native coin): Primary Coingecko
         const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd');
-        if (!res.ok) throw new Error('Coingecko failed');
-        const data = await res.json();
-        const price = data['the-open-network']?.usd;
-        if (price) {
-          setTonPrice(price);
-          return;
-        }
-
-        // Secondary: Tonapi.io (if available)
-        const res2 = await fetch('https://tonapi.io/v2/rates?tokens=ton&currencies=usd');
-        if (res2.ok) {
-          const data2 = await res2.json();
-          const price2 = data2.rates?.TON?.prices?.USD;
-          if (price2) {
-            setTonPrice(price2);
-            return;
+        if (res.ok) {
+          const data = await res.json();
+          const price = data['the-open-network']?.usd;
+          if (price) {
+            setTonPrice(price);
+            gramLoaded = true;
           }
         }
       } catch (error) {
-        console.error('Price fetch error:', error);
-        // If everything fails and we have no price, use a reasonable fallback from recent history
-        if (!tonPrice) setTonPrice(5.5); // More realistic recent price than 5
+        console.error('Price fetch error (GRAM):', error);
       }
+      if (!gramLoaded) {
+        try {
+          // Secondary: Tonapi.io
+          const res2 = await fetch('https://tonapi.io/v2/rates?tokens=ton&currencies=usd');
+          if (res2.ok) {
+            const data2 = await res2.json();
+            const price2 = data2.rates?.TON?.prices?.USD;
+            if (price2) setTonPrice(price2);
+          }
+        } catch (error) {
+          console.error('Price fetch error (GRAM fallback):', error);
+        }
+      }
+      setTonPrice((prev) => prev ?? 5.5); // reasonable fallback from recent history
+
+      try {
+        // USDT: Coingecko tether (stablecoin — fallback 1.0)
+        const res = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=tether&vs_currencies=usd');
+        if (res.ok) {
+          const data = await res.json();
+          const price = data['tether']?.usd;
+          if (price) setUsdtPrice(price);
+        }
+      } catch (error) {
+        console.error('USDT price fetch error:', error);
+      }
+      setUsdtPrice((prev) => prev ?? 1);
     };
-    fetchPrice();
-    const interval = setInterval(fetchPrice, 30000); // Update every 30s
+    fetchPrices();
+    const interval = setInterval(fetchPrices, 30000); // Update every 30s
     return () => clearInterval(interval);
-  }, [tonPrice]);
+  }, []);
 
   const handleConnectWallet = async () => {
     try {
@@ -90,6 +116,13 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
     }
   };
 
+  const handleSelectToken = (token: PayToken) => {
+    if (loading) return;
+    setPayToken(token);
+    setPaymentError(null);
+    triggerHaptic('selection');
+  };
+
   const handleSendPayment = async () => {
     if (!wallet.address) {
       reportError('Wallet not connected');
@@ -107,23 +140,43 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
         throw new Error('Recipient wallet not configured');
       }
 
-      if (tonAmount === '...' || !tonPrice) {
-        throw new Error('GRAM price not loaded yet, try again in a moment');
+      if (sendAmount === '...' || !activePrice) {
+        throw new Error(`${tokenSymbol} price not loaded yet, try again in a moment`);
       }
 
-      // Prepare transaction (in nanotons)
-      const nanotons = Math.floor(parseFloat(tonAmount) * 1e9);
+      let messages: { address: string; amount: string; payload?: string }[];
+
+      if (payToken === 'gram') {
+        // Native coin transfer (in nanotons)
+        const nanotons = Math.floor(parseFloat(sendAmount) * 1e9);
+        messages = [{ address: recipientAddress, amount: nanotons.toString() }];
+      } else {
+        // USDT jetton transfer: target the payer's own jetton wallet with a
+        // standard JettonTransfer body; gas (GRAM) is attached to the message.
+        const prepRes = await fetch('/api/miniapp/payments/ton-prepare', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender: wallet.address, token: 'usdt' }),
+        });
+        const prep = await prepRes.json().catch(() => null);
+        if (!prepRes.ok || !prep?.jettonWallet) {
+          throw new Error(prep?.error || 'Could not prepare USDT transfer');
+        }
+        const amountQuanta = tokenAmountToQuanta(parseFloat(sendAmount), prep.decimals);
+        const payload = buildJettonTransferPayload({
+          amountQuanta,
+          destination: recipientAddress,
+          responseDestination: wallet.address,
+        });
+        messages = [{ address: prep.jettonWallet, amount: prep.gasNano, payload }];
+      }
+
       // TonConnect's SendTransactionRequest allows ONLY validUntil/network/from/messages —
       // any other top-level key fails client-side validation with
       // "Request contains extra properties".
       const transaction = {
         validUntil: validUntilInSeconds(300),
-        messages: [
-          {
-            address: recipientAddress,
-            amount: nanotons.toString(),
-          },
-        ],
+        messages,
       };
 
       // Send transaction. The wallet returns a message BOC (not a tx hash);
@@ -164,7 +217,9 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
           body: JSON.stringify({
             txHash: hash,
             sender: wallet.address,
-            amountTon: tonAmount !== '...' ? parseFloat(tonAmount) : undefined,
+            amount: sendAmount !== '...' ? parseFloat(sendAmount) : undefined,
+            amountTon: sendAmount !== '...' ? parseFloat(sendAmount) : undefined,
+            token: payToken,
           })
         });
 
@@ -188,7 +243,8 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
                 txHash: realHash,
                 amountUsd: data.amountUsd,
                 amountTon: data.amount,
-                tonPrice: data.tonPrice
+                tonPrice: data.tonPrice,
+                token: payToken,
               })
             });
           } catch (err) {
@@ -230,6 +286,8 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
     triggerHaptic('light');
   };
 
+  const tokenSelectable = wallet.isConnected && (!txStatus || txStatus === 'failed');
+
   return (
     <div className="space-y-4 p-4 rounded-2xl border border-blue-500/20 bg-blue-500/5">
       {/* Header */}
@@ -240,12 +298,34 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
           <Wallet className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="text-sm font-black uppercase tracking-tight">GRAM Wallet Payment</h3>
+          <h3 className="text-sm font-black uppercase tracking-tight">{tokenSymbol} Wallet Payment</h3>
           <p className={`text-[10px] font-bold uppercase tracking-widest ${
             theme === 'dark' ? 'text-white/50' : 'text-gray-500'
-          }`}>Pay {tonAmount} GRAM (~{formatPrice(paymentAmount, 'USD', true)}) on TON</p>
+          }`}>Pay {sendAmount} {tokenSymbol} (~{formatPrice(paymentAmount, 'USD', true)}) on TON</p>
         </div>
       </div>
+
+      {/* Token selector */}
+      {tokenSelectable && (
+        <div className="flex gap-2">
+          {(['gram', 'usdt'] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => handleSelectToken(t)}
+              disabled={loading}
+              className={`flex-1 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all border disabled:opacity-50 ${
+                payToken === t
+                  ? 'border-blue-500/60 bg-blue-500/15 text-blue-500'
+                  : theme === 'dark'
+                    ? 'border-white/10 bg-white/5 text-white/50 hover:bg-white/10'
+                    : 'border-gray-200 bg-gray-50 text-gray-500 hover:bg-gray-100'
+              }`}
+            >
+              {t === 'gram' ? 'GRAM' : 'USDT'}
+            </button>
+          ))}
+        </div>
+      )}
 
       {paymentError && (
         <div role="alert" className={`p-3 rounded-xl border flex items-start gap-2 ${
@@ -347,7 +427,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
               ) : (
                 <span className="flex items-center justify-center gap-2">
                   <Zap className="w-4 h-4" />
-                  Send {tonAmount} GRAM
+                  Send {sendAmount} {tokenSymbol}
                 </span>
               )}
             </button>
@@ -371,11 +451,13 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
       )}
 
       {/* Info */}
-      {tonPrice && (
+      {activePrice && (
         <p className={`text-[9px] font-bold uppercase tracking-widest ${
           theme === 'dark' ? 'text-white/40' : 'text-gray-500'
         }`}>
-          💡 1 GRAM = {formatPrice(tonPrice, 'USD', true)} | Native coin of the TON network (formerly TON)
+          {payToken === 'gram'
+            ? `💡 1 GRAM = ${formatPrice(tonPrice ?? 0, 'USD', true)} | Native coin of the TON network (formerly TON)`
+            : `💡 1 USDT = ${formatPrice(usdtPrice ?? 0, 'USD', true)} | USD stablecoin (Tether) on TON`}
         </p>
       )}
     </div>

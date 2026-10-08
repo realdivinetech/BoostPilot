@@ -1,33 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
-import { discoverTonPayment, verifyTonPayment } from '@/lib/payments/crypto-verify';
+import {
+  discoverTonPayment,
+  getTokenPriceUsd,
+  verifyTonPayment,
+  type PaymentToken,
+} from '@/lib/payments/crypto-verify';
 
 export const dynamic = 'force-dynamic';
 
 const TON_WALLET_ADDRESS = process.env.TON_WALLET_ADDRESS;
 
 /**
- * Convert TON amount to USD using Coingecko or similar service
- */
-async function getTonPrice(): Promise<number> {
-  try {
-    const response = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=the-open-network&vs_currencies=usd');
-    const data = await response.json();
-    return data['the-open-network']?.usd || 5; // Default to $5 if fetch fails
-  } catch (error) {
-    console.error('Price fetch error:', error);
-    return 5; // Fallback price
-  }
-}
-
-/**
- * Verify a TON payment.
+ * Verify a TON payment (native Gram or USDT, selected via `token`).
  *
  * TonConnect wallets return a message BOC (not a tx hash), so the client sends
- * { txHash, sender, amountTon } and we resolve the real on-chain transaction:
+ * { txHash, sender, amount, token } and we resolve the real on-chain transaction:
  * - txHash is a 64-hex tx hash -> direct TonAPI lookup
- * - otherwise (a BOC) -> scan our wallet's recent incoming transactions and
- *   match on destination/sender/amount/freshness
+ * - otherwise (a BOC) -> scan recent incoming transfers and match on
+ *   destination/sender/amount/freshness
+ *
+ * amountUsd derives from the on-chain amount and the token's live price.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -36,20 +29,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { txHash, sender, amountTon } = await req.json();
+    const { txHash, sender, amount, amountTon, token } = await req.json();
 
     if (!txHash || typeof txHash !== 'string') {
       return NextResponse.json({ error: 'Invalid transaction hash' }, { status: 400 });
     }
+
+    const payToken: PaymentToken = token === 'usdt' ? 'usdt' : 'gram';
+    // `amountTon` kept as a back-compat alias for older clients.
+    const amountToken = typeof amount === 'number' ? amount : amountTon;
 
     if (!TON_WALLET_ADDRESS) {
       console.error('TON wallet configuration missing');
       return NextResponse.json({ error: 'Gateway configuration error' }, { status: 500 });
     }
 
+    if (payToken === 'usdt' && typeof amountToken !== 'number') {
+      return NextResponse.json({
+        verified: false,
+        message: 'Amount is required for USDT payment discovery'
+      }, { status: 400 });
+    }
+
     let payment = null;
     if (/^[0-9a-f]{64}$/i.test(txHash)) {
-      payment = await verifyTonPayment(txHash);
+      payment = await verifyTonPayment(txHash, payToken);
     } else {
       // BOC path: never discover without knowing the payer — otherwise any
       // recent incoming tx could be claimed by a different caller.
@@ -61,7 +65,8 @@ export async function POST(req: NextRequest) {
       }
       payment = await discoverTonPayment({
         sender,
-        amountTon: typeof amountTon === 'number' ? amountTon : undefined,
+        amount: typeof amountToken === 'number' ? amountToken : undefined,
+        token: payToken,
       });
     }
 
@@ -72,15 +77,16 @@ export async function POST(req: NextRequest) {
       }, { status: 400 });
     }
 
-    const tonPrice = await getTonPrice();
-    const amountUsd = payment.amount * tonPrice;
+    const tokenPrice = await getTokenPriceUsd(payToken);
+    const amountUsd = payment.amount * tokenPrice;
 
     return NextResponse.json({
       verified: true,
       txHash: payment.hash,
       amount: payment.amount,
       amountUsd,
-      tonPrice,
+      tonPrice: tokenPrice, // back-compat: rate used for amountUsd
+      token: payToken,
       source: payment.from,
       destination: payment.to
     });

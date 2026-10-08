@@ -440,11 +440,11 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                     }`} />
                   </div>
                   <div className="text-left min-w-0">
-                    <span className="text-xs font-black uppercase tracking-tight block truncate">GRAM Direct Payment</span>
+                    <span className="text-xs font-black uppercase tracking-tight block truncate">GRAM / USDT Direct Payment</span>
                     <div className="flex flex-col gap-0.5">
                       <span className="text-[8px] font-black uppercase tracking-widest opacity-75 block">TON network • 0% fee</span>
                       <p className={`text-[9px] font-medium mt-1 leading-tight ${selectedGateway === 'ton' ? 'opacity-90' : 'opacity-60'}`}>
-                        Instant payments in GRAM (on TON) via your wallet. No extra fees.
+                        Instant payments in GRAM or USDT (on TON) via your wallet. No extra fees.
                       </p>
                     </div>
                   </div>
