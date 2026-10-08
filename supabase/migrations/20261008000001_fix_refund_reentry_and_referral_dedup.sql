@@ -305,8 +305,8 @@ BEGIN
             RAISE NOTICE 'B2 dedup kept dup reward % (%): %', v.drop_id, v.user_id, SQLERRM;
         END;
     END LOOP;
-    RAISE NOTICE 'B2 dedup: removed % reward over-credits, kept % (%,%/%)',
-        v_removed, v_kept, v_removed, v_kept;
+    RAISE NOTICE 'B2 dedup: removed % reward over-credits, kept % due to balance checks',
+        v_removed, v_kept;
 END;
 $dedup$;
 
@@ -340,3 +340,34 @@ BEGIN
     END IF;
 END;
 $idx$;
+
+-- ---------------------------------------------------------------------------
+-- POST-CHECK 1 — both redefined functions must keep the S3 search_path pin.
+-- Expect exactly 2 rows, both showing search_path in proconfig.
+-- ---------------------------------------------------------------------------
+SELECT n.nspname, p.proname, p.proconfig
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE p.prosecdef
+  AND n.nspname = 'public'
+  AND p.proname IN ('sync_order_status', 'update_user_loyalty_and_stats')
+ORDER BY p.proname;
+
+-- ---------------------------------------------------------------------------
+-- POST-CHECK 2 — the reward uniqueness index (expect 1 row).
+-- ---------------------------------------------------------------------------
+SELECT indexname
+FROM pg_indexes
+WHERE schemaname = 'public' AND indexname = 'uq_transactions_reward_reference';
+
+-- ---------------------------------------------------------------------------
+-- POST-CHECK 3 — duplicate reward references (expect 0 rows).
+-- ---------------------------------------------------------------------------
+SELECT t.id
+FROM public.transactions t
+JOIN public.transactions s
+  ON s.type = 'reward'
+ AND t.reference = s.reference
+ AND (s.created_at < t.created_at OR (s.created_at = t.created_at AND s.id < t.id))
+WHERE t.type = 'reward'
+  AND t.reference IS NOT NULL;
