@@ -3,7 +3,8 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, get_price, safe_float, safe_db_execute
 from config import BOT_INTERNAL_KEY
-from handlers.error_handler import handler_error_wrapper, safe_reply, get_user_id
+from handlers.error_handler import handler_error_wrapper, safe_reply, get_user_id, answer_callback, is_admin_user
+from handlers.registry import cancel_active
 import json
 
 logger = logging.getLogger(__name__)
@@ -75,6 +76,9 @@ async def services_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
         logger.warning("services_list called without effective_user")
         return
 
+    cancel_active(update)
+    await answer_callback(update.callback_query)
+
     res = safe_db_execute(supabase.table("platforms").select("id, name").eq("is_active", True).order("sort_order", desc=False))
     platforms = res.data if res and res.data else []
     
@@ -118,7 +122,8 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not query:
         return
     await query.answer()
-    
+    cancel_active(update)
+
     data = query.data
     if not data or "_" not in data:
         return
@@ -175,7 +180,8 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
     if not query:
         return
     await query.answer()
-    
+    cancel_active(update)
+
     data = query.data
     if not data:
         return
@@ -243,6 +249,7 @@ async def search_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not query:
         return
     await query.answer()
+    cancel_active(update)
     await query.edit_message_text("🔎 Send a keyword to search services (e.g., followers, instagram):", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data="menu_services")]]))
     return SEARCH_QUERY
 
@@ -334,6 +341,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user:
         return
 
+    cancel_active(update)
     query = update.callback_query
     if query:
         await query.answer()
@@ -364,6 +372,8 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
     
     orders_data = orders_res.data if orders_res and orders_res.data else []
+    TERMINAL_STATUSES = {'completed', 'partial', 'refunded', 'failed', 'cancelled', 'canceled', 'error'}
+    reorder_rows = []
     if not orders_data:
         text = header + "_You haven't placed any orders yet. Start growing today!_"
         keyboard = [[InlineKeyboardButton("🛍 Browse Services", callback_data="menu_services")]]
@@ -418,7 +428,12 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"└ ID: `{str(order['id'])[:8]}` • {charge_str}\n\n"
             )
 
-        keyboard = [
+            if str(status or '').lower() in TERMINAL_STATUSES:
+                reorder_rows.append(
+                    [InlineKeyboardButton(f"🔁 Reorder {str(order['id'])[:8]}", callback_data=f"reorder_{order['id']}")]
+                )
+
+        keyboard = reorder_rows + [
             [InlineKeyboardButton("🔄 Refresh Status", callback_data="menu_orders")],
             [InlineKeyboardButton("🛍 New Order", callback_data="menu_services")],
             [InlineKeyboardButton("🔙 Back to Menu", callback_data="menu_start")]
@@ -433,35 +448,33 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 @handler_error_wrapper
 async def toggle_favorite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
-    if not query:
+    if not query or not query.data:
         return
-    await query.answer()
-    
-    if not query.data:
-        return
-        
-    service_id = int(query.data.split("_")[1])
-    user = update.effective_user
-    if not user:
-        return
-        
-    user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
-    user_id = user_res.data.get('id') if user_res and user_res.data and isinstance(user_res.data, dict) else None
-    if not user_id:
-        if query.message:
-            await query.edit_message_text("Please /start first.")
-        return
-        
-    exists = safe_db_execute(supabase.table("favorites").select("id").eq("user_id", user_id).eq("service_id", service_id).maybe_single())
+
     try:
+        service_id = int(query.data.split("_")[1])
+        user = update.effective_user
+        if not user:
+            await answer_callback(query, "Please /start first.")
+            return
+
+        user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
+        user_id = user_res.data.get('id') if user_res and user_res.data and isinstance(user_res.data, dict) else None
+        if not user_id:
+            if query.message:
+                await query.edit_message_text("Please /start first.")
+            await answer_callback(query, "Please /start first.")
+            return
+
+        exists = safe_db_execute(supabase.table("favorites").select("id").eq("user_id", user_id).eq("service_id", service_id).maybe_single())
         if exists and exists.data:
             safe_db_execute(supabase.table("favorites").delete().eq("user_id", user_id).eq("service_id", service_id))
-            await query.answer("Removed from favorites", show_alert=False)
+            await answer_callback(query, "Removed from favorites")
         else:
             safe_db_execute(supabase.table("favorites").insert({"user_id": user_id, "service_id": service_id}))
-            await query.answer("Added to favorites", show_alert=False)
+            await answer_callback(query, "Added to favorites")
     except Exception:
-        await query.answer("Could not update favorites", show_alert=False)
+        await answer_callback(query, "Could not update favorites")
 
 @handler_error_wrapper
 async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -469,10 +482,11 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not query:
         return ConversationHandler.END
     await query.answer()
-    
+    cancel_active(update)
+
     if not query.data:
         return ConversationHandler.END
-        
+
     order_id = query.data.split("_")[1]
     # Fetch order
     res = safe_db_execute(supabase.table("orders").select("*").eq("id", order_id).maybe_single())
@@ -481,15 +495,30 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if query.message:
             await query.edit_message_text("Order not found.")
         return ConversationHandler.END
-        
+
+    user = update.effective_user
+    if not user:
+        return ConversationHandler.END
+
+    # Ownership: only the buyer (or the admin) may reorder an order.
+    if not is_admin_user(user):
+        owner_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
+        owner_id = owner_res.data.get('id') if owner_res and owner_res.data and isinstance(owner_res.data, dict) else None
+        if not owner_id or str(order.get('user_id')) != str(owner_id):
+            if query.message:
+                await query.edit_message_text("❌ Order not found.")
+            return ConversationHandler.END
+
     user_data = context.user_data
     if user_data is None:
         return ConversationHandler.END
-        
+
     # Prefill context
     user_data['service_id'] = order['service_id']
     user_data['link'] = order['link']
     user_data['quantity'] = order['quantity']
+    # Never carry a promo code from a previous flow into this order.
+    user_data.pop('promo_code', None)
     
     # Fetch service with hierarchy
     sres = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", order['service_id']).maybe_single())
@@ -501,13 +530,10 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         
     user_data['service'] = service
     # Compute pricing summary
-    user = update.effective_user
-    if not user:
-        return ConversationHandler.END
-        
     user_tg = user.id
     user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user_tg).maybe_single())
     user_currency = (user_res.data or {}).get('currency', 'USD') if user_res and user_res.data else 'USD'
+    user_data['currency'] = user_currency
     
     base_rate = float(service.get('rate_per_1000_base', 0))
     markup_pct = get_effective_markup(service)
@@ -547,16 +573,19 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not query:
         return ConversationHandler.END
     await query.answer()
-    
-    if not query.data:
+    cancel_active(update)
+
+    if not query.data or not query.data.startswith("svc_"):
         return ConversationHandler.END
-    
+
     service_id = query.data.split("_")[1]
     user_data = context.user_data
     if user_data is None:
         return ConversationHandler.END
-    
+
     user_data['service_id'] = service_id
+    # A promo applied to an earlier order must not leak into this one.
+    user_data.pop('promo_code', None)
     
     # Fetch service details with hierarchy
     res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("id", service_id).maybe_single())
@@ -725,6 +754,7 @@ async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYP
     await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
+@handler_error_wrapper
 async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -791,6 +821,7 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     return CONFIRM_ORDER
 
+@handler_error_wrapper
 async def order_promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
@@ -982,6 +1013,10 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Get UUID
     user_res = safe_db_execute(supabase.table("users").select("id, terms_accepted").eq("telegram_id", user_id_tg).maybe_single())
     if not user_res or not user_res.data:
+        await query.edit_message_text(
+            "❌ Error: User profile not found.",
+            reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]])
+        )
         return ConversationHandler.END
 
     if not user_res.data.get('terms_accepted'):
@@ -990,8 +1025,6 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
             parse_mode='Markdown'
         )
-        await query.edit_message_text("❌ Error: User profile not found.")
-        return ConversationHandler.END
         return ConversationHandler.END
     user_uuid = user_res.data['id']
     
@@ -1104,6 +1137,7 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     return ConversationHandler.END
 
+@handler_error_wrapper
 async def cancel_conv_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Fallback cancel command"""
     if update.callback_query:
@@ -1112,10 +1146,12 @@ async def cancel_conv_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif update.message:
         await update.message.reply_text("❌ Order cancelled.", reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]))
     return ConversationHandler.END
-    return ConversationHandler.END
 
 order_conv_handler = ConversationHandler(
-    entry_points=[CallbackQueryHandler(start_order, pattern="^svc_"), CallbackQueryHandler(reorder_order, pattern="^reorder_")],
+    entry_points=[
+        CallbackQueryHandler(start_order, pattern="^svc_[0-9]+$"),
+        CallbackQueryHandler(reorder_order, pattern="^reorder_"),
+    ],
     states={
         ENTER_LINK: [MessageHandler(filters.TEXT & ~filters.COMMAND, order_link_input)],
         ENTER_QUANTITY: [
@@ -1129,6 +1165,7 @@ order_conv_handler = ConversationHandler(
         CONFIRM_ORDER: [
             CallbackQueryHandler(confirm_order, pattern="^confirm_order$"),
             CallbackQueryHandler(order_promo_entry, pattern="^order_promo$"),
+            CallbackQueryHandler(back_to_summary, pattern="^back_to_summary$"),
             CallbackQueryHandler(cancel_conv_order, pattern="^cancel_order$"),
         ]
     },
@@ -1136,6 +1173,7 @@ order_conv_handler = ConversationHandler(
         CommandHandler("cancel", cancel_conv_order),
         CallbackQueryHandler(cancel_conv_order, pattern="^cancel_order$")
     ],
+    allow_reentry=True,
     per_message=False
 )
 
@@ -1143,6 +1181,7 @@ search_conv_handler = ConversationHandler(
     entry_points=[CallbackQueryHandler(search_prompt, pattern="^svc_search$")],
     states={SEARCH_QUERY: [MessageHandler(filters.TEXT & ~filters.COMMAND, search_input)]},
     fallbacks=[CallbackQueryHandler(services_list, pattern="^menu_services$")],
+    allow_reentry=True,
     per_message=False
 )
 
@@ -1154,7 +1193,8 @@ async def favorites_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if query:
         await query.answer()
-    
+    cancel_active(update)
+
     user = update.effective_user
     if not user:
         return

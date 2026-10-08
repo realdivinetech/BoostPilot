@@ -3,13 +3,39 @@ from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CallbackQueryHandler, MessageHandler, filters, CommandHandler
 from database import supabase, safe_db_execute
-from handlers.error_handler import handler_error_wrapper, safe_reply
-from config import ADMIN_TELEGRAM_ID
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback, is_admin_user
+from handlers.registry import cancel_active
+from config import ADMIN_TELEGRAM_ID, WEB_APP_URL
 
 logger = logging.getLogger(__name__)
 
 # Conversation States
 SUBJECT, MESSAGE = range(2)
+
+
+def _admin_ticket_url(ticket_id) -> str:
+    """Deep link into the admin dashboard ticket page for notifications."""
+    base = (WEB_APP_URL or "").split("/miniapp", 1)[0].rstrip("/")
+    return f"{base}/admin/tickets/{ticket_id}"
+
+
+async def _notify_admin(context: ContextTypes.DEFAULT_TYPE, body: str, ticket_id) -> None:
+    """Send an admin notification with working dashboard + bot buttons."""
+    if not ADMIN_TELEGRAM_ID:
+        return
+    try:
+        keyboard = [
+            [InlineKeyboardButton("🎫 Open in Dashboard", url=_admin_ticket_url(ticket_id))],
+            [InlineKeyboardButton("👁 View in Bot", callback_data=f"ticket_view_{ticket_id}")],
+        ]
+        await context.bot.send_message(
+            chat_id=ADMIN_TELEGRAM_ID,
+            text=body,
+            reply_markup=InlineKeyboardMarkup(keyboard),
+            parse_mode='Markdown'
+        )
+    except Exception as e:
+        logger.error(f"Failed to notify admin for ticket {ticket_id}: {e}")
 
 @handler_error_wrapper
 async def ticket_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -17,9 +43,10 @@ async def ticket_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     Shows the main Ticket menu: Create Ticket | My Tickets
     """
     query = update.callback_query
+    cancel_active(update)
     if query:
-        await query.answer()
-    
+        await answer_callback(query)
+
     text = (
         "🎫 **Support Tickets**\n\n"
         "Need help? You can open a new ticket or view your existing ones."
@@ -41,9 +68,14 @@ async def ticket_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def ticket_create_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry point for ticket creation wizard."""
     query = update.callback_query
+    cancel_active(update)
     if query:
-        await query.answer()
-        
+        await answer_callback(query)
+
+    # A stale reply target must not hijack this fresh creation flow.
+    if context.user_data is not None:
+        context.user_data.pop('reply_ticket_id', None)
+
     keyboard = [[InlineKeyboardButton("🔙 Cancel", callback_data="ticket_cancel")]]
     reply_markup = InlineKeyboardMarkup(keyboard)
     
@@ -114,58 +146,62 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     reply_ticket_id = user_data.get('reply_ticket_id')
     
     if reply_ticket_id:
-        # It's a reply
+        # It's a reply. The flow is shared by users and the admin, so the
+        # sender must be derived from who is actually typing.
+        admin_sender = is_admin_user(user)
+        sender = "support" if admin_sender else "user"
         try:
             safe_db_execute(supabase.table("ticket_messages").insert({
                 "ticket_id": reply_ticket_id,
-                "sender": "user",
+                "sender": sender,
                 "message": message
             }))
-            
-            # Re-open if closed
-            safe_db_execute(supabase.table("tickets").update({"status": "open"}).eq("id", reply_ticket_id))
-            
+
+            if not admin_sender:
+                # Re-open if closed - only a customer reply re-opens the ticket.
+                safe_db_execute(supabase.table("tickets").update({"status": "open"}).eq("id", reply_ticket_id))
+
             user_data.pop('reply_ticket_id', None)
-            
+
             keyboard = [
                 [InlineKeyboardButton("🎫 View Ticket", callback_data=f"ticket_view_{reply_ticket_id}")],
                 [InlineKeyboardButton("🔙 Back to List", callback_data="ticket_list")]
             ]
             reply_markup = InlineKeyboardMarkup(keyboard)
-            
+
             await update.message.reply_text("✅ Reply sent successfully!", reply_markup=reply_markup)
-            
+
             # Update current view if user is in one
             user_data['view_ticket_id'] = reply_ticket_id
-            
-            # Notify Admin with detailed information
-            if ADMIN_TELEGRAM_ID:
+
+            # Notify Admin about customer replies only (never self-notify)
+            if not admin_sender:
                 try:
                     # Get user info for more detailed notification
                     user_info = ""
                     try:
-                        user_res = safe_db_execute(supabase.table("users").select("email, username").eq("id", user.id).maybe_single())
+                        user_res = safe_db_execute(supabase.table("users").select("email, username").eq("telegram_id", user.id).maybe_single())
                         if user_res and user_res.data:
-                            user_data = user_res.data
-                            user_info = f"\n👤 User: {user_data.get('username', 'N/A')} ({user_data.get('email', 'N/A')})"
+                            user_row = user_res.data
+                            user_info = f"\n👤 User: {user_row.get('username', 'N/A')} ({user_row.get('email', 'N/A')})"
                     except Exception as e:
                         logger.warning(f"Failed to fetch user info for notification: {e}")
-                    
-                    await context.bot.send_message(
-                        chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"💬 **New Reply on Ticket**\n\n"
-                             f"🆔 Ticket ID: `{str(reply_ticket_id)[:8]}`\n"
-                             f"{user_info}\n\n"
-                             f"💬 Reply Message:\n{message}",
-                        parse_mode='Markdown'
+
+                    await _notify_admin(
+                        context,
+                        f"💬 **New Reply on Ticket**\n\n"
+                        f"🆔 Ticket ID: `{str(reply_ticket_id)[:8]}`\n"
+                        f"{user_info}\n\n"
+                        f"💬 Reply Message:\n{message}",
+                        reply_ticket_id
                     )
                 except Exception as e:
                     logger.error(f"Failed to notify admin of ticket reply: {e}")
-                
+
         except Exception as e:
             logger.error(f"Error sending reply: {e}")
             await update.message.reply_text("❌ Failed to send reply.")
-            
+
         return ConversationHandler.END
 
     # New Ticket Flow
@@ -225,20 +261,19 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     try:
                         user_res = safe_db_execute(supabase.table("users").select("email, username").eq("id", user_uuid).maybe_single())
                         if user_res and user_res.data:
-                            user_data = user_res.data
-                            user_info = f"\n👤 User: {user_data.get('username', 'N/A')} ({user_data.get('email', 'N/A')})"
+                            user_row = user_res.data
+                            user_info = f"\n👤 User: {user_row.get('username', 'N/A')} ({user_row.get('email', 'N/A')})"
                     except Exception as e:
                         logger.warning(f"Failed to fetch user info for notification: {e}")
-                    
-                    await context.bot.send_message(
-                        chat_id=ADMIN_TELEGRAM_ID,
-                        text=f"🆕 **New Ticket Created**\n\n"
-                             f"🎫 Subject: {subject}\n"
-                             f"🆔 Ticket ID: `{str(ticket_id)[:8]}`\n"
-                             f"{user_info}\n\n"
-                             f"💬 Message:\n{message}\n\n"
-                             f"Click here to view: /ticket_{str(ticket_id)[:8]}",
-                        parse_mode='Markdown'
+
+                    await _notify_admin(
+                        context,
+                        f"🆕 **New Ticket Created**\n\n"
+                        f"🎫 Subject: {subject}\n"
+                        f"🆔 Ticket ID: `{str(ticket_id)[:8]}`\n"
+                        f"{user_info}\n\n"
+                        f"💬 Message:\n{message}",
+                        ticket_id
                     )
                 except Exception as e:
                     logger.warning(f"Failed to notify admin: {e}")
@@ -256,13 +291,14 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Lists tickets for the user."""
     query = update.callback_query
+    cancel_active(update)
     if query:
-        await query.answer()
-    
+        await answer_callback(query)
+
     user = update.effective_user
     if not user:
-        return
-        
+        return ConversationHandler.END
+
     try:
         # Get User DB ID
         user_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", user.id).maybe_single())
@@ -272,7 +308,7 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
             msg = "Please /start first."
             if query: await query.edit_message_text(msg)
             elif update.message: await update.message.reply_text(msg)
-            return
+            return ConversationHandler.END
 
         tickets_res = safe_db_execute(supabase.table("tickets") \
             .select("id, subject, status, created_at") \
@@ -316,14 +352,16 @@ async def ticket_list(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         logger.error(f"Error listing tickets: {e}")
         await safe_reply(update, "❌ An error occurred while listing your tickets. Please try again later.")
+    return ConversationHandler.END
 
 @handler_error_wrapper
 async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """View ticket details and messages."""
     query = update.callback_query
+    cancel_active(update)
     if query:
-        await query.answer()
-    
+        await answer_callback(query)
+
     user_data = context.user_data if context.user_data is not None else {}
 
     # Try to get ticket_id from context if not in callback_data (for coming back from reply)
@@ -337,7 +375,7 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
         msg = "❌ Ticket ID missing."
         if query: await query.edit_message_text(msg)
         elif update.message: await update.message.reply_text(msg)
-        return
+        return ConversationHandler.END
 
     user_data['view_ticket_id'] = ticket_id
     
@@ -349,15 +387,27 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
         msg = "❌ An error occurred while fetching the ticket."
         if query: await query.edit_message_text(msg)
         elif update.message: await update.message.reply_text(msg)
-        return
+        return ConversationHandler.END
 
     if not ticket_res or not ticket_res.data:
         msg = "❌ Ticket not found."
         if query: await query.edit_message_text(msg)
         elif update.message: await update.message.reply_text(msg)
-        return
+        return ConversationHandler.END
 
     ticket = ticket_res.data
+
+    # Ownership: only the ticket owner (or the admin) may view it.
+    viewer = update.effective_user
+    if not viewer or not is_admin_user(viewer):
+        owner_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", viewer.id if viewer else 0).maybe_single())
+        owner_id = owner_res.data.get('id') if owner_res and owner_res.data and isinstance(owner_res.data, dict) else None
+        if not owner_id or str(ticket.get('user_id')) != str(owner_id):
+            msg = "❌ Ticket not found."
+            if query: await query.edit_message_text(msg)
+            elif update.message: await update.message.reply_text(msg)
+            return ConversationHandler.END
+
     messages = sorted(ticket.get('ticket_messages', []) or [], key=lambda x: x.get('created_at') or '')
     
     status_emoji = "🟢" if ticket.get('status') == 'open' else "🔴" if ticket.get('status') == 'closed' else "🟡"
@@ -405,6 +455,7 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await query.edit_message_text(text, reply_markup=reply_markup, parse_mode='Markdown')
     elif update.message:
         await update.message.reply_text(text, reply_markup=reply_markup, parse_mode='Markdown')
+    return ConversationHandler.END
 
 @handler_error_wrapper
 async def ticket_reply_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -412,15 +463,29 @@ async def ticket_reply_entry(update: Update, context: ContextTypes.DEFAULT_TYPE)
     query = update.callback_query
     if not query:
         return ConversationHandler.END
-    await query.answer()
-    
+    cancel_active(update)
+    await answer_callback(query)
+
     if not query.data:
         return ConversationHandler.END
 
     ticket_id = query.data.split("_")[-1]
+
+    # Ownership: only the ticket owner (or the admin) may reply.
+    viewer = update.effective_user
+    if not viewer or not is_admin_user(viewer):
+        owner_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", viewer.id if viewer else 0).maybe_single())
+        owner_id = owner_res.data.get('id') if owner_res and owner_res.data and isinstance(owner_res.data, dict) else None
+        ticket_res = safe_db_execute(supabase.table("tickets").select("user_id").eq("id", ticket_id).maybe_single())
+        ticket = ticket_res.data if ticket_res and ticket_res.data else None
+        if not owner_id or not ticket or str(ticket.get('user_id')) != str(owner_id):
+            if query.message:
+                await query.edit_message_text("❌ Ticket not found.")
+            return ConversationHandler.END
+
     user_data = context.user_data if context.user_data is not None else {}
     user_data['reply_ticket_id'] = ticket_id
-    
+
     await query.edit_message_text(
         "💬 **Send Reply**\n\nPlease enter your message below:",
         reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🔙 Cancel", callback_data=f"ticket_view_{ticket_id}")]]),
@@ -434,16 +499,28 @@ async def ticket_close(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
         return
-    await query.answer()
-    
     if not query.data:
         return
 
     ticket_id = query.data.split("_")[-1]
+
+    # Ownership: only the ticket owner (or the admin) may close it.
+    viewer = update.effective_user
+    if not viewer or not is_admin_user(viewer):
+        owner_res = safe_db_execute(supabase.table("users").select("id").eq("telegram_id", viewer.id if viewer else 0).maybe_single())
+        owner_id = owner_res.data.get('id') if owner_res and owner_res.data and isinstance(owner_res.data, dict) else None
+        ticket_res = safe_db_execute(supabase.table("tickets").select("user_id").eq("id", ticket_id).maybe_single())
+        ticket = ticket_res.data if ticket_res and ticket_res.data else None
+        if not owner_id or not ticket or str(ticket.get('user_id')) != str(owner_id):
+            await answer_callback(query, "❌ Ticket not found.")
+            return
+
     safe_db_execute(supabase.table("tickets").update({"status": "closed"}).eq("id", ticket_id))
-    
-    await query.answer("Ticket closed.")
+
+    # Single answer here; ticket_view's answer is tolerated.
+    await answer_callback(query, "Ticket closed.")
     await ticket_view(update, context)
+    return ConversationHandler.END
 
 @handler_error_wrapper
 async def ticket_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):

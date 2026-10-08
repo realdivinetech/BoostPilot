@@ -3,7 +3,8 @@ logger = getLogger(__name__)
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase, get_price, safe_float, safe_db_execute
-from handlers.error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.registry import cancel_active
 from config import WEB_APP_URL
 import time
 from datetime import datetime
@@ -16,11 +17,11 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     if not user:
         return
-    
+
+    cancel_active(update)
     query = update.callback_query
-    if query:
-        await query.answer()
-    
+    await answer_callback(query)
+
     res = safe_db_execute(supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single())
     if not res or not res.data:
         msg = "Profile not found. /start"
@@ -115,9 +116,8 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 @handler_error_wrapper
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    query = update.callback_query
-    if query:
-        await query.answer()
+    cancel_active(update)
+    await answer_callback(update.callback_query)
 
     text = (
         "🚀 **BoostPilot Help Center**\n"
@@ -183,13 +183,16 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     if context.user_data is not None:
         context.user_data["last_menu_key"] = key
         context.user_data["last_menu_time"] = now
-    
+
+    # Opening any menu screen leaves half-finished flows behind on purpose.
+    cancel_active(update)
+
     if data == "menu_start":
         from handlers.onboarding import start_command
         # start_command handles both message and callback now
         await start_command(update, context)
         
-    elif data == "menu_add_funds" or data == "wallet_add_funds":
+    elif data == "menu_add_funds":
         from handlers.wallet import add_funds_prompt
         await add_funds_prompt(update, context)
         
@@ -224,9 +227,9 @@ async def menu_callback_handler(update: Update, context: ContextTypes.DEFAULT_TY
     
     elif data == "menu_currency":
         await currency_menu(update, context)
-    
-    elif data.startswith("set_currency_"):
-        await set_currency_callback(update, context)
+    else:
+        # menu_* data no longer wired to a screen: give feedback, never a spinner.
+        await answer_callback(query, "⌛ This menu is no longer available. Tap /start to refresh it.")
 
 @handler_error_wrapper
 async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -236,7 +239,8 @@ async def currency_menu(update: Update, context: ContextTypes.DEFAULT_TYPE):
     query = update.callback_query
     if not query:
         return
-    await query.answer()
+    cancel_active(update)
+    await answer_callback(query)
     
     currencies = [
         'USD', 'EUR', 'GBP', 'AUD', 'CAD', 'NGN', 'KES', 'GHS', 'UGX', 'TZS', 
@@ -293,7 +297,33 @@ async def set_currency_callback(update: Update, context: ContextTypes.DEFAULT_TY
         # Fallback to direct update if RPC fails
         safe_db_execute(supabase.table("users").update({"currency": currency}).eq("telegram_id", user_id))
     
-    await query.answer(f"Currency updated to {currency}!")
+    await answer_callback(query, f"Currency updated to {currency}!")
     await profile_command(update, context)
+
+@handler_error_wrapper
+async def stale_menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Catch-all for callback buttons no longer wired to any handler.
+
+    Registered last in main.py so an expired button always gets feedback
+    instead of a spinner that spins forever.
+    """
+    query = update.callback_query
+    if not query:
+        return
+    await answer_callback(query, "⌛ This button has expired. Tap /start to open the main menu.")
+
+
+@handler_error_wrapper
+async def unknown_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Friendly reply to free text that falls outside every conversation flow."""
+    message = update.message
+    chat = update.effective_chat
+    if not message or (chat and chat.type != "private"):
+        return
+    await message.reply_text(
+        "🤔 I didn't quite catch that.\n\n"
+        "Use the buttons below to get things done, or type /start to open the main menu.",
+        reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]),
+    )
 
 # Deprecated: show_main_menu and my_orders are now integrated into start_command and orders.py

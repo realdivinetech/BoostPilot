@@ -17,7 +17,15 @@ from typing import Optional
 from config import TELEGRAM_TOKEN, PORT, WEBHOOK_URL
 from database import supabase, safe_db_execute
 from handlers.onboarding import start_command
-from handlers.general import profile_command, help_command, menu_callback_handler
+from handlers.general import (
+    profile_command,
+    help_command,
+    menu_callback_handler,
+    set_currency_callback,
+    stale_menu_callback,
+    unknown_text,
+)
+from handlers.registry import register as register_conversations
 from handlers.wallet import balance_command, add_funds_prompt, create_payment_link, wallet_conv_handler
 from handlers.orders import services_list, show_services_in_category, order_conv_handler, my_orders_command, search_conv_handler
 from handlers.tickets import get_ticket_handler
@@ -34,13 +42,14 @@ logger = logging.getLogger(__name__)
 
 # Global application instance
 ptb_application: Optional[Application] = None
+polling_updater = None
 
 async def error_handler(update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
     logger.error(msg="Exception while handling an update:", exc_info=context.error)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    global ptb_application
+    global ptb_application, polling_updater
     if not TELEGRAM_TOKEN:
         raise ValueError("TELEGRAM_TOKEN is not set")
 
@@ -58,14 +67,20 @@ async def lifespan(app: FastAPI):
     ptb_application.add_handler(CommandHandler("referral", referral_command))
 
     # Conversation Handlers
+    ticket_conv_handler = get_ticket_handler()
     ptb_application.add_handler(wallet_conv_handler)
     ptb_application.add_handler(order_conv_handler)
     ptb_application.add_handler(promo_conv_handler)
-    ptb_application.add_handler(get_ticket_handler())
+    ptb_application.add_handler(ticket_conv_handler)
     ptb_application.add_handler(search_conv_handler)
+
+    # Expose active conversations to cancel_active() so navigation screens
+    # (menu, /start, browse lists) can abandon half-finished flows.
+    register_conversations(wallet_conv_handler, order_conv_handler, promo_conv_handler, ticket_conv_handler, search_conv_handler)
 
     # Callback Queries
     ptb_application.add_handler(CallbackQueryHandler(menu_callback_handler, pattern="^menu_"))
+    ptb_application.add_handler(CallbackQueryHandler(set_currency_callback, pattern="^set_currency_"))
     ptb_application.add_handler(CallbackQueryHandler(add_funds_prompt, pattern="^wallet_add_funds$"))
     ptb_application.add_handler(CallbackQueryHandler(create_payment_link, pattern="^pay_"))
     from handlers.tickets import ticket_menu, ticket_list
@@ -76,23 +91,36 @@ async def lifespan(app: FastAPI):
     ptb_application.add_handler(CallbackQueryHandler(show_services_in_category, pattern="^cat_|^sub_"))
     ptb_application.add_handler(CallbackQueryHandler(toggle_favorite, pattern="^fav_"))
 
+    # Catch-alls MUST be registered last: any button no longer wired to a
+    # handler still gets feedback instead of an eternal spinner, and free
+    # text outside every conversation gets a helpful reply.
+    ptb_application.add_handler(CallbackQueryHandler(stale_menu_callback))
+    ptb_application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, unknown_text))
+
     ptb_application.add_error_handler(error_handler)
 
     # Initialize and start PTB
     await ptb_application.initialize()
     await ptb_application.start()
-    
-    # Set webhook if URL is provided
+
+    # Set webhook if URL is provided, otherwise fall back to long polling so
+    # the bot still responds when WEBHOOK_URL is missing.
     if WEBHOOK_URL:
         logger.info(f"Setting webhook to: {WEBHOOK_URL}")
         await ptb_application.bot.set_webhook(url=WEBHOOK_URL, drop_pending_updates=True)
     else:
-        logger.warning("WEBHOOK_URL not set. Bot will not receive updates until webhook is configured.")
+        logger.warning("WEBHOOK_URL not set. Starting polling fallback instead.")
+        polling_updater = ptb_application.updater
+        if polling_updater is None:
+            raise RuntimeError("Application built without updater; cannot start polling.")
+        await polling_updater.start_polling(drop_pending_updates=True, allowed_updates=Update.ALL_TYPES)
 
     yield # FastAPI is running
 
-    # Shutdown PTB
+    # Shutdown PTB (updater must stop before the application)
     if ptb_application:
+        if polling_updater is not None and polling_updater.running:
+            await polling_updater.stop()
         await ptb_application.stop()
         await ptb_application.shutdown()
 

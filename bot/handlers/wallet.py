@@ -4,7 +4,8 @@ from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, Call
 from database import supabase, get_price, safe_float, safe_db_execute, convert_currency, quantize_money, is_valid_money
 from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
-from handlers.error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.registry import cancel_active
 import uuid
 
 logger = logging.getLogger(__name__)
@@ -25,10 +26,10 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not user:
         return
 
+    cancel_active(update)
     query = update.callback_query
-    if query:
-        await query.answer()
-    
+    await answer_callback(query)
+
     # Fetch User Balance
     response = safe_db_execute(supabase.table("users").select("balance, currency, id, loyalty_tier").eq("telegram_id", user.id).maybe_single())
     if not response or not response.data:
@@ -110,8 +111,9 @@ async def add_funds_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """
     query = update.callback_query
     if query:
-        await query.answer()
-    
+        await answer_callback(query)
+    cancel_active(update)
+
     user = update.effective_user
     if not user:
         return
@@ -160,8 +162,9 @@ async def prompt_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYP
     query = update.callback_query
     if not query:
         return ConversationHandler.END
-    await query.answer()
-    
+    cancel_active(update)
+    await answer_callback(query)
+
     await query.edit_message_text(
         "✏️ Please enter the amount in **USD** you want to deposit (e.g., 20):",
         reply_markup=InlineKeyboardMarkup([[InlineKeyboardButton("❌ Cancel", callback_data="cancel_payment")]]),
@@ -201,20 +204,23 @@ async def create_payment_link(update: Update, context: ContextTypes.DEFAULT_TYPE
     query = update.callback_query
     if not query:
         return ConversationHandler.END
-    await query.answer()
-    
+
     data = query.data
-    if not data:
-        return ConversationHandler.END
-        
+    # Handled here (not via prompt_custom_amount's own answer) so the query
+    # is never answered twice when the wallet conversation is already active.
     if data == "pay_custom":
         return await prompt_custom_amount(update, context)
-        
+
+    await answer_callback(query)
+
+    if not data:
+        return ConversationHandler.END
+
     try:
         amount_usd = float(data.split("_")[1])
     except (ValueError, IndexError):
         return ConversationHandler.END
-        
+
     return await generate_payment_link_logic(update, context, amount_usd)
 
 @handler_error_wrapper
@@ -395,5 +401,6 @@ wallet_conv_handler = ConversationHandler(
         CommandHandler("cancel", cancel_payment),
         CallbackQueryHandler(cancel_payment, pattern="^cancel_payment$")
     ],
+    allow_reentry=True,
     per_message=False
 )

@@ -2,7 +2,8 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, safe_db_execute, safe_float, quantize_money, is_valid_money
 from postgrest.types import CountMethod
-from handlers.error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.registry import cancel_active
 import logging
 
 logger = logging.getLogger(__name__)
@@ -14,6 +15,7 @@ PROMO_CODE = 0
 async def promo_entry(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Entry point for promo conversation via callback."""
     query = update.callback_query
+    cancel_active(update)
     if query:
         await query.answer()
     
@@ -185,11 +187,13 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
     user = update.effective_user
     if not user: return
 
+    cancel_active(update)
+    await answer_callback(update.callback_query)
+
     try:
         user_res = safe_db_execute(supabase.table("users").select("*").eq("telegram_id", user.id).maybe_single())
         if not user_res or not user_res.data:
-            if update.message:
-                await update.message.reply_text("User not found.")
+            await safe_reply(update, "User not found.")
             return
         
         u = user_res.data
@@ -261,12 +265,9 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
             
     except Exception as e:
         logger.error(f"Error in referral_dashboard: {e}")
-        error_msg = "Error loading referral data."
-        if update.callback_query:
-            await update.callback_query.answer(error_msg, show_alert=True)
-        elif update.message:
-            await update.message.reply_text(error_msg)
+        await safe_reply(update, "Error loading referral data.")
 
+@handler_error_wrapper
 async def referral_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Alias for referral dashboard command."""
     await referral_dashboard(update, context)

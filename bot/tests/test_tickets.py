@@ -141,17 +141,22 @@ async def test_ticket_view():
         'id': 1,
         'subject': 'Issue 1',
         'status': 'open',
+        'user_id': 'user-uuid',
         'ticket_messages': [
             {'sender': 'user', 'message': 'Help me', 'created_at': '2024-01-01T10:00:00'},
             {'sender': 'admin', 'message': 'Sure', 'created_at': '2024-01-01T11:00:00'},
         ],
     }
 
-    fake = FakeSupabase({'tickets': optional(mock_ticket_data)})
+    fake = FakeSupabase({
+        'tickets': optional(mock_ticket_data),
+        'users': optional({'id': 'user-uuid'}),
+    })
 
     with patch('handlers.tickets.supabase', fake):
-        await ticket_view(update, context)
+        result = await ticket_view(update, context)
 
+    assert result == ConversationHandler.END
     update.callback_query.edit_message_text.assert_called_once()
     args, kwargs = update.callback_query.edit_message_text.call_args
     assert "Ticket Detail" in args[0]
@@ -159,3 +164,32 @@ async def test_ticket_view():
     assert "Help me" in args[0]
     assert "Sure" in args[0]
     assert context.user_data['view_ticket_id'] == "1"
+
+
+@pytest.mark.asyncio
+async def test_ticket_view_denies_other_users():
+    update = AsyncMock()
+    update.callback_query.data = "ticket_view_1"
+    update.callback_query.edit_message_text = AsyncMock()
+    context = MagicMock()
+    context.user_data = {}
+
+    mock_ticket_data = {
+        'id': 1,
+        'subject': 'Issue 1',
+        'status': 'open',
+        'user_id': 'someone-else',
+        'ticket_messages': [],
+    }
+
+    fake = FakeSupabase({
+        'tickets': optional(mock_ticket_data),
+        'users': optional({'id': 'user-uuid'}),
+    })
+
+    with patch('handlers.tickets.supabase', fake):
+        result = await ticket_view(update, context)
+
+    assert result == ConversationHandler.END
+    args, _ = update.callback_query.edit_message_text.call_args
+    assert "Ticket not found" in args[0]

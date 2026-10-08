@@ -1,7 +1,8 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase, safe_db_execute
-from handlers.error_handler import handler_error_wrapper, safe_reply
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.registry import cancel_active
 import logging
 from datetime import datetime, timezone
 from config import WEB_APP_URL
@@ -18,6 +19,11 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     if not user:
         return
+
+    # /start is the documented escape hatch: it must abandon any half-finished
+    # wizard so the next message isn't swallowed by a stale flow.
+    cancel_active(update)
+    await answer_callback(update.callback_query)
 
     telegram_id = user.id
     username = user.username or ""
@@ -134,8 +140,6 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     except Exception as e:
         logger.error(f"Error in start_command: {e}")
-        error_msg = "❌ An error occurred. Please try again later."
-        if update.callback_query:
-            await update.callback_query.answer(error_msg, show_alert=True)
-        elif update.message:
-            await update.message.reply_text(error_msg)
+        # The callback (if any) was already answered above; safe_reply
+        # tolerates the second answer while still editing the message.
+        await safe_reply(update, "❌ An error occurred. Please try again later.")

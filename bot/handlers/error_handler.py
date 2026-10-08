@@ -9,6 +9,7 @@ import traceback
 from typing import Optional, Callable, Any
 from telegram import Update
 from telegram.ext import ContextTypes, ConversationHandler
+from config import ADMIN_TELEGRAM_ID
 from database import supabase, safe_db_execute
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,32 @@ class BotError(Exception):
 class DatabaseError(BotError):
     """Database operation failed"""
     pass
+
+
+async def answer_callback(query, text: Optional[str] = None, *, show_alert: bool = False) -> None:
+    """Answer a callback query, tolerating an already-answered/expired query.
+
+    Several screens are reached from handlers that already answered the same
+    query (ticket_close -> ticket_view, promo_cancel -> profile, ...). Telegram
+    rejects the second answer with BadRequest, which previously surfaced as a
+    bogus error message instead of the intended screen.
+    """
+    if not query:
+        return
+    try:
+        if text:
+            await query.answer(text, show_alert=show_alert)
+        else:
+            await query.answer()
+    except Exception:
+        logger.debug("callback query already answered or expired", exc_info=True)
+
+
+def is_admin_user(user) -> bool:
+    """True when the Telegram user is the configured bot admin."""
+    if not user or not ADMIN_TELEGRAM_ID:
+        return False
+    return str(user.id) == str(ADMIN_TELEGRAM_ID)
 
 
 async def safe_db_query(query_fn: Callable, *args, **kwargs) -> Optional[Any]:
@@ -139,7 +166,7 @@ def handler_error_wrapper(handler_fn: Callable) -> Callable:
             try:
                 if update:
                     await safe_reply(update, 
-                        "?? An error occurred. Please try again later.\n"
+                        "❌ An error occurred. Please try again later.\n"
                         "If the problem persists, contact support.",
                         parse_mode='Markdown'
                     )
