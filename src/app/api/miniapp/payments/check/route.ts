@@ -28,14 +28,27 @@ export async function POST(req: NextRequest) {
 
     const { createAdminClient } = await import('@/lib/supabase/admin');
     const adminSupabase = createAdminClient();
-    
+
+    // 0. Resolve the internal DB user id. transactions.user_id is the UUID
+    //    primary key, NOT the Telegram numeric id, so filtering by tgUser.id
+    //    directly always misses and returns a bogus 404.
+    const { data: dbUser, error: dbUserError } = await adminSupabase
+      .from('users')
+      .select('id')
+      .eq('telegram_id', tgUser.id)
+      .single();
+
+    if (dbUserError || !dbUser) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
     // 1. Get the transaction using admin client, scoped to the requesting user
     //    so any user can only inspect/confirm their own deposits.
     const { data: transaction, error: txError } = await adminSupabase
       .from('transactions')
       .select('*, users(*)')
       .eq('id', transactionId)
-      .eq('user_id', tgUser.id)
+      .eq('user_id', dbUser.id)
       .single();
 
     if (txError || !transaction) {

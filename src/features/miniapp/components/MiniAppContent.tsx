@@ -702,6 +702,42 @@ export default function MiniAppContent() {
     }
   }, [fetchInitialData, fetchTabSpecificData, activeTab]);
 
+  // Background verification for pending deposits. A deposit row only flips
+  // from pending to success/failed when the gateway is asked, so without
+  // this the status would stay "pending" until the user presses VERIFY.
+  const autoCheckRunningRef = useRef(false);
+  const verifyPaymentSilently = useCallback(async (transactionId: string) => {
+    if (autoCheckRunningRef.current) return;
+    autoCheckRunningRef.current = true;
+    try {
+      const WebApp = await getWebApp();
+      const res = await fetch('/api/miniapp/payments/check', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-telegram-init-data': WebApp?.initData || ''
+        },
+        body: JSON.stringify({ transactionId })
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.success && data.status !== 'pending') {
+        fetchData(true);
+        // Only surface an alert when money actually arrived; failed flips
+        // the chip red via realtime/poll silently, pending stays silent.
+        if (data.status === 'success') {
+          triggerHaptic('success');
+          if (WebApp && WebApp.showAlert) {
+            WebApp.showAlert(data.message);
+          }
+        }
+      }
+    } catch (error) {
+      console.warn('Auto payment check failed:', error);
+    } finally {
+      autoCheckRunningRef.current = false;
+    }
+  }, [getWebApp, fetchData, triggerHaptic]);
+
   // The subscription below must stay mounted for the life of the screen, so it
   // reads the latest values through refs instead of resubscribing every time
   // they change.
@@ -1144,17 +1180,25 @@ export default function MiniAppContent() {
     };
   }, [user?.id, triggerHaptic]);
 
-  // Polling fallback - refresh data every 60 seconds as a safety net
+  // Polling fallback - refresh data every 60 seconds as a safety net, and
+  // verify pending deposits in the background so their status updates
+  // automatically without the user pressing VERIFY.
   useEffect(() => {
     if (!user?.id) return;
 
-    const interval = setInterval(() => {
+    const interval = setInterval(async () => {
       console.log('MiniApp: Running polling refresh...');
+      const pendingDeposits = transactionsRef.current.filter(
+        (tx: any) => tx && tx.type === 'add_fund' && tx.status === 'pending'
+      );
+      for (const tx of pendingDeposits) {
+        await verifyPaymentSilently(tx.id);
+      }
       fetchData(true);
     }, 60000);
 
     return () => clearInterval(interval);
-  }, [user?.id, fetchData]);
+  }, [user?.id, fetchData, verifyPaymentSilently]);
 
   const handleTabChange = useCallback((tab: string, pushToHistory = true) => {
     if (pushToHistory && activeTab !== tab) {
