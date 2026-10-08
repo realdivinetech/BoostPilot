@@ -80,9 +80,11 @@ BoostPilot is built with a modern, distributed architecture:
     supabase link --project-ref <ref>
     supabase db push
     ```
-    For a brand-new project only, you may bootstrap from `supabase/consolidated/full_schema.sql`
-    instead and then run `supabase migration repair --status applied` to mark the migrations as
-    applied. Do not run both.
+    For a brand-new project only, you may instead bootstrap from
+    `supabase/consolidated/full_schema.sql` — a single consolidated replay of **every** migration
+    (schema, RLS, functions, triggers, indexes, seed data, cron schedules, and all fixes) — then
+    run `supabase migration repair --status applied` to mark the migrations as applied.
+    Do not run both.
 2.  Store the service-role key in the database vault so no SQL carries it in plaintext:
     ```sql
     SELECT vault.create_secret('<service-role-key>', 'SUPABASE_SERVICE_ROLE_KEY');
