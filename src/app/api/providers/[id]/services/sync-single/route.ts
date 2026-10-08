@@ -1,12 +1,16 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { requireAdminAuth } from '@/lib/api/auth'
+import { canViewProviders } from '@/lib/auth-shared'
 import { NormalizedService } from '@/lib/providers/adapters'
 import { findOrCreatePlatformAndCategory } from '@/lib/providers/sync'
 
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
+  if (!canViewProviders(auth.role ?? null)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
 
   const { id } = await params
   const pid = Number(id)

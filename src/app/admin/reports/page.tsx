@@ -37,8 +37,8 @@ export default async function ReportsPage() {
     adminSupabase.rpc('get_top_services', { limit_count: 10 })
   ]);
 
-  // Also fetch ALL order statuses for the success rate calculation
-  const { data: allOrdersStatus } = await adminSupabase.from('orders').select('status');
+  // Fetch statuses + creation dates for the success-rate calculation
+  const { data: allOrdersStatus } = await adminSupabase.from('orders').select('status, created_at');
 
   // If RPC doesn't exist, we fallback to a manual aggregation (not ideal but works for small/medium DBs)
   let topServices: any[] = topServicesRes.data || [];
@@ -46,6 +46,7 @@ export default async function ReportsPage() {
      const { data: allOrders } = await adminSupabase
        .from('orders')
        .select('service_id, service:services(name)')
+       .order('created_at', { ascending: false })
        .limit(1000);
      
      const counts: Record<number, { name: string, count: number }> = {};
@@ -65,17 +66,44 @@ export default async function ReportsPage() {
   const totalRevenue = orders.reduce((sum, o) => sum + (o.charge_usd || 0), 0);
   const totalCost = orders.reduce((sum, o) => sum + (o.cost || 0), 0);
   const totalProfit = totalRevenue - totalCost;
-  
-  const last30Days = orders.filter(o => {
-    const d = new Date(o.created_at);
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    return d > thirtyDaysAgo;
-  });
 
-  const rev30d = last30Days.reduce((sum, o) => sum + (o.charge_usd || 0), 0);
-  const cost30d = last30Days.reduce((sum, o) => sum + (o.cost || 0), 0);
-  const profit30d = rev30d - cost30d;
+  // Windowed deltas for the trend badges - real period-over-period, not hardcoded
+  const now = new Date().getTime();
+  const DAY = 24 * 60 * 60 * 1000;
+  const inWindow = (iso: string | undefined, lo: number, hi: number) => {
+    if (!iso) return false;
+    const t = new Date(iso).getTime();
+    return Number.isFinite(t) && t >= lo && t < hi;
+  };
+  const sumCharge = (rows: any[], lo: number, hi: number) =>
+    rows.reduce((s, o) => s + (inWindow(o.created_at, lo, hi) ? (o.charge_usd || 0) : 0), 0);
+  const sumCost = (rows: any[], lo: number, hi: number) =>
+    rows.reduce((s, o) => s + (inWindow(o.created_at, lo, hi) ? (o.cost || 0) : 0), 0);
+
+  const revLast30 = sumCharge(orders, now - 30 * DAY, now);
+  const revPrior30 = sumCharge(orders, now - 60 * DAY, now - 30 * DAY);
+  const profitLast30 = revLast30 - sumCost(orders, now - 30 * DAY, now);
+  const profitPrior30 = revPrior30 - sumCost(orders, now - 60 * DAY, now - 30 * DAY);
+  const marginLast30 = revLast30 > 0 ? (profitLast30 / revLast30) * 100 : 0;
+  const marginPrior30 = revPrior30 > 0 ? (profitPrior30 / revPrior30) * 100 : 0;
+
+  // Order success rate over settled (non in-flight) orders, windowed so a trend is real
+  const IN_FLIGHT = new Set(['pending', 'processing', 'in_progress', 'refilling']);
+  const rateFor = (rows: any[], lo: number, hi: number) => {
+    const settled = rows.filter(o => inWindow(o.created_at, lo, hi) && !IN_FLIGHT.has(o.status));
+    if (settled.length === 0) return 0;
+    const success = settled.filter(o => o.status === 'completed' || o.status === 'partial').length;
+    return (success / settled.length) * 100;
+  };
+  const successRate = rateFor(allOrdersStatus || [], now - 30 * DAY, now);
+  const successPrior = rateFor(allOrdersStatus || [], now - 60 * DAY, now - 30 * DAY);
+  const settledTotal = (allOrdersStatus || []).filter(o => !IN_FLIGHT.has(o.status)).length;
+
+  const pctTrend = (current: number, prior: number) => {
+    if (prior <= 0) return '+0%';
+    const delta = ((current - prior) / prior) * 100;
+    return `${delta >= 0 ? '+' : ''}${delta.toFixed(0)}%`;
+  };
 
   return (
     <AdminPageShell 
@@ -86,17 +114,17 @@ export default async function ReportsPage() {
         <MetricCard 
           title="Gross Revenue" 
           value={`$${totalRevenue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
-          subValue={`$${rev30d.toLocaleString()} last 30d`}
+          subValue={`$${revLast30.toLocaleString()} last 30d`}
           icon={<DollarSign className="h-6 w-6" />}
-          trend="+12%"
+          trend={pctTrend(revLast30, revPrior30)}
           color="blue"
         />
         <MetricCard 
           title="Net Profit" 
           value={`$${totalProfit.toLocaleString(undefined, { maximumFractionDigits: 0 })}`}
-          subValue={`$${profit30d.toLocaleString()} last 30d`}
+          subValue={`$${profitLast30.toLocaleString()} last 30d`}
           icon={<TrendingUp className="h-6 w-6" />}
-          trend="+8%"
+          trend={pctTrend(profitLast30, profitPrior30)}
           color="emerald"
         />
         <MetricCard 
@@ -104,15 +132,15 @@ export default async function ReportsPage() {
           value={`${totalRevenue > 0 ? ((totalProfit / totalRevenue) * 100).toFixed(1) : '0.0'}%`}
           subValue="On all orders"
           icon={<Activity className="h-6 w-6" />}
-          trend="-2%"
+          trend={pctTrend(marginLast30, marginPrior30)}
           color="amber"
         />
         <MetricCard 
           title="Order Success" 
-          value={`${((allOrdersStatus?.filter(o => ['completed', 'partial', 'processing', 'inprogress'].includes(o.status)).length || 0) / (allOrdersStatus?.length || 1) * 100).toFixed(1)}%`}
-          subValue={`${(allOrdersStatus?.length || 0).toLocaleString()} total orders`}
+          value={`${successRate.toFixed(1)}%`}
+          subValue={`${settledTotal.toLocaleString()} settled orders`}
           icon={<ShoppingBag className="h-6 w-6" />}
-          trend="+5%"
+          trend={pctTrend(successRate, successPrior)}
           color="purple"
         />
       </div>

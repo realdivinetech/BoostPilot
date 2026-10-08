@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
+import { verifyCryptoPayment } from '@/lib/payments/crypto-verify';
 
 export const dynamic = 'force-dynamic';
 
@@ -7,8 +8,11 @@ const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const BOT_INTERNAL_KEY = process.env.BOT_INTERNAL_KEY;
 
 /**
- * Process verified TON payment by calling the edge function
- * This endpoint is called after transaction verification completes
+ * Process verified TON payment by calling the edge function.
+ * The transaction is re-verified server-side and the USD amount is DERIVED
+ * from the chain — any amountUsd/amountTon/tonPrice sent by the client is
+ * ignored. This closes the fake-payment vector where a caller supplied an
+ * arbitrary amountUsd with any txHash.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -17,13 +21,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { txHash, amountUsd, amountTon, tonPrice } = await req.json();
+    const { txHash } = await req.json();
 
-    if (!txHash || !amountUsd) {
+    if (!txHash || typeof txHash !== 'string') {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    // Call edge function to process payment
+    // Verify on-chain and derive amount server-side.
+    const verified = await verifyCryptoPayment(txHash, 'ton');
+    if (!verified.found) {
+      return NextResponse.json({
+        error: 'Payment could not be verified on-chain',
+      }, { status: 400 });
+    }
+
+    if (!SUPABASE_URL || !BOT_INTERNAL_KEY) {
+      return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+    }
+
+    // Call edge function with ONLY server-derived values.
     const edgeResponse = await fetch(
       `${SUPABASE_URL}/functions/v1/process_ton_payment`,
       {
@@ -35,9 +51,9 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           userId: tgUser.id,
           txHash,
-          amountUsd,
-          amountTon,
-          tonPrice
+          amountUsd: verified.amountUsd,
+          amountTon: verified.amount,
+          tonPrice: verified.price
         })
       }
     );
@@ -55,8 +71,8 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('Process TON Payment Error:', error);
-    return NextResponse.json({ 
-      error: error.message || 'Internal server error' 
+    return NextResponse.json({
+      error: error.message || 'Internal server error'
     }, { status: 500 });
   }
 }

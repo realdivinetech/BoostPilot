@@ -72,9 +72,17 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
     (u.telegram_id?.toString() || '').includes(searchQuery)
   );
 
+  const getRate = (currency: string) => fxRates.find(r => r.target_currency === currency);
+  const getEffectiveRate = (currency: string) => {
+    const rateData = getRate(currency);
+    if (!rateData || !rateData.rate) return 1;
+    const spreadMultiplier = 1 + (Number(rateData.spread_pct || 0) / 100);
+    return rateData.rate * spreadMultiplier;
+  };
+
   const getConvertedBalance = (user: User) => {
     if (user.currency === 'USD') return user.balance;
-    const rateData = fxRates.find(r => r.target_currency === user.currency);
+    const rateData = getRate(user.currency);
     if (!rateData) return user.balance;
     const spreadMultiplier = 1 + (Number(rateData.spread_pct || 0) / 100);
     return user.balance * rateData.rate * spreadMultiplier;
@@ -96,16 +104,16 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
     let amountInUSD = amount;
 
     if (adjustCurrency !== 'USD') {
-      const rate = fxRates.find(r => r.target_currency === adjustCurrency)?.rate || 1;
+      const rate = getRate(adjustCurrency)?.rate || 1;
       amountInUSD = amount / rate;
     }
 
-    // Now convert USD to whatever the form is currently showing (which is user's display currency)
+    // Convert USD to the form's display currency using the SAME effective rate
+    // handleSubmit divides by, so the stored USD delta matches what the admin typed.
     const displayCurrency = formData.currency || currentUser?.currency || 'USD';
     let amountInDisplay = amountInUSD;
     if (displayCurrency !== 'USD') {
-      const rate = fxRates.find(r => r.target_currency === displayCurrency)?.rate || 1;
-      amountInDisplay = amountInUSD * rate;
+      amountInDisplay = amountInUSD * getEffectiveRate(displayCurrency);
     }
 
     setFormData(prev => ({
@@ -357,16 +365,17 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
                       const newCurrency = e.target.value;
                       const oldCurrency = formData.currency || currentUser?.currency || 'USD';
                       
+                      // Unwind the display value back to canonical USD using the effective
+                      // (spread-inclusive) rate, then re-apply for the new currency. This is
+                      // the inverse of getConvertedBalance / handleSubmit, so no balance drift.
                       let balanceUSD = formData.balance || 0;
                       if (oldCurrency !== 'USD') {
-                        const oldRate = fxRates.find(r => r.target_currency === oldCurrency)?.rate || 1;
-                        balanceUSD = balanceUSD / oldRate;
+                        balanceUSD = balanceUSD / getEffectiveRate(oldCurrency);
                       }
 
                       let newBalance = balanceUSD;
                       if (newCurrency !== 'USD') {
-                        const newRate = fxRates.find(r => r.target_currency === newCurrency)?.rate || 1;
-                        newBalance = balanceUSD * newRate;
+                        newBalance = balanceUSD * getEffectiveRate(newCurrency);
                       }
 
                       setFormData(prev => ({ 

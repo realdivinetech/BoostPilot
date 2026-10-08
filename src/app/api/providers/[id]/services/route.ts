@@ -2,10 +2,14 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { listServices, getService } from '@/lib/providers/adapters'
 import { requireAdminAuth } from '@/lib/api/auth'
+import { canViewProviders } from '@/lib/auth-shared'
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
+  if (!canViewProviders(auth.role ?? null)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   
   const resolvedParams = await params
   const pid = Number(resolvedParams.id)
@@ -35,6 +39,9 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
+  if (!canViewProviders(auth.role ?? null)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   
   const resolvedParams = await params
   const pid = Number(resolvedParams.id)

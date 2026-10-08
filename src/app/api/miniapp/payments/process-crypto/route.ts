@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getTelegramUser } from '@/lib/telegram';
+import { verifyCryptoPayment, type CryptoNetwork } from '@/lib/payments/crypto-verify';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,7 +9,12 @@ const BOT_INTERNAL_KEY = process.env.BOT_INTERNAL_KEY;
 
 /**
  * Unified endpoint for processing verified payments from any network
- * Supports: TON, Ethereum, Polygon, BSC, Solana
+ * (TON, Ethereum, Polygon, BSC, Solana).
+ *
+ * The transaction is re-verified server-side and amountUsd is DERIVED from
+ * the chain; client-supplied amountUsd/amount/price/from/to are ignored. This
+ * closes the fake-payment vector where a caller supplied an arbitrary amount
+ * with any txHash.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -17,45 +23,44 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const { 
-      txHash, 
-      amountUsd, 
-      amount,
-      price,
+    const {
+      txHash,
       network,
-      from,
-      to
     } = await req.json();
 
     // Validate required fields
-    if (!txHash || !amountUsd || !network) {
-      return NextResponse.json({ 
-        error: 'Missing required fields: txHash, amountUsd, network' 
+    if (!txHash || typeof txHash !== 'string' || !network) {
+      return NextResponse.json({
+        error: 'Missing required fields: txHash, network'
       }, { status: 400 });
     }
 
     // Validate network
-    const validNetworks = ['ton', 'ethereum', 'polygon', 'bsc', 'solana'];
+    const validNetworks: CryptoNetwork[] = ['ton', 'ethereum', 'polygon', 'bsc', 'solana'];
     if (!validNetworks.includes(network)) {
-      return NextResponse.json({ 
-        error: `Unsupported network: ${network}` 
+      return NextResponse.json({
+        error: `Unsupported network: ${network}`
       }, { status: 400 });
     }
 
-    // Validate amount is positive
-    const amountNum = parseFloat(amountUsd.toString());
-    if (isNaN(amountNum) || amountNum <= 0) {
-      return NextResponse.json({ 
-        error: 'Invalid amount' 
+    // Verify on-chain and derive amount server-side.
+    const verified = await verifyCryptoPayment(txHash, network);
+    if (!verified.found) {
+      return NextResponse.json({
+        error: 'Payment could not be verified on-chain'
       }, { status: 400 });
     }
 
-    // Route to appropriate edge function
-    const edgeFunctionName = network === 'ton' 
+    if (!SUPABASE_URL || !BOT_INTERNAL_KEY) {
+      return NextResponse.json({ error: 'Server configuration error' }, { status: 500 });
+    }
+
+    // Route to appropriate edge function with ONLY server-derived values.
+    const edgeFunctionName = network === 'ton'
       ? 'process_ton_payment'
       : 'process_crypto_payment';
 
-    console.log(`Processing ${network} payment: ${txHash} for $${amountNum}`);
+    console.log(`Processing ${network} payment: ${txHash} for $${verified.amountUsd}`);
 
     const edgeResponse = await fetch(
       `${SUPABASE_URL}/functions/v1/${edgeFunctionName}`,
@@ -68,12 +73,12 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           userId: tgUser.id,
           txHash,
-          amountUsd: amountNum,
-          amount: parseFloat(amount.toString()),
-          price: parseFloat(price.toString()),
+          amountUsd: verified.amountUsd,
+          amount: verified.amount,
+          price: verified.price,
           network,
-          from: from || '',
-          to: to || ''
+          from: verified.from,
+          to: verified.to
         })
       }
     );
@@ -94,8 +99,8 @@ export async function POST(req: NextRequest) {
 
   } catch (error: any) {
     console.error('Process Crypto Payment Error:', error);
-    return NextResponse.json({ 
-      error: error.message || 'Internal server error' 
+    return NextResponse.json({
+      error: error.message || 'Internal server error'
     }, { status: 500 });
   }
 }

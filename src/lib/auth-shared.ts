@@ -50,12 +50,15 @@ export function canAccess(role: AdminRole | null, section: string) {
     case 'services': return canManageServices(role)
     case 'promotions': return canManagePromotions(role)
     case 'notifications': return canViewNotifications(role)
+    case 'announcements': return canViewNotifications(role)
+    case 'gateway-management': return canViewProviders(role)
+    case 'gateways': return canViewProviders(role)
     case 'fx': return role === 'owner' || role === 'admin'
     case 'deposits': return canViewDeposits(role)
     case 'orders': return canViewOrders(role)
     case 'users': return canViewUsers(role)
     case 'tickets': return canViewTickets(role)
     case 'dashboard': return canViewDashboardStats(role)
-    default: return role !== null
+    default: return false
   }
 }

@@ -2,10 +2,14 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { syncProviderServices } from '@/lib/providers/sync'
 import { requireAdminAuth } from '@/lib/api/auth'
+import { canViewProviders } from '@/lib/auth-shared'
 
 export async function POST(req: Request) {
   const auth = await requireAdminAuth(req)
   if (!auth.ok) return auth.response
+  if (!canViewProviders(auth.role ?? null)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
   
   const admin = createAdminClient()
   const { data: providers } = await admin.from('providers').select('id, name')

@@ -29,11 +29,13 @@ export async function POST(req: NextRequest) {
     const { createAdminClient } = await import('@/lib/supabase/admin');
     const adminSupabase = createAdminClient();
     
-    // 1. Get the transaction using admin client
+    // 1. Get the transaction using admin client, scoped to the requesting user
+    //    so any user can only inspect/confirm their own deposits.
     const { data: transaction, error: txError } = await adminSupabase
       .from('transactions')
       .select('*, users(*)')
       .eq('id', transactionId)
+      .eq('user_id', tgUser.id)
       .single();
 
     if (txError || !transaction) {
