@@ -24,7 +24,8 @@ async def test_balance_command():
     user_row = {"id": "user-uuid", "balance": 50.0, "currency": "USD", "loyalty_tier": "bronze"}
     tx_rows = [
         {"type": "add_fund", "amount": 10.0, "status": "completed", "created_at": "2023-01-01", "currency": "USD"},
-        {"type": "order", "amount": 5.0, "status": "completed", "created_at": "2023-01-02", "currency": "USD"},
+        {"type": "reward", "amount": 0.0, "status": "success", "created_at": "2023-01-02", "currency": "USD"},
+        {"type": "order_charge", "amount": -5.0, "status": "success", "created_at": "2023-01-03", "currency": "USD"},
     ]
 
     fake = FakeSupabase({
@@ -48,7 +49,10 @@ async def test_balance_command():
     # rejects the message with "Can't parse entities" (unbalanced '_').
     assert "add\\_fund" in args[0]
     assert "add_fund" not in args[0]
-    assert "order" in args[0]
+    # Credits (add_fund, reward) render green; debits (order_charge) red.
+    assert "🟢 add\\_fund" in args[0]
+    assert "🟢 reward" in args[0]
+    assert "🔴 order\\_charge" in args[0]
 
 
 @pytest.mark.asyncio

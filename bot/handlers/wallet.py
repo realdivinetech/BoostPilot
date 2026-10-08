@@ -78,8 +78,16 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             usd_val = convert_to_usd(tx_amount, tx_currency, include_spread=False)
             tx_val, tx_curr = get_price(usd_val, user_currency, include_spread=False)
             
-        emoji = '🟢' if tx.get('type') == 'add_fund' else '🔴'
-        tx_lines.append(f"{emoji} {md(tx.get('type', 'unknown'))}: {tx_curr} {tx_val:,.2f} ({md(tx.get('status', 'pending'))})")
+        tx_type = tx.get('type', 'unknown')
+        # Mirror the Mini App (AccountTab): credits are green, debits red.
+        # add_fund/refund/reward are money-in; order_charge is money-out.
+        is_credit = (
+            tx_amount > 0
+            or tx_type in ('add_fund', 'refund', 'reward')
+            or (tx_type == 'adjustment' and (tx.get('metadata') or {}).get('adjustment_type') == 'credit')
+        )
+        emoji = '🟢' if is_credit else '🔴'
+        tx_lines.append(f"{emoji} {md(tx_type)}: {tx_curr} {tx_val:,.2f} ({md(tx.get('status', 'pending'))})")
 
     tx_text = "\n".join(tx_lines) if tx_lines else "No recent transactions."
 
