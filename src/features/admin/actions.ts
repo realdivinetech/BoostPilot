@@ -135,6 +135,9 @@ export async function updateReferralConfig(config: any) {
   if (isNaN(bonusValue) || bonusValue < 0) {
     throw new Error('Bonus value must be non-negative');
   }
+  if (bonusType === 'percentage' && bonusValue > 100) {
+    throw new Error('Percentage bonus must be between 0 and 100');
+  }
 
   const minOrder = Number(config.min_order_for_bonus);
   if (isNaN(minOrder) || minOrder < 0) {
@@ -300,36 +303,42 @@ export async function checkDepositStatus(transactionId: string) {
 
   if (isPaid) {
     const amountUSD = parseFloat(result.payment_amount_usd || result.amount || tx.amount);
-    
-    // Increment balance
-    const { error: rpcError } = await admin.rpc('increment_balance', {
+    if (!Number.isFinite(amountUSD) || amountUSD <= 0) {
+      throw new Error('Gateway reported an invalid paid amount');
+    }
+
+    // Atomic claim + credit via the same RPC the webhook path uses: it row-locks
+    // the transaction, only credits when still pending, and dedups through
+    // webhook_logs — the old check-then-increment sequence double-credited when
+    // a concurrent check/webhook won the race.
+    const { data: rpcData, error: rpcError } = await admin.rpc('process_webhook_deposit_atomic', {
+      p_transaction_id: tx.id,
       p_user_id: tx.user_id,
-      p_amount_usd: amountUSD
+      p_gateway: gateway,
+      p_external_reference: `admin_sync_${tx.id}`,
+      p_event_type: 'admin_sync',
+      p_amount_usd: amountUSD,
+      p_metadata: {
+        ...tx.metadata,
+        heleket_status: heleketStatus,
+        confirmed_via: 'admin_sync',
+        confirmed_at: new Date().toISOString(),
+        txid: result.txid,
+        network: result.network,
+        address: result.address,
+        payer: result.from
+      }
     });
 
     if (rpcError) throw new Error(`Credit error: ${rpcError.message}`);
 
-    // Update transaction
-    const { error: updateError } = await admin
-      .from('transactions')
-      .update({
-        status: 'success',
-        metadata: {
-          ...tx.metadata,
-          heleket_status: heleketStatus,
-          confirmed_via: 'admin_sync',
-          confirmed_at: new Date().toISOString(),
-          txid: result.txid,
-          network: result.network,
-          address: result.address,
-          payer: result.from
-        }
-      })
-      .eq('id', transactionId);
-
-    if (updateError) throw new Error(`Update error: ${updateError.message}`);
+    const rpcRow = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    if (!rpcRow?.success) throw new Error(rpcRow?.message || 'Failed to credit deposit');
 
     revalidatePath('/admin/deposits');
+    if (rpcRow.already_processed) {
+      return { success: true, message: 'Transaction already processed', status: tx.status };
+    }
     return { success: true, message: 'Payment confirmed and user credited', status: 'success' };
   } else if (isFailed) {
     await admin
@@ -344,7 +353,8 @@ export async function checkDepositStatus(transactionId: string) {
           heleket_result: result
         }
       })
-      .eq('id', transactionId);
+      .eq('id', transactionId)
+      .eq('status', 'pending');
     
     revalidatePath('/admin/deposits');
     return { success: true, message: `Payment failed on gateway: ${heleketStatus}`, status: 'failed' };

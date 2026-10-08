@@ -135,7 +135,18 @@ export default function ProvidersClient({ initialProviders, platforms, role: _ro
     setBtnLoading(btnId, true);
     setConfirmDeleteId(null);
     try {
-      await deleteProvider(id);
+      const res = await deleteProvider(id);
+      if (res && !res.success && (res as any).requiresForce) {
+        const svcCount = (res as any).serviceCount ?? 0;
+        const ok = confirm(
+          `This provider has ${svcCount} service${svcCount === 1 ? '' : 's'} that will be permanently deleted as well. Delete anyway?`
+        );
+        if (ok) {
+          await deleteProvider(id, true);
+        } else {
+          return;
+        }
+      }
       (window as any)?.bpToast?.show?.('Provider deleted successfully', 'success');
     } catch (e: any) {
       (window as any)?.bpToast?.show?.(e.message || 'Failed to delete provider', 'error');

@@ -2,12 +2,12 @@
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { revalidatePath } from 'next/cache';
-import { getAdminContext, canAccess } from '@/lib/auth';
+import { getAdminContext, canEditUsers } from '@/lib/auth';
 
 export async function updateUser(id: string, data: any) {
   try {
     const { user: adminUser, role } = await getAdminContext();
-    if (!canAccess(role, 'users')) {
+    if (!canEditUsers(role)) {
       console.error(`[AdminAction] Unauthorized access attempt to updateUser by ${adminUser?.email || 'unknown'}`);
       throw new Error('Unauthorized');
     }
@@ -95,7 +95,7 @@ export async function updateUser(id: string, data: any) {
 export async function toggleBlockUser(id: string, isBlocked: boolean) {
   try {
     const { role } = await getAdminContext();
-    if (!canAccess(role, 'users')) throw new Error('Unauthorized');
+    if (!canEditUsers(role)) throw new Error('Unauthorized');
 
     const admin = createAdminClient();
     const { error } = await admin.from('users').update({ is_blocked: isBlocked }).eq('id', id);

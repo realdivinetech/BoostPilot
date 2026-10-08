@@ -109,13 +109,14 @@ export async function importProviderServices(
 
   const selectedServices = allServices.filter(s => serviceIds.includes(s.provider_service_id));
   
-  // Get existing services for this provider
+  // Get existing services for this provider (price-lock + active state are
+  // needed so a re-import doesn't undo admin decisions)
   const { data: existingServices } = await admin
     .from('services')
-    .select('id, provider_service_id')
+    .select('id, provider_service_id, is_price_locked, is_active')
     .eq('provider_id', providerId);
 
-  const existingMap = new Map(existingServices?.map(s => [s.provider_service_id, s.id]) || []);
+  const existingMap = new Map(existingServices?.map(s => [s.provider_service_id, s]) || []);
   
   // Fetch all platforms and categories to populate cache
   const { data: allPlatforms } = await admin.from('platforms').select('id, name');
@@ -246,9 +247,17 @@ export async function importProviderServices(
         updated_at: new Date().toISOString()
       };
 
-      if (!existingMap.has(s.provider_service_id)) {
+      const existing = existingMap.get(s.provider_service_id);
+      if (!existing) {
         serviceData.markup_pct = 0;
         serviceData.is_price_locked = false;
+      } else {
+        // Re-import must not undo admin decisions: keep the current
+        // active/inactive state and, when the price is locked, the edited base rate.
+        serviceData.is_active = existing.is_active ?? true;
+        if (existing.is_price_locked) {
+          delete serviceData.rate_per_1000_base;
+        }
       }
 
       writes.push(serviceData);

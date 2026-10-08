@@ -42,7 +42,7 @@ export async function updateGatewayStatus(
   reason?: string
 ) {
   try {
-    const { role } = await getAdminContext();
+    const { user, role } = await getAdminContext();
     if (!canAccess(role, 'gateway-management')) {
       throw new Error('Unauthorized');
     }
@@ -50,13 +50,19 @@ export async function updateGatewayStatus(
     const adminClient = createAdminClient();
 
     // Use the stored procedure to update status and log it
-    const { error } = await adminClient.rpc('update_gateway_status', {
+    const { data, error } = await adminClient.rpc('update_gateway_status', {
       p_gateway_id: gatewayId,
       p_new_status: newStatus,
       p_reason: reason || `Status changed to ${newStatus} by admin`,
+      p_admin_id: user?.id ?? null,
     });
 
     if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result?.success) {
+      throw new Error(result?.message || 'Gateway status update was rejected');
+    }
 
     return {
       success: true,
@@ -78,7 +84,7 @@ export async function updateGatewayFees(
   reason?: string
 ) {
   try {
-    const { role } = await getAdminContext();
+    const { user, role } = await getAdminContext();
     if (!canAccess(role, 'gateway-management')) {
       throw new Error('Unauthorized');
     }
@@ -89,14 +95,20 @@ export async function updateGatewayFees(
 
     const adminClient = createAdminClient();
 
-    const { error } = await adminClient.rpc('update_gateway_fees', {
+    const { data, error } = await adminClient.rpc('update_gateway_fees', {
       p_gateway_id: gatewayId,
       p_fee_percentage: feePercentage,
       p_fixed_fee_cents: fixedFeeCents || null,
       p_reason: reason || `Fees updated by admin`,
+      p_admin_id: user?.id ?? null,
     });
 
     if (error) throw error;
+
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result?.success) {
+      throw new Error(result?.message || 'Gateway fee update was rejected');
+    }
 
     return {
       success: true,
@@ -423,10 +435,7 @@ export async function getGatewayAuditLog(gatewayId?: string, limit: number = 50)
 
     let query = adminClient
       .from('gateway_audit_log')
-      .select(`
-        *,
-        admin:users(email, display_name)
-      `)
+      .select('*')
       .order('created_at', { ascending: false })
       .limit(limit);
 
