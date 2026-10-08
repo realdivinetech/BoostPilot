@@ -179,7 +179,6 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
     query = update.callback_query
     if not query:
         return
-    await query.answer()
     cancel_active(update)
 
     data = query.data
@@ -193,27 +192,38 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
     if data.startswith("sub_"):
         try:
             _, rest = data.split("_", 1)
-            platform_id_str, category_id_str = rest.split("::", 1)
-            platform_id = int(platform_id_str)
+            _platform_id_str, category_id_str = rest.split("::", 1)
             category_id = int(category_id_str)
         except (ValueError, IndexError):
             return
-            
-        # Get category name
-        cat_res = safe_db_execute(supabase.table("categories").select("name").eq("id", category_id).maybe_single())
-        category_label = cat_res.data.get('name', 'Unknown') if (cat_res and cat_res.data and isinstance(cat_res.data, dict)) else 'Unknown'
-        
-        services_res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True))
-        services = services_res.data if services_res and services_res.data else []
-    else:
-        # Fallback for old style if any remains
-        try:
-            category_name = data.split("_")[1]
-        except IndexError:
+    elif data.startswith("cat_"):
+        # Legacy button still live in old messages: cat_{id} or cat_{name}.
+        # Resolve either form to a modern category_id; never fall back to the
+        # deprecated services.category text column.
+        raw = data[4:]
+        category_id = None
+        if raw:
+            try:
+                category_id = int(raw)
+            except ValueError:
+                name_res = safe_db_execute(supabase.table("categories").select("id").eq("name", raw).maybe_single())
+                if name_res and name_res.data and isinstance(name_res.data, dict):
+                    category_id = name_res.data.get('id')
+        if category_id is None:
+            # First (and only) answer carries the toast.
+            await answer_callback(query, "⌛ This category is no longer available. Tap /start to refresh the list.")
             return
-        res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category", category_name).eq("is_active", True))
-        services = res.data if res and res.data else []
-        category_label = category_name
+    else:
+        return
+
+    await query.answer()
+
+    # Get category name
+    cat_res = safe_db_execute(supabase.table("categories").select("name").eq("id", category_id).maybe_single())
+    category_label = cat_res.data.get('name', 'Unknown') if (cat_res and cat_res.data and isinstance(cat_res.data, dict)) else 'Unknown'
+
+    services_res = safe_db_execute(supabase.table("services").select("*, categories:category_id(*), platforms:platform_id(*), providers:provider_id(*)").eq("category_id", category_id).eq("is_active", True))
+    services = services_res.data if services_res and services_res.data else []
     
     # Get user currency for price display
     user_res = safe_db_execute(supabase.table("users").select("currency").eq("telegram_id", user.id).maybe_single())

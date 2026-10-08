@@ -164,3 +164,93 @@ async def test_show_services_in_category():
     reply_markup = kwargs.get('reply_markup')
     flat_keyboard = [button.text for row in reply_markup.inline_keyboard for button in row]
     assert any("Insta Follower 1" in label for label in flat_keyboard)
+
+
+@pytest.mark.asyncio
+async def test_show_services_in_legacy_cat_id():
+    # Old messages still carry cat_{id} buttons; they must resolve via
+    # category_id like modern sub_ buttons, not the deprecated text column.
+    update = AsyncMock()
+    update.effective_user.id = 12345678
+    update.callback_query.data = "cat_11"
+    update.callback_query.answer = AsyncMock()
+    update.callback_query.edit_message_text = AsyncMock()
+    context = MagicMock()
+
+    services = [
+        {"id": 1, "name": "Insta Follower 1", "category_id": 11, "rate_per_1000_base": 1.0}
+    ]
+
+    fake = FakeSupabase({
+        'categories': optional({"name": "Followers"}),
+        'services': lambda q: services,
+        'users': optional({"currency": "USD"}),
+    })
+
+    with patch('handlers.orders.supabase', fake), \
+         patch('handlers.orders.get_price') as mock_get_price:
+        mock_get_price.return_value = (1.0, "USD")
+        from handlers.orders import show_services_in_category
+        await show_services_in_category(update, context)
+
+    update.callback_query.answer.assert_called_once()
+    args, _ = update.callback_query.edit_message_text.call_args
+    assert "Followers" in args[0]
+
+
+@pytest.mark.asyncio
+async def test_show_services_in_legacy_cat_name():
+    # cat_{name} buttons from the oldest messages resolve by looking up the
+    # category name -> id, then use the modern id-based query.
+    update = AsyncMock()
+    update.effective_user.id = 12345678
+    update.callback_query.data = "cat_Followers"
+    update.callback_query.answer = AsyncMock()
+    update.callback_query.edit_message_text = AsyncMock()
+    context = MagicMock()
+
+    services = [
+        {"id": 1, "name": "Insta Follower 1", "category_id": 11, "rate_per_1000_base": 1.0}
+    ]
+
+    fake = FakeSupabase({
+        'categories': optional({"id": 11, "name": "Followers"}),
+        'services': lambda q: services,
+        'users': optional({"currency": "USD"}),
+    })
+
+    with patch('handlers.orders.supabase', fake), \
+         patch('handlers.orders.get_price') as mock_get_price:
+        mock_get_price.return_value = (1.0, "USD")
+        from handlers.orders import show_services_in_category
+        await show_services_in_category(update, context)
+
+    update.callback_query.answer.assert_called_once()
+    args, _ = update.callback_query.edit_message_text.call_args
+    assert "Followers" in args[0]
+
+
+@pytest.mark.asyncio
+async def test_legacy_cat_unresolvable_gives_feedback():
+    # A cat_ button whose category no longer exists must show a toast on the
+    # FIRST answer (Telegram rejects a second answer) and never query services.
+    update = AsyncMock()
+    update.effective_user.id = 12345678
+    update.callback_query.data = "cat_Gone"
+    update.callback_query.answer = AsyncMock()
+    update.callback_query.edit_message_text = AsyncMock()
+    context = MagicMock()
+
+    fake = FakeSupabase({
+        'categories': optional({"name": "Something Else"}),
+    })
+
+    with patch('handlers.orders.supabase', fake):
+        from handlers.orders import show_services_in_category
+        await show_services_in_category(update, context)
+
+    update.callback_query.answer.assert_called_once()
+    args, kwargs = update.callback_query.answer.call_args
+    assert "no longer available" in args[0]
+    assert kwargs.get("show_alert") is False
+    update.callback_query.edit_message_text.assert_not_called()
