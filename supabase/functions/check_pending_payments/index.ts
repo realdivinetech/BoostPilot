@@ -23,14 +23,20 @@ serve(async (req: Request) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
-  // Security check: Either a secret header or an internal Supabase trigger
-  const cronSecretHeader = req.headers.get('x-cron-secret');
-  if (CRON_SECRET && cronSecretHeader !== CRON_SECRET) {
-    // If it's not the secret, check if it's an internal call from Supabase (optional, but safer to just use secret)
-    // For now, we'll just log it and proceed if no secret is set (for testing)
-    if (CRON_SECRET) {
-        return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
-    }
+  // Security: this function CREDITS user balances, so it must never be
+  // reachable anonymously — even with no secret configured. The pg_cron
+  // scheduler authenticates with the service-role bearer, so require it.
+  // (An x-cron-secret header is still accepted as an alternative when
+  // CRON_SECRET is configured.)
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const authorization = req.headers.get('authorization') ?? '';
+  const cronSecretHeader = req.headers.get('x-cron-secret') ?? '';
+  const hasValidCronSecret = !!CRON_SECRET && cronSecretHeader === CRON_SECRET;
+  if (
+    serviceRoleKey.length === 0 ||
+    (authorization !== `Bearer ${serviceRoleKey}` && !hasValidCronSecret)
+  ) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
   }
 
   try {
@@ -189,9 +195,32 @@ serve(async (req: Request) => {
               // Korapay returns { status: true, data: {...} } for success
               if (checkResult && (checkResult.status === true || checkResult.status === 'success') && checkResult.data?.status === 'success') {
                 const data = checkResult.data;
-                const amountPaidLocal = data.amount_paid || data.amount;
+                const amountPaidLocal = Number(data.amount_paid ?? data.amount ?? 0);
+                const expectedLocal = Number(tx.metadata?.amount_local ?? amountPaidLocal);
                 const fxRate = tx.metadata?.fx_rate || 1.0;
                 
+                // The user was charged a ROUNDED local amount (create/route.ts
+                // Math.round), so the paid amount legitimately differs from the
+                // exact conversion by a few local units. Accept up to 1 local
+                // unit or 1% — anything larger is a wrong_amount and must never
+                // silently credit the float recomputed from the paid amount.
+                const tolerance = Math.max(1, Math.abs(expectedLocal) * 0.01);
+                if (Math.abs(amountPaidLocal - expectedLocal) > tolerance) {
+                  console.warn(`[Cron] Korapay tx ${tx.id} amount mismatch: paid ${amountPaidLocal}, expected ${expectedLocal} — marking failed`);
+                  await supabase.from('transactions').update({
+                    status: 'failed',
+                    metadata: {
+                      ...tx.metadata,
+                      cron_check_payload: checkResult,
+                      failed_at: new Date().toISOString(),
+                      failure_reason: 'amount_mismatch'
+                    }
+                  }).eq('id', tx.id);
+                  results.push({ id: tx.id, status: 'failed', message: 'amount_mismatch' });
+                  continue;
+                }
+
+                // Credit the intended charge (tx.amount), not a recomputed float.
                 const { data: gatewaySettings } = await supabase
                   .from('settings')
                   .select('value')
@@ -200,7 +229,7 @@ serve(async (req: Request) => {
                 
                 const markupPct = gatewaySettings?.value?.korapay?.markup_pct || 1.5;
                 const markupMultiplier = 1 + (markupPct / 100);
-                const actualAmountUSD = amountPaidLocal / (fxRate * markupMultiplier);
+                const actualAmountUSD = Number(tx.amount || 0);
 
                 // Update transaction and user balance atomically using the new idempotent RPC
                 const cronReference = `cron_${tx.id}_${new Date().toISOString()}`;
@@ -215,7 +244,11 @@ serve(async (req: Request) => {
                     ...tx.metadata,
                     cron_check_payload: checkResult,
                     confirmed_at: new Date().toISOString(),
-                    confirmed_via: 'cron'
+                    confirmed_via: 'cron',
+                    paid_local: amountPaidLocal,
+                    expected_local: expectedLocal,
+                    fx_rate: fxRate,
+                    markup_multiplier: markupMultiplier
                   }
                 });
 

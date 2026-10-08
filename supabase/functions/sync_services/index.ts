@@ -91,6 +91,22 @@ serve(async (req: Request) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  // This function reads provider API credentials and rewrites the service
+  // catalog — do not let it be called anonymously. The gateway cannot be relied
+  // on for this, so require the service-role bearer, which is exactly what the
+  // pg_cron scheduler sends.
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const authorization = req.headers.get('authorization') ?? '';
+  if (
+    serviceRoleKey.length === 0 ||
+    authorization !== `Bearer ${serviceRoleKey}`
+  ) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const supabaseClient = createClient(
       Deno.env.get('SUPABASE_URL') ?? '',

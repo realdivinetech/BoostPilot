@@ -11,6 +11,21 @@ serve(async (req: Request) => {
     return new Response("ok", { headers: corsHeaders })
   }
 
+  // This function rewrites global FX rates used by every conversion and can
+  // break pricing — it must never be reachable anonymously. Require the
+  // service-role bearer.
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const authorization = req.headers.get("authorization") ?? "";
+  if (
+    serviceRoleKey.length === 0 ||
+    authorization !== `Bearer ${serviceRoleKey}`
+  ) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   try {
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL") ?? "",

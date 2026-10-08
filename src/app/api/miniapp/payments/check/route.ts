@@ -156,22 +156,34 @@ export async function POST(req: NextRequest) {
         amountUSD = parseFloat(providerResult.result?.payment_amount_usd || providerResult.payment_amount_usd || transaction.amount);
       } else if (gateway === 'korapay') {
         const kData = providerResult.data;
-        const amountPaidLocal = kData.amount_paid || kData.amount;
-        const expectedAmountLocal = kData.amount;
-        
-        if (amountPaidLocal !== expectedAmountLocal) {
-          const fxRate = transaction.metadata?.fx_rate || 1.0;
-          // Fetch settings for markup
-          const { data: settings } = await adminSupabase
-            .from('settings')
-            .select('value')
-            .eq('key', 'gateways')
-            .single();
-          
-          const markupPct = settings?.value?.korapay?.markup_pct || 1.5;
-          const markupMultiplier = 1 + (markupPct / 100);
-          amountUSD = amountPaidLocal / (fxRate * markupMultiplier);
+        const amountPaidLocal = Number(kData.amount_paid ?? kData.amount ?? 0);
+        const expectedAmountLocal = Number(transaction.metadata?.amount_local ?? kData.amount ?? 0);
+
+        // The user was charged a ROUNDED local amount (create/route.ts
+        // Math.round), so the paid amount may differ from the exact conversion
+        // by a few local units. Accept up to 1 local unit or 1%; anything larger
+        // is a wrong_amount and must fail rather than credit a float-derived
+        // drift. Within tolerance, credit the intended USD charge.
+        const tolerance = Math.max(1, Math.abs(expectedAmountLocal) * 0.01);
+        if (Math.abs(amountPaidLocal - expectedAmountLocal) > tolerance) {
+          await adminSupabase.from('transactions').update({
+            status: 'failed',
+            metadata: {
+              ...transaction.metadata,
+              check_payload: providerResult,
+              failed_at: new Date().toISOString(),
+              failure_reason: 'amount_mismatch'
+            }
+          }).eq('id', transaction.id);
+
+          return NextResponse.json({
+            success: true,
+            status: 'failed',
+            message: 'Paid amount does not match the requested charge.'
+          });
         }
+
+        amountUSD = transaction.amount;
       }
       
       // Use atomic RPC to process the successful deposit and avoid duplicate credits

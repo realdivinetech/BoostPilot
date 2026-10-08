@@ -13,6 +13,24 @@ serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  // This endpoint places PRE-PAID scheduled orders with the provider and can
+  // mark orders failed, so it must never be reachable anonymously. The gateway
+  // cannot be relied on for this (the function may be deployed with
+  // verify_jwt: false, and even with JWT verification the public anon key would
+  // satisfy it). Require the service-role key, which is exactly the bearer the
+  // pg_cron scheduler sends.
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const authorization = req.headers.get('authorization') ?? '';
+  if (
+    serviceRoleKey.length === 0 ||
+    authorization !== `Bearer ${serviceRoleKey}`
+  ) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -27,7 +45,7 @@ serve(async (req) => {
     // 1. Find all pending orders that are scheduled to run now
     const { data: dueOrders, error: fetchError } = await supabaseClient
       .from('orders')
-      .select('id, user_id, service_id, link, quantity, charge, charge_usd, currency, details, drip, services(*, providers(*))')
+      .select('id, user_id, service_id, link, quantity, start_count, remaining, charge, charge_usd, currency, details, drip, services(*, providers(*))')
       .eq('status', 'pending')
       .not('schedule_at', 'is', null)
       .lte('schedule_at', now)
@@ -51,19 +69,36 @@ serve(async (req) => {
     let processedCount = 0;
     let failedCount = 0;
 
+    // A scheduled order was already paid at creation time, so a failure to place
+    // it must never leave the money with us. Route every failure through the
+    // canonical sync_order_status refund path (balance + ledger + spend floor),
+    // which also flips the order to 'failed' atomically.
+    const refundAndFail = async (order: any, reason: string) => {
+      const { error: rpcError } = await supabaseClient.rpc('sync_order_status', {
+        p_order_id: order.id,
+        p_new_status: 'failed',
+        p_remains: 0,
+        p_start_count: order.start_count ?? order.quantity,
+        p_refund_amount: Number(order.charge || 0),
+        p_refund_reason: reason,
+        p_cost: null,
+        p_is_manual_override: false
+      });
+      if (rpcError) {
+        console.error(`[Scheduled Orders] Failed to refund order ${order.id}:`, rpcError);
+      }
+    };
+
     for (const order of dueOrders) {
       try {
         const service = order.services;
         const provider = service?.providers;
 
         if (!service || !provider) {
-          console.warn(`[Scheduled Orders] Order ${order.id} has invalid service/provider, marking as failed`);
-          
-          await supabaseClient
-            .from('orders')
-            .update({ status: 'failed', updated_at: new Date().toISOString() })
-            .eq('id', order.id);
-          
+          console.warn(`[Scheduled Orders] Order ${order.id} has invalid service/provider, refunding and marking as failed`);
+
+          await refundAndFail(order, 'Scheduled order: invalid service or provider');
+
           failedCount++;
           continue;
         }
@@ -72,13 +107,10 @@ serve(async (req) => {
         const apiKey = provider.api_key;
 
         if (!apiUrl || !apiKey) {
-          console.warn(`[Scheduled Orders] Order ${order.id} provider missing API credentials`);
-          
-          await supabaseClient
-            .from('orders')
-            .update({ status: 'failed', updated_at: new Date().toISOString() })
-            .eq('id', order.id);
-          
+          console.warn(`[Scheduled Orders] Order ${order.id} provider missing API credentials, refunding and marking as failed`);
+
+          await refundAndFail(order, 'Scheduled order: provider missing API credentials');
+
           failedCount++;
           continue;
         }
@@ -185,14 +217,12 @@ serve(async (req) => {
         console.error(`[Scheduled Orders] Error processing order ${dueOrders.indexOf(order)}:`, error);
         failedCount++;
 
-        // Mark order as failed
+        // Mark order as failed AND refund (money was already debited at creation)
         try {
-          await supabaseClient
-            .from('orders')
-            .update({ status: 'failed', updated_at: new Date().toISOString() })
-            .eq('id', order.id);
+          const reason = error instanceof Error ? error.message : String(error);
+          await refundAndFail(order, `Scheduled order: provider placement failed (${reason})`);
         } catch (err) {
-          console.error(`[Scheduled Orders] Failed to mark order ${order.id} as failed:`, err);
+          console.error(`[Scheduled Orders] Failed to refund order ${order.id}:`, err);
         }
       }
     }

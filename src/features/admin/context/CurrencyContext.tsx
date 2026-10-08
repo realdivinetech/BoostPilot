@@ -61,12 +61,15 @@ export function CurrencyProvider({ children, initialFxRates = [] }: { children: 
   const formatPrice = (amount: number, fromCurrency: string = 'USD') => {
     if (!amount) return `${currency} 0.00`;
 
-    // 1. Convert to USD first if not already USD
+    // 1. Convert to USD first if not already USD. The forward leg below applies
+    //    spread (rate * (1 + spread)), so the unwind must divide by the same
+    //    effective rate or the two directions stop matching.
     let amountInUsd = amount;
     if (fromCurrency !== 'USD') {
       const fromRate = fxRates.find(r => r.target_currency === fromCurrency);
       if (fromRate) {
-        amountInUsd = amount / fromRate.rate;
+        const spreadMultiplier = 1 + (Number(fromRate.spread_pct || 0) / 100);
+        amountInUsd = amount / (fromRate.rate * spreadMultiplier);
       }
     }
 

@@ -11,6 +11,23 @@ serve(async (req: Request) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  // This function auto-syncs provider statuses and can issue REFUNDS, so it
+  // must never be reachable anonymously. The gateway cannot be relied on for
+  // this (verify_jwt: false, and even with JWT verification the public anon key
+  // would satisfy it). Require the service-role key, which is exactly the
+  // bearer the pg_cron scheduler sends.
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
+  const authorization = req.headers.get('authorization') ?? '';
+  if (
+    serviceRoleKey.length === 0 ||
+    authorization !== `Bearer ${serviceRoleKey}`
+  ) {
+    return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
+  }
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL')
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')

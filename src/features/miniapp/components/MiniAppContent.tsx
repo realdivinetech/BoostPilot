@@ -2018,7 +2018,11 @@ export default function MiniAppContent() {
     if (fromCurrency !== 'USD') {
       const fromRate = rates.find((r: any) => r && r.target_currency === fromCurrency);
       if (fromRate && typeof fromRate.rate === 'number' && fromRate.rate > 0) {
-        amountInUSD = numericAmount / fromRate.rate;
+        // The forward leg applies spread (rate * (1 + spread)), so when spread is
+        // requested the unwind must divide by the same effective rate or the two
+        // directions stop matching.
+        const fromSpreadMultiplier = includeSpread ? (1 + ((fromRate.spread_pct || 0) / 100)) : 1;
+        amountInUSD = numericAmount / (fromRate.rate * fromSpreadMultiplier);
       } else if (fromRate && (!fromRate.rate || fromRate.rate <= 0)) {
         console.warn(`Invalid FX rate for ${fromCurrency}:`, fromRate);
         return { amount: numericAmount, currency: 'USD' };
