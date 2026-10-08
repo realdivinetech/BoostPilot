@@ -47,9 +47,18 @@ class KorapayGateway(PaymentGateway):
             if currency not in supported_currencies:
                 return {"status": "error", "message": f"Currency {currency} is not supported by Korapay"}
 
-            # Korapay expects amount as a number
+            # Korapay expects amount as a number. Round to 2 minor-unit decimals
+            # (half-up) at the boundary so the invoice amount never carries float
+            # drift that would mismatch the stored reference the webhook compares.
+            def _quantize_money(value):
+                from decimal import Decimal, ROUND_HALF_UP
+                try:
+                    return float(Decimal(str(value)).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
+                except Exception:
+                    return float(value)
+
             data = {
-                "amount": float(amount),
+                "amount": _quantize_money(amount),
                 "currency": currency,
                 "reference": order_id,
                 "notification_url": url_callback,

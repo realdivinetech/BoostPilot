@@ -1,6 +1,6 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase, safe_db_execute
+from database import supabase, safe_db_execute, safe_float, quantize_money, is_valid_money
 from postgrest.types import CountMethod
 from handlers.error_handler import handler_error_wrapper, safe_reply
 import logging
@@ -116,7 +116,13 @@ async def process_promo_redemption(user, code: str):
 
         # 4. Apply Benefit
         if promo['type'] == 'fixed':
-            amount = promo['discount_value']
+            # The credit amount comes from the admin-edited promo row; guard it
+            # so a zero, negative, or non-finite discount_value can never reach
+            # increment_balance (which would debit the user instead of crediting).
+            amount = safe_float(promo.get('discount_value'))
+            if not is_valid_money(amount, minimum=0):
+                return "❌ **This promo has an invalid reward value. Contact support.**"
+            amount = quantize_money(amount, places=2)
             # Call increment_balance RPC
             safe_db_execute(supabase.rpc("increment_balance", {"p_user_id": user_db_id, "p_amount_usd": amount}))
             
@@ -197,7 +203,7 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         # Get total referral earnings
         earn_res = safe_db_execute(supabase.table("transactions").select("amount").eq("user_id", u['id']).eq("type", "reward").eq("status", "success"))
         earn_data = earn_res.data if earn_res and earn_res.data else []
-        total_earned_usd = sum(float(t['amount']) for t in earn_data)
+        total_earned_usd = sum(safe_float(t.get('amount')) for t in earn_data)
 
         # Get referral commission % from settings
         comm_pct = 5.0

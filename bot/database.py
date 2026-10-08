@@ -70,6 +70,35 @@ def safe_float(value, default=0.0):
     except (ValueError, TypeError):
         return default
 
+def quantize_money(value, places=2):
+    """
+    Round a money amount to `places` decimals using half-up rounding, the same
+    convention the database numeric columns use. Money is handled as float
+    through the bot, so every amount that crosses a payment boundary (invoice
+    payload, stored pending reference, credits) must be rounded to its final
+    precision first or the value the user is charged can drift from what the
+    webhook later validates against.
+    """
+    from decimal import Decimal, ROUND_HALF_UP, InvalidOperation
+    try:
+        amount = Decimal(str(value))
+        return float(amount.quantize(Decimal('1e-%d' % places), rounding=ROUND_HALF_UP))
+    except (ValueError, TypeError, InvalidOperation, ArithmeticError):
+        return safe_float(value, 0.0)
+
+def is_valid_money(value, minimum=0):
+    """
+    True only when `value` is a finite number greater than `minimum`. Guards the
+    private user's deposit input and promo credits from NaN/Inf/negative
+    amounts, which otherwise reach gateway and credit calls as-is.
+    """
+    import math
+    try:
+        amount = float(value)
+    except (ValueError, TypeError):
+        return False
+    return math.isfinite(amount) and amount > minimum
+
 def get_price(usd_amount: float, target_currency: str, include_spread: bool = True):
     """
     Converts USD amount to target currency using fx_rates table.

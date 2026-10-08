@@ -1,7 +1,7 @@
 import logging
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
-from database import supabase, get_price, safe_float, safe_db_execute, convert_currency
+from database import supabase, get_price, safe_float, safe_db_execute, convert_currency, quantize_money, is_valid_money
 from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
 from handlers.error_handler import handler_error_wrapper, safe_reply
@@ -173,14 +173,23 @@ async def prompt_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYP
 async def handle_custom_amount(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not update.message or not update.message.text:
         return ENTER_AMOUNT
-        
+
     text = update.message.text
     try:
         amount_usd = float(text)
     except ValueError:
         await update.message.reply_text("Please enter a valid number (e.g., 25.50).")
         return ENTER_AMOUNT
-        
+
+    if not is_valid_money(amount_usd, minimum=0):
+        await update.message.reply_text("Please enter an amount greater than zero.")
+        return ENTER_AMOUNT
+
+    # The gateway bills in 2-decimal minor units and the webhook validates
+    # against the stored amount, so round the custom input to the same
+    # precision before the invoice is created and the reference is stored.
+    amount_usd = quantize_money(amount_usd, places=2)
+
     # Generate Link (Limits will be checked inside generate_payment_link_logic)
     return await generate_payment_link_logic(update, context, amount_usd)
 
@@ -215,6 +224,17 @@ async def generate_payment_link_logic(update: Update, context: ContextTypes.DEFA
     user = update.effective_user
     if not user:
         return ConversationHandler.END
+
+    # One boundary where the amount must reflect what the gateway will charge
+    # and what the webhook will later validate against.
+    if not is_valid_money(amount_usd, minimum=0):
+        text = "❌ **Amount must be greater than zero.**"
+        if query:
+            await query.edit_message_text(text)
+        elif update.message:
+            await update.message.reply_text(text)
+        return ConversationHandler.END
+    amount_usd = quantize_money(amount_usd, places=2)
     
     # Check if gateway is enabled and get limits
     settings_res = safe_db_execute(supabase.table("settings").select("value").eq("key", "gateways").maybe_single())
