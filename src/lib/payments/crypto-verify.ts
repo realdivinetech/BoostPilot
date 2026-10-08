@@ -22,9 +22,8 @@ export interface VerifiedCryptoPayment {
   to: string
 }
 
-const TONCENTER_API_URL = 'https://tonapi.io/v2'
+const TON_API_BASE = 'https://tonapi.io/v2'
 const TON_WALLET_ADDRESS = process.env.TON_WALLET_ADDRESS
-const TONCENTER_API_KEY = process.env.TONCENTER_API_KEY
 
 const SOLANA_RPC_URL = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com'
 const SOL_WALLET_ADDRESS = process.env.SOL_WALLET_ADDRESS
@@ -64,38 +63,198 @@ async function getPriceUsd(id: string, fallback: number): Promise<number> {
   }
 }
 
-async function verifyTon(txHash: string): Promise<{ amount: number; from: string; to: string } | null> {
-  if (!TONCENTER_API_KEY || !TON_WALLET_ADDRESS) {
-    console.error('TON configuration missing')
+interface TonApiMessage {
+  source?: { address?: string }
+  destination?: { address?: string }
+  value?: number | string
+}
+
+interface TonApiTransaction {
+  hash?: string
+  utime?: number
+  success?: boolean
+  in_msg?: TonApiMessage
+}
+
+export interface TonPaymentRecord {
+  hash: string
+  amount: number // TON
+  from: string
+  to: string
+  utime: number
+}
+
+/**
+ * Normalize a TON address (friendly base64/base64url or raw `workchain:hex`)
+ * to lowercase raw form so addresses from TonConnect, TonAPI and env vars can
+ * be compared. Throws on malformed input.
+ */
+export function tonAddressToRaw(address: string): string {
+  const trimmed = (address || '').trim()
+  if (/^-?\d+:[0-9a-f]{64}$/i.test(trimmed)) return trimmed.toLowerCase()
+  const buf = Buffer.from(trimmed.replace(/-/g, '+').replace(/_/g, '/'), 'base64')
+  if (buf.length !== 36) throw new Error('Invalid TON address')
+  const workchain = buf.readInt8(1)
+  const hash = buf.subarray(2, 34).toString('hex')
+  return `${workchain}:${hash}`
+}
+
+async function fetchTonTransaction(txHash: string): Promise<TonApiTransaction | null> {
+  if (!TON_WALLET_ADDRESS) {
+    console.error('TON wallet configuration missing')
     return null
   }
+  if (!/^[0-9a-f]{64}$/i.test(txHash)) return null
 
-  const response = await fetch(`${TONCENTER_API_URL}/transactions?hash=${txHash}`, {
-    headers: {
-      'Authorization': `Bearer ${TONCENTER_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-  })
-
-  if (!response.ok) {
-    console.error('Toncenter API error:', response.status)
+  try {
+    // TonAPI hash lookup — this endpoint requires no authentication.
+    const response = await fetch(`${TON_API_BASE}/blockchain/transactions/${txHash.toLowerCase()}`)
+    if (!response.ok) {
+      console.error('TonAPI error:', response.status)
+      return null
+    }
+    const tx = await response.json() as TonApiTransaction
+    return tx && typeof tx.hash === 'string' ? tx : null
+  } catch (error) {
+    console.error('TonAPI fetch error:', error)
     return null
   }
+}
 
-  const data = await response.json()
-  const transaction = data.transactions?.[0]
-  if (!transaction) return null
-
-  // Verify it is an outgoing transfer to our wallet and finalized (block_ref set).
-  const outgoing = transaction.out_msgs?.[0]
-  if (!outgoing || outgoing.destination?.address !== TON_WALLET_ADDRESS) return null
-  if (!transaction.in_msg?.source || !transaction.block_ref?.seq_no) return null
-
+/**
+ * Validate a TonAPI transaction as an incoming payment to our wallet:
+ * successful, positive value, in_msg destination = our wallet.
+ */
+function parseIncomingTonPayment(tx: TonApiTransaction, walletRaw: string): TonPaymentRecord | null {
+  if (!tx.success || !tx.hash || typeof tx.utime !== 'number') return null
+  const inMsg = tx.in_msg
+  if (!inMsg?.source?.address || !inMsg.destination?.address) return null
+  try {
+    if (tonAddressToRaw(inMsg.destination.address) !== walletRaw) return null
+  } catch {
+    return null
+  }
+  const value = Number(inMsg.value || 0)
+  if (value <= 0) return null
   return {
-    amount: Number(outgoing.value || '0') / 1e9,
-    from: outgoing.source?.address || '',
-    to: outgoing.destination?.address || '',
+    hash: tx.hash,
+    amount: value / 1e9,
+    from: inMsg.source.address,
+    to: inMsg.destination.address,
+    utime: tx.utime,
   }
+}
+
+const TON_MAX_AGE_SEC = 24 * 60 * 60
+
+async function verifyTon(txHash: string): Promise<{ amount: number; from: string; to: string } | null> {
+  if (!TON_WALLET_ADDRESS) {
+    console.error('TON wallet configuration missing')
+    return null
+  }
+
+  const tx = await fetchTonTransaction(txHash)
+  if (!tx) return null
+
+  const payment = parseIncomingTonPayment(tx, tonAddressToRaw(TON_WALLET_ADDRESS))
+  if (!payment) return null
+
+  // Reject stale transactions so an old hash can never be replayed for credit.
+  if (payment.utime < Math.floor(Date.now() / 1000) - TON_MAX_AGE_SEC) return null
+
+  return { amount: payment.amount, from: payment.from, to: payment.to }
+}
+
+/**
+ * Direct lookup when the caller already holds a real on-chain tx hash.
+ */
+export async function verifyTonPayment(txHash: string): Promise<TonPaymentRecord | null> {
+  if (!TON_WALLET_ADDRESS) return null
+  try {
+    const tx = await fetchTonTransaction(txHash)
+    if (!tx) return null
+    const payment = parseIncomingTonPayment(tx, tonAddressToRaw(TON_WALLET_ADDRESS))
+    if (!payment) return null
+    if (payment.utime < Math.floor(Date.now() / 1000) - TON_MAX_AGE_SEC) return null
+    return payment
+  } catch (error) {
+    console.error('verifyTonPayment error:', error)
+    return null
+  }
+}
+
+/**
+ * TonConnect wallets return a message BOC instead of a tx hash, so after the
+ * client sends a payment we scan our own wallet's recent incoming transactions
+ * and match on: destination = our wallet, source = the payer's connected
+ * address, value ≈ expected amount, and a fresh timestamp. Returns null when
+ * nothing matches yet (the tx may still be propagating — the caller retries).
+ */
+export async function discoverTonPayment(options: {
+  sender?: string
+  amountTon?: number
+  windowSec?: number
+  limit?: number
+}): Promise<TonPaymentRecord | null> {
+  if (!TON_WALLET_ADDRESS) {
+    console.error('TON wallet configuration missing')
+    return null
+  }
+
+  let walletRaw: string
+  let senderRaw: string | null = null
+  try {
+    walletRaw = tonAddressToRaw(TON_WALLET_ADDRESS)
+    if (options.sender) senderRaw = tonAddressToRaw(options.sender)
+  } catch (error) {
+    console.error('Invalid TON address:', error)
+    return null
+  }
+
+  const windowSec = options.windowSec ?? 900 // 15 minutes
+  const now = Math.floor(Date.now() / 1000)
+  const since = now - windowSec
+  const limit = options.limit ?? 25
+
+  try {
+    const response = await fetch(
+      `${TON_API_BASE}/blockchain/accounts/${encodeURIComponent(TON_WALLET_ADDRESS)}/transactions?limit=${limit}&sort=-utime`
+    )
+    if (!response.ok) {
+      console.error('TonAPI account transactions error:', response.status)
+      return null
+    }
+
+    const data = await response.json() as { transactions?: TonApiTransaction[] }
+
+    const expectedNanotons =
+      typeof options.amountTon === 'number' && options.amountTon > 0
+        ? Math.round(options.amountTon * 1e9)
+        : null
+    // 1% (min 0.001 TON) absorbs rounding between the client's price quote
+    // and the exact amount signed by the wallet.
+    const tolerance = expectedNanotons !== null ? Math.max(1_000_000, Math.round(expectedNanotons * 0.01)) : 0
+
+    for (const tx of data.transactions || []) {
+      const payment = parseIncomingTonPayment(tx, walletRaw)
+      if (!payment) continue
+      if (payment.utime < since || payment.utime > now + 60) continue
+      if (senderRaw) {
+        try {
+          if (tonAddressToRaw(payment.from) !== senderRaw) continue
+        } catch {
+          continue
+        }
+      }
+      const valueNanotons = Math.round(payment.amount * 1e9)
+      if (expectedNanotons !== null && Math.abs(valueNanotons - expectedNanotons) > tolerance) continue
+      return payment
+    }
+  } catch (error) {
+    console.error('discoverTonPayment error:', error)
+  }
+
+  return null
 }
 
 async function verifyEvm(

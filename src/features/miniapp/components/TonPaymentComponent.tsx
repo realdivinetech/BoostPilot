@@ -11,6 +11,9 @@ interface TonPaymentProps {
   triggerHaptic: (style: 'light' | 'medium' | 'heavy' | 'success' | 'warning' | 'error' | 'selection') => void;
 }
 
+/** Unix timestamp (seconds) for a TonConnect request's validUntil field. */
+const validUntilInSeconds = (secondsFromNow: number) => Math.floor(Date.now() / 1000) + secondsFromNow;
+
 export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
   theme,
   paymentAmount,
@@ -104,23 +107,35 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
         throw new Error('Recipient wallet not configured');
       }
 
+      if (tonAmount === '...' || !tonPrice) {
+        throw new Error('TON price not loaded yet, try again in a moment');
+      }
+
       // Prepare transaction (in nanotons)
       const nanotons = Math.floor(parseFloat(tonAmount) * 1e9);
+      // TonConnect's SendTransactionRequest allows ONLY validUntil/network/from/messages —
+      // any other top-level key fails client-side validation with
+      // "Request contains extra properties".
       const transaction = {
-        destination: recipientAddress,
-        amount: nanotons.toString(),
-        body: undefined, // No message needed for simple payment
+        validUntil: validUntilInSeconds(300),
+        messages: [
+          {
+            address: recipientAddress,
+            amount: nanotons.toString(),
+          },
+        ],
       };
 
-      // Send transaction
+      // Send transaction. The wallet returns a message BOC (not a tx hash);
+      // the server resolves the real on-chain tx during verification.
       const result = await wallet.sendTransaction(transaction);
-      const txHash = typeof result === 'string' ? result : (result as any).boc || '';
-      setTxHash(txHash);
+      const boc = typeof result === 'string' ? result : (result as any)?.boc || '';
+      setTxHash(boc);
       setTxStatus('pending');
       triggerHaptic('success');
 
       // Poll for transaction verification
-      verifyTransaction(txHash);
+      verifyTransaction(boc);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Payment failed';
       reportError(message);
@@ -146,13 +161,20 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
         const response = await fetch('/api/miniapp/payments/verify-ton', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ txHash: hash })
+          body: JSON.stringify({
+            txHash: hash,
+            sender: wallet.address,
+            amountTon: tonAmount !== '...' ? parseFloat(tonAmount) : undefined,
+          })
         });
 
         const data = await response.json();
 
         if (data.verified) {
           setVerificationProgress(100);
+          // Server discovered the real on-chain hash (we only sent a BOC)
+          const realHash = typeof data.txHash === 'string' && data.txHash ? data.txHash : hash;
+          setTxHash(realHash);
           setTxStatus('success');
           triggerHaptic('success');
           onPaymentSuccess(data.amountUsd);
@@ -163,7 +185,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                txHash: hash,
+                txHash: realHash,
                 amountUsd: data.amountUsd,
                 amountTon: data.amount,
                 tonPrice: data.tonPrice
