@@ -108,7 +108,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
       }
 
       if (tonAmount === '...' || !tonPrice) {
-        throw new Error('TON price not loaded yet, try again in a moment');
+        throw new Error('GRAM price not loaded yet, try again in a moment');
       }
 
       // Prepare transaction (in nanotons)
@@ -240,10 +240,10 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
           <Wallet className="w-5 h-5" />
         </div>
         <div>
-          <h3 className="text-sm font-black uppercase tracking-tight">TON Wallet Payment</h3>
+          <h3 className="text-sm font-black uppercase tracking-tight">GRAM Wallet Payment</h3>
           <p className={`text-[10px] font-bold uppercase tracking-widest ${
             theme === 'dark' ? 'text-white/50' : 'text-gray-500'
-          }`}>Pay {tonAmount} TON (~{formatPrice(paymentAmount, 'USD', true)})</p>
+          }`}>Pay {tonAmount} GRAM (~{formatPrice(paymentAmount, 'USD', true)}) on TON</p>
         </div>
       </div>
 
@@ -347,7 +347,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
               ) : (
                 <span className="flex items-center justify-center gap-2">
                   <Zap className="w-4 h-4" />
-                  Send {tonAmount} TON
+                  Send {tonAmount} GRAM
                 </span>
               )}
             </button>
@@ -375,7 +375,7 @@ export const TonPaymentComponent: React.FC<TonPaymentProps> = ({
         <p className={`text-[9px] font-bold uppercase tracking-widest ${
           theme === 'dark' ? 'text-white/40' : 'text-gray-500'
         }`}>
-          💡 Current TON price: {formatPrice(tonPrice, 'USD', true)} | 1 TON = {formatPrice(tonPrice, 'USD', true)}
+          💡 1 GRAM = {formatPrice(tonPrice, 'USD', true)} | Native coin of the TON network (formerly TON)
         </p>
       )}
     </div>
