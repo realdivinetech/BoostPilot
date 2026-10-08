@@ -3,7 +3,7 @@ from datetime import datetime
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CallbackQueryHandler, MessageHandler, filters, CommandHandler
 from database import supabase, safe_db_execute
-from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback, is_admin_user
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback, is_admin_user, md
 from handlers.registry import cancel_active
 from config import ADMIN_TELEGRAM_ID, WEB_APP_URL
 
@@ -183,7 +183,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         user_res = safe_db_execute(supabase.table("users").select("email, username").eq("telegram_id", user.id).maybe_single())
                         if user_res and user_res.data:
                             user_row = user_res.data
-                            user_info = f"\n👤 User: {user_row.get('username', 'N/A')} ({user_row.get('email', 'N/A')})"
+                            user_info = f"\n👤 User: {md(user_row.get('username', 'N/A'))} ({md(user_row.get('email', 'N/A'))})"
                     except Exception as e:
                         logger.warning(f"Failed to fetch user info for notification: {e}")
 
@@ -192,7 +192,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         f"💬 **New Reply on Ticket**\n\n"
                         f"🆔 Ticket ID: `{str(reply_ticket_id)[:8]}`\n"
                         f"{user_info}\n\n"
-                        f"💬 Reply Message:\n{message}",
+                        f"💬 Reply Message:\n{md(message)}",
                         reply_ticket_id
                     )
                 except Exception as e:
@@ -247,7 +247,7 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 f"✅ **Ticket Created Successfully!**\n"
                 f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
                 f"🆔 **Ticket ID:** `#{str(ticket_id)[:8]}`\n"
-                f"💬 **Subject:** {subject}\n\n"
+                f"💬 **Subject:** {md(subject)}\n\n"
                 f"We have received your request and our support team will respond within 2-4 hours. You'll receive a notification here when we reply.",
                 reply_markup=reply_markup,
                 parse_mode='Markdown'
@@ -262,17 +262,17 @@ async def enter_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         user_res = safe_db_execute(supabase.table("users").select("email, username").eq("id", user_uuid).maybe_single())
                         if user_res and user_res.data:
                             user_row = user_res.data
-                            user_info = f"\n👤 User: {user_row.get('username', 'N/A')} ({user_row.get('email', 'N/A')})"
+                            user_info = f"\n👤 User: {md(user_row.get('username', 'N/A'))} ({md(user_row.get('email', 'N/A'))})"
                     except Exception as e:
                         logger.warning(f"Failed to fetch user info for notification: {e}")
 
                     await _notify_admin(
                         context,
                         f"🆕 **New Ticket Created**\n\n"
-                        f"🎫 Subject: {subject}\n"
+                        f"🎫 Subject: {md(subject)}\n"
                         f"🆔 Ticket ID: `{str(ticket_id)[:8]}`\n"
                         f"{user_info}\n\n"
-                        f"💬 Message:\n{message}",
+                        f"💬 Message:\n{md(message)}",
                         ticket_id
                     )
                 except Exception as e:
@@ -414,8 +414,8 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"🎫 **Ticket Detail**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"**Subject:** {ticket.get('subject', 'No Subject')}\n"
-        f"**Status:** {status_emoji} {str(ticket.get('status', 'unknown')).upper()}\n"
+        f"**Subject:** {md(ticket.get('subject', 'No Subject'))}\n"
+        f"**Status:** {status_emoji} {md(str(ticket.get('status', 'unknown')).upper())}\n"
         f"**ID:** `{str(ticket.get('id'))[:8]}`\n\n"
         f"💬 **Conversation:**\n"
     )
@@ -436,7 +436,7 @@ async def ticket_view(update: Update, context: ContextTypes.DEFAULT_TYPE):
             logger.error(f"Error parsing ticket message date: {e}")
             msg_date = "Recent"
 
-        text += f"{sender} • _{msg_date}_\n{m.get('message', '')}\n\n"
+        text += f"{sender} • _{msg_date}_\n{md(m.get('message', ''))}\n\n"
     
     text += "━━━━━━━━━━━━━━━━━━━━━━"
         

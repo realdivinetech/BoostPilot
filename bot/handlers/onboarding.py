@@ -1,7 +1,7 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase, safe_db_execute
-from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback, md
 from handlers.registry import cancel_active
 import logging
 from datetime import datetime, timezone
@@ -102,7 +102,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             logger.info(f"User returned: {telegram_id} ({username})")
 
         welcome_text = (
-            f"👋 **Welcome{' back' if not is_new_user else ''}, {first_name}!** 🚀\n"
+            f"👋 **Welcome{' back' if not is_new_user else ''}, {md(first_name)}!** 🚀\n"
             f"━━━━━━━━━━━━━━━━━━━━━━\n"
             f"I am your personal **Social Media Growth Assistant**. I'll help you boost your online presence instantly and safely!\n\n"
             f"{'🔥 **Why Choose BoostPilot?**' if is_new_user else ''}\n"

@@ -44,7 +44,10 @@ async def test_balance_command():
 
     args, kwargs = update.message.reply_text.call_args
     assert "50.00" in args[0]
-    assert "add_fund" in args[0]
+    # 'add_fund' must be escaped for legacy Markdown, otherwise Telegram
+    # rejects the message with "Can't parse entities" (unbalanced '_').
+    assert "add\\_fund" in args[0]
+    assert "add_fund" not in args[0]
     assert "order" in args[0]
 
 

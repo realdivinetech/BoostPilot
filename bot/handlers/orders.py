@@ -3,7 +3,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, get_price, safe_float, safe_db_execute
 from config import BOT_INTERNAL_KEY
-from handlers.error_handler import handler_error_wrapper, safe_reply, get_user_id, answer_callback, is_admin_user
+from handlers.error_handler import handler_error_wrapper, safe_reply, get_user_id, answer_callback, is_admin_user, md
 from handlers.registry import cancel_active
 import json
 
@@ -172,7 +172,7 @@ async def show_subcategories(update: Update, context: ContextTypes.DEFAULT_TYPE)
         keyboard.append(row)
     keyboard.append([InlineKeyboardButton("🔙 Back to Platforms", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
-    await query.edit_message_text(f"📂 **{platform_name}**\nSelect a category:", reply_markup=reply_markup, parse_mode='Markdown')
+    await query.edit_message_text(f"📂 **{md(platform_name)}**\nSelect a category:", reply_markup=reply_markup, parse_mode='Markdown')
 
 @handler_error_wrapper
 async def show_services_in_category(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -251,7 +251,7 @@ async def show_services_in_category(update: Update, context: ContextTypes.DEFAUL
     keyboard.append([InlineKeyboardButton("🔙 Back to Categories", callback_data="menu_services")])
     reply_markup = InlineKeyboardMarkup(keyboard)
     
-    await query.edit_message_text(f"📂 **{category_label}**\nSelect a service:", reply_markup=reply_markup, parse_mode='Markdown')
+    await query.edit_message_text(f"📂 **{md(category_label)}**\nSelect a service:", reply_markup=reply_markup, parse_mode='Markdown')
 
 @handler_error_wrapper
 async def search_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -434,7 +434,7 @@ async def my_orders_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             charge_str = format_price(charge_val, display_curr)
             order_list_text += (
-                f"{status_emoji} **{display_name}**\n"
+                f"{status_emoji} **{md(display_name)}**\n"
                 f"└ ID: `{str(order['id'])[:8]}` • {charge_str}\n\n"
             )
 
@@ -557,7 +557,7 @@ async def reorder_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"📝 **Reorder Summary**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🛒 **Service:** {service['name']}\n"
+        f"🛒 **Service:** {md(service['name'])}\n"
         f"🔗 **Link:** `{order['link']}`\n"
         f"🔢 **Quantity:** {qty:,}\n"
         f"💰 **Est. Cost:** {cost_str}\n\n"
@@ -631,15 +631,15 @@ async def start_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
     link_desc = field_descriptions.get('link', '')
 
     price_str = format_price(price_val, price_curr)
-    desc_line = f"ℹ️ {link_desc}\n" if link_desc else ""
+    desc_line = f"ℹ️ {md(link_desc)}\n" if link_desc else ""
     text = (
-        f"✅ **Selected Service:**\n{service['name']}\n\n"
+        f"✅ **Selected Service:**\n{md(service['name'])}\n\n"
         f"💰 **Price:** {price_str} per 1000\n"
         f"📉 **Min:** {service['min_qty']} | 📈 **Max:** {service['max_qty']}\n\n"
-        f"{('🛈 ' + service['eta_hint']) if service.get('eta_hint') else ''}\n"
-        f"{('📝 ' + service['description']) if service.get('description') else ''}\n"
+        f"{('🛈 ' + md(service['eta_hint'])) if service.get('eta_hint') else ''}\n"
+        f"{('📝 ' + md(service['description'])) if service.get('description') else ''}\n"
         f"{desc_line}"
-        f"🔗 **Please enter the {link_label} for this order:**"
+        f"🔗 **Please enter the {md(link_label)} for this order:**"
     )
     
     keyboard = [
@@ -745,7 +745,7 @@ async def order_quantity_input(update: Update, context: ContextTypes.DEFAULT_TYP
     text = (
         f"📝 **Order Summary**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🛒 **Service:** {service['name']}\n"
+        f"🛒 **Service:** {md(service['name'])}\n"
         f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
         f"🔢 **Quantity:** {qty:,}\n"
         f"💰 **Est. Cost:** {cost_str}\n"
@@ -813,7 +813,7 @@ async def qty_adjust(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"📝 **Order Summary**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🛒 **Service:** {service['name']}\n"
+        f"🛒 **Service:** {md(service['name'])}\n"
         f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
         f"🔢 **Quantity:** {qty:,}\n"
         f"💰 **Est. Cost:** {cost_str}\n"
@@ -911,9 +911,9 @@ async def order_promo_input(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     cost_str = format_price(cost_val, cost_curr)
     text = (
-        f"✅ **Promo Applied: {promo_code}**\n"
+        f"✅ **Promo Applied: {md(promo_code)}**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🛒 **Service:** {service['name']}\n"
+        f"🛒 **Service:** {md(service['name'])}\n"
         f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
         f"🔢 **Quantity:** {qty:,}\n"
         f"💰 **Final Cost:** {cost_str}\n\n"
@@ -974,7 +974,7 @@ async def back_to_summary(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text = (
         f"📝 **Order Summary**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
-        f"🛒 **Service:** {service['name']}\n"
+        f"🛒 **Service:** {md(service['name'])}\n"
         f"🔗 **Link:** `{user_data.get('link', 'N/A')}`\n"
         f"🔢 **Quantity:** {qty:,}\n"
         f"💰 **Est. Cost:** {cost_str}\n"
@@ -1108,13 +1108,13 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 currency = resp_data.get('currency', 'USD')
                 friendly_msg += f"💰 **Insufficient Balance**\nYour balance is too low for this order.\n\nRequired: {resp_data.get('required', 'N/A')} {currency}\nYour Balance: {resp_data.get('current', 'N/A')} {currency}"
             elif error_code == 'INVALID_QUANTITY':
-                friendly_msg += f"🔢 **Invalid Quantity**\n{error_msg}"
+                friendly_msg += f"🔢 **Invalid Quantity**\n{md(error_msg)}"
             elif error_code == 'SERVICE_NOT_FOUND':
                 friendly_msg += "🛠 **Service Unavailable**\nThis service is currently not available."
             elif error_code == 'REQUIRED_FIELD_MISSING':
-                friendly_msg += f"📝 **Missing Information**\n{error_msg}"
+                friendly_msg += f"📝 **Missing Information**\n{md(error_msg)}"
             else:
-                friendly_msg += f"⚠️ **Error:** {error_msg}"
+                friendly_msg += f"⚠️ **Error:** {md(error_msg)}"
             
             friendly_msg += "\n\nWould you like to try again?"
 
@@ -1140,7 +1140,7 @@ async def confirm_order(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if query.message:
             keyboard = [[InlineKeyboardButton("🏠 Main Menu", callback_data="menu_start")]]
             await query.edit_message_text(
-                f"❌ **Error placing order:**\n{str(e)}\n\nReturning to main menu...",
+                f"❌ **Error placing order:**\n{md(str(e))}\n\nReturning to main menu...",
                 reply_markup=InlineKeyboardMarkup(keyboard),
                 parse_mode='Markdown'
             )

@@ -4,7 +4,7 @@ from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, Call
 from database import supabase, get_price, safe_float, safe_db_execute, convert_currency, quantize_money, is_valid_money
 from config import HELEKET_API_KEY, HELEKET_SHOP_ID, HELEKET_MERCHANT_ID, WEBHOOK_URL
 from gateways.heleket import HeleketGateway
-from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback, md
 from handlers.registry import cancel_active
 import uuid
 
@@ -79,7 +79,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             tx_val, tx_curr = get_price(usd_val, user_currency, include_spread=False)
             
         emoji = '🟢' if tx.get('type') == 'add_fund' else '🔴'
-        tx_lines.append(f"{emoji} {tx.get('type', 'unknown')}: {tx_curr} {tx_val:,.2f} ({tx.get('status', 'pending')})")
+        tx_lines.append(f"{emoji} {md(tx.get('type', 'unknown'))}: {tx_curr} {tx_val:,.2f} ({md(tx.get('status', 'pending'))})")
 
     tx_text = "\n".join(tx_lines) if tx_lines else "No recent transactions."
 
@@ -87,7 +87,7 @@ async def balance_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"💰 **Wallet Balance**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"Current Balance: **{currency} {balance:,.2f}**\n"
-        f"Loyalty Tier: **{str(user_data.get('loyalty_tier') or 'basic').upper()}**\n\n"
+        f"Loyalty Tier: **{md(str(user_data.get('loyalty_tier') or 'basic').upper())}**\n\n"
         f"📜 **Recent Transactions:**\n"
         f"{tx_text}\n\n"
         f"💡 _Add funds to keep your growth active!_"

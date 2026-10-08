@@ -9,6 +9,7 @@ import traceback
 from typing import Optional, Callable, Any
 from telegram import Update
 from telegram.ext import ContextTypes, ConversationHandler
+from telegram.helpers import escape_markdown
 from config import ADMIN_TELEGRAM_ID
 from database import supabase, safe_db_execute
 
@@ -42,6 +43,20 @@ async def answer_callback(query, text: Optional[str] = None, *, show_alert: bool
             await query.answer()
     except Exception:
         logger.debug("callback query already answered or expired", exc_info=True)
+
+
+def md(value: Any) -> str:
+    """Escape dynamic text for messages sent with parse_mode='Markdown'.
+
+    User/DB strings routinely contain '_' or '*' (e.g. transaction type
+    'add_fund', ticket subjects, usernames), which legacy Markdown reads as
+    unclosed entities and Telegram rejects with BadRequest "Can't parse
+    entities". Wrap every dynamic interpolation before sending.
+    """
+    try:
+        return escape_markdown(str(value), 1)
+    except Exception:
+        return str(value)
 
 
 def is_admin_user(user) -> bool:

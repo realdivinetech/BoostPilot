@@ -3,7 +3,7 @@ logger = getLogger(__name__)
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, WebAppInfo
 from telegram.ext import ContextTypes
 from database import supabase, get_price, safe_float, safe_db_execute
-from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback, md
 from handlers.registry import cancel_active
 from config import WEB_APP_URL
 import time
@@ -90,9 +90,9 @@ async def profile_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"👤 **Your Pilot Profile**\n"
         f"━━━━━━━━━━━━━━━━━━━━━━\n"
         f"**ID:** `{user_data.get('telegram_id', 'Unknown')}`\n"
-        f"**Username:** @{user_data.get('username', 'Unknown')}\n"
+        f"**Username:** @{md(user_data.get('username', 'Unknown'))}\n"
         f"**Balance:** {display_currency} {balance:,.2f}\n"
-        f"**Loyalty Tier:** {str(user_data.get('loyalty_tier', 'BRONZE')).upper()}\n"
+        f"**Loyalty Tier:** {md(str(user_data.get('loyalty_tier', 'BRONZE')).upper())}\n"
         f"**Member Since:** {member_since}\n\n"
         f"🤝 **Referral Stats**\n"
         f"• **Referrals:** {referral_count}\n"

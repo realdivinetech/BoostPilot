@@ -2,7 +2,7 @@ from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ContextTypes, ConversationHandler, CommandHandler, CallbackQueryHandler, MessageHandler, filters
 from database import supabase, safe_db_execute, safe_float, quantize_money, is_valid_money
 from postgrest.types import CountMethod
-from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback
+from handlers.error_handler import handler_error_wrapper, safe_reply, answer_callback, md
 from handlers.registry import cancel_active
 import logging
 
@@ -236,7 +236,7 @@ async def referral_dashboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
             for i, entry in enumerate(leaderboard, 1):
                 name = entry.get('username') or entry.get('first_name') or 'Pilot'
                 if name.startswith('@'): name = name[1:]
-                leaderboard_text += f"{i}. {name} — {entry['referral_count']} referrals\n"
+                leaderboard_text += f"{i}. {md(name)} — {entry['referral_count']} referrals\n"
         else:
             leaderboard_text = "\n🏆 **Top Referrers**\n_No referrals recorded yet. Be the first!_\n"
         
