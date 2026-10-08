@@ -5,7 +5,7 @@ import React from 'react';
 import { X, Info, AlertTriangle, CheckCircle, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { markAnnouncementAsViewed } from '../actions';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 interface Announcement {
   id: string;

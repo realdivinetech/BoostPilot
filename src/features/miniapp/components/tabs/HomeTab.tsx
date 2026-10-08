@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import _Image from 'next/image';
 import { formatPrice, getDisplayHealth } from '../../utils';
 import { ServiceIcon } from '../ServiceIcon';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 interface HomeTabProps {
   theme: 'dark' | 'light';

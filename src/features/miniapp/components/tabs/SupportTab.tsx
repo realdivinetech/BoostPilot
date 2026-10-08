@@ -3,7 +3,7 @@
 import React from 'react';
 import { LifeBuoy, Plus, MessageSquare, ChevronRight, History, User as UserIcon, X, Send, Bell } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 interface SupportTabProps {
   theme: 'dark' | 'light';

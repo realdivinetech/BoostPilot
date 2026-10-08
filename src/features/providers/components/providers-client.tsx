@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Badge } from "@/components/ui/badge";
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 import { createProvider, updateProvider, deleteProvider } from '@/features/providers/actions';
 import { importServices } from '@/features/services/actions';
 import { Pencil, Trash2, Plus, X, RefreshCw, Globe, Key, Activity, Coins, Search, Check, Info, Download, ChevronDown } from 'lucide-react';

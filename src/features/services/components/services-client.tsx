@@ -20,7 +20,7 @@ import { apiGet, apiPost } from '@/lib/api/client';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { Button } from '@/components/ui/button';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 import { Service, SimpleProvider, ServicesClientProps, Platform, Category } from '@/lib/shared/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrency } from '@/features/admin/context/CurrencyContext';

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { updateGatewayFees, updateGatewayLimits, toggleGateway, updateGatewayDepositLimits, updateGatewayDescription } from '../actions';
 import { Switch } from '@/components/ui/switch';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 interface GatewayConfigModalProps {
   isOpen: boolean;

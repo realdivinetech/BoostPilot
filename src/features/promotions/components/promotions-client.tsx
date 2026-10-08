@@ -11,7 +11,7 @@ import { createPromotion, updatePromotion, deletePromotion } from '../actions';
 import { useRouter } from 'next/navigation';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 import { toast } from '@/lib/shared/utils';
 
 interface Promo {

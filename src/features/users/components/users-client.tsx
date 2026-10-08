@@ -17,7 +17,7 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { useCurrency } from '@/features/admin/context/CurrencyContext';
 import { type AdminRole, canEditUsers } from '@/lib/auth-shared';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 interface User {
   id: string;

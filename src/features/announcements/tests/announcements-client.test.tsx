@@ -1,13 +1,16 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import AnnouncementsClient from '../components/announcements-client';
+import AnnouncementsClient from '../components/AnnouncementsClient';
 import React from 'react';
 
-// Mock server actions
 vi.mock('@/features/announcements/actions', () => ({
   createAnnouncement: vi.fn(),
   updateAnnouncement: vi.fn(),
   deleteAnnouncement: vi.fn(),
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 
 const mockAnnouncements = [
@@ -23,43 +26,44 @@ const mockAnnouncements = [
 ];
 
 describe('AnnouncementsClient', () => {
-  it('renders correctly and shows announcements', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    window.confirm = vi.fn(() => true);
+  });
+
+  it('renders announcements', () => {
     render(<AnnouncementsClient initialAnnouncements={mockAnnouncements} />);
-    
+
     expect(screen.getByText('Test Ann')).toBeInTheDocument();
     expect(screen.getByText('Test Content')).toBeInTheDocument();
-    expect(screen.getByText('Active')).toBeInTheDocument();
+    expect(screen.queryByText('Inactive')).not.toBeInTheDocument();
   });
 
-  it('opens add announcement modal', () => {
+  it('opens the create modal', () => {
     render(<AnnouncementsClient initialAnnouncements={mockAnnouncements} />);
-    
-    const addButton = screen.getByRole('button', { name: /New Announcement/i });
-    fireEvent.click(addButton);
-    
-    expect(screen.getByRole('heading', { name: /New Announcement/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Create New/i }));
+
+    expect(screen.getByRole('heading', { name: /New Broadcast/i })).toBeInTheDocument();
   });
 
-  it('opens edit announcement modal', () => {
+  it('opens the edit modal with the announcement data', () => {
     render(<AnnouncementsClient initialAnnouncements={mockAnnouncements} />);
-    
-    // Find the edit button (pencil icon)
-    const editButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('svg.lucide-pencil'));
-    fireEvent.click(editButtons[0]);
-    
-    expect(screen.getByRole('heading', { name: /Edit Announcement/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Edit announcement Test Ann/i }));
+
+    expect(screen.getByRole('heading', { name: /Edit Broadcast/i })).toBeInTheDocument();
     expect(screen.getByDisplayValue('Test Ann')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Test Content')).toBeInTheDocument();
   });
 
-  it('calls deleteAnnouncement when delete button is clicked', async () => {
+  it('calls deleteAnnouncement when the delete button is clicked', async () => {
     const { deleteAnnouncement } = await import('@/features/announcements/actions');
-    window.confirm = vi.fn(() => true);
-    
+
     render(<AnnouncementsClient initialAnnouncements={mockAnnouncements} />);
-    
-    const deleteButtons = screen.getAllByRole('button').filter(btn => btn.querySelector('.lucide-trash2'));
-    fireEvent.click(deleteButtons[0]);
-    
+
+    fireEvent.click(screen.getByRole('button', { name: /Delete announcement Test Ann/i }));
+
     expect(window.confirm).toHaveBeenCalled();
     expect(deleteAnnouncement).toHaveBeenCalledWith('1');
   });

@@ -29,7 +29,7 @@ import { getEffectiveMarkup, formatPrice } from '../utils';
 import { toClientNotification, MiniAppNotification } from '@/lib/miniapp/notifications';
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnnouncementPopup } from '../../announcements/components/AnnouncementPopup';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 // --- Skeletons ---
 

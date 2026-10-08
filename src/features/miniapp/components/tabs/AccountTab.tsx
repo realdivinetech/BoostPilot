@@ -24,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
 import { TonPaymentComponent } from '../TonPaymentComponent';
 import { SolanaPaymentComponent } from '../SolanaPaymentComponent';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 interface AccountTabProps {
   theme: 'dark' | 'light';

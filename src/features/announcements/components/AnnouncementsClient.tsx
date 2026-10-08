@@ -8,7 +8,7 @@ import AdminPageShell from '@/features/admin/components/AdminPageShell';
 import { createAnnouncement, updateAnnouncement, deleteAnnouncement } from '@/features/announcements/actions';
 import { useRouter } from 'next/navigation';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 import { cn } from '@/lib/shared/utils';
 
 interface Announcement {

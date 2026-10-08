@@ -5,7 +5,7 @@ import { X, Upload, Trash2, Check, Search, Image as ImageIcon, Loader2 } from 'l
 import { Button } from '@/components/ui/button';
 import { getMediaLibrary, uploadMedia, deleteMedia } from '@/features/media/actions';
 import { ClientPortal } from '@/components/ui/client-portal';
-import { useModalDismiss } from '@/components/use-modal-dismiss';
+import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 import { cn, toast } from '@/lib/shared/utils';
 import Image from 'next/image';
 
