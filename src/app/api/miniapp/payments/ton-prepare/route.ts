@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
+import { requireAppAuth } from '@/lib/app-auth';
 import { getJettonWalletAddress, tonAddressToRaw } from '@/lib/payments/crypto-verify';
 import { JETTON_TRANSFER_GAS_NANO, TON_USDT_MASTER_DEFAULT, USDT_DECIMALS } from '@/lib/ton/config';
 
@@ -15,8 +15,8 @@ const TON_USDT_MASTER = process.env.TON_USDT_MASTER_ADDRESS || TON_USDT_MASTER_D
  */
 export async function POST(req: NextRequest) {
   try {
-    const tgUser = getTelegramUser(req);
-    if (!tgUser) {
+    const auth = await requireAppAuth(req);
+    if (!auth) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

@@ -1,23 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser, sendTelegramMessage } from '@/lib/telegram';
-import { getOrCreateUser } from '@/lib/supabase/user';
+import { requireAppAuth } from '@/lib/app-auth';
+import { sendTelegramMessage } from '@/lib/telegram';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const runtime = 'nodejs';
 
 export async function POST(req: NextRequest) {
-  const tgUser = getTelegramUser(req);
-  if (!tgUser) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const dbUser = await getOrCreateUser(adminSupabase, tgUser);
+  const dbUser = auth.user;
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  }
+
+  // The deposit prompt is delivered as a Telegram inline-keyboard message,
+  // so the account must have a linked Telegram identity.
+  if (!dbUser.telegram_id) {
+    return NextResponse.json({ error: 'telegram_required' }, { status: 400 });
   }
 
   const currency = dbUser.currency || 'USD';
@@ -60,7 +66,7 @@ export async function POST(req: NextRequest) {
 
   const text = `💰 **Add Funds**\n\nSelect a deposit amount or enter a custom one. All deposits are processed securely via our supported gateways.`;
 
-  const result = await sendTelegramMessage(tgUser.id, text, {
+  const result = await sendTelegramMessage(dbUser.telegram_id, text, {
     reply_markup: {
       inline_keyboard: keyboard
     }

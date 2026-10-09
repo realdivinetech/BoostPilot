@@ -7,6 +7,7 @@ const BOT_INTERNAL_KEY = Deno.env.get("BOT_INTERNAL_KEY");
 
 interface ProcessTonPaymentRequest {
   userId: number;
+  userUuid?: string;
   txHash: string;
   amountUsd: number;
   tonPrice: number;
@@ -37,9 +38,9 @@ serve(async (req) => {
     }
 
     const payload: ProcessTonPaymentRequest = await req.json();
-    const { userId, txHash, amountUsd, amountTon, tonPrice } = payload;
+    const { userId, userUuid, txHash, amountUsd, amountTon, tonPrice } = payload;
 
-    if (!userId || !txHash || !amountUsd) {
+    if ((!userUuid && !userId) || !txHash || !amountUsd) {
       return new Response(
         JSON.stringify({ error: "Missing required fields" }),
         { status: 400, headers: { "Content-Type": "application/json" } }
@@ -48,14 +49,28 @@ serve(async (req) => {
 
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
-    // Get or create user
-    let user = await admin
-      .from("users")
-      .select("id, balance, currency")
-      .eq("telegram_id", userId)
-      .single();
+    // Get user: prefer the UUID (website/app session), fall back to telegram id.
+    let user = userUuid
+      ? await admin
+          .from("users")
+          .select("id, balance, currency")
+          .eq("id", userUuid)
+          .maybeSingle()
+      : await admin
+          .from("users")
+          .select("id, balance, currency")
+          .eq("telegram_id", userId)
+          .single();
 
     if (!user.data) {
+      if (userUuid) {
+        // UUID was supplied but the row is gone: fail loudly instead of
+        // creating a ghost account.
+        return new Response(
+          JSON.stringify({ error: "User not found" }),
+          { status: 404, headers: { "Content-Type": "application/json" } }
+        );
+      }
       // Create new user
       const { data: newUser } = await admin
         .from("users")

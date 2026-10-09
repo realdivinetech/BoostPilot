@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
+import { requireAppAuth } from '@/lib/app-auth';
 import {
   discoverTonPayment,
   getTokenPriceUsd,
@@ -24,8 +24,8 @@ const TON_WALLET_ADDRESS = process.env.TON_WALLET_ADDRESS;
  */
 export async function POST(req: NextRequest) {
   try {
-    const tgUser = getTelegramUser(req);
-    if (!tgUser) {
+    const auth = await requireAppAuth(req);
+    if (!auth) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 

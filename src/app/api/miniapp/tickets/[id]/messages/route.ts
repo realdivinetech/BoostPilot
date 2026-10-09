@@ -1,5 +1,4 @@
-import { getTelegramUser } from '@/lib/telegram';
-import { getOrCreateUser } from '@/lib/supabase/user';
+import { requireAppAuth } from '@/lib/app-auth';
 import { NextRequest, NextResponse } from 'next/server';
 
 export const dynamic = 'force-dynamic';
@@ -10,8 +9,8 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const telegramUser = getTelegramUser(req);
-  if (!telegramUser) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -25,7 +24,7 @@ export async function POST(
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const user = await getOrCreateUser(adminSupabase, telegramUser);
+  const user = auth.user;
 
   if (!user) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });

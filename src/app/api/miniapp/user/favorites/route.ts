@@ -1,19 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
+import { requireAppAuth } from '@/lib/app-auth';
 
-import { getOrCreateUser } from '@/lib/supabase/user';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
-  const tgUser = getTelegramUser(req);
-  if (!tgUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAppAuth(req);
+  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const user = await getOrCreateUser(adminSupabase, tgUser);
+  const user = auth.user;
 
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
@@ -34,15 +33,15 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const tgUser = getTelegramUser(req);
-  if (!tgUser) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  const auth = await requireAppAuth(req);
+  if (!auth) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   const { serviceId, action } = await req.json();
   if (!serviceId) return NextResponse.json({ error: 'Missing serviceId' }, { status: 400 });
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const user = await getOrCreateUser(adminSupabase, tgUser);
+  const user = auth.user;
 
   if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 

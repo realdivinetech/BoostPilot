@@ -7,6 +7,7 @@ const BOT_INTERNAL_KEY = Deno.env.get("BOT_INTERNAL_KEY");
 
 interface ProcessCryptoPaymentRequest {
   userId: number;
+  userUuid?: string;
   txHash: string;
   amountUsd: number;
   amount: number;
@@ -40,10 +41,10 @@ serve(async (req) => {
     }
 
     const payload: ProcessCryptoPaymentRequest = await req.json();
-    const { userId, txHash, amountUsd, amount, price, network, from, to } = payload;
+    const { userId, userUuid, txHash, amountUsd, amount, price, network, from, to } = payload;
 
     // Validate required fields
-    if (!userId || !txHash || !amountUsd || !network) {
+    if ((!userUuid && !userId) || !txHash || !amountUsd || !network) {
       return new Response(
         JSON.stringify({ error: "Missing required fields: userId, txHash, amountUsd, network" }),
         { status: 400, headers: { "Content-Type": "application/json" } }
@@ -67,19 +68,25 @@ serve(async (req) => {
 
     console.log(`Processing ${network} payment: ${idempotencyKey}`);
 
-    // Get or create user
-    let { data: user, error: userError } = await admin
-      .from("users")
-      .select("id, balance, currency")
-      .eq("telegram_id", userId)
-      .single();
+    // Get user: prefer the UUID (website/app session), fall back to telegram id.
+    let { data: user, error: userError } = userUuid
+      ? await admin
+          .from("users")
+          .select("id, balance, currency")
+          .eq("id", userUuid)
+          .maybeSingle()
+      : await admin
+          .from("users")
+          .select("id, balance, currency")
+          .eq("telegram_id", userId)
+          .single();
 
     if (userError && userError.code === 'PGRST116') {
       // User doesn't exist - create new user
       const { data: newUser, error: insertError } = await admin
         .from("users")
         .insert({
-          telegram_id: userId,
+          telegram_id: userId || null,
           balance: 0,
           currency: "USD",
         })

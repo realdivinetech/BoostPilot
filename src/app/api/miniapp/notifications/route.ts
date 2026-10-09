@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
-import { getOrCreateUser } from '@/lib/supabase/user';
+import { requireAppAuth } from '@/lib/app-auth';
 import { toClientNotification } from '@/lib/miniapp/notifications';
 
 export const dynamic = 'force-dynamic';
@@ -22,15 +21,15 @@ const NO_STORE = {
  * `auth.uid() = user_id` RLS policy can stay exactly as it is.
  */
 export async function GET(req: NextRequest) {
-  const telegramUser = getTelegramUser(req);
-  if (!telegramUser) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
   }
 
   try {
     const { createAdminClient } = await import('@/lib/supabase/admin');
     const adminSupabase = createAdminClient();
-    const user = await getOrCreateUser(adminSupabase, telegramUser);
+    const user = auth.user;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404, headers: NO_STORE });
@@ -66,8 +65,8 @@ export async function GET(req: NextRequest) {
  * `id` and `user_id`, so a caller can only acknowledge their own rows.
  */
 export async function PATCH(req: NextRequest) {
-  const telegramUser = getTelegramUser(req);
-  if (!telegramUser) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: NO_STORE });
   }
 
@@ -85,7 +84,7 @@ export async function PATCH(req: NextRequest) {
   try {
     const { createAdminClient } = await import('@/lib/supabase/admin');
     const adminSupabase = createAdminClient();
-    const user = await getOrCreateUser(adminSupabase, telegramUser);
+    const user = auth.user;
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404, headers: NO_STORE });

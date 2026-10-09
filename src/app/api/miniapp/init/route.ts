@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
-import { getOrCreateUser } from '@/lib/supabase/user';
+import { requireAppAuth } from '@/lib/app-auth';
 import { syncAllProvidersIfNeeded } from '@/lib/providers/sync';
 
 export const dynamic = 'force-dynamic';
@@ -8,8 +7,8 @@ export const revalidate = 0;
 export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
-  const tgUser = getTelegramUser(req);
-  if (!tgUser) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -17,7 +16,7 @@ export async function GET(req: NextRequest) {
   // even if RLS is tight. User record is essential for the mini-app.
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
-  const dbUser = await getOrCreateUser(adminSupabase, tgUser);
+  const dbUser = auth.user;
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found' }, { status: 404 });

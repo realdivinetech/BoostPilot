@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
-import { getOrCreateUser } from '@/lib/supabase/user';
+import { requireAppAuth } from '@/lib/app-auth';
 import crypto from 'crypto';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +17,8 @@ const WEBHOOK_URL = process.env.WEBHOOK_URL;
 
 export async function POST(req: NextRequest) {
   try {
-    const tgUser = getTelegramUser(req);
-    if (!tgUser) {
+    const auth = await requireAppAuth(req);
+    if (!auth) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -39,7 +38,8 @@ export async function POST(req: NextRequest) {
     const adminSupabase = createAdminClient();
     
     // Always use admin client for user lookup/creation
-    const dbUser = await getOrCreateUser(adminSupabase, tgUser);
+    const dbUser = auth.user;
+    const userIdTag = dbUser.telegram_id ?? dbUser.id.slice(0, 8);
 
     if (!dbUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
         order_id: orderId,
         is_payment_multiple: true,
         lifetime: 3600,
-        additional_data: `Add funds to BoostPilot wallet - User ${tgUser.id} (Original: $${baseAmountUSD.toFixed(2)}, Markup: ${gatewayMarkup}%)`,
+        additional_data: `Add funds to BoostPilot wallet - User ${userIdTag} (Original: $${baseAmountUSD.toFixed(2)}, Markup: ${gatewayMarkup}%)`,
         url_callback: gatewayWebhookUrl || (WEBHOOK_URL ? `${WEBHOOK_URL}/webhook_heleket` : undefined),
         url_success: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`,
         url_return: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`
@@ -246,13 +246,13 @@ export async function POST(req: NextRequest) {
       const finalAmountFixed = parseFloat(finalAmount.toFixed(2));
       const _appUrl = process.env.NEXT_PUBLIC_APP_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'https://boostpilot.com');
 
-      let sanitizedName = (tgUser.first_name || `User ${tgUser.id}`)
+      let sanitizedName = (dbUser.first_name || `User ${userIdTag}`)
         .replace(/[^a-zA-Z0-9\s]/g, '')
         .replace(/\s+/g, ' ')
         .trim();
       
       if (!sanitizedName.includes(' ')) {
-        sanitizedName = `${sanitizedName} ${tgUser.last_name || 'Customer'}`.trim();
+        sanitizedName = `${sanitizedName} ${dbUser.last_name || 'Customer'}`.trim();
       }
 
       const sanitizedDescription = `Deposit ${finalAmountFixed} ${targetCurrency}`
@@ -285,7 +285,7 @@ export async function POST(req: NextRequest) {
         notification_url: getWebhookUrl(),
         redirect_url: `https://t.me/${botUsername}/app?startapp=order_id_${orderId}`,
         customer: {
-          email: `user_${tgUser.id}@boostpilot.com`.toLowerCase(),
+          email: (dbUser.email || `user_${userIdTag}@boostpilot.com`).toLowerCase(),
           name: sanitizedName
         },
         narration: sanitizedDescription, // Redirect API uses 'narration' instead of 'description'

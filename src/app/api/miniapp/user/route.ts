@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
-import { getOrCreateUser } from '@/lib/supabase/user';
+import { requireAppAuth } from '@/lib/app-auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
-  const user = getTelegramUser(req);
-  if (!user) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -16,7 +15,7 @@ export async function GET(req: NextRequest) {
   const adminSupabase = createAdminClient();
   
   // Always use admin client for user lookup/creation
-  const dbUser = await getOrCreateUser(adminSupabase, user);
+  const dbUser = auth.user;
 
   if (!dbUser) {
     return NextResponse.json({ error: 'User not found and could not be created' }, { status: 404 });
@@ -49,8 +48,8 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const user = getTelegramUser(req);
-  if (!user) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
@@ -60,7 +59,7 @@ export async function POST(req: NextRequest) {
 
     const { createAdminClient } = await import('@/lib/supabase/admin');
     const adminSupabase = createAdminClient();
-    const dbUser = await getOrCreateUser(adminSupabase, user);
+    const dbUser = auth.user;
 
     if (!dbUser) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });

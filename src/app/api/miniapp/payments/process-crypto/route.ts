@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
+import { requireAppAuth } from '@/lib/app-auth';
 import { verifyCryptoPayment, type CryptoNetwork } from '@/lib/payments/crypto-verify';
 
 export const dynamic = 'force-dynamic';
@@ -18,8 +18,8 @@ const BOT_INTERNAL_KEY = process.env.BOT_INTERNAL_KEY;
  */
 export async function POST(req: NextRequest) {
   try {
-    const tgUser = getTelegramUser(req);
-    if (!tgUser) {
+    const auth = await requireAppAuth(req);
+    if (!auth) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -71,7 +71,8 @@ export async function POST(req: NextRequest) {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          userId: tgUser.id,
+          userUuid: auth.user.id,
+          userId: auth.user.telegram_id ?? 0,
           txHash,
           amountUsd: verified.amountUsd,
           amount: verified.amount,

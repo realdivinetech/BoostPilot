@@ -1,23 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-import { getTelegramUser } from '@/lib/telegram';
-import { getOrCreateUser } from '@/lib/supabase/user';
+import { requireAppAuth } from '@/lib/app-auth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 export const runtime = 'nodejs';
 
 export async function GET(req: NextRequest) {
-  const telegramUser = getTelegramUser(req);
-  if (!telegramUser) {
+  const auth = await requireAppAuth(req);
+  if (!auth) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   const { createAdminClient } = await import('@/lib/supabase/admin');
   const adminSupabase = createAdminClient();
   
-  // Ensure user exists using admin client
-  await getOrCreateUser(adminSupabase, telegramUser);
 
   const { data: categories, error } = await adminSupabase
     .from('categories')

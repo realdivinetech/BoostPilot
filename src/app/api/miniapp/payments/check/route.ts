@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getTelegramUser } from '@/lib/telegram';
+import { requireAppAuth } from '@/lib/app-auth';
 import crypto from 'crypto';
 
 export const dynamic = 'force-dynamic';
@@ -15,8 +15,8 @@ const KORAPAY_BASE_URL = "https://api.korapay.com/merchant/api/v1";
 
 export async function POST(req: NextRequest) {
   try {
-    const tgUser = getTelegramUser(req);
-    if (!tgUser) {
+    const auth = await requireAppAuth(req);
+    if (!auth) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -29,18 +29,8 @@ export async function POST(req: NextRequest) {
     const { createAdminClient } = await import('@/lib/supabase/admin');
     const adminSupabase = createAdminClient();
 
-    // 0. Resolve the internal DB user id. transactions.user_id is the UUID
-    //    primary key, NOT the Telegram numeric id, so filtering by tgUser.id
-    //    directly always misses and returns a bogus 404.
-    const { data: dbUser, error: dbUserError } = await adminSupabase
-      .from('users')
-      .select('id')
-      .eq('telegram_id', tgUser.id)
-      .single();
-
-    if (dbUserError || !dbUser) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
+    // 0. Scope every lookup to the authenticated user's UUID primary key.
+    const dbUser = auth.user;
 
     // 1. Get the transaction using admin client, scoped to the requesting user
     //    so any user can only inspect/confirm their own deposits.
