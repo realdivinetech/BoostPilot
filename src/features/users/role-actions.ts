@@ -5,9 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { getAdminContext, AdminRole } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 
-// Assignable roles. 'owner' is deliberately absent: the single Owner account
-// already exists and must never be duplicated.
-const VALID_ADMIN_ROLES: AdminRole[] = ['admin', 'moderator', 'support', 'finance', 'analyst', 'viewer'];
+const VALID_ADMIN_ROLES: AdminRole[] = ['owner', 'admin', 'moderator'];
 
 function validateEmail(email: string): string {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,9 +21,6 @@ function validateEmail(email: string): string {
 
 function validateRole(role: any): AdminRole {
   const trimmedRole = String(role).trim().toLowerCase();
-  if (trimmedRole === 'owner') {
-    throw new Error('There can only be one Owner. It already exists and cannot be assigned.');
-  }
   if (!VALID_ADMIN_ROLES.includes(trimmedRole as AdminRole)) {
     throw new Error(`Invalid role. Must be one of: ${VALID_ADMIN_ROLES.join(', ')}`);
   }
@@ -56,7 +51,13 @@ export async function addRole(formData: FormData) {
   const email = validateEmail(String(formData.get('email') || ''));
   const role = validateRole(String(formData.get('role') || ''));
   const password = String(formData.get('password') || '').trim();
-  
+
+  // Single-owner rule: the owner seat is already taken and can never be
+  // assigned to anyone else (the UI hides the option; this guards the action).
+  if (role === 'owner') {
+    throw new Error('Only one owner is allowed — the owner role cannot be assigned to another account');
+  }
+
   const admin = createAdminClient();
   
   // Check if user already exists
@@ -96,30 +97,29 @@ export async function addRole(formData: FormData) {
 }
 
 export async function removeRole(formData: FormData) {
-  const { email: currentEmail, role: currentRole } = await getAdminContext()
+  const { role: currentRole, email: selfEmail } = await getAdminContext()
   if (currentRole !== 'owner') {
     throw new Error('Unauthorized')
   }
   
   const email = validateEmail(String(formData.get('email') || ''));
-  
-  const admin = createAdminClient()
 
-  // Lockout protection: the Owner row can never be deleted (single-owner
-  // rule), and nobody may delete their own role.
-  const { data: target, error: targetErr } = await admin
+  // Lockout guards: the owner seat must survive (single-owner rule) and an
+  // admin can never remove the account they are signed in as.
+  const admin = createAdminClient()
+  const { data: target, error: lookupErr } = await admin
     .from('admin_roles')
     .select('role')
     .eq('email', email)
     .single()
-  if (targetErr || !target) {
-    throw new Error('Admin role not found')
+  if (lookupErr) {
+    throw new Error('Admin user not found')
   }
   if (target.role === 'owner') {
-    throw new Error('The Owner role cannot be deleted')
+    throw new Error('The owner account cannot be deleted')
   }
-  if (currentEmail && email === currentEmail.toLowerCase()) {
-    throw new Error('You cannot delete your own role')
+  if (selfEmail && email === String(selfEmail).toLowerCase()) {
+    throw new Error('You cannot delete your own account')
   }
 
   const { error } = await admin

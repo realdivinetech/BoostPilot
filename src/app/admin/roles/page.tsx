@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Shield, Key, UserPlus, Trash2 } from 'lucide-react'
 
 export default async function RolesPage() {
-  const { email: currentEmail, role } = await getAdminContext()
+  const { role, email: selfEmail } = await getAdminContext()
   if (role !== 'owner') {
     return (
       <div className="container mx-auto py-16 text-center">
@@ -66,9 +66,6 @@ export default async function RolesPage() {
                   <option value="analyst">Analyst</option>
                   <option value="viewer">Viewer</option>
                 </select>
-                <p className="text-[11px] text-muted-foreground/60 ml-1 mt-1">
-                  Owner is single-instance and cannot be assigned or deleted.
-                </p>
               </div>
               <div className="space-y-2">
                 <label htmlFor="role-password" className="text-[12px] font-black uppercase tracking-widest text-muted-foreground ml-1">Password (optional)</label>
@@ -121,23 +118,9 @@ export default async function RolesPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {(roles || []).map((r) => {
-                    const isOwnerRow = r.role === 'owner'
-                    const isSelf = !!currentEmail && r.email.toLowerCase() === currentEmail.toLowerCase()
-                    const locked = isOwnerRow || isSelf
-                    const lockTitle = isOwnerRow && isSelf
-                      ? 'The Owner cannot delete their own role (lockout protection)'
-                      : isOwnerRow
-                        ? 'The Owner role cannot be deleted'
-                        : 'You cannot delete your own role'
-                    return (
+                  {(roles || []).map((r) => (
                     <TableRow key={r.email} className="group hover:bg-white/[0.02] transition-colors">
-                      <TableCell className="px-6 font-bold py-6 text-[15px]">
-                        {r.email}
-                        {isSelf && (
-                          <span className="ml-2 align-middle inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-widest bg-blue-500/10 text-blue-500 border border-blue-500/20">You</span>
-                        )}
-                      </TableCell>
+                      <TableCell className="px-6 font-bold py-6 text-[15px]">{r.email}</TableCell>
                       <TableCell className="px-6">
                         <span className={`inline-flex items-center px-3.5 py-1.5 rounded-full text-[12px] font-black uppercase tracking-widest ${
                           r.role === 'owner' ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20' :
@@ -148,36 +131,37 @@ export default async function RolesPage() {
                         </span>
                       </TableCell>
                       <TableCell className="px-6 text-right">
-                        {locked ? (
+                        {r.role === 'owner' || (selfEmail && String(r.email).toLowerCase() === String(selfEmail).toLowerCase()) ? (
+                          // Greyed out: the owner seat is permanent, and nobody
+                          // can delete the account they are signed in as
+                          // (either would lock the panel out entirely).
                           <Button
                             type="button"
-                            disabled
                             variant="ghost"
                             size="icon"
-                            title={lockTitle}
-                            aria-label={`Remove admin ${r.email} — disabled: ${lockTitle}`}
-                            className="h-10 w-10 text-muted-foreground/30 cursor-not-allowed rounded-xl"
+                            disabled
+                            title={r.role === 'owner' ? 'The owner account cannot be deleted' : 'You cannot delete your own account'}
+                            aria-label={r.role === 'owner' ? `Owner ${r.email} cannot be deleted` : `You cannot delete yourself`}
+                            className="h-10 w-10 text-muted-foreground/30 cursor-not-allowed rounded-xl opacity-60"
                           >
                             <Trash2 className="h-5 w-5" />
                           </Button>
                         ) : (
-                        <form action={removeRole}>
-                          <input type="hidden" name="email" value={r.email} />
-                          <Button
-                            type="submit"
-                            variant="ghost"
-                            size="icon"
-                            title="Remove role"
-                            className="h-10 w-10 text-red-500 hover:text-red-600 hover:bg-red-500/10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove admin ${r.email}`}
-                          >
-                            <Trash2 className="h-5 w-5" />
-                          </Button>
-                        </form>
+                          <form action={removeRole}>
+                            <input type="hidden" name="email" value={r.email} />
+                            <Button
+                              type="submit"
+                              variant="ghost"
+                              size="icon"
+                              className="h-10 w-10 text-red-500 hover:text-red-600 hover:bg-red-500/10 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`Remove admin ${r.email}`}
+                            >
+                              <Trash2 className="h-5 w-5" />
+                            </Button>
+                          </form>
                         )}
                       </TableCell>
                     </TableRow>
-                    )
-                  })}
+                  ))}
                   {(!roles || roles.length === 0) && (
                     <TableRow>
                       <TableCell colSpan={3} className="text-center py-24 text-muted-foreground text-[12px] font-black uppercase tracking-widest">
