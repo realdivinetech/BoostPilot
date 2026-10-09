@@ -153,11 +153,54 @@ async def link_confirm_callback(update: Update, context: ContextTypes.DEFAULT_TY
     if status == "linked":
         try:
             if query.message:
-                await query.edit_message_text("✅ Telegram linked to your BoostPilot account.", parse_mode="HTML")
+                await query.edit_message_text("Telegram linked to your BoostPilot account.", parse_mode="HTML")
                 return
         except Exception:
             pass
-        await safe_reply(update, "✅ Telegram linked to your BoostPilot account.")
+        await safe_reply(update, "Telegram linked to your BoostPilot account.")
         return
 
     await safe_reply(update, _status_message(status or "error"))
+
+
+# ---------------------------------------------------------------------------
+# Website deep-link sign-in (login_<code>) - works without the Login Widget.
+# ---------------------------------------------------------------------------
+
+_LOGIN_STATUS = {
+    "invalid": "This sign-in code is invalid. Generate a fresh one on the website and try again.",
+    "expired": "This sign-in code has expired. Generate a fresh one on the website and try again.",
+    "used": "This sign-in code was already used. Generate a fresh one on the website if you still need to sign in.",
+    "error": "Something went wrong while signing you in. Please try again in a moment.",
+}
+
+
+@handler_error_wrapper
+async def handle_login_start(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str):
+    """Handles /start login_<code> - claims a website sign-in code."""
+    user = update.effective_user
+    if not user or not code:
+        return
+
+    result = _call_rpc("claim_login_challenge", {
+        "p_code_hash": _sha256(code),
+        "p_telegram_id": user.id,
+        "p_username": user.username or None,
+        "p_first_name": user.first_name or None,
+        "p_last_name": user.last_name or None,
+        "p_photo_url": getattr(user, "photo_url", None),
+    })
+
+    if not isinstance(result, dict):
+        await safe_reply(update, _LOGIN_STATUS["error"])
+        return
+
+    status = result.get("status")
+    if status == "claimed":
+        await safe_reply(
+            update,
+            "Signed in - switch back to your browser tab, you are now logged in to BoostPilot.",
+        )
+        return
+
+    await safe_reply(update, _LOGIN_STATUS.get(status, _LOGIN_STATUS["error"]))

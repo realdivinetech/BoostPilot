@@ -63,11 +63,28 @@ export async function POST(req: NextRequest) {
       return res;
     }
 
+    // Supabase silently swallows signups for existing unconfirmed users
+    // (identities empty, no email sent). Resend the verification so the
+    // mailbox always receives a usable link on repeat signups.
+    if (Array.isArray(authUser.identities) && authUser.identities.length === 0) {
+      await supabase.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: `${appUrl()}/api/app/auth/callback?next=${encodeURIComponent('/miniapp')}`,
+        },
+      });
+    }
+
     return NextResponse.json({ verified: false, email });
   } catch (e: any) {
     const message = e?.message || 'signup_failed';
     if (message === 'account_conflict') {
       return NextResponse.json({ error: message }, { status: 409 });
+    }
+    if (message === 'lookup_failed' || message === 'create_failed' || message === 'update_failed') {
+      console.error('Auth signup account setup failed:', message);
+      return NextResponse.json({ error: 'account_setup_failed' }, { status: 500 });
     }
     if (['Enter a valid email address', 'Email too long'].includes(message) ||
         String(message).startsWith('Password')) {

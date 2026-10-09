@@ -17,12 +17,16 @@ const ERROR_COPY: Record<string, string> = {
   account_exists: 'An account with this email already exists. Try signing in instead.',
   account_blocked: 'This account has been suspended. Contact support.',
   account_conflict: 'This email is already linked to a different sign-in method. Contact support.',
+  account_setup_failed: 'We could not finish setting up your account. This is a temporary problem — try again in a few minutes.',
   signup_failed: 'Could not create the account. Try again.',
   login_failed: 'Sign-in failed. Try again.',
   resend_failed: 'Could not resend the email. Wait a minute and try again.',
   telegram_auth_failed: 'Telegram verification failed. Try again.',
   telegram_login_failed: 'Could not sign in with Telegram. Try again.',
   user_lookup_failed: 'Could not load your account. Try again.',
+  missing_code: 'This email link is invalid. Request a new one.',
+  expired_link: 'This link expired or was already used. Request a new one.',
+  auth_error: 'We could not complete that sign-in. Try again.',
   network: 'Network error. Check your connection and try again.',
 };
 
@@ -35,17 +39,34 @@ function mapError(code?: string): string {
   return 'Something went wrong. Try again.';
 }
 
+/** Read and clean ?auth_error=... left by the email-link callback. */
+function readInitialError(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('auth_error');
+  if (!code) return null;
+  params.delete('auth_error');
+  const qs = params.toString();
+  try {
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  } catch {}
+  return mapError(code);
+}
+
 export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) {
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(readInitialError);
   const [submitting, setSubmitting] = useState(false);
   const [resend, setResend] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [botUsername, setBotUsername] = useState('');
+  const [tgLogin, setTgLogin] = useState<{ code: string; url: string } | null>(null);
+  const [tgLoginBusy, setTgLoginBusy] = useState(false);
+  const [tgLoginNotice, setTgLoginNotice] = useState<string | null>(null);
   const telegramRef = useRef<HTMLDivElement>(null);
   const autoContinuedRef = useRef(false);
 
@@ -111,10 +132,59 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
     return () => clearTimeout(t);
   }, [resendCooldown]);
 
+  // Poll for the bot claim of a deep-link sign-in code.
+  useEffect(() => {
+    const code = tgLogin?.code;
+    if (!code) return;
+    let alive = true;
+    const iv = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/app/auth/telegram-login-code?code=${encodeURIComponent(code)}`, { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (!alive) return;
+        if (data.status === 'ok') {
+          clearInterval(iv);
+          setTgLogin(null);
+          await onAuthed();
+          return;
+        }
+        if (data.status === 'pending') return;
+        clearInterval(iv);
+        setTgLogin(null);
+        setTgLoginNotice(mapError(data.status === 'expired' ? 'expired_link' : 'telegram_login_failed'));
+      } catch {
+        // transient network error - keep polling
+      }
+    }, 2500);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+    };
+  }, [tgLogin, onAuthed]);
+
+  const startTelegramLogin = async () => {
+    if (tgLoginBusy) return;
+    setError(null);
+    setTgLoginNotice(null);
+    setTgLoginBusy(true);
+    try {
+      const res = await fetch('/api/app/auth/telegram-login-code', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.code || !data.url) throw new Error(mapError('telegram_login_failed'));
+      setTgLogin({ code: data.code, url: data.url });
+    } catch (e: any) {
+      setError(e?.message || mapError('telegram_login_failed'));
+    } finally {
+      setTgLoginBusy(false);
+    }
+  };
+
   const goTo = (next: Mode) => {
     setMode(next);
     setError(null);
     setResend('idle');
+    setTgLogin(null);
+    setTgLoginNotice(null);
   };
 
   const resendEmail = async () => {
@@ -420,6 +490,52 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
                   <p className={`mt-3 text-center text-[11px] font-bold leading-snug ${dark ? 'text-white/35' : 'text-gray-400'}`}>
                     After entering your number, approve the login request that appears inside your Telegram app.
                   </p>
+
+                  {tgLoginNotice && (
+                    <div
+                      role="alert"
+                      className={`mt-4 rounded-2xl border px-4 py-3 text-sm font-bold leading-snug ${
+                        dark ? 'bg-red-500/10 border-red-500/30 text-red-400' : 'bg-red-50 border-red-200 text-red-600'
+                      }`}
+                    >
+                      {tgLoginNotice}
+                    </div>
+                  )}
+
+                  <div className="mt-4">
+                    <button
+                      type="button"
+                      onClick={startTelegramLogin}
+                      disabled={tgLoginBusy}
+                      className={`w-full h-12 rounded-2xl border text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 disabled:opacity-60 ${
+                        dark ? 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                      }`}
+                    >
+                      {tgLoginBusy
+                        ? 'Creating code…'
+                        : tgLogin
+                          ? 'Waiting for Telegram…'
+                          : 'Open Telegram to sign in'}
+                    </button>
+
+                    {tgLogin && (
+                      <div className={`mt-3 rounded-2xl border px-4 py-3 text-center text-sm font-bold leading-snug ${
+                        dark ? 'bg-white/5 border-white/10 text-white/70' : 'bg-gray-50 border-gray-200 text-gray-600'
+                      }`}>
+                        Tap the bot&apos;s start link below, then return here.
+                        <a
+                          href={tgLogin.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className={`mt-2 inline-flex w-full h-10 items-center justify-center rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-colors ${
+                            dark ? 'bg-blue-600/20 text-blue-300 hover:bg-blue-600/30' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
+                          }`}
+                        >
+                          Open in Telegram
+                        </a>
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
               <p className={`mt-6 text-center text-sm font-bold ${dark ? 'text-white/50' : 'text-gray-500'}`}>

@@ -64,6 +64,9 @@ export default function ResetPasswordPage() {
         if (res.status === 401 || data.error === 'unauthorized') {
           throw new Error('This reset link is invalid or expired. Request a new one.');
         }
+        if (data.error === 'same_password') {
+          throw new Error('Choose a password different from your current one.');
+        }
         if (data.error === 'update_failed') {
           throw new Error('Could not update the password. Try again.');
         }

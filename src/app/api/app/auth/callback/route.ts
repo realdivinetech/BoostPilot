@@ -59,7 +59,11 @@ export async function GET(req: NextRequest) {
     return res;
   } catch (e: any) {
     console.error('Auth callback failed:', e);
-    const target = e?.message === 'account_conflict' ? 'account_conflict' : 'auth_error';
+    let target = 'auth_error';
+    if (e?.message === 'account_conflict') target = 'account_conflict';
+    else if (e?.message === 'lookup_failed' || e?.message === 'create_failed' || e?.message === 'update_failed') {
+      target = 'account_setup_failed';
+    }
     return NextResponse.redirect(`${origin}${next}?auth_error=${target}`);
   }
 }

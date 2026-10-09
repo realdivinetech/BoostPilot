@@ -55,6 +55,10 @@ export async function POST(req: NextRequest) {
     if (message === 'account_conflict') {
       return NextResponse.json({ error: message }, { status: 409 });
     }
+    if (message === 'lookup_failed' || message === 'create_failed' || message === 'update_failed') {
+      console.error('Auth login account setup failed:', message);
+      return NextResponse.json({ error: 'account_setup_failed' }, { status: 500 });
+    }
     if (String(message).startsWith('Enter a valid')) {
       return NextResponse.json({ error: message }, { status: 400 });
     }

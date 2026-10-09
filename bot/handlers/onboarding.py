@@ -43,6 +43,12 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             from handlers.linking import handle_link_start
             await handle_link_start(update, context, start_param[len("link_"):])
             return
+
+        # One-time website sign-in codes: /start login_<code>.
+        if start_param and start_param.startswith("login_"):
+            from handlers.linking import handle_login_start
+            await handle_login_start(update, context, start_param[len("login_"):])
+            return
             
         referrer_id = None
         

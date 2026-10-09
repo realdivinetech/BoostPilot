@@ -369,3 +369,64 @@ $$;
 
 REVOKE ALL ON FUNCTION public.confirm_link_challenge(TEXT, BIGINT, TEXT) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_link_challenge(TEXT, BIGINT, TEXT) TO service_role;
+
+-- 7. Telegram deep-link sign-in codes (website login without the
+--    Login Widget - the bot claim replaces the widget's message).
+CREATE TABLE IF NOT EXISTS public.login_challenges (
+  code_hash TEXT PRIMARY KEY,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  expires_at TIMESTAMPTZ NOT NULL,
+  consumed_at TIMESTAMPTZ,
+  telegram_id BIGINT,
+  username TEXT,
+  first_name TEXT,
+  last_name TEXT,
+  photo_url TEXT
+);
+
+CREATE INDEX IF NOT EXISTS login_challenges_expiry_idx
+  ON public.login_challenges (expires_at);
+
+ALTER TABLE public.login_challenges ENABLE ROW LEVEL SECURITY;
+-- no policies => service-role only
+
+-- 8. claim_login_challenge ---------------------------------------
+-- Bot side: user tapped t.me/<bot>?start=login_<code>. The deep link
+-- proves control of the Telegram account; the code proves control of
+-- the browser session that generated it.
+CREATE OR REPLACE FUNCTION public.claim_login_challenge(
+  p_code_hash TEXT,
+  p_telegram_id BIGINT,
+  p_username TEXT DEFAULT NULL,
+  p_first_name TEXT DEFAULT NULL,
+  p_last_name TEXT DEFAULT NULL,
+  p_photo_url TEXT DEFAULT NULL
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  ch public.login_challenges%ROWTYPE;
+BEGIN
+  SELECT * INTO ch FROM public.login_challenges WHERE code_hash = p_code_hash FOR UPDATE;
+  IF NOT FOUND THEN RETURN jsonb_build_object('status', 'invalid'); END IF;
+  IF ch.consumed_at IS NOT NULL THEN RETURN jsonb_build_object('status', 'used'); END IF;
+  IF ch.expires_at < NOW() THEN RETURN jsonb_build_object('status', 'expired'); END IF;
+
+  UPDATE public.login_challenges
+  SET consumed_at = NOW(),
+      telegram_id = p_telegram_id,
+      username = p_username,
+      first_name = p_first_name,
+      last_name = p_last_name,
+      photo_url = p_photo_url
+  WHERE code_hash = p_code_hash;
+
+  RETURN jsonb_build_object('status', 'claimed');
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.claim_login_challenge(TEXT, BIGINT, TEXT, TEXT, TEXT, TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.claim_login_challenge(TEXT, BIGINT, TEXT, TEXT, TEXT, TEXT) TO service_role;
