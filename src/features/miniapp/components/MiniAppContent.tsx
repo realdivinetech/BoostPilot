@@ -1318,6 +1318,10 @@ export default function MiniAppContent() {
     }
   }, [fetchData]);
 
+  const handleRefreshUser = useCallback(async () => {
+    await fetchInitialData(true);
+  }, [fetchInitialData]);
+
   // Sync theme to document class
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -2631,6 +2635,7 @@ export default function MiniAppContent() {
             setShowAnnouncements={setShowAnnouncements}
             currencyError={currencyError}
             invoiceError={invoiceError}
+            refreshUser={handleRefreshUser}
           />
         );
       case 'support':

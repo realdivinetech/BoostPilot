@@ -24,6 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
 import { TonPaymentComponent } from '../TonPaymentComponent';
 import { SolanaPaymentComponent } from '../SolanaPaymentComponent';
+import { SignInMethods } from '../SignInMethods';
 import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 interface AccountTabProps {
@@ -67,6 +68,7 @@ interface AccountTabProps {
   setShowAnnouncements?: (show: boolean) => void;
   currencyError?: string | null;
   invoiceError?: string | null;
+  refreshUser?: () => void | Promise<void>;
 }
 
 export const AccountTab: React.FC<AccountTabProps> = ({
@@ -109,7 +111,8 @@ export const AccountTab: React.FC<AccountTabProps> = ({
   showAnnouncements: showAnnouncementsProp = false,
   setShowAnnouncements: setShowAnnouncementsProp,
   currencyError,
-  invoiceError
+  invoiceError,
+  refreshUser
 }) => {
   const [showAnnouncementsLocal, setShowAnnouncementsLocal] = React.useState(false);
   const showAnnouncements = setShowAnnouncementsProp ? showAnnouncementsProp : showAnnouncementsLocal;
@@ -1048,6 +1051,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Sign-in Methods */}
+      <SignInMethods theme={theme} user={user} triggerHaptic={triggerHaptic} refreshUser={refreshUser} />
 
       {/* Referral System */}
       <div className="space-y-4">
