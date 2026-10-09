@@ -36,6 +36,13 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         start_param = None
         if context.args is not None and len(context.args) > 0:
             start_param = context.args[0]
+
+        # One-time website link codes: /start link_<code> never runs the
+        # referral/upsert flow - the claim RPC owns all row changes.
+        if start_param and start_param.startswith("link_"):
+            from handlers.linking import handle_link_start
+            await handle_link_start(update, context, start_param[len("link_"):])
+            return
             
         referrer_id = None
         

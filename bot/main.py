@@ -90,6 +90,8 @@ async def lifespan(app: FastAPI):
     ptb_application.add_handler(CallbackQueryHandler(show_subcategories, pattern="^plat_"))
     ptb_application.add_handler(CallbackQueryHandler(show_services_in_category, pattern="^cat_|^sub_"))
     ptb_application.add_handler(CallbackQueryHandler(toggle_favorite, pattern="^fav_"))
+    from handlers.linking import link_confirm_callback
+    ptb_application.add_handler(CallbackQueryHandler(link_confirm_callback, pattern="^linkok:"))
 
     # Catch-alls MUST be registered last: any button no longer wired to a
     # handler still gets feedback instead of an eternal spinner, and free
