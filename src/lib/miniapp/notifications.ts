@@ -37,6 +37,10 @@ export function notificationTitle(type: string, payload: Record<string, unknown>
       return `Order ${p.status || 'update'}`;
     case 'admin_alert':
       return p.title || 'Admin Alert';
+    case 'account_linked':
+      return 'Account Linked';
+    case 'account_unlinked':
+      return 'Account Unlinked';
     default:
       return 'Notification';
   }
@@ -53,6 +57,9 @@ export function notificationMessage(type: string, payload: Record<string, unknow
       return `${p.service_name || 'Your order'}${p.quantity ? ` - ${p.quantity} items` : ''} - Status: ${p.status || 'updated'}`;
     case 'admin_alert':
       return p.message || 'An admin alert has been sent.';
+    case 'account_linked':
+    case 'account_unlinked':
+      return p.detail || 'Your account sign-in methods changed.';
     default:
       return 'You have a new notification.';
   }

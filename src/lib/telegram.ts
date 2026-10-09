@@ -106,6 +106,53 @@ export function validateTelegramInitData(initData: string): boolean {
 }
 
 /**
+ * Verifies a Telegram Login Widget payload (website login with Telegram).
+ * Fields are sorted as `key=value` lines, HMAC-SHA256 keyed the same way
+ * as mini app initData ("WebAppData" trick), 24h freshness enforced.
+ */
+export function verifyTelegramLogin(data: Record<string, string | undefined>): any | null {
+  const botToken = process.env.BOT_TOKEN;
+  if (!botToken || !data || !data.hash) return null;
+
+  const authDate = parseInt(data.auth_date || '0', 10);
+  const now = Math.floor(Date.now() / 1000);
+  if (!authDate || now - authDate > 86400) return null;
+
+  const rest: Record<string, string> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key === 'hash') continue;
+    if (value !== undefined && value !== null) rest[key] = String(value);
+  }
+
+  const dataCheckString = Object.keys(rest)
+    .map(key => `${key}=${rest[key]}`)
+    .sort()
+    .join('\n');
+
+  const secretKey = CryptoJS.HmacSHA256(botToken, 'WebAppData');
+  const calculated = CryptoJS.HmacSHA256(dataCheckString, secretKey).toString(CryptoJS.enc.Hex);
+
+  // Constant-time comparison (lengths are fixed hex strings).
+  if (calculated.length !== data.hash.length) return null;
+  let diff = 0;
+  for (let i = 0; i < calculated.length; i++) {
+    diff |= calculated.charCodeAt(i) ^ data.hash.charCodeAt(i);
+  }
+  if (diff !== 0) return null;
+
+  const id = parseInt(rest.id || '0', 10);
+  if (!id) return null;
+
+  return {
+    id,
+    first_name: rest.first_name || '',
+    last_name: rest.last_name || '',
+    username: rest.username || '',
+    photo_url: rest.photo_url || '',
+  };
+}
+
+/**
  * Parses telegram init data and returns the user object.
  */
 export function parseTelegramInitData(initData: string): any | null {

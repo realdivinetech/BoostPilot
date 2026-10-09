@@ -1,0 +1,65 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { appUrl, resolveAccountRow } from '@/lib/auth/account';
+import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+/** Only allow same-site paths as redirect targets. */
+function safeNext(raw: string | null): string {
+  if (!raw) return '/miniapp';
+  if (!raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/miniapp';
+  return raw;
+}
+
+function baseOrigin(req: NextRequest): string {
+  const fromEnv = appUrl();
+  if (fromEnv) return fromEnv;
+  return req.nextUrl.origin;
+}
+
+/**
+ * GET /api/app/auth/callback?code=...&next=...
+ * Landing point for Supabase email links (verification + password
+ * reset). Exchanges the PKCE code, resolves/creates the public.users
+ * row, issues the website session cookie and continues to `next`.
+ */
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const code = url.searchParams.get('code');
+  const next = safeNext(url.searchParams.get('next'));
+  const origin = baseOrigin(req);
+
+  if (!code) {
+    return NextResponse.redirect(`${origin}${next}?auth_error=missing_code`);
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+
+    if (error || !data.user) {
+      console.error('Auth callback exchange failed:', error?.message);
+      return NextResponse.redirect(`${origin}${next}?auth_error=expired_link`);
+    }
+
+    const admin = createAdminClient();
+    const row = await resolveAccountRow(admin, {
+      authUserId: data.user.id,
+      email: data.user.email || '',
+      emailVerified: !!data.user.email_confirmed_at,
+      firstName: (data.user.user_metadata as any)?.first_name,
+      lastName: (data.user.user_metadata as any)?.last_name,
+    });
+
+    const res = NextResponse.redirect(`${origin}${next}?verified=1`);
+    res.cookies.set(SESSION_COOKIE, createSessionToken(row.id, row.session_version ?? 1), sessionCookieOptions());
+    return res;
+  } catch (e: any) {
+    console.error('Auth callback failed:', e);
+    const target = e?.message === 'account_conflict' ? 'account_conflict' : 'auth_error';
+    return NextResponse.redirect(`${origin}${next}?auth_error=${target}`);
+  }
+}
