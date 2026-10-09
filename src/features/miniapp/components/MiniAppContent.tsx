@@ -2453,7 +2453,7 @@ export default function MiniAppContent() {
   if (!mounted) return null;
 
   if (authRequired) {
-    return <AuthScreen theme={theme} onAuthed={handleAuthenticated} />;
+    return <AuthScreen theme={theme} onAuthed={handleAuthenticated} onToggleTheme={toggleTheme} />;
   }
 
   if (isInitialLoading) {
@@ -2711,6 +2711,21 @@ export default function MiniAppContent() {
             );
           })}
         </nav>
+        <div className="p-4 border-t border-border/60 flex items-center gap-3">
+          <button
+            type="button"
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={toggleTheme}
+            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all border shrink-0 active:scale-90 ${
+              theme === 'dark' ? 'bg-white/5 border-white/10 text-yellow-400 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-indigo-600 hover:bg-gray-100'
+            }`}
+          >
+            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <span className="text-[8px] font-black uppercase tracking-[0.25em]">
+            {theme === 'dark' ? 'Dark mode' : 'Light mode'}
+          </span>
+        </div>
         <div className={`p-6 text-[8px] font-black uppercase tracking-[0.25em] ${theme === 'dark' ? 'text-white/20' : 'text-gray-300'}`}>
           BoostPilot · Web
         </div>

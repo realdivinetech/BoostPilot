@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, KeyRound, Zap } from 'lucide-react';
+import { Eye, EyeOff, KeyRound, Moon, Sun, Zap } from 'lucide-react';
 
 function readInitialTheme(): 'dark' | 'light' {
   if (typeof window === 'undefined') return 'dark';
@@ -15,7 +15,7 @@ function readInitialTheme(): 'dark' | 'light' {
 
 export default function ResetPasswordPage() {
   const router = useRouter();
-  const [theme] = useState<'dark' | 'light'>(readInitialTheme);
+  const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -24,6 +24,16 @@ export default function ResetPasswordPage() {
   const [done, setDone] = useState(false);
 
   const dark = theme === 'dark';
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    try {
+      localStorage.setItem('bp_theme', next);
+    } catch {}
+    document.documentElement.classList.toggle('dark', next === 'dark');
+  };
+
   const inputClass = `w-full h-12 px-4 rounded-2xl text-base font-black border transition-all focus:outline-none ${
     dark
       ? 'bg-white/5 border-white/10 text-white placeholder:text-white/30 focus:border-blue-500/60 focus:bg-white/[0.08]'
@@ -73,7 +83,18 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className={`min-h-screen bg-background text-foreground flex items-center justify-center px-5 py-10 transition-colors duration-500 ${dark ? 'dark' : ''}`}>
+    <div className={`relative min-h-screen bg-background text-foreground flex items-center justify-center px-5 py-10 transition-colors duration-500 ${dark ? 'dark' : ''}`}>
+      <button
+        type="button"
+        aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+        onClick={toggleTheme}
+        className={`absolute top-5 right-5 w-9 h-9 rounded-2xl flex items-center justify-center transition-all border active:scale-90 shadow-sm ${
+          dark ? 'bg-white/5 border-white/10 text-yellow-400 hover:bg-white/10' : 'bg-white border-gray-200 text-indigo-600 hover:bg-gray-50'
+        }`}
+      >
+        {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      </button>
+
       <div className="w-full max-w-sm">
         <div className="flex items-center justify-center gap-2 mb-6">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-600 shadow-lg shadow-blue-600/30">

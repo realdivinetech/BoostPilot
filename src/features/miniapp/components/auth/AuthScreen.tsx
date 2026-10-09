@@ -1,13 +1,14 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Eye, EyeOff, MailCheck, Zap } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, MailCheck, Moon, Sun, Zap } from 'lucide-react';
 
 type Mode = 'login' | 'signup' | 'forgot' | 'check-email' | 'forgot-sent';
 
 interface AuthScreenProps {
   theme: 'dark' | 'light';
   onAuthed: () => void | Promise<void>;
+  onToggleTheme?: () => void;
 }
 
 const ERROR_COPY: Record<string, string> = {
@@ -33,7 +34,7 @@ function mapError(code?: string): string {
   return 'Something went wrong. Try again.';
 }
 
-export function AuthScreen({ theme, onAuthed }: AuthScreenProps) {
+export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) {
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -201,7 +202,20 @@ export function AuthScreen({ theme, onAuthed }: AuthScreenProps) {
   const copy = titles[mode];
 
   return (
-    <div className={`min-h-screen bg-background text-foreground flex items-center justify-center px-5 py-10 transition-colors duration-500 ${dark ? 'dark' : ''}`}>
+    <div className={`relative min-h-screen bg-background text-foreground flex items-center justify-center px-5 py-10 transition-colors duration-500 ${dark ? 'dark' : ''}`}>
+      {onToggleTheme && (
+        <button
+          type="button"
+          aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+          onClick={onToggleTheme}
+          className={`absolute top-5 right-5 w-9 h-9 rounded-2xl flex items-center justify-center transition-all border active:scale-90 shadow-sm before:absolute before:-inset-1.5 before:content-[''] ${
+            dark ? 'bg-white/5 border-white/10 text-yellow-400 hover:bg-white/10' : 'bg-white border-gray-200 text-indigo-600 hover:bg-gray-50'
+          }`}
+        >
+          {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+        </button>
+      )}
+
       <div className="w-full max-w-sm">
         <div className="flex items-center justify-center gap-2 mb-6">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-600 shadow-lg shadow-blue-600/30">
