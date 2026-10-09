@@ -34,6 +34,14 @@ import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
 // --- Skeletons ---
 
+const NAV_TABS = [
+  { id: 'home', icon: Home, label: 'Home' },
+  { id: 'services', icon: Search, label: 'Services' },
+  { id: 'new-order', icon: PlusCircle, label: 'Order' },
+  { id: 'orders', icon: ClipboardList, label: 'History' },
+  { id: 'account', icon: UserIcon, label: 'Profile' },
+] as const;
+
 const HomeSkeleton = () => (
   <div className="space-y-8 animate-in fade-in duration-700">
     {/* Hero Skeleton */}
@@ -2666,9 +2674,50 @@ export default function MiniAppContent() {
   };
 
   return (
-    <div className={`min-h-screen bg-background text-foreground pb-24 transition-colors duration-500 ease-in-out ${theme === 'dark' ? 'dark' : ''}`}>
+    <div className={`min-h-screen bg-background text-foreground pb-24 md:pb-10 md:pl-64 transition-colors duration-500 ease-in-out ${theme === 'dark' ? 'dark' : ''}`}>
+      <aside className={`hidden md:flex fixed inset-y-0 left-0 w-64 z-50 flex-col border-r transition-colors duration-500 ${
+        theme === 'dark' ? 'bg-[#050505]/90 border-white/5 backdrop-blur-2xl' : 'bg-white/90 border-gray-100 backdrop-blur-xl'
+      }`}>
+        <div className="h-16 px-6 flex items-center gap-2.5 border-b border-border/60">
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-600 shadow-lg shadow-blue-600/30">
+            <Zap className="h-5 w-5 text-white" strokeWidth={2.5} />
+          </span>
+          <span className="text-base font-black tracking-tight">BoostPilot</span>
+        </div>
+        <nav className="flex-1 p-4 space-y-1.5">
+          {NAV_TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => {
+                  handleTabChange(tab.id);
+                  triggerHaptic('light');
+                }}
+                className={`w-full flex items-center gap-3 px-4 h-12 rounded-2xl text-left transition-all duration-300 ${
+                  isActive
+                    ? 'bg-blue-600/10 text-blue-600'
+                    : theme === 'dark' ? 'text-white/40 hover:bg-white/5 hover:text-white/70' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
+                }`}
+              >
+                <tab.icon className="w-5 h-5 shrink-0" />
+                <span className="text-[11px] font-black uppercase tracking-widest">{tab.label}</span>
+                {isActive && (
+                  <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.8)]" />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <div className={`p-6 text-[8px] font-black uppercase tracking-[0.25em] ${theme === 'dark' ? 'text-white/20' : 'text-gray-300'}`}>
+          BoostPilot · Web
+        </div>
+      </aside>
+
       <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-500 ease-in-out">
-        <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between gap-3">
+        <div className="max-w-md md:max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button 
               type="button"
@@ -2754,23 +2803,17 @@ export default function MiniAppContent() {
         </div>
       </header>
 
-      <main className="max-w-md mx-auto px-4 pt-6">
+      <main className="max-w-md md:max-w-3xl mx-auto px-4 md:px-8 pt-6">
         {renderTab()}
       </main>
 
-      <nav className={`fixed bottom-0 left-0 right-0 z-50 transition-all duration-500 border-t ${
+      <nav className={`fixed bottom-0 left-0 right-0 md:hidden z-50 transition-all duration-500 border-t ${
         theme === 'dark' 
           ? 'bg-[#050505]/80 border-white/5 backdrop-blur-2xl' 
           : 'bg-white/90 border-gray-100 backdrop-blur-xl'
       }`}>
         <div className="max-w-md mx-auto px-6 h-20 flex items-center justify-between">
-          {[
-            { id: 'home', icon: Home, label: 'Home' },
-            { id: 'services', icon: Search, label: 'Services' },
-            { id: 'new-order', icon: PlusCircle, label: 'Order' },
-            { id: 'orders', icon: ClipboardList, label: 'History' },
-            { id: 'account', icon: UserIcon, label: 'Profile' },
-          ].map((tab) => {
+          {NAV_TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
               <button

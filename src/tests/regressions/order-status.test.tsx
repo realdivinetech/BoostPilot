@@ -66,9 +66,9 @@ describe('Regression: Order Count and Status Categories', () => {
   it('should correctly categorize "refunded" and "failed" as Canceled in filters', async () => {
     render(<MiniAppContent />);
     
-    // Switch to Orders tab
-    const ordersTab = await screen.findByRole('button', { name: /history/i });
-    fireEvent.click(ordersTab);
+    // Switch to Orders tab (sidebar + bottom nav both render a History button)
+    const ordersTabs = await screen.findAllByRole('button', { name: /history/i });
+    fireEvent.click(ordersTabs[0]);
 
     // Find the "FAILED/CANCELED" filter button
     const canceledFilter = await screen.findByText(/failed\/canceled/i);

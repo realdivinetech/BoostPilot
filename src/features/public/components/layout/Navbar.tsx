@@ -67,7 +67,7 @@ export function Navbar() {
             </Link>
           ))}
           <Link
-            href="/login"
+            href="/miniapp"
             className="px-6 py-2.5 bg-white text-black text-xs font-black uppercase tracking-widest rounded-full hover:bg-blue-500 hover:text-white transition-all shadow-lg shadow-white/5 hover:shadow-blue-500/20"
           >
             Login
@@ -111,7 +111,7 @@ export function Navbar() {
             </Link>
           ))}
           <Link
-            href="/login"
+            href="/miniapp"
             onClick={() => setIsOpen(false)}
             className="w-full py-6 bg-white text-black text-center text-sm font-black uppercase tracking-[0.2em] rounded-2xl shadow-xl"
           >

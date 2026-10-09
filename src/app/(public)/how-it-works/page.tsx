@@ -94,7 +94,7 @@ export default function HowItWorksPage() {
               Start via Telegram
             </Link>
             <Link
-              href="/login"
+              href="/miniapp"
               className="w-full sm:w-auto px-10 py-5 bg-white/5 border border-white/10 text-white text-[10px] font-black uppercase tracking-[0.3em] rounded-2xl hover:bg-white/10 transition-all flex items-center justify-center gap-2 group active:scale-95"
             >
               Access Mini App <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
