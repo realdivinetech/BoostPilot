@@ -145,11 +145,11 @@ const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: nu
           <span className="text-[11px] font-bold opacity-30">ID: {svc.id}</span>
         </div>
       </TableCell>
-      <TableCell className="min-w-[200px] py-4 px-4">
+      <TableCell className="py-4 px-4 max-w-[280px]">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-3">
             {icon && (
-              <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-xl shadow-inner border border-border group-hover:scale-110 transition-transform duration-500 overflow-hidden relative">
+              <div className="w-10 h-10 shrink-0 rounded-xl bg-muted/50 flex items-center justify-center text-xl shadow-inner border border-border group-hover:scale-110 transition-transform duration-500 overflow-hidden relative">
                 {resolvedIcon ? (
                   <Image 
                     src={resolvedIcon} 
@@ -162,7 +162,12 @@ const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: nu
                 )}
               </div>
             )}
-            <span className="font-black text-[16px] leading-tight text-foreground group-hover:text-primary transition-all duration-500">{svc.name}</span>
+            <span
+              title={svc.name}
+              className="font-black text-[15px] leading-snug text-foreground group-hover:text-primary transition-all duration-500 line-clamp-2"
+            >
+              {svc.name}
+            </span>
           </div>
           <div className="md:hidden flex flex-wrap gap-2 mt-2">
             <Badge variant="outline" className="uppercase text-[9px] font-black tracking-widest px-2 py-0.5 h-5 rounded-lg border-primary/20 text-primary bg-primary/5">
@@ -179,7 +184,7 @@ const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: nu
           <Badge variant="outline" className="uppercase text-[11px] font-black tracking-widest w-fit px-3 py-1 h-6 rounded-lg border-primary/20 text-primary bg-primary/5">
             {platform?.name || 'No Platform'}
           </Badge>
-          <span className="text-[13px] font-bold text-muted-foreground/60 uppercase tracking-widest ml-1">
+          <span className="text-[13px] font-bold text-muted-foreground/60 uppercase tracking-widest ml-1 block max-w-[230px] truncate" title={category?.name || svc.category || 'No Category'}>
             {category?.name || svc.category || 'No Category'}
           </span>
         </div>
@@ -832,7 +837,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     >
       <Tabs defaultValue="services" className="space-y-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <TabsList className="bg-muted/50 p-1.5 h-12 rounded-2xl border border-border w-full sm:w-auto overflow-x-auto">
+          <TabsList className="bg-muted/50 p-1 h-12 rounded-2xl border border-border w-full sm:w-auto overflow-x-auto">
             <TabsTrigger value="services" className="rounded-xl px-6 h-9 text-[11px] font-black uppercase tracking-[0.2em] data-[state=active]:bg-primary data-[state=active]:text-primary-foreground transition-all duration-300">
               <Box className="h-3.5 w-3.5 mr-2" /> Services
             </TabsTrigger>
@@ -865,7 +870,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
         <TabsContent value="services">
           <div className="border rounded-lg bg-card overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto custom-scrollbar">
               <Table>
                 <TableHeader className="bg-muted/50">
                   <TableRow>
@@ -1019,7 +1024,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
         <TabsContent value="platforms">
           <div className="border rounded-lg bg-card overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto custom-scrollbar">
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
@@ -1081,7 +1086,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
 
         <TabsContent value="categories">
           <div className="border rounded-lg bg-card overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto custom-scrollbar">
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
