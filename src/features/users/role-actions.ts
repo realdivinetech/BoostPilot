@@ -5,7 +5,9 @@ import { revalidatePath } from 'next/cache'
 import { getAdminContext, AdminRole } from '@/lib/auth'
 import { createAdminClient } from '@/lib/supabase/admin'
 
-const VALID_ADMIN_ROLES: AdminRole[] = ['owner', 'admin', 'moderator'];
+// Assignable roles. 'owner' is deliberately absent: the single Owner account
+// already exists and must never be duplicated.
+const VALID_ADMIN_ROLES: AdminRole[] = ['admin', 'moderator', 'support', 'finance', 'analyst', 'viewer'];
 
 function validateEmail(email: string): string {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -21,6 +23,9 @@ function validateEmail(email: string): string {
 
 function validateRole(role: any): AdminRole {
   const trimmedRole = String(role).trim().toLowerCase();
+  if (trimmedRole === 'owner') {
+    throw new Error('There can only be one Owner. It already exists and cannot be assigned.');
+  }
   if (!VALID_ADMIN_ROLES.includes(trimmedRole as AdminRole)) {
     throw new Error(`Invalid role. Must be one of: ${VALID_ADMIN_ROLES.join(', ')}`);
   }
@@ -91,7 +96,7 @@ export async function addRole(formData: FormData) {
 }
 
 export async function removeRole(formData: FormData) {
-  const { role: currentRole } = await getAdminContext()
+  const { email: currentEmail, role: currentRole } = await getAdminContext()
   if (currentRole !== 'owner') {
     throw new Error('Unauthorized')
   }
@@ -99,6 +104,24 @@ export async function removeRole(formData: FormData) {
   const email = validateEmail(String(formData.get('email') || ''));
   
   const admin = createAdminClient()
+
+  // Lockout protection: the Owner row can never be deleted (single-owner
+  // rule), and nobody may delete their own role.
+  const { data: target, error: targetErr } = await admin
+    .from('admin_roles')
+    .select('role')
+    .eq('email', email)
+    .single()
+  if (targetErr || !target) {
+    throw new Error('Admin role not found')
+  }
+  if (target.role === 'owner') {
+    throw new Error('The Owner role cannot be deleted')
+  }
+  if (currentEmail && email === currentEmail.toLowerCase()) {
+    throw new Error('You cannot delete your own role')
+  }
+
   const { error } = await admin
     .from('admin_roles')
     .delete()
