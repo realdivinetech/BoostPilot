@@ -9,6 +9,7 @@ import { NewOrderTab } from './tabs/NewOrderTab';
 import { OrdersTab } from './tabs/OrdersTab';
 import { AccountTab } from './tabs/AccountTab';
 import { SupportTab } from './tabs/SupportTab';
+import { AuthScreen } from './auth/AuthScreen';
 import { 
   Home, 
   Search, 
@@ -217,6 +218,7 @@ export default function MiniAppContent() {
   // mismatch against the server.
   const [theme, setTheme] = useState<'dark' | 'light'>(() => readInitialTheme());
   const [loading, setLoading] = useState(true);
+  const [authRequired, setAuthRequired] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [loadingStates, setLoadingStates] = useState({
     services: false,
@@ -430,8 +432,13 @@ export default function MiniAppContent() {
       });
       
       if (res.status === 401) {
-        console.warn('MiniApp: Unauthorized access, redirecting to open-in-telegram');
-        router.push('/miniapp/open-in-telegram');
+        if (initData) {
+          console.warn('MiniApp: Unauthorized access, redirecting to open-in-telegram');
+          router.push('/miniapp/open-in-telegram');
+        } else {
+          console.warn('MiniApp: Website session expired, showing sign-in');
+          setAuthRequired(true);
+        }
         return;
       }
 
@@ -1227,9 +1234,10 @@ export default function MiniAppContent() {
     if (hasInitializedRef.current) return;
     
     const initWebApp = async () => {
+      let WebApp: any = null;
       try {
         console.log('MiniApp: Initializing WebApp...');
-        const WebApp = await getWebApp();
+        WebApp = await getWebApp();
 
         let shouldContinueWithoutWebApp = false;
 
@@ -1239,8 +1247,20 @@ export default function MiniAppContent() {
             console.warn('MiniApp: test mode detected, continuing without Telegram WebApp redirect.');
             shouldContinueWithoutWebApp = true;
           } else {
-            router.push('/miniapp/open-in-telegram');
-            return;
+            try {
+              const sessionRes = await fetch('/api/app/auth/session', { cache: 'no-store' });
+              const sessionData = await sessionRes.json();
+              if (sessionData?.authenticated) {
+                console.log('MiniApp: Website session found, continuing in cookie mode.');
+                shouldContinueWithoutWebApp = true;
+              } else {
+                setAuthRequired(true);
+                return;
+              }
+            } catch {
+              setAuthRequired(true);
+              return;
+            }
           }
         }
 
@@ -1276,12 +1296,27 @@ export default function MiniAppContent() {
         console.log('MiniApp: WebApp initialized successfully');
       } catch (err) {
         console.error('Error initializing WebApp:', err);
-        router.push('/miniapp/open-in-telegram');
+        if (WebApp?.initData) {
+          router.push('/miniapp/open-in-telegram');
+        } else {
+          setAuthRequired(true);
+        }
       }
     };
 
     initWebApp();
   }, [getWebApp, handleTabChange, router, fetchData]);
+
+  const handleAuthenticated = useCallback(async () => {
+    setAuthRequired(false);
+    hasInitializedRef.current = true;
+    try {
+      await fetchData();
+    } catch (err) {
+      console.error('Post-auth data fetch failed:', err);
+      setAuthRequired(true);
+    }
+  }, [fetchData]);
 
   // Sync theme to document class
   useEffect(() => {
@@ -2404,6 +2439,10 @@ export default function MiniAppContent() {
   const notificationsPanelRef = useModalDismiss<HTMLDivElement>(showNotificationsPanel, () => setShowNotificationsPanel(false));
 
   if (!mounted) return null;
+
+  if (authRequired) {
+    return <AuthScreen theme={theme} onAuthed={handleAuthenticated} />;
+  }
 
   if (isInitialLoading) {
     return (
