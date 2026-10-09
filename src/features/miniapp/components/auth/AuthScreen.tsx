@@ -19,6 +19,7 @@ const ERROR_COPY: Record<string, string> = {
   account_conflict: 'This email is already linked to a different sign-in method. Contact support.',
   signup_failed: 'Could not create the account. Try again.',
   login_failed: 'Sign-in failed. Try again.',
+  resend_failed: 'Could not resend the email. Wait a minute and try again.',
   telegram_auth_failed: 'Telegram verification failed. Try again.',
   telegram_login_failed: 'Could not sign in with Telegram. Try again.',
   user_lookup_failed: 'Could not load your account. Try again.',
@@ -42,6 +43,8 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resend, setResend] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [botUsername, setBotUsername] = useState('');
   const telegramRef = useRef<HTMLDivElement>(null);
   const autoContinuedRef = useRef(false);
@@ -102,9 +105,36 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
     };
   }, [mode, botUsername, onAuthed]);
 
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const t = setTimeout(() => setResendCooldown(c => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendCooldown]);
+
   const goTo = (next: Mode) => {
     setMode(next);
     setError(null);
+    setResend('idle');
+  };
+
+  const resendEmail = async () => {
+    if (resendCooldown > 0 || resend === 'sending') return;
+    setError(null);
+    setResend('sending');
+    try {
+      const res = await fetch('/api/app/auth/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, type: mode === 'forgot-sent' ? 'recovery' : 'signup' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(mapError(data.error));
+      setResend('sent');
+      setResendCooldown(45);
+    } catch (e: any) {
+      setResend('error');
+      setError(e?.message || mapError('resend_failed'));
+    }
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -341,6 +371,30 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
               }`}>
                 <MailCheck className="h-7 w-7" />
               </div>
+
+              {resend === 'sent' ? (
+                <div className={`rounded-2xl border px-4 py-3 text-center text-sm font-bold leading-snug ${
+                  dark ? 'bg-blue-500/10 border-blue-500/30 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-600'
+                }`}>
+                  Email sent again. If it is still missing, check your spam folder.
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={resendEmail}
+                  disabled={resendCooldown > 0 || resend === 'sending'}
+                  className={`w-full h-12 rounded-2xl border text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 disabled:opacity-60 ${
+                    dark ? 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {resend === 'sending'
+                    ? 'Sending…'
+                    : resendCooldown > 0
+                      ? `Resend in ${resendCooldown}s`
+                      : 'Resend email'}
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => goTo('login')}
@@ -363,6 +417,9 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
                     <div className={`h-px flex-1 ${dark ? 'bg-white/10' : 'bg-gray-200'}`} />
                   </div>
                   <div ref={telegramRef} className="flex justify-center min-h-[46px]" />
+                  <p className={`mt-3 text-center text-[11px] font-bold leading-snug ${dark ? 'text-white/35' : 'text-gray-400'}`}>
+                    After entering your number, approve the login request that appears inside your Telegram app.
+                  </p>
                 </div>
               )}
               <p className={`mt-6 text-center text-sm font-bold ${dark ? 'text-white/50' : 'text-gray-500'}`}>
