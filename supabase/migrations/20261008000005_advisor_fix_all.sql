@@ -82,16 +82,22 @@
 -- =============================================================================
 
 -- 1) explicit policies on the internal tables -------------------------------
+-- (DROP IF EXISTS guards: parts of this file were applied manually via the
+-- SQL Editor before the CLI ever ran it, so objects may already exist.)
 
+DROP POLICY IF EXISTS idempotency_keys_service_full ON public.idempotency_keys;
 CREATE POLICY idempotency_keys_service_full ON public.idempotency_keys
     FOR ALL TO service_role USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS service_health_history_service_full ON public.service_health_history;
 CREATE POLICY service_health_history_service_full ON public.service_health_history
     FOR ALL TO service_role USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS webhook_logs_service_full ON public.webhook_logs;
 CREATE POLICY webhook_logs_service_full ON public.webhook_logs
     FOR ALL TO service_role USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS system_config_owner_full ON private.system_config;
 CREATE POLICY system_config_owner_full ON private.system_config
     FOR ALL TO postgres USING (true) WITH CHECK (true);
 
@@ -100,11 +106,27 @@ REVOKE ALL ON public.service_health_history FROM anon, authenticated;
 REVOKE ALL ON public.webhook_logs FROM anon, authenticated;
 
 -- 2) move policy helpers out of the PostgREST-exposed schema ----------------
+-- (DO blocks: SET SCHEMA fails if the function already lives in private.)
 
-ALTER FUNCTION public.check_is_admin() SET SCHEMA private;
-ALTER FUNCTION public.check_is_elevated_admin() SET SCHEMA private;
-ALTER FUNCTION public.check_is_owner() SET SCHEMA private;
-ALTER FUNCTION public.is_admin() SET SCHEMA private;
+DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'public' AND p.proname = 'check_is_admin') THEN
+        ALTER FUNCTION public.check_is_admin() SET SCHEMA private;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'public' AND p.proname = 'check_is_elevated_admin') THEN
+        ALTER FUNCTION public.check_is_elevated_admin() SET SCHEMA private;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'public' AND p.proname = 'check_is_owner') THEN
+        ALTER FUNCTION public.check_is_owner() SET SCHEMA private;
+    END IF;
+    IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+               WHERE n.nspname = 'public' AND p.proname = 'is_admin') THEN
+        ALTER FUNCTION public.is_admin() SET SCHEMA private;
+    END IF;
+END $$;
 
 -- Gateway RPCs call check_is_elevated_admin() by name; re-create them with
 -- the private. reference. Bodies are identical to live otherwise.
