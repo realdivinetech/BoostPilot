@@ -3,9 +3,22 @@ import { requireAppAuth } from '@/lib/app-auth';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendTelegramMessage } from '@/lib/telegram';
+import { escapeLike } from '@/lib/auth/account';
+import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
+
+/** Revokes every other bp_session; the caller reissues with the new version. */
+async function bumpSessionVersion(admin: ReturnType<typeof createAdminClient>, userId: string, current: number): Promise<number> {
+  const next = current + 1;
+  const { error } = await admin.from('users').update({ session_version: next }).eq('id', userId);
+  if (error) {
+    console.error('session_version bump failed:', error.message);
+    return current;
+  }
+  return next;
+}
 
 /**
  * POST /api/app/auth/unlink { target: 'telegram' | 'email', password? }
@@ -67,7 +80,10 @@ export async function POST(req: NextRequest) {
     });
     if (notifyError) console.error('Unlink notification failed:', notifyError.message);
 
-    return NextResponse.json({ unlinked: true, target });
+    const newVersion = await bumpSessionVersion(admin, row.id, row.session_version ?? 1);
+    const res = NextResponse.json({ unlinked: true, target });
+    res.cookies.set(SESSION_COOKIE, createSessionToken(row.id, newVersion), sessionCookieOptions());
+    return res;
   }
 
   if (target === 'email') {
@@ -87,7 +103,7 @@ export async function POST(req: NextRequest) {
     const { data: adminRole } = await admin
       .from('admin_roles')
       .select('email')
-      .ilike('email', row.email)
+      .ilike('email', escapeLike(row.email))
       .maybeSingle();
     if (adminRole) {
       return NextResponse.json({ error: 'admin_email' }, { status: 400 });
@@ -137,7 +153,10 @@ export async function POST(req: NextRequest) {
     });
     if (notifyError) console.error('Unlink notification failed:', notifyError.message);
 
-    return NextResponse.json({ unlinked: true, target });
+    const newVersion = await bumpSessionVersion(admin, row.id, row.session_version ?? 1);
+    const res = NextResponse.json({ unlinked: true, target });
+    res.cookies.set(SESSION_COOKIE, createSessionToken(row.id, newVersion), sessionCookieOptions());
+    return res;
   }
 
   return NextResponse.json({ error: 'invalid_target' }, { status: 400 });

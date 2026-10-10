@@ -63,6 +63,11 @@ export type ResolveAccountInput = {
   lastName?: string | null;
 };
 
+/** Escape LIKE metacharacters so .ilike matches the email literally. */
+export function escapeLike(value: string): string {
+  return value.replace(/([%_\\])/g, '\\$1');
+}
+
 /**
  * Maps an auth.users identity onto exactly one public.users row:
  *   1. by auth_user_id (linked already)
@@ -85,7 +90,7 @@ export async function resolveAccountRow(admin: any, input: ResolveAccountInput) 
   const byEmail = await admin
     .from('users')
     .select('*')
-    .ilike('email', email)
+    .ilike('email', escapeLike(email))
     .maybeSingle();
   if (byEmail.error) throw new Error('lookup_failed');
 

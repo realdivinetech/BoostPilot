@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
       console.error('Auth login account setup failed:', message);
       return NextResponse.json({ error: 'account_setup_failed' }, { status: 500 });
     }
-    if (String(message).startsWith('Enter a valid')) {
+    if (String(message).startsWith('Enter a valid') || message === 'Email too long') {
       return NextResponse.json({ error: message }, { status: 400 });
     }
     console.error('Auth login failed:', e);

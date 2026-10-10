@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireAppAuth } from '@/lib/app-auth';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { validateAccountEmail, validateAccountPassword } from '@/lib/auth/account';
+import { validateAccountEmail, validateAccountPassword, escapeLike } from '@/lib/auth/account';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -52,7 +52,11 @@ export async function POST(req: NextRequest) {
       .maybeSingle();
     let other = byAuth.data;
     if (!other) {
-      const byEmail = await admin.from('users').select('*').ilike('email', email).maybeSingle();
+      const byEmail = await admin
+        .from('users')
+        .select('*')
+        .ilike('email', escapeLike(email))
+        .maybeSingle();
       other = byEmail.data;
     }
 

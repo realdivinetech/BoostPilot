@@ -15,6 +15,10 @@ import CryptoJS from 'crypto-js';
 
 export const SESSION_COOKIE = 'bp_session';
 export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60; // 7 days
+/** Set by the auth callback for password-reset links; gates the
+ *  no-current-password update path for 30 minutes. */
+export const RECOVERY_MARKER_COOKIE = 'bp_recovery';
+export const RECOVERY_MARKER_TTL_SECONDS = 30 * 60;
 
 let cachedSecret: string | null | undefined;
 

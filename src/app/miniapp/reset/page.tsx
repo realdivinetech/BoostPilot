@@ -13,13 +13,35 @@ function readInitialTheme(): 'dark' | 'light' {
   }
 }
 
+const AUTH_ERROR_COPY: Record<string, string> = {
+  missing_code: 'This reset link is invalid. Request a new one.',
+  expired_link: 'This reset link expired or was already used. Request a new one.',
+  account_conflict: 'This email is linked to a different sign-in method. Contact support.',
+  account_setup_failed: 'We could not finish setting up your account. This is a temporary problem — try again in a few minutes.',
+  auth_error: 'We could not open that reset link. Request a new one.',
+};
+
+function readInitialError(): string | null {
+  if (typeof window === 'undefined') return null;
+  const params = new URLSearchParams(window.location.search);
+  const code = params.get('auth_error');
+  if (!code) return null;
+  params.delete('auth_error');
+  params.delete('verified');
+  const qs = params.toString();
+  try {
+    window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`);
+  } catch {}
+  return AUTH_ERROR_COPY[code] || AUTH_ERROR_COPY.auth_error;
+}
+
 export default function ResetPasswordPage() {
   const router = useRouter();
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(readInitialError);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -66,6 +88,9 @@ export default function ResetPasswordPage() {
         }
         if (data.error === 'same_password') {
           throw new Error('Choose a password different from your current one.');
+        }
+        if (data.error === 'password_required' || data.error === 'unauthorized') {
+          throw new Error('This reset link is invalid or expired. Request a new one.');
         }
         if (data.error === 'update_failed') {
           throw new Error('Could not update the password. Try again.');

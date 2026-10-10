@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { validateAccountPassword } from '@/lib/auth/account';
-import { SESSION_COOKIE, verifySessionToken } from '@/lib/session';
+import {
+  createSessionToken,
+  RECOVERY_MARKER_COOKIE,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+  verifySessionToken,
+} from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -10,11 +16,46 @@ export const runtime = 'nodejs';
 /**
  * POST /api/app/auth/update-password
  * Two paths:
- *  - { password } after following the reset link (Supabase recovery
- *    session in cookies)
+ *  - { password } right after following a recovery link (the callback
+ *    set the short-lived bp_recovery marker; an old login session
+ *    alone is NOT enough)
  *  - { currentPassword, password } from a logged-in website session
  *    (verifies the current password before switching)
+ * Both paths bump session_version (revoking every other bp_session)
+ * and issue a fresh cookie for this browser.
  */
+
+function issueSession(res: NextResponse, userId: string, newVersion: number) {
+  res.cookies.set(SESSION_COOKIE, createSessionToken(userId, newVersion), sessionCookieOptions());
+}
+
+async function bumpSessionVersion(
+  admin: ReturnType<typeof createAdminClient>,
+  userId: string,
+): Promise<number | null> {
+  try {
+    const { data: row } = await admin
+      .from('users')
+      .select('id, session_version')
+      .eq('id', userId)
+      .maybeSingle();
+    if (!row) return null;
+    const next = (row.session_version ?? 1) + 1;
+    const { error } = await admin
+      .from('users')
+      .update({ session_version: next })
+      .eq('id', row.id);
+    if (error) {
+      console.error('session_version bump failed:', error.message);
+      return null;
+    }
+    return next;
+  } catch (e) {
+    console.error('session_version bump failed:', e);
+    return null;
+  }
+}
+
 export async function POST(req: NextRequest) {
   let body: any;
   try {
@@ -36,8 +77,11 @@ export async function POST(req: NextRequest) {
       data: { session },
     } = await supabase.auth.getSession();
 
-    if (session) {
-      // Recovery-link path: the session proves mailbox ownership.
+    // Recovery-link path: only a browser that just landed here via the
+    // email link (bp_recovery marker set by the callback) may change
+    // the password without the current one.
+    const recoveryMarker = req.cookies.get(RECOVERY_MARKER_COOKIE)?.value === '1';
+    if (session && recoveryMarker) {
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) {
         const msg = (error.message || '').toLowerCase();
@@ -54,9 +98,28 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: 'link_expired' }, { status: 401 });
         }
         console.error('Password update failed:', error.message);
-        return NextResponse.json({ error: 'update_failed', detail: error.message }, { status: 400 });
+        return NextResponse.json({ error: 'update_failed' }, { status: 400 });
       }
-      return NextResponse.json({ ok: true });
+
+      const admin = createAdminClient();
+      let accountRow: { id: string } | null = null;
+      try {
+        const { data } = await admin
+          .from('users')
+          .select('id, session_version')
+          .eq('auth_user_id', session.user.id)
+          .maybeSingle();
+        accountRow = data;
+      } catch (e) {
+        console.error('Account row lookup failed after password reset:', e);
+      }
+      const newVersion = accountRow
+        ? await bumpSessionVersion(admin, accountRow.id)
+        : null;
+      const res = NextResponse.json({ ok: true });
+      if (accountRow && newVersion) issueSession(res, accountRow.id, newVersion);
+      res.cookies.set(RECOVERY_MARKER_COOKIE, '', { ...sessionCookieOptions(0), maxAge: 0 });
+      return res;
     }
 
     // Logged-in website session + current password proof.
@@ -83,6 +146,10 @@ export async function POST(req: NextRequest) {
       password: String(body.currentPassword),
     });
     if (verifyError) {
+      const msg = (verifyError.message || '').toLowerCase();
+      if (msg.includes('email not confirmed')) {
+        return NextResponse.json({ error: 'email_not_verified' }, { status: 403 });
+      }
       return NextResponse.json({ error: 'invalid_credentials' }, { status: 401 });
     }
 
@@ -90,10 +157,14 @@ export async function POST(req: NextRequest) {
       password: newPassword,
     });
     if (adminError) {
-      return NextResponse.json({ error: 'update_failed', detail: adminError.message }, { status: 400 });
+      console.error('Password update failed:', adminError.message);
+      return NextResponse.json({ error: 'update_failed' }, { status: 400 });
     }
 
-    return NextResponse.json({ ok: true });
+    const newVersion = await bumpSessionVersion(admin, row.id);
+    const res = NextResponse.json({ ok: true });
+    issueSession(res, row.id, newVersion ?? parsed.version);
+    return res;
   } catch (e) {
     console.error('Update password failed:', e);
     return NextResponse.json({ error: 'update_failed' }, { status: 500 });

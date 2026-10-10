@@ -26,6 +26,7 @@ export async function requireAppAuth(req: NextRequest): Promise<AppAuth | null> 
     const { getOrCreateUser } = await import('@/lib/supabase/user');
     const user = await getOrCreateUser(admin, tgUser);
     if (!user) return null;
+    if (user.is_blocked) return null;
     return { user, tgUser, kind: 'telegram' };
   }
 

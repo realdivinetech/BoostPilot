@@ -9,6 +9,7 @@ attach, empty-row absorb and full merge server-side.
 """
 
 import hashlib
+import html
 import logging
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
@@ -29,7 +30,8 @@ def _mask_email(email):
         return None
     name, _, domain = str(email).partition("@")
     head = name[:1] + "***" if name else "***"
-    return f"{head}@{domain}"
+    # Escaped: the masked value is interpolated into parse_mode="HTML" text.
+    return html.escape(f"{head}@{domain}")
 
 
 def _call_rpc(name: str, params: dict):
@@ -47,6 +49,7 @@ def _status_message(status: str) -> str:
         "expired": "This link code has expired. Generate a fresh code on the website and try again.",
         "used": "This link code was already used. Generate a fresh code on the website if you still need to link.",
         "already_linked_elsewhere": "This Telegram account is already connected to a different BoostPilot account. Unlink it there first (Account settings on the website), then try again.",
+        "both_have_email": "Both accounts already have an email sign-in. Remove the email sign-in from one of them on the website first (Account settings), then try again.",
         "error": "Something went wrong while linking. Please try again in a moment.",
     }.get(status, "Something went wrong while linking. Please try again in a moment.")
 
@@ -55,7 +58,10 @@ def _status_message(status: str) -> str:
 async def handle_link_start(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str):
     """Handles /start link_<code> - claim or ask for confirmation."""
     user = update.effective_user
-    if not user or not code:
+    if not user:
+        return
+    if not code:
+        await safe_reply(update, "That link looks incomplete. Generate a fresh link code on the website and open it again.")
         return
 
     result = _call_rpc("claim_link_challenge", {
@@ -179,7 +185,10 @@ _LOGIN_STATUS = {
 async def handle_login_start(update: Update, context: ContextTypes.DEFAULT_TYPE, code: str):
     """Handles /start login_<code> - claims a website sign-in code."""
     user = update.effective_user
-    if not user or not code:
+    if not user:
+        return
+    if not code:
+        await safe_reply(update, "That sign-in link looks incomplete. Generate a fresh one on the website and open it again.")
         return
 
     result = _call_rpc("claim_login_challenge", {

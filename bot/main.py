@@ -155,45 +155,57 @@ async def webhook(request: Request):
                     "last_name": user.last_name,
                 }
                 logger.info(f"User accessing mini-app: {user_info}")
-                
+
+                # Website deep-link flows (/start link_<code> or
+                # /start login_<code>) must not pre-create a users row -
+                # the claim RPCs own all row changes for these.
+                skip_upsert = False
+                if update.message and update.message.text:
+                    parts = update.message.text.split(maxsplit=1)
+                    if parts and parts[0] == "/start" and len(parts) > 1:
+                        arg = parts[1].strip()
+                        if arg.startswith("link_") or arg.startswith("login_"):
+                            skip_upsert = True
+
                 # Update user details to Supabase for mini-app identification without overwriting currency
                 try:
-                    now = datetime.datetime.now(datetime.timezone.utc).isoformat()
-                    # Check if user exists first to avoid overwriting settings
-                    res = safe_db_execute(supabase.table("users").select("id, total_spent_usd, loyalty_tier").eq("telegram_id", user.id))
-                    
-                    user_data = {
-                        "telegram_id": user.id,
-                        "username": user.username,
-                        "first_name": user.first_name,
-                        "last_name": user.last_name,
-                        "last_seen": now
-                    }
-                    
-                    if res and res.data:
-                        # Update existing user
-                        existing_user = res.data[0]
-                        total_spent = float(existing_user.get('total_spent_usd') or 0)
-                        
-                        # Calculate expected tier (Synchronized with DB thresholds)
-                        if total_spent >= 1000:
-                            new_tier = 'gold'
-                        elif total_spent >= 250:
-                            new_tier = 'silver'
+                    if not skip_upsert:
+                        now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+                        # Check if user exists first to avoid overwriting settings
+                        res = safe_db_execute(supabase.table("users").select("id, total_spent_usd, loyalty_tier").eq("telegram_id", user.id))
+
+                        user_data = {
+                            "telegram_id": user.id,
+                            "username": user.username,
+                            "first_name": user.first_name,
+                            "last_name": user.last_name,
+                            "last_seen": now
+                        }
+
+                        if res and res.data:
+                            # Update existing user
+                            existing_user = res.data[0]
+                            total_spent = float(existing_user.get('total_spent_usd') or 0)
+
+                            # Calculate expected tier (Synchronized with DB thresholds)
+                            if total_spent >= 1000:
+                                new_tier = 'gold'
+                            elif total_spent >= 250:
+                                new_tier = 'silver'
+                            else:
+                                new_tier = 'bronze'
+
+                            if existing_user.get('loyalty_tier') != new_tier:
+                                user_data["loyalty_tier"] = new_tier
+
+                            safe_db_execute(supabase.table("users").update(user_data).eq("telegram_id", user.id))
                         else:
-                            new_tier = 'bronze'
-                            
-                        if existing_user.get('loyalty_tier') != new_tier:
-                            user_data["loyalty_tier"] = new_tier
-                            
-                        safe_db_execute(supabase.table("users").update(user_data).eq("telegram_id", user.id))
-                    else:
-                        # Insert new user with default currency
-                        user_data["currency"] = "USD"
-                        user_data["loyalty_tier"] = "bronze"
-                        # Generate a simple referral code if needed
-                        user_data["referral_code"] = str(user.id)
-                        safe_db_execute(supabase.table("users").insert(user_data))
+                            # Insert new user with default currency
+                            user_data["currency"] = "USD"
+                            user_data["loyalty_tier"] = "bronze"
+                            # Generate a simple referral code if needed
+                            user_data["referral_code"] = str(user.id)
+                            safe_db_execute(supabase.table("users").insert(user_data))
                 except Exception as db_err:
                     logger.error(f"Failed to update user info to database: {db_err}")
 

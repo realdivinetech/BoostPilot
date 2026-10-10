@@ -82,6 +82,17 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ status: 'pending' }, { headers: NO_STORE });
     }
 
+    // One-shot: only the poll that actually deletes the consumed row
+    // may mint a session (a leaked code cannot be replayed).
+    const { data: redeemed } = await admin
+      .from('login_challenges')
+      .delete()
+      .eq('code_hash', sha256Hex(code))
+      .select('code_hash');
+    if (!redeemed || redeemed.length === 0) {
+      return NextResponse.json({ status: 'invalid' }, { headers: NO_STORE });
+    }
+
     const row = await getOrCreateUser(admin, {
       id: ch.telegram_id,
       username: ch.username,

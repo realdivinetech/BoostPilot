@@ -69,6 +69,7 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
   const [tgLoginNotice, setTgLoginNotice] = useState<string | null>(null);
   const telegramRef = useRef<HTMLDivElement>(null);
   const autoContinuedRef = useRef(false);
+  const modeRef = useRef<Mode>(mode);
 
   useEffect(() => {
     let alive = true;
@@ -132,6 +133,10 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
     return () => clearTimeout(t);
   }, [resendCooldown]);
 
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
   // Poll for the bot claim of a deep-link sign-in code.
   useEffect(() => {
     const code = tgLogin?.code;
@@ -151,7 +156,11 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
         if (data.status === 'pending') return;
         clearInterval(iv);
         setTgLogin(null);
-        setTgLoginNotice(mapError(data.status === 'expired' ? 'expired_link' : 'telegram_login_failed'));
+        setTgLoginNotice(
+          mapError(
+            data.status === 'expired' ? 'expired_link' : data.status === 'blocked' ? 'account_blocked' : 'telegram_login_failed',
+          ),
+        );
       } catch {
         // transient network error - keep polling
       }
@@ -211,15 +220,16 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
     e.preventDefault();
     if (submitting) return;
     setError(null);
+    const submitMode = mode;
 
-    if (mode === 'signup' && password !== confirm) {
+    if (submitMode === 'signup' && password !== confirm) {
       setError('Passwords do not match.');
       return;
     }
 
     setSubmitting(true);
     try {
-      if (mode === 'forgot') {
+      if (submitMode === 'forgot') {
         const res = await fetch('/api/app/auth/forgot', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -229,11 +239,11 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
           const data = await res.json().catch(() => ({}));
           throw new Error(mapError(data.error));
         }
-        goTo('forgot-sent');
+        if (modeRef.current === submitMode) goTo('forgot-sent');
         return;
       }
 
-      const endpoint = mode === 'signup' ? '/api/app/auth/signup' : '/api/app/auth/login';
+      const endpoint = submitMode === 'signup' ? '/api/app/auth/signup' : '/api/app/auth/login';
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -243,21 +253,23 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
 
       if (!res.ok) {
         if (data.error === 'account_exists') {
-          goTo('login');
-          setError(mapError('account_exists'));
+          if (modeRef.current === submitMode) {
+            goTo('login');
+            setError(mapError('account_exists'));
+          }
           return;
         }
         throw new Error(mapError(data.error));
       }
 
-      if (mode === 'signup' && data.verified === false) {
-        goTo('check-email');
+      if (submitMode === 'signup' && data.verified === false) {
+        if (modeRef.current === submitMode) goTo('check-email');
         return;
       }
 
       await onAuthed();
     } catch (e: any) {
-      setError(e?.message || mapError());
+      if (modeRef.current === submitMode) setError(e?.message || mapError());
     } finally {
       setSubmitting(false);
     }
@@ -442,28 +454,28 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
                 <MailCheck className="h-7 w-7" />
               </div>
 
-              {resend === 'sent' ? (
+              {resend === 'sent' && (
                 <div className={`rounded-2xl border px-4 py-3 text-center text-sm font-bold leading-snug ${
                   dark ? 'bg-blue-500/10 border-blue-500/30 text-blue-400' : 'bg-blue-50 border-blue-200 text-blue-600'
                 }`}>
                   Email sent again. If it is still missing, check your spam folder.
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={resendEmail}
-                  disabled={resendCooldown > 0 || resend === 'sending'}
-                  className={`w-full h-12 rounded-2xl border text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 disabled:opacity-60 ${
-                    dark ? 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
-                  }`}
-                >
-                  {resend === 'sending'
-                    ? 'Sending…'
-                    : resendCooldown > 0
-                      ? `Resend in ${resendCooldown}s`
-                      : 'Resend email'}
-                </button>
               )}
+
+              <button
+                type="button"
+                onClick={resendEmail}
+                disabled={resendCooldown > 0 || resend === 'sending'}
+                className={`w-full h-12 rounded-2xl border text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 disabled:opacity-60 ${
+                  dark ? 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                {resend === 'sending'
+                  ? 'Sending…'
+                  : resendCooldown > 0
+                    ? `Resend in ${resendCooldown}s`
+                    : 'Resend email'}
+              </button>
 
               <button
                 type="button"

@@ -12,9 +12,17 @@
 ALTER TABLE public.users ALTER COLUMN telegram_id DROP NOT NULL;
 -- UNIQUE stays in place: NULLs never collide in Postgres.
 
--- Email resolves logins case-insensitively and uniquely.
-CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uniq
-  ON public.users (lower(email)) WHERE email IS NOT NULL;
+-- Email resolves logins case-insensitively and uniquely. Wrapped so a
+-- live database with pre-existing case-insensitive duplicates does not
+-- abort the whole migration (the NOTICE tells you to dedupe first).
+DO $$
+BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower_uniq
+    ON public.users (lower(email)) WHERE email IS NOT NULL;
+EXCEPTION
+  WHEN unique_violation THEN
+    RAISE NOTICE 'users_email_lower_uniq skipped: duplicate case-insensitive emails exist - dedupe, then create it manually.';
+END $$;
 
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS auth_user_id UUID UNIQUE, -- auth.users(id)
@@ -28,7 +36,8 @@ CREATE TABLE IF NOT EXISTS public.link_challenges (
   user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   expires_at TIMESTAMPTZ NOT NULL,
-  consumed_at TIMESTAMPTZ
+  consumed_at TIMESTAMPTZ,
+  claimed_telegram_id BIGINT
 );
 
 CREATE INDEX IF NOT EXISTS link_challenges_user_idx
@@ -36,6 +45,9 @@ CREATE INDEX IF NOT EXISTS link_challenges_user_idx
 
 ALTER TABLE public.link_challenges ENABLE ROW LEVEL SECURITY;
 -- no policies => service-role only
+
+ALTER TABLE public.link_challenges
+  ADD COLUMN IF NOT EXISTS claimed_telegram_id BIGINT;
 
 -- 3. Helpers ----------------------------------------------------
 CREATE OR REPLACE FUNCTION public.sha256_hex(p_text TEXT)
@@ -45,6 +57,9 @@ IMMUTABLE
 AS $$
   SELECT encode(digest(p_text, 'sha256'), 'hex')
 $$;
+
+REVOKE ALL ON FUNCTION public.sha256_hex(TEXT) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.sha256_hex(TEXT) TO service_role;
 
 -- 4. merge_users ------------------------------------------------
 -- Absorbs p_from into p_to (p_to survives). Row-locks both sides,
@@ -86,6 +101,18 @@ BEGIN
     RAISE EXCEPTION 'merge_both_have_email';
   END IF;
 
+  -- Unique credentials must move one row at a time: release them on
+  -- the source BEFORE the survivor adopts them (a/b are snapshots, so
+  -- the survivor UPDATE below still sees the original values). Skip
+  -- when the survivor keeps its own email/auth pair.
+  IF b.email IS NULL AND b.auth_user_id IS NULL AND (a.email IS NOT NULL OR a.auth_user_id IS NOT NULL) THEN
+    UPDATE public.users
+    SET email = NULL, auth_user_id = NULL, email_verified = FALSE, email_linked_at = NULL
+    WHERE id = p_from;
+  ELSIF b.auth_user_id IS NULL AND a.auth_user_id IS NOT NULL THEN
+    UPDATE public.users SET auth_user_id = NULL WHERE id = p_from;
+  END IF;
+
   -- Snapshot stats we merge and return.
   SELECT COUNT(*) INTO v_orders FROM public.orders WHERE user_id = p_from;
   SELECT COUNT(*) INTO v_transactions FROM public.transactions WHERE user_id = p_from;
@@ -93,9 +120,9 @@ BEGIN
   v_balance := COALESCE(a.balance, 0);
   v_spent := COALESCE(b.total_spent_usd, 0) + COALESCE(a.total_spent_usd, 0);
 
-  IF v_spent >= 500 THEN
+  IF v_spent >= 1000 THEN
     v_tier := 'gold';
-  ELSIF v_spent >= 100 THEN
+  ELSIF v_spent >= 250 THEN
     v_tier := 'silver';
   ELSE
     v_tier := 'bronze';
@@ -281,6 +308,12 @@ BEGIN
   END IF;
 
   -- Valuable bot row: require explicit confirmation in the chat.
+  -- Bind the pending Confirm to the account that opened the deep link
+  -- so a forwarded Confirm button cannot attach a different identity.
+  UPDATE public.link_challenges
+  SET claimed_telegram_id = p_telegram_id
+  WHERE code_hash = p_code_hash;
+
   RETURN jsonb_build_object(
     'status', 'confirm_required',
     'target_id', tgt.id,
@@ -318,6 +351,11 @@ BEGIN
   IF NOT FOUND THEN RETURN jsonb_build_object('status', 'invalid'); END IF;
   IF ch.consumed_at IS NOT NULL THEN RETURN jsonb_build_object('status', 'used'); END IF;
   IF ch.expires_at < NOW() THEN RETURN jsonb_build_object('status', 'expired'); END IF;
+  -- The Confirm press must come from the same Telegram account that
+  -- opened the deep link (blocks forwarded Confirm buttons).
+  IF ch.claimed_telegram_id IS NOT NULL AND ch.claimed_telegram_id <> p_telegram_id THEN
+    RETURN jsonb_build_object('status', 'invalid');
+  END IF;
 
   SELECT * INTO tgt FROM public.users WHERE id = ch.user_id FOR UPDATE;
   IF NOT FOUND THEN RETURN jsonb_build_object('status', 'invalid'); END IF;
@@ -348,6 +386,9 @@ BEGIN
   BEGIN
     v_result := public.merge_users(exi.id, tgt.id, 'link_confirmed');
   EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM LIKE '%merge_both_have_email%' THEN
+      RETURN jsonb_build_object('status', 'both_have_email');
+    END IF;
     RETURN jsonb_build_object('status', 'error', 'message', SQLERRM);
   END;
 

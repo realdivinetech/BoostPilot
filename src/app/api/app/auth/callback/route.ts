@@ -2,7 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { appUrl, resolveAccountRow } from '@/lib/auth/account';
-import { createSessionToken, SESSION_COOKIE, sessionCookieOptions } from '@/lib/session';
+import {
+  createSessionToken,
+  RECOVERY_MARKER_COOKIE,
+  RECOVERY_MARKER_TTL_SECONDS,
+  SESSION_COOKIE,
+  sessionCookieOptions,
+} from '@/lib/session';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -20,6 +26,12 @@ function baseOrigin(req: NextRequest): string {
   return req.nextUrl.origin;
 }
 
+function withParams(path: string, params: Record<string, string>): string {
+  const sep = path.includes('?') ? '&' : '?';
+  const qs = new URLSearchParams(params).toString();
+  return `${path}${sep}${qs}`;
+}
+
 /**
  * GET /api/app/auth/callback?code=...&next=...
  * Landing point for Supabase email links (verification + password
@@ -33,7 +45,7 @@ export async function GET(req: NextRequest) {
   const origin = baseOrigin(req);
 
   if (!code) {
-    return NextResponse.redirect(`${origin}${next}?auth_error=missing_code`);
+    return NextResponse.redirect(`${origin}${withParams(next, { auth_error: 'missing_code' })}`);
   }
 
   try {
@@ -42,7 +54,7 @@ export async function GET(req: NextRequest) {
 
     if (error || !data.user) {
       console.error('Auth callback exchange failed:', error?.message);
-      return NextResponse.redirect(`${origin}${next}?auth_error=expired_link`);
+      return NextResponse.redirect(`${origin}${withParams(next, { auth_error: 'expired_link' })}`);
     }
 
     const admin = createAdminClient();
@@ -54,8 +66,13 @@ export async function GET(req: NextRequest) {
       lastName: (data.user.user_metadata as any)?.last_name,
     });
 
-    const res = NextResponse.redirect(`${origin}${next}?verified=1`);
+    const res = NextResponse.redirect(`${origin}${withParams(next, { verified: '1' })}`);
     res.cookies.set(SESSION_COOKIE, createSessionToken(row.id, row.session_version ?? 1), sessionCookieOptions());
+    // Password-reset landing: arm the recovery marker so the reset page
+    // may change the password without the current one (30 min window).
+    if (next.startsWith('/miniapp/reset')) {
+      res.cookies.set(RECOVERY_MARKER_COOKIE, '1', sessionCookieOptions(RECOVERY_MARKER_TTL_SECONDS));
+    }
     return res;
   } catch (e: any) {
     console.error('Auth callback failed:', e);
@@ -64,6 +81,6 @@ export async function GET(req: NextRequest) {
     else if (e?.message === 'lookup_failed' || e?.message === 'create_failed' || e?.message === 'update_failed') {
       target = 'account_setup_failed';
     }
-    return NextResponse.redirect(`${origin}${next}?auth_error=${target}`);
+    return NextResponse.redirect(`${origin}${withParams(next, { auth_error: target })}`);
   }
 }

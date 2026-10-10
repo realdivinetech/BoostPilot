@@ -67,13 +67,17 @@ export async function POST(req: NextRequest) {
     // (identities empty, no email sent). Resend the verification so the
     // mailbox always receives a usable link on repeat signups.
     if (Array.isArray(authUser.identities) && authUser.identities.length === 0) {
-      await supabase.auth.resend({
+      const { error: resendError } = await supabase.auth.resend({
         type: 'signup',
         email,
         options: {
           emailRedirectTo: `${appUrl()}/api/app/auth/callback?next=${encodeURIComponent('/miniapp')}`,
         },
       });
+      if (resendError) {
+        console.error('Auth signup resend failed:', resendError.message);
+        return NextResponse.json({ error: 'resend_failed' }, { status: 429 });
+      }
     }
 
     return NextResponse.json({ verified: false, email });

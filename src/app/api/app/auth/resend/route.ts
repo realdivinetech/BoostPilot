@@ -34,7 +34,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ ok: true });
   } catch (e: any) {
-    if (String(e?.message || '').startsWith('Enter a valid')) {
+    const msg = String(e?.message || '');
+    if (msg.startsWith('Enter a valid') || msg === 'Email too long') {
       return NextResponse.json({ error: e.message }, { status: 400 });
     }
     console.error('Auth resend failed:', e);
