@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
 import { formatPrice } from '../../utils';
+import { displayName } from '../../utils/display-name';
 import { TonPaymentComponent } from '../TonPaymentComponent';
 import { SolanaPaymentComponent } from '../SolanaPaymentComponent';
 import { SignInMethods } from '../SignInMethods';
@@ -905,7 +906,9 @@ export const AccountTab: React.FC<AccountTabProps> = ({
         </div>
         <div className="flex-1 min-w-0">
           <h2 className="text-2xl font-black text-foreground leading-tight mb-2">
-            {user?.first_name ? `${user.first_name} ${user?.last_name || ''}` : `@${user?.username || 'Pilot'}`}
+            {user?.first_name
+              ? `${user.first_name} ${user?.last_name || ''}`.trim()
+              : displayName(user)}
           </h2>
           <div className="flex justify-center sm:justify-start">
             <div className="px-3 py-1.5 rounded-full bg-primary/10 border border-primary/20 flex items-center gap-2 shadow-sm transition-all hover:bg-primary/20">

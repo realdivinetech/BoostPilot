@@ -7,6 +7,7 @@ import { cn } from '@/lib/shared/utils';
 import { Badge } from "@/components/ui/badge";
 import _Image from 'next/image';
 import { formatPrice, getDisplayHealth } from '../../utils';
+import { displayName } from '../../utils/display-name';
 import { ServiceIcon } from '../ServiceIcon';
 import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
 
@@ -78,7 +79,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                 Ignite Your <br/>
                 <span className="text-white bg-clip-text bg-gradient-to-r from-blue-200 to-white">Digital Growth</span>
               </h2>
-              <p className="text-[10px] font-bold text-blue-100/60 uppercase tracking-[0.2em]">Welcome back, {user?.first_name || 'Pilot'}</p>
+              <p className="text-[10px] font-bold text-blue-100/60 uppercase tracking-[0.2em]">Welcome back, {displayName(user)}</p>
             </div>
           </div>
           <div className="flex gap-3 pt-2">

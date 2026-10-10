@@ -55,6 +55,17 @@ export function safeAccountUser(row: any) {
   };
 }
 
+/** Derive a human-readable first name from an email local-part. */
+export function nameFromEmail(email: string): string {
+  const local = String(email || '').split('@')[0] || '';
+  const cleaned = local.replace(/[._-]+/g, ' ').trim();
+  if (!cleaned) return '';
+  return cleaned
+    .split(/\s+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+}
+
 export type ResolveAccountInput = {
   authUserId: string;
   email: string;
@@ -104,7 +115,7 @@ export async function resolveAccountRow(admin: any, input: ResolveAccountInput) 
         auth_user_id: input.authUserId,
         email_verified: input.emailVerified,
         email_linked_at: new Date().toISOString(),
-        first_name: byEmail.data.first_name || input.firstName || null,
+        first_name: byEmail.data.first_name || input.firstName || nameFromEmail(email),
         last_name: byEmail.data.last_name || input.lastName || null,
       })
       .eq('id', byEmail.data.id)
@@ -122,7 +133,7 @@ export async function resolveAccountRow(admin: any, input: ResolveAccountInput) 
       auth_user_id: input.authUserId,
       email_verified: input.emailVerified,
       email_linked_at: input.emailVerified ? new Date().toISOString() : null,
-      first_name: input.firstName || null,
+      first_name: input.firstName || nameFromEmail(email),
       last_name: input.lastName || null,
       username: '',
       referral_code: randomReferralCode(),

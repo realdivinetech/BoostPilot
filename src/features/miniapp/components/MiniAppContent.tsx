@@ -10,11 +10,11 @@ import { OrdersTab } from './tabs/OrdersTab';
 import { AccountTab } from './tabs/AccountTab';
 import { SupportTab } from './tabs/SupportTab';
 import { AuthScreen } from './auth/AuthScreen';
-import { 
-  Home, 
-  Search, 
-  PlusCircle, 
-  ClipboardList, 
+import {
+  Home,
+  Search,
+  PlusCircle,
+  ClipboardList,
   User as UserIcon,
   Sun,
   Moon,
@@ -22,11 +22,13 @@ import {
   Wallet,
   Check,
   X,
-  Bell
+  Bell,
+  LogOut
 } from 'lucide-react';
 import Image from 'next/image';
 import { User, Service, Order, Announcement } from '../types';
 import { getEffectiveMarkup, formatPrice } from '../utils';
+import { displayName } from '../utils/display-name';
 import { toClientNotification, MiniAppNotification } from '@/lib/miniapp/notifications';
 import { Skeleton } from "@/components/ui/skeleton";
 import { AnnouncementPopup } from '../../announcements/components/AnnouncementPopup';
@@ -1235,6 +1237,18 @@ export default function MiniAppContent() {
       setTimeout(() => fetchTabSpecificData(tab, isSilent), 100);
     }
   }, [activeTab, triggerHaptic, fetchTabSpecificData]);
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await fetch('/auth/signout', { method: 'POST' });
+    } catch {
+      // Continue with local cleanup even if the request fails.
+    }
+    setUser(null);
+    setActiveTab('home');
+    setNavHistory([]);
+    window.location.reload();
+  }, []);
 
   const hasInitializedRef = useRef(false);
 
@@ -2674,8 +2688,8 @@ export default function MiniAppContent() {
   };
 
   return (
-    <div className={`min-h-screen bg-background text-foreground pb-24 md:pb-10 md:pl-64 transition-colors duration-500 ease-in-out ${theme === 'dark' ? 'dark' : ''}`}>
-      <aside className={`hidden md:flex fixed inset-y-0 left-0 w-64 z-50 flex-col border-r transition-colors duration-500 ${
+    <div className={`min-h-screen bg-background text-foreground pb-24 md:pb-0 md:pl-72 transition-colors duration-500 ease-in-out ${theme === 'dark' ? 'dark' : ''}`}>
+      <aside className={`hidden md:flex fixed inset-y-0 left-0 w-72 z-50 flex-col border-r transition-colors duration-500 ${
         theme === 'dark' ? 'bg-[#050505]/90 border-white/5 backdrop-blur-2xl' : 'bg-white/90 border-gray-100 backdrop-blur-xl'
       }`}>
         <div className="h-16 px-6 flex items-center gap-2.5 border-b border-border/60">
@@ -2684,7 +2698,68 @@ export default function MiniAppContent() {
           </span>
           <span className="text-base font-black tracking-tight">BoostPilot</span>
         </div>
-        <nav className="flex-1 p-4 space-y-1.5">
+
+        <div className="px-4 pt-5 pb-4">
+          <button
+            type="button"
+            onClick={() => handleTabChange('account')}
+            className={`w-full flex items-center gap-3 p-3 rounded-2xl text-left transition-all duration-300 border ${
+              theme === 'dark'
+                ? 'bg-white/[0.03] border-white/5 hover:bg-white/[0.06]'
+                : 'bg-gray-50 border-gray-100 hover:bg-gray-100'
+            }`}
+          >
+            {user?.photo_url ? (
+              <Image
+                src={user.photo_url}
+                alt=""
+                width={40}
+                height={40}
+                className="w-10 h-10 rounded-full border-2 border-primary/20 shrink-0"
+              />
+            ) : (
+              <div className="w-10 h-10 rounded-full flex items-center justify-center border-2 bg-muted border-border shrink-0">
+                <UserIcon className="w-5 h-5 text-primary" />
+              </div>
+            )}
+            <div className="flex flex-col min-w-0 flex-1">
+              <span className="text-sm font-black truncate">{displayName(user)}</span>
+              <span className={`text-[10px] font-bold truncate ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'}`}>
+                {user?.email || (user?.username ? `@${user.username}` : 'BoostPilot user')}
+              </span>
+            </div>
+            <div className="w-2 h-2 rounded-full bg-green-500 shrink-0" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowBalanceMenu(true)}
+            className={`w-full mt-2.5 flex items-center justify-between px-4 h-11 rounded-2xl transition-all duration-300 border ${
+              theme === 'dark'
+                ? 'bg-white/[0.03] border-white/5 hover:bg-white/[0.06] text-white/60'
+                : 'bg-gray-50 border-gray-100 hover:bg-gray-100 text-gray-500'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <Wallet className="w-3.5 h-3.5 text-primary" />
+              <span className="text-[10px] font-black uppercase tracking-widest">Balance</span>
+            </span>
+            <span className="text-xs font-black text-foreground">
+              {(() => {
+                const bal = Number(user?.balance) || 0;
+                const price = getPrice ? getPrice(bal, 'USD', false) : { amount: bal, currency: 'USD' };
+                return formatPrice(price.amount, price.currency, true);
+              })()}
+            </span>
+          </button>
+        </div>
+
+        <nav className="flex-1 px-4 space-y-1.5">
+          <span className={`block px-4 pb-2 text-[9px] font-black uppercase tracking-[0.25em] ${
+            theme === 'dark' ? 'text-white/20' : 'text-gray-300'
+          }`}>
+            Navigation
+          </span>
           {NAV_TABS.map((tab) => {
             const isActive = activeTab === tab.id;
             return (
@@ -2711,28 +2786,39 @@ export default function MiniAppContent() {
             );
           })}
         </nav>
-        <div className="p-4 border-t border-border/60 flex items-center gap-3">
+
+        <div className="p-4 border-t border-border/60 space-y-1.5">
           <button
             type="button"
             aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             onClick={toggleTheme}
-            className={`w-9 h-9 rounded-2xl flex items-center justify-center transition-all border shrink-0 active:scale-90 ${
-              theme === 'dark' ? 'bg-white/5 border-white/10 text-yellow-400 hover:bg-white/10' : 'bg-gray-50 border-gray-200 text-indigo-600 hover:bg-gray-100'
+            className={`w-full flex items-center gap-3 px-4 h-11 rounded-2xl transition-all duration-300 ${
+              theme === 'dark' ? 'text-white/40 hover:bg-white/5 hover:text-white/70' : 'text-gray-500 hover:bg-gray-100 hover:text-gray-700'
             }`}
           >
-            {theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {theme === 'dark' ? <Sun className="w-4 h-4 text-yellow-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
+            <span className="text-[10px] font-black uppercase tracking-widest">
+              {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            </span>
           </button>
-          <span className="text-[8px] font-black uppercase tracking-[0.25em]">
-            {theme === 'dark' ? 'Dark mode' : 'Light mode'}
-          </span>
-        </div>
-        <div className={`p-6 text-[8px] font-black uppercase tracking-[0.25em] ${theme === 'dark' ? 'text-white/20' : 'text-gray-300'}`}>
-          BoostPilot · Web
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className={`w-full flex items-center gap-3 px-4 h-11 rounded-2xl transition-all duration-300 ${
+              theme === 'dark' ? 'text-red-400/60 hover:bg-red-500/10 hover:text-red-400' : 'text-red-500/60 hover:bg-red-50 hover:text-red-600'
+            }`}
+          >
+            <LogOut className="w-4 h-4" />
+            <span className="text-[10px] font-black uppercase tracking-widest">Sign out</span>
+          </button>
+          <div className={`px-4 pt-2 text-[8px] font-black uppercase tracking-[0.25em] ${theme === 'dark' ? 'text-white/15' : 'text-gray-300'}`}>
+            BoostPilot · Web
+          </div>
         </div>
       </aside>
 
-      <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-500 ease-in-out">
-        <div className="max-w-md md:max-w-4xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-40 backdrop-blur-xl border-b border-border bg-background/80 transition-all duration-500 ease-in-out md:hidden">
+        <div className="max-w-md mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <button 
               type="button"
@@ -2758,7 +2844,7 @@ export default function MiniAppContent() {
             <div className="flex flex-col -space-y-0.5 min-w-0">
               <span className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">Welcome</span>
               <span className="text-xs font-black truncate max-w-[80px] sm:max-w-[120px]">
-                {user?.first_name || user?.username || 'Pilot'}
+                {displayName(user)}
               </span>
             </div>
           </div>
@@ -2818,7 +2904,38 @@ export default function MiniAppContent() {
         </div>
       </header>
 
-      <main className="max-w-md md:max-w-3xl mx-auto px-4 md:px-8 pt-6">
+      <header className="hidden md:flex sticky top-0 z-40 items-center justify-between gap-4 px-8 h-16 border-b border-border bg-background/80 backdrop-blur-xl transition-all duration-500 ease-in-out">
+        <div className="flex flex-col min-w-0">
+          <span className={`text-[9px] font-black uppercase tracking-[0.25em] ${theme === 'dark' ? 'text-white/25' : 'text-gray-400'}`}>
+            BoostPilot
+          </span>
+          <h1 className="text-sm font-black uppercase tracking-widest truncate">
+            {NAV_TABS.find((t) => t.id === activeTab)?.label || 'Home'}
+          </h1>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label={unreadNotificationsCount > 0 ? `Open notifications, ${unreadNotificationsCount} unread` : 'Open notifications'}
+            onClick={() => {
+              setShowNotificationsPanel(true);
+              triggerHaptic('medium');
+            }}
+            className="relative w-9 h-9 rounded-2xl flex items-center justify-center transition-all border bg-card/50 border-border active:scale-90 hover:bg-accent shadow-sm"
+          >
+            <Bell className="w-4 h-4 text-primary" />
+            {unreadNotificationsCount > 0 && (
+              <div className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 rounded-full flex items-center justify-center">
+                <span className="text-[8px] font-black text-white leading-none">
+                  {unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount}
+                </span>
+              </div>
+            )}
+          </button>
+        </div>
+      </header>
+
+      <main className="max-w-md md:max-w-5xl mx-auto px-4 md:px-8 pt-6 md:pt-8 pb-10">
         {renderTab()}
       </main>
 
