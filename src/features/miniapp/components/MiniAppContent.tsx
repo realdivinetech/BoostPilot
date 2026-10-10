@@ -2696,7 +2696,7 @@ export default function MiniAppContent() {
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-blue-600 shadow-lg shadow-blue-600/30">
             <Zap className="h-5 w-5 text-white" strokeWidth={2.5} />
           </span>
-          <span className="text-base font-black tracking-tight">BoostPilot</span>
+          <span className="text-base font-bold tracking-tight">BoostPilot</span>
         </div>
 
         <div className="px-4 pt-5 pb-4">
@@ -2723,8 +2723,8 @@ export default function MiniAppContent() {
               </div>
             )}
             <div className="flex flex-col min-w-0 flex-1">
-              <span className="text-sm font-black truncate">{displayName(user)}</span>
-              <span className={`text-[10px] font-bold truncate ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'}`}>
+              <span className="text-sm font-semibold truncate">{displayName(user)}</span>
+              <span className={`text-xs font-medium truncate ${theme === 'dark' ? 'text-white/35' : 'text-gray-400'}`}>
                 {user?.email || (user?.username ? `@${user.username}` : 'BoostPilot user')}
               </span>
             </div>
@@ -2742,9 +2742,9 @@ export default function MiniAppContent() {
           >
             <span className="flex items-center gap-2">
               <Wallet className="w-3.5 h-3.5 text-primary" />
-              <span className="text-[10px] font-black uppercase tracking-widest">Balance</span>
+              <span className="text-xs font-semibold uppercase tracking-wide">Balance</span>
             </span>
-            <span className="text-xs font-black text-foreground">
+            <span className="text-sm font-semibold text-foreground">
               {(() => {
                 const bal = Number(user?.balance) || 0;
                 const price = getPrice ? getPrice(bal, 'USD', false) : { amount: bal, currency: 'USD' };
@@ -2755,8 +2755,8 @@ export default function MiniAppContent() {
         </div>
 
         <nav className="flex-1 px-4 space-y-1.5">
-          <span className={`block px-4 pb-2 text-[9px] font-black uppercase tracking-[0.25em] ${
-            theme === 'dark' ? 'text-white/20' : 'text-gray-300'
+          <span className={`block px-4 pb-2 text-xs font-semibold uppercase tracking-wider ${
+            theme === 'dark' ? 'text-white/25' : 'text-gray-400'
           }`}>
             Navigation
           </span>
@@ -2778,7 +2778,7 @@ export default function MiniAppContent() {
                 }`}
               >
                 <tab.icon className="w-5 h-5 shrink-0" />
-                <span className="text-[11px] font-black uppercase tracking-widest">{tab.label}</span>
+                <span className="text-[13px] font-semibold uppercase tracking-wide">{tab.label}</span>
                 {isActive && (
                   <span className="ml-auto w-1.5 h-1.5 rounded-full bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.8)]" />
                 )}
@@ -2797,7 +2797,7 @@ export default function MiniAppContent() {
             }`}
           >
             {theme === 'dark' ? <Sun className="w-4 h-4 text-yellow-400" /> : <Moon className="w-4 h-4 text-indigo-600" />}
-            <span className="text-[10px] font-black uppercase tracking-widest">
+            <span className="text-xs font-semibold uppercase tracking-wide">
               {theme === 'dark' ? 'Light mode' : 'Dark mode'}
             </span>
           </button>
@@ -2809,9 +2809,9 @@ export default function MiniAppContent() {
             }`}
           >
             <LogOut className="w-4 h-4" />
-            <span className="text-[10px] font-black uppercase tracking-widest">Sign out</span>
+            <span className="text-xs font-semibold uppercase tracking-wide">Sign out</span>
           </button>
-          <div className={`px-4 pt-2 text-[8px] font-black uppercase tracking-[0.25em] ${theme === 'dark' ? 'text-white/15' : 'text-gray-300'}`}>
+          <div className={`px-4 pt-2 text-[10px] font-semibold uppercase tracking-wider ${theme === 'dark' ? 'text-white/20' : 'text-gray-400'}`}>
             BoostPilot · Web
           </div>
         </div>
@@ -2906,10 +2906,10 @@ export default function MiniAppContent() {
 
       <header className="hidden md:flex sticky top-0 z-40 items-center justify-between gap-4 px-8 h-16 border-b border-border bg-background/80 backdrop-blur-xl transition-all duration-500 ease-in-out">
         <div className="flex flex-col min-w-0">
-          <span className={`text-[9px] font-black uppercase tracking-[0.25em] ${theme === 'dark' ? 'text-white/25' : 'text-gray-400'}`}>
+          <span className={`text-xs font-semibold uppercase tracking-wider ${theme === 'dark' ? 'text-white/30' : 'text-gray-400'}`}>
             BoostPilot
           </span>
-          <h1 className="text-sm font-black uppercase tracking-widest truncate">
+          <h1 className="text-lg font-bold truncate">
             {NAV_TABS.find((t) => t.id === activeTab)?.label || 'Home'}
           </h1>
         </div>
