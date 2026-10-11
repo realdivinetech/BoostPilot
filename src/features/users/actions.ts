@@ -17,7 +17,6 @@ export async function updateUser(id: string, data: any) {
     
     const admin = createAdminClient();
     
-    console.log(`[AdminAction] Starting updateUser for ${id}`, data);
     const { data: existingUser, error: fetchErr } = await admin.from('users').select('balance, loyalty_tier, currency').eq('id', id).single();
     if (fetchErr) {
       console.error(`[AdminAction] Error fetching existing user ${id}:`, fetchErr);

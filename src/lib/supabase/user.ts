@@ -6,7 +6,6 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
     return null;
   }
 
-  console.log('getOrCreateUser: Fetching user for TG ID:', telegramUser.id);
   
   const { data: dbUser, error } = await supabase
     .from('users')
@@ -19,7 +18,6 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
   }
 
   if (!dbUser) {
-    console.log('getOrCreateUser: User not found, creating new user for TG ID:', telegramUser.id);
     let referredBy = null;
     
     // Handle referral if start_param exists
@@ -32,7 +30,6 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
       
       if (referrer) {
         referredBy = referrer.id;
-        console.log('getOrCreateUser: Found referrer:', referredBy);
       }
     }
 
@@ -59,11 +56,9 @@ export async function getOrCreateUser(supabase: SupabaseClient, telegramUser: an
       return null;
     }
     
-    console.log('getOrCreateUser: Successfully created new user:', newUser.id);
     return newUser;
   }
 
-  console.log('getOrCreateUser: Found existing user:', dbUser.id);
 
   // Update last_seen and other details if changed
   // Ensure existing users have a referral_code if they don't yet

@@ -73,27 +73,19 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
   );
 
   const getRate = (currency: string) => fxRates.find(r => r.target_currency === currency);
-  const getEffectiveRate = (currency: string) => {
-    const rateData = getRate(currency);
-    if (!rateData || !rateData.rate) return 1;
-    const spreadMultiplier = 1 + (Number(rateData.spread_pct || 0) / 100);
-    return rateData.rate * spreadMultiplier;
-  };
 
   const getConvertedBalance = (user: User) => {
     if (user.currency === 'USD') return user.balance;
     const rateData = getRate(user.currency);
     if (!rateData) return user.balance;
-    const spreadMultiplier = 1 + (Number(rateData.spread_pct || 0) / 100);
-    return user.balance * rateData.rate * spreadMultiplier;
+    return user.balance * rateData.rate;
   };
 
   const getAmountInAdminCurrency = (amountUSD: number) => {
     if (adminCurrency === 'USD') return amountUSD;
     const rateData = fxRates.find(r => r.target_currency === adminCurrency);
     if (!rateData) return amountUSD;
-    const spreadMultiplier = 1 + (Number(rateData.spread_pct || 0) / 100);
-    return amountUSD * rateData.rate * spreadMultiplier;
+    return amountUSD * rateData.rate;
   };
 
   const handleApplyAdjustment = () => {
@@ -108,12 +100,13 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
       amountInUSD = amount / rate;
     }
 
-    // Convert USD to the form's display currency using the SAME effective rate
+    // Convert USD to the form's display currency using the raw mid rate
     // handleSubmit divides by, so the stored USD delta matches what the admin typed.
     const displayCurrency = formData.currency || currentUser?.currency || 'USD';
     let amountInDisplay = amountInUSD;
     if (displayCurrency !== 'USD') {
-      amountInDisplay = amountInUSD * getEffectiveRate(displayCurrency);
+      const displayRate = getRate(displayCurrency)?.rate || 1;
+      amountInDisplay = amountInUSD * displayRate;
     }
 
     setFormData(prev => ({
@@ -165,9 +158,7 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
       if (currentCurrency !== 'USD') {
         const rateData = fxRates.find(r => r.target_currency === currentCurrency);
         const rate = rateData?.rate || 1;
-        const spread = Number(rateData?.spread_pct || 0) / 100;
-        const effectiveRate = rate * (1 + spread);
-        const balanceUSD = (formData.balance || 0) / effectiveRate;
+        const balanceUSD = (formData.balance || 0) / rate;
         dataToSave.balance = parseFloat(balanceUSD.toFixed(6)); // More precision for USD canonical
       }
 
@@ -365,17 +356,17 @@ export default function UsersClient({ initialUsers, fxRates, adminRole }: UsersC
                       const newCurrency = e.target.value;
                       const oldCurrency = formData.currency || currentUser?.currency || 'USD';
                       
-                      // Unwind the display value back to canonical USD using the effective
-                      // (spread-inclusive) rate, then re-apply for the new currency. This is
-                      // the inverse of getConvertedBalance / handleSubmit, so no balance drift.
+                      // Unwind the display value back to canonical USD using the raw
+                      // mid rate, then re-apply for the new currency. This is the
+                      // inverse of getConvertedBalance / handleSubmit, so no drift.
                       let balanceUSD = formData.balance || 0;
                       if (oldCurrency !== 'USD') {
-                        balanceUSD = balanceUSD / getEffectiveRate(oldCurrency);
+                        balanceUSD = balanceUSD / (getRate(oldCurrency)?.rate || 1);
                       }
 
                       let newBalance = balanceUSD;
                       if (newCurrency !== 'USD') {
-                        newBalance = balanceUSD * getEffectiveRate(newCurrency);
+                        newBalance = balanceUSD * (getRate(newCurrency)?.rate || 1);
                       }
 
                       setFormData(prev => ({ 

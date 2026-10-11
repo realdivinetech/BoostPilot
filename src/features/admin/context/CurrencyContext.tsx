@@ -61,9 +61,9 @@ export function CurrencyProvider({ children, initialFxRates = [] }: { children: 
   const formatPrice = (amount: number, fromCurrency: string = 'USD') => {
     if (!amount) return `${currency} 0.00`;
 
-    // 1. Convert to USD first if not already USD. The forward leg below applies
-    //    spread (rate * (1 + spread)), so the unwind must divide by the same
-    //    effective rate or the two directions stop matching.
+    // 1. Convert to USD first if not already USD. Local amounts (charges,
+    //    balances) include the customer-facing spread, so the unwind must
+    //    divide by the effective rate (rate * (1 + spread)).
     let amountInUsd = amount;
     if (fromCurrency !== 'USD') {
       const fromRate = fxRates.find(r => r.target_currency === fromCurrency);
@@ -73,21 +73,14 @@ export function CurrencyProvider({ children, initialFxRates = [] }: { children: 
       }
     }
 
-    // 2. Convert from USD to target currency
+    // 2. Convert from USD to the display currency at the raw mid rate.
+    //    Admin figures (GMV, revenue, balances) are true USD values; the
+    //    spread is a customer checkout markup, not a display conversion.
     let finalAmount = amountInUsd;
     if (currency !== 'USD') {
       const targetRate = fxRates.find(r => r.target_currency === currency);
       if (targetRate) {
-        // Apply spread when converting from USD to target currency
-        const spreadMultiplier = 1 + (Number(targetRate.spread_pct || 0) / 100);
-        finalAmount = amountInUsd * targetRate.rate * spreadMultiplier;
-      } else if (currency === 'NGN') {
-        // Fallback for NGN if not in rates
-        const ngnRate = fxRates.find(r => r.target_currency === 'NGN');
-        if (ngnRate) {
-          const spreadMultiplier = 1 + (Number(ngnRate.spread_pct || 0) / 100);
-          finalAmount = amountInUsd * ngnRate.rate * spreadMultiplier;
-        }
+        finalAmount = amountInUsd * targetRate.rate;
       }
     }
 

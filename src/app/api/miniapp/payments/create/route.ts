@@ -292,7 +292,6 @@ export async function POST(req: NextRequest) {
         merchant_bears_cost: true
       };
 
-      console.log('Korapay Initialization Payload:', JSON.stringify(korapayPayload, null, 2));
 
       if (!korapayPayload.notification_url) {
         console.error('Korapay webhook URL is not configured (payment_gateways.webhook_url or WEBHOOK_URL missing).');
@@ -310,7 +309,6 @@ export async function POST(req: NextRequest) {
       });
 
       const result = await response.json();
-      console.log('Korapay API Response:', JSON.stringify(result, null, 2));
 
       // Fix: Korapay returns status: true (boolean), not status: 'success' (string)
       const isSuccessful = response.ok && (result.status === true || result.status === 'success') && result.data?.checkout_url;

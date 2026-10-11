@@ -297,7 +297,6 @@ export async function importProviderServices(
   }
 
 
-  console.log(`[Sync] Finished importing ${importedCount}/${selectedServices.length} services for provider ${prov.name}`);
   return importedCount;
 }
 
@@ -370,7 +369,6 @@ export async function syncProviderServices(providerId: number, force: boolean = 
   // 3. Process new services if any
   const insertions: any[] = []
   if (newServices.length > 0) {
-    console.log(`[Sync] Found ${newServices.length} new services for provider ${prov.name}. Importing...`)
     // Memoised platform/category resolution: without it every new service costs 2-4 queries.
     const pcCache: PlatformCategoryCache = { platforms: new Map(), categories: new Map() };
     for (const s of newServices) {
@@ -532,12 +530,11 @@ async function runAutoSync(force: boolean, intervalMinutes: number) {
 
   if (providersToSync.length === 0) return;
 
-  console.log(`Auto-sync: Syncing ${providersToSync.length} providers (last sync > ${intervalMinutes}m ago)`);
   
   // 3. Sync them (settled ensures one failure doesn't stop others)
   // Note: We don't await this if we want it to be truly "background", 
   // but in Next.js it's safer to await or use waitUntil if available.
-  const results = await Promise.allSettled(
+  await Promise.allSettled(
     providersToSync.map(async (p) => {
       try {
         await syncProviderServices(p.id);
@@ -549,7 +546,4 @@ async function runAutoSync(force: boolean, intervalMinutes: number) {
       }
     })
   );
-
-  const succeeded = results.filter(r => r.status === 'fulfilled').length;
-  console.log(`Auto-sync: Completed. ${succeeded}/${providersToSync.length} providers synced.`);
 }

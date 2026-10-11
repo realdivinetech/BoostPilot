@@ -34,7 +34,6 @@ export async function uploadMedia(formData: FormData) {
       } else {
         const mediaBucket = buckets?.find(b => b.name === BUCKET_NAME);
         if (!mediaBucket) {
-          console.log(`[MediaAction] Creating missing bucket: ${BUCKET_NAME}`);
           const { error: createError } = await adminClient.storage.createBucket(BUCKET_NAME, {
             public: true,
             fileSizeLimit: 5242880, // 5MB
@@ -45,7 +44,6 @@ export async function uploadMedia(formData: FormData) {
             console.error('[MediaAction] Failed to create bucket:', createError);
           }
         } else if (!mediaBucket.public) {
-          console.log(`[MediaAction] Updating bucket to public: ${BUCKET_NAME}`);
           await adminClient.storage.updateBucket(BUCKET_NAME, { public: true });
         }
       }

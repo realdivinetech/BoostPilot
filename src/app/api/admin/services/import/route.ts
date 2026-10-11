@@ -20,12 +20,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
     }
 
-    console.log(`[ImportAPI] Starting background import for provider ${providerId}, services: ${serviceIds.length}, autoCreateCategories: ${autoCreateCategories}`);
 
     // Perform the import
     const importedCount = await importProviderServices(providerId, serviceIds, autoCreateCategories);
 
-    console.log(`[ImportAPI] Background import completed. Imported ${importedCount} services.`);
 
     return NextResponse.json({ 
       success: true, 

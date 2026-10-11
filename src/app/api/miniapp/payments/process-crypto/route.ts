@@ -60,7 +60,6 @@ export async function POST(req: NextRequest) {
       ? 'process_ton_payment'
       : 'process_crypto_payment';
 
-    console.log(`Processing ${network} payment: ${txHash} for $${verified.amountUsd}`);
 
     const edgeResponse = await fetch(
       `${SUPABASE_URL}/functions/v1/${edgeFunctionName}`,
@@ -91,7 +90,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(result, { status: edgeResponse.status });
     }
 
-    console.log(`Payment processed successfully: ${network} - ${txHash}`);
 
     return NextResponse.json({
       success: true,

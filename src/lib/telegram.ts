@@ -86,8 +86,6 @@ export function getTelegramUser(req: NextRequest): any | null {
   
   if (!user) {
     console.warn('MiniApp Auth: verifyTelegramInitData failed');
-  } else {
-    console.log('MiniApp Auth: Verified user:', user.id, user.username);
   }
   
   return user;

@@ -158,8 +158,7 @@ export default function OrdersClient({ initialOrders, fxRates, role, truncated =
     
     const rateData = fxRates.find(r => r.target_currency === adminCurrency);
     const rate = rateData?.rate || 1;
-    const spread = Number(rateData?.spread_pct || 0) / 100;
-    const amountInCurrency = amountUSD * rate * (1 + spread);
+    const amountInCurrency = amountUSD * rate;
     
     // Simple symbol mapping
     const symbols: Record<string, string> = { 'NGN': '₦', 'EUR': '€', 'GBP': '£' };

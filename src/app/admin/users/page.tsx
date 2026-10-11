@@ -7,14 +7,12 @@ export const dynamic = 'force-dynamic';
 import UsersClient from '@/features/users/components/users-client';
 
 export default async function UsersPage() {
-  console.log('[UsersPage] Rendering UsersPage');
   const adminSupabase = createAdminClient();
   let user, role;
   try {
     const context = await getAdminContext();
     user = context.user;
     role = context.role;
-    console.log('[UsersPage] Auth context:', { email: context.email, role });
   } catch (e) {
     console.error('[UsersPage] Auth error:', e);
     throw e;
@@ -30,7 +28,6 @@ export default async function UsersPage() {
     );
   }
 
-  console.log('[UsersPage] Fetching users, FX rates and referral stats');
   let users: any[] = [], fxRates: any[] = [], referralStats: any[] = [];
   try {
     const [usersRes, fxRes, statsRes] = await Promise.all([
@@ -65,7 +62,6 @@ export default async function UsersPage() {
       throw new Error('Failed to load FX rates');
     }
     fxRates = fxRes.data || [];
-    console.log(`[UsersPage] Data loaded: ${users?.length || 0} users, ${fxRates?.length || 0} rates`);
   } catch (e) {
     console.error('[UsersPage] Critical data fetch error:', e);
     throw e;

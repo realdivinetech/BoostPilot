@@ -471,17 +471,6 @@ export default function MiniAppContent() {
 
       if (res.ok) {
         const data = await res.json();
-        
-        if (data.services && data.services.length > 0) {
-          const s = data.services[0];
-          console.log('MiniApp: First service joins:', {
-            id: s.id,
-            hasPlatforms: !!s.platforms,
-            hasCategories: !!s.categories,
-            platformName: s.platforms?.name,
-            categoryName: s.categories?.name
-          });
-        }
 
         setUser(data.user);
         setTermsAccepted(!!data.user?.terms_accepted);
@@ -552,11 +541,6 @@ export default function MiniAppContent() {
         setTotalCompletedOrders(data.totalCompletedOrders || 0);
         setFavorites(data.favorites || []);
 
-        console.log('MiniApp: Data state updated:', {
-          platforms: (data.platforms || []).map((p: any) => ({ id: p.id, name: p.name })),
-          categories: (data.categories || []).slice(0, 3).map((c: any) => ({ id: c.id, name: c.name, platform_id: c.platform_id })),
-          servicesCount: (data.services || []).length
-        });
       }
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
@@ -710,14 +694,12 @@ export default function MiniAppContent() {
   }, [getWebApp, setFavorites, setTickets, setReferralStats, setReferralLink, setReferralLeaderboard, setReferralConfig, setGateways, setTransactions, setServices, setOrders, setLoadingStates]);
 
   const fetchData = useCallback(async (silent = false) => {
-    console.log('MiniApp: fetchData called');
     
     try {
       if (!silent) setLoading(true);
       
       // Core data (Platforms, Categories, User, Promos, Announcements, Services, Orders, Favorites)
       // are all fetched in a single optimized request now.
-      console.log('MiniApp: Fetching core data...');
       await fetchInitialData(true);
 
       // If the current tab requires additional data (e.g. support or account), fetch that too
@@ -725,7 +707,6 @@ export default function MiniAppContent() {
         await fetchTabSpecificData(activeTab, true);
       }
 
-      console.log('MiniApp: Data fetch completed');
 
     } catch (error) {
       console.error('Error during fetchData:', error);
@@ -818,11 +799,9 @@ export default function MiniAppContent() {
       const supabase = await createClient();
       if (!active) return; // Effect cleaned up while awaiting - don't leak.
       supabaseRef.current = supabase;
-      console.log('MiniApp: Subscribing to real-time updates');
 
       // Clear existing channels before setting up new ones
       channelsRef.current.forEach(channel => {
-        console.log(`MiniApp: Cleaning up channel ${channel.topic}`);
         supabase.removeChannel(channel);
       });
       channelsRef.current = [];
@@ -843,21 +822,14 @@ export default function MiniAppContent() {
             filter: `user_id=eq.${userId}`
           },
           (payload) => {
-          console.log('MiniApp: Real-time order change received:', {
-            eventType: payload.eventType,
-            new: payload.new,
-            old: payload.old
-          });
           
           if (payload.eventType === 'INSERT') {
             const newOrder = payload.new as Order;
             setOrders(prev => {
               // Avoid duplicates
               if (prev.some(o => o.id === newOrder.id)) {
-                console.log(`MiniApp: Order ${newOrder.id} already exists in state, skipping insert`);
                 return prev;
               }
-              console.log(`MiniApp: Adding new order ${newOrder.id} to state`);
               return [newOrder, ...prev];
             });
 
@@ -876,7 +848,6 @@ export default function MiniAppContent() {
             // Force an immediate background sync to ensure UI/state matches DB
             if (!immediateSyncRef.current) {
               immediateSyncRef.current = window.setTimeout(() => {
-                console.log('MiniApp: Forced sync after order INSERT');
                 fetchInitialDataRef.current(true);
                 immediateSyncRef.current = null;
               }, 50);
@@ -888,10 +859,6 @@ export default function MiniAppContent() {
             const newStatus = (updatedOrder.status || '').toLowerCase();
 
             setOrders(prev => {
-              console.log(`MiniApp: Updating order ${updatedOrder.id} in state`, {
-                oldStatus: oldOrder?.status,
-                newStatus: updatedOrder.status
-              });
               
               return prev.map(o => 
                 o.id === updatedOrder.id ? { ...o, ...updatedOrder } : o
@@ -900,10 +867,8 @@ export default function MiniAppContent() {
             
             // Increment/Decrement total completed orders based on status change
             if (!isCompleted(oldStatus) && isCompleted(newStatus)) {
-              console.log(`MiniApp: Order ${updatedOrder.id} transitioned to completed-like status. Incrementing total count.`);
               setTotalCompletedOrders(prev => prev + 1);
             } else if (isCompleted(oldStatus) && !isCompleted(newStatus)) {
-              console.log(`MiniApp: Order ${updatedOrder.id} transitioned out of completed-like status. Decrementing total count.`);
               setTotalCompletedOrders(prev => Math.max(0, prev - 1));
             }
             
@@ -925,7 +890,6 @@ export default function MiniAppContent() {
             // Force a short sync after updates to capture any derived changes
             if (!immediateSyncRef.current) {
               immediateSyncRef.current = window.setTimeout(() => {
-                console.log('MiniApp: Forced sync after order UPDATE');
                 fetchInitialDataRef.current(true);
                 immediateSyncRef.current = null;
               }, 100);
@@ -934,7 +898,6 @@ export default function MiniAppContent() {
             const deletedOrderId = payload.old.id;
             const deletedOrder = ordersRef.current.find(o => o.id === deletedOrderId);
             
-            console.log(`MiniApp: Deleting order ${deletedOrderId} from state`);
             setOrders(prev => prev.filter(o => o.id !== deletedOrderId));
 
             // Decrement total completed orders if the deleted order was a completed-like status
@@ -944,7 +907,6 @@ export default function MiniAppContent() {
             }
             if (!immediateSyncRef.current) {
               immediateSyncRef.current = window.setTimeout(() => {
-                console.log('MiniApp: Forced sync after order DELETE');
                 fetchInitialDataRef.current(true);
                 immediateSyncRef.current = null;
               }, 100);
@@ -953,7 +915,6 @@ export default function MiniAppContent() {
         }
       )
       .subscribe((status) => {
-        console.log(`MiniApp: Orders channel status for user ${userId}:`, status);
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('MiniApp: Orders subscription error, triggering full refresh');
           triggerHaptic('error');
@@ -977,7 +938,6 @@ export default function MiniAppContent() {
           filter: `user_id=eq.${userId}`
         },
         (payload) => {
-          console.log('MiniApp: Real-time transaction change received:', payload);
           if (payload.eventType === 'INSERT') {
             const newTx = payload.new as any;
             setTransactions(prev => {
@@ -993,7 +953,6 @@ export default function MiniAppContent() {
             });
             // Update balance if transaction is success - perform immediate sync and short retry
             if (newTx.status === 'success') {
-              console.log('MiniApp: Transaction received:', newTx.type, '- ensuring balance in sync');
               // Immediate sync
               fetchInitialDataRef.current(true);
               // Retry after brief delay in case of race
@@ -1009,12 +968,10 @@ export default function MiniAppContent() {
               tx.id === updatedTx.id ? { ...tx, ...updatedTx } : tx
             ));
             if (updatedTx.status === 'success' && (!oldTx || oldTx.status !== 'success')) {
-              console.log('MiniApp: Transaction status changed to success, syncing balance');
               if (debouncedFetchInitialDataRef.current) {
                 clearTimeout(debouncedFetchInitialDataRef.current);
               }
               debouncedFetchInitialDataRef.current = setTimeout(() => {
-                console.log('MiniApp: Refreshing user balance after transaction status change');
                 fetchInitialDataRef.current(true);
                 debouncedFetchInitialDataRef.current = null;
               }, 50);
@@ -1026,7 +983,6 @@ export default function MiniAppContent() {
         }
       )
       .subscribe((status) => {
-        console.log(`MiniApp: Transactions channel status for user ${userId}:`, status);
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('MiniApp: Transactions subscription error, triggering full refresh');
           triggerHaptic('error');
@@ -1051,19 +1007,9 @@ export default function MiniAppContent() {
           filter: `id=eq.${userId}`
         },
         (payload) => {
-          console.log('MiniApp: User profile update received - balance:', {
-            newBalance: payload.new.balance,
-            oldBalance: payload.old?.balance,
-            changed: payload.new.balance !== payload.old?.balance
-          });
-          
           setUser(prev => {
             if (!prev) return (payload.new as User);
-            const updated = { ...prev, ...payload.new };
-            if (updated.balance !== prev.balance) {
-              console.log('MiniApp: Balance synced via real-time:', prev.balance, '=>', updated.balance);
-            }
-            return updated;
+            return { ...prev, ...payload.new };
           });
           
           // If the completed order count was changed server-side, use DB's authoritative value
@@ -1077,7 +1023,6 @@ export default function MiniAppContent() {
         }
       )
       .subscribe((status) => {
-        console.log(`MiniApp: User profile channel status:`, status);
         if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
           console.error('MiniApp: User profile subscription error, triggering refresh');
           triggerHaptic('error');
@@ -1098,7 +1043,6 @@ export default function MiniAppContent() {
           filter: `user_id=eq.${userId}`
         },
         (payload) => {
-          console.log('MiniApp: Ticket update received:', payload.eventType, payload.new);
           if (payload.eventType === 'INSERT') {
             setTickets(prev => [payload.new, ...prev]);
             triggerHaptic('light');
@@ -1135,7 +1079,6 @@ export default function MiniAppContent() {
           setTickets(prev => {
             const belongsToUser = prev.some(t => t.id === newMessage.ticket_id);
             if (belongsToUser) {
-              console.log('MiniApp: Real-time ticket message received:', newMessage);
               
               // If we are currently viewing this ticket, add the message
               if (selectedTicketRef.current?.id === newMessage.ticket_id) {
@@ -1176,7 +1119,6 @@ export default function MiniAppContent() {
           filter: `user_id=eq.${userId}`
         },
         (payload) => {
-          console.log('MiniApp: Notification update received:', payload.eventType);
           if (payload.eventType === 'INSERT') {
             const newNotif = toClientNotification(payload.new as MiniAppNotification);
             setNotifications(prev => [newNotif, ...prev]);
@@ -1198,7 +1140,6 @@ export default function MiniAppContent() {
 
     return () => {
       active = false;
-      console.log('MiniApp: Unsubscribing from real-time updates');
       
       // Clear any pending debounce timers to prevent memory leaks
       if (debouncedFetchInitialDataRef.current) {
@@ -1209,7 +1150,6 @@ export default function MiniAppContent() {
       // Properly unsubscribe from all channels
       if (supabaseRef.current) {
         channelsRef.current.forEach(channel => {
-          console.log(`MiniApp: Cleaning up channel ${channel.topic}`);
           supabaseRef.current.removeChannel(channel);
         });
       }
@@ -1224,7 +1164,6 @@ export default function MiniAppContent() {
     if (!user?.id) return;
 
     const interval = setInterval(async () => {
-      console.log('MiniApp: Running polling refresh...');
       const pendingDeposits = transactionsRef.current.filter(
         (tx: any) => tx && tx.type === 'add_fund' && tx.status === 'pending'
       );
@@ -1278,7 +1217,6 @@ export default function MiniAppContent() {
     const initWebApp = async () => {
       let WebApp: any = null;
       try {
-        console.log('MiniApp: Initializing WebApp...');
         WebApp = await getWebApp();
 
         let shouldContinueWithoutWebApp = false;
@@ -1293,7 +1231,6 @@ export default function MiniAppContent() {
               const sessionRes = await fetch('/api/app/auth/session', { cache: 'no-store' });
               const sessionData = await sessionRes.json();
               if (sessionData?.authenticated) {
-                console.log('MiniApp: Website session found, continuing in cookie mode.');
                 shouldContinueWithoutWebApp = true;
               } else {
                 setAuthRequired(true);
@@ -1313,7 +1250,6 @@ export default function MiniAppContent() {
           // Check for start_param (deep linking)
           const startParam = WebApp.initDataUnsafe?.start_param;
           if (startParam) {
-            console.log('MiniApp: Found start_param:', startParam);
             if (startParam === 'services') handleTabChange('services');
             else if (startParam === 'orders' || startParam === 'history') handleTabChange('orders');
             else if (startParam === 'support' || startParam === 'tickets') handleTabChange('support');
@@ -1332,10 +1268,8 @@ export default function MiniAppContent() {
           }
         }
 
-        console.log('MiniApp: Fetching initial data...');
         await fetchData();
         hasInitializedRef.current = true;
-        console.log('MiniApp: WebApp initialized successfully');
       } catch (err) {
         console.error('Error initializing WebApp:', err);
         if (WebApp?.initData) {
@@ -1671,15 +1605,12 @@ export default function MiniAppContent() {
         });
         
         // 4. Sync with server immediately (CRITICAL: this ensures balance deduction is persisted)
-        console.log('MiniApp: Order placed, syncing with server...');
         try {
           await fetchInitialData(true);
-          console.log('MiniApp: Balance and order synced with server');
         } catch (syncError) {
           console.error('MiniApp: Sync error after order placement:', syncError);
           // Retry sync after brief delay
           setTimeout(() => {
-            console.log('MiniApp: Retrying sync...');
             fetchInitialData(true);
           }, 500);
         }
@@ -2001,15 +1932,12 @@ export default function MiniAppContent() {
       const data = await res.json();
       if (res.ok && data.success && data.paymentUrl) {
         triggerHaptic('success');
-        console.log('Redirecting to payment URL:', data.paymentUrl);
         
         // Use a small delay before redirecting to allow state to settle
         setTimeout(() => {
           if (WebApp && typeof WebApp.openLink === 'function') {
-            console.log('Opening link via WebApp.openLink');
             (WebApp as any).openLink(data.paymentUrl, { try_browser: true });
           } else {
-            console.log('Opening link via window.open');
             window.open(data.paymentUrl, '_blank');
           }
         }, 100);
@@ -2107,7 +2035,6 @@ export default function MiniAppContent() {
     const initData = async () => {
       const orderId = searchParams.get('order_id');
       if (orderId && user) {
-        console.log('MiniApp: Detected order_id in URL, checking payment status:', orderId);
         handleCheckPaymentStatus(orderId);
         
         // Clean up URL to prevent re-checks on refresh
@@ -2121,7 +2048,6 @@ export default function MiniAppContent() {
       const startParam = WebApp?.initDataUnsafe?.start_param;
       if (startParam?.startsWith('order_id_') && user) {
         const orderIdFromParam = startParam.replace('order_id_', '');
-        console.log('MiniApp: Detected order_id in start_param, checking payment status:', orderIdFromParam);
         handleCheckPaymentStatus(orderIdFromParam);
       }
     };
@@ -2248,7 +2174,6 @@ export default function MiniAppContent() {
     }
     
     if (services.length === 0) {
-      console.log('MiniApp: No services to filter');
       return [];
     }
 

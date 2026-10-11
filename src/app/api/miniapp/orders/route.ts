@@ -67,7 +67,6 @@ export async function POST(req: NextRequest) {
 
   // Update terms acceptance if provided and not already accepted
   if (termsAccepted && !dbUser.terms_accepted) {
-    console.log('[Order API] Updating user terms acceptance for:', dbUser.id);
     await adminSupabase
       .from('users')
       .update({ 
@@ -78,13 +77,6 @@ export async function POST(req: NextRequest) {
       .eq('id', dbUser.id);
   }
 
-  console.log('[Order API] Received request:', {
-    userId: dbUser.id,
-    serviceId,
-    quantity,
-    hasPromo: !!promo_code,
-    isDrip: !!runs
-  });
 
   // Ensure numeric types are correct
   const payload = {
@@ -103,7 +95,6 @@ export async function POST(req: NextRequest) {
     console.warn('[Order API] Warning: BOT_INTERNAL_KEY is not set in environment variables');
   }
 
-  console.log('[Order API] Invoking place_order with:', payload);
 
   const { data, error } = await adminSupabase.functions.invoke('place_order', {
     body: payload,
@@ -154,6 +145,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(data, { status: 400 });
   }
 
-  console.log('[Order API] Edge Function Success:', data);
   return NextResponse.json(data);
 }

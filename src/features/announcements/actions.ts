@@ -64,7 +64,6 @@ export async function updateAnnouncement(id: string, data: any) {
     const sanitizedData = sanitizeAnnouncementData(data);
     
     const admin = createAdminClient();
-    console.log(`[AdminAction] Updating announcement ${id}`, { id, sanitizedFields: Object.keys(sanitizedData) });
     const { error } = await admin.from('announcements').update(sanitizedData).eq('id', id);
     if (error) {
       console.error(`[AdminAction] Error updating announcement ${id}:`, error);
