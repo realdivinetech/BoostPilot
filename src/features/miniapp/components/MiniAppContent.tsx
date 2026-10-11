@@ -230,6 +230,7 @@ export default function MiniAppContent() {
   const [loading, setLoading] = useState(true);
   const [authRequired, setAuthRequired] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [initError, setInitError] = useState<string | null>(null);
   const [loadingStates, setLoadingStates] = useState({
     services: false,
     orders: false,
@@ -296,7 +297,7 @@ export default function MiniAppContent() {
   const [historyView, setHistoryView] = useState<'orders' | 'transactions'>('orders');
   const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'processing' | 'in_progress' | 'completed' | 'partial' | 'canceled' | 'refills'>('all');
   const [navHistory, setNavHistory] = useState<string[]>([]);
-  const [orderActionsInProgress, setOrderActionsInProgress] = useState<Set<string>>(new Set());
+  const orderActionsRef = useRef<Set<string>>(new Set());
   const [isCheckingPayment, setIsCheckingPayment] = useState(false);
   const [orderActionError, setOrderActionError] = useState<string | null>(null);
 
@@ -427,19 +428,31 @@ export default function MiniAppContent() {
   }, [getWebAppCached]);
 
   const lastFetchedRef = useRef<Record<string, number>>({});
+  const fetchingTabsRef = useRef<Set<string>>(new Set());
 
   const fetchInitialData = useCallback(async (silent = false) => {
     try {
       if (!silent) setLoading(true);
+      setInitError(null);
       const WebApp = await getWebApp();
       const initData = WebApp?.initData || '';
       const headers = { 'x-telegram-init-data': initData };
       const timestamp = Date.now();
 
-      const res = await fetch(`/api/miniapp/init?t=${timestamp}`, { 
-        headers,
-        cache: 'no-store'
-      });
+      // Timeout so a hung request can't strand the user on the splash
+      // screen forever.
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 20000);
+      let res: Response;
+      try {
+        res = await fetch(`/api/miniapp/init?t=${timestamp}`, {
+          headers,
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+      } finally {
+        clearTimeout(timer);
+      }
       
       if (res.status === 401) {
         if (initData) {
@@ -547,6 +560,11 @@ export default function MiniAppContent() {
       }
     } catch (error) {
       console.error('Failed to fetch initial data:', error);
+      setInitError(
+        error instanceof DOMException && error.name === 'AbortError'
+          ? 'Connection timed out. Check your internet and try again.'
+          : 'Could not load BoostPilot. Check your connection and try again.',
+      );
     } finally {
       if (!silent) {
         setLoading(false);
@@ -561,10 +579,12 @@ export default function MiniAppContent() {
     // Use a shorter throttle for critical data like gateways/account (5 seconds)
     const throttleTime = (tab === 'account' || tab === 'home') ? 5000 : 30000;
     if (lastFetchedRef.current[tab] && now - lastFetchedRef.current[tab] < throttleTime && silent) {
-      console.log(`MiniApp: skipping redundant fetch for ${tab}`);
       return;
     }
-    lastFetchedRef.current[tab] = now;
+    // In-flight guard: a second call while one is running would race and
+    // the slower (staler) response could win.
+    if (fetchingTabsRef.current.has(tab)) return;
+    fetchingTabsRef.current.add(tab);
 
     try {
       const WebApp = await getWebApp();
@@ -619,19 +639,13 @@ export default function MiniAppContent() {
             }
             if (url.includes('/favorites')) setFavorites(data);
             if (url.includes('/orders')) {
-              setOrders(prev => {
-                // Create a map of existing orders for quick lookup
-                const orderMap = new Map(prev.map(o => [o.id, o]));
-                
-                // Add/Update orders from new data
-                data.forEach((o: Order) => {
-                  orderMap.set(o.id, { ...(orderMap.get(o.id) || {}), ...o });
-                });
-
-                // Convert back to array and sort by created_at DESC
-                return Array.from(orderMap.values())
-                  .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-              });
+              // Full list from the server: replace so server-side
+              // deletions/cancellations reconcile instead of living forever.
+              setOrders(
+                [...data].sort(
+                  (a: Order, b: Order) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+                ),
+              );
             }
             if (url.includes('/tickets')) setTickets(data);
             if (url.includes('/referrals')) {
@@ -670,9 +684,13 @@ export default function MiniAppContent() {
           }
         }
       }
+      // Stamp only after the fetch completed so a failed/aborted request
+      // doesn't block the next refresh for the full throttle window.
+      lastFetchedRef.current[tab] = Date.now();
     } catch (error) {
       console.error(`Failed to fetch ${tab} data:`, error);
     } finally {
+      fetchingTabsRef.current.delete(tab);
       setLoadingStates(prev => {
         const newState = { ...prev };
         if (tab === 'services') newState.services = false;
@@ -794,9 +812,11 @@ export default function MiniAppContent() {
     if (!user?.id) return;
     const userId = user.id;
 
+    let active = true;
 
     async function setupRealTimeSubscription() {
       const supabase = await createClient();
+      if (!active) return; // Effect cleaned up while awaiting - don't leak.
       supabaseRef.current = supabase;
       console.log('MiniApp: Subscribing to real-time updates');
 
@@ -1177,8 +1197,8 @@ export default function MiniAppContent() {
     setupRealTimeSubscription();
 
     return () => {
+      active = false;
       console.log('MiniApp: Unsubscribing from real-time updates');
-      
       
       // Clear any pending debounce timers to prevent memory leaks
       if (debouncedFetchInitialDataRef.current) {
@@ -1240,7 +1260,7 @@ export default function MiniAppContent() {
 
   const handleSignOut = useCallback(async () => {
     try {
-      await fetch('/auth/signout', { method: 'POST' });
+      await fetch('/api/app/auth/logout', { method: 'POST' });
     } catch {
       // Continue with local cleanup even if the request fails.
     }
@@ -1795,20 +1815,28 @@ export default function MiniAppContent() {
   };
 
   const handleOrderAction = async (orderId: string, action: 'cancel' | 'refill') => {
-    // Check if action already in progress
-    if (orderActionsInProgress.has(orderId)) return;
+    // Ref guard: state hasn't flushed on the first click, so a fast
+    // double-click would fire the request twice.
+    if (orderActionsRef.current.has(orderId)) return;
     setOrderActionError(null);
     
     try {
       const WebApp = await getWebApp();
       triggerHaptic('medium');
-      
-      // Mark as in progress
-      setOrderActionsInProgress(prev => {
-        const next = new Set(prev);
-        next.add(orderId);
-        return next;
-      });
+
+      // Destructive action: confirm before spending the request.
+      if (action === 'cancel') {
+        const confirmed = await new Promise<boolean>((resolve) => {
+          if (WebApp?.showConfirm) {
+            WebApp.showConfirm('Cancel this order?', (ok: boolean) => resolve(!!ok));
+          } else {
+            resolve(window.confirm('Cancel this order?'));
+          }
+        });
+        if (!confirmed) return;
+      }
+
+      orderActionsRef.current.add(orderId);
       
       const response = await fetch(`/api/miniapp/orders/${orderId}/action`, {
         method: 'POST',
@@ -1845,12 +1873,7 @@ export default function MiniAppContent() {
         alert(errMsg);
       }
     } finally {
-      // Mark as no longer in progress
-      setOrderActionsInProgress(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(orderId);
-        return newSet;
-      });
+      orderActionsRef.current.delete(orderId);
     }
   };
 
@@ -2387,8 +2410,6 @@ export default function MiniAppContent() {
     return sorted;
   }, [filteredServices, sortBy, searchQuery, dbPlatforms, dbCategories]);
 
-  const recommendedServices = useMemo(() => sortedServices.slice(0, 10), [sortedServices]);
-
   const isLinkValid = useCallback((link: string, label: string = '') => {
     if (!link) return false;
     
@@ -2479,20 +2500,35 @@ export default function MiniAppContent() {
 
         <div className="relative z-10 flex flex-col items-center gap-8">
           <div className="relative">
-            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} animate-bounce`}>
+            <div className={`w-20 h-20 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-xl flex items-center justify-center shadow-2xl ${theme === 'dark' ? 'shadow-blue-600/40' : 'shadow-blue-600/20'} ${initError ? '' : 'animate-bounce'}`}>
               <Zap className="w-10 h-10 text-white" />
             </div>
-            <div className={`absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 ${theme === 'dark' ? 'border-[#050505]' : 'border-gray-50'} animate-pulse`}></div>
+            {!initError && <div className={`absolute -top-2 -right-2 w-6 h-6 bg-green-500 rounded-full border-4 ${theme === 'dark' ? 'border-[#050505]' : 'border-gray-50'} animate-pulse`}></div>}
           </div>
           
           <div className="space-y-3 text-center">
-            <h2 className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase tracking-[0.3em] animate-pulse`}>BoostPilot</h2>
-            <div className="flex flex-col items-center gap-2">
-              <div className={`w-48 h-1 ${theme === 'dark' ? 'bg-white/5' : 'bg-gray-200'} rounded-full overflow-hidden`}>
-                <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-loading"></div>
+            <h2 className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase tracking-[0.3em] ${initError ? '' : 'animate-pulse'}`}>BoostPilot</h2>
+            {initError ? (
+              <div className="space-y-4 px-6">
+                <p className={`text-sm font-bold leading-snug ${theme === 'dark' ? 'text-red-400' : 'text-red-600'}`}>
+                  {initError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => fetchInitialData(false)}
+                  className="h-12 px-8 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-[0.2em] transition-all shadow-lg shadow-blue-600/20"
+                >
+                  Try again
+                </button>
               </div>
-              <span className={`${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} text-[10px] font-black uppercase tracking-[0.4em]`}>Initializing System...</span>
-            </div>
+            ) : (
+              <div className="flex flex-col items-center gap-2">
+                <div className={`w-48 h-1 ${theme === 'dark' ? 'bg-white/5' : 'bg-gray-200'} rounded-full overflow-hidden`}>
+                  <div className="h-full bg-gradient-to-r from-blue-600 to-purple-600 w-1/3 rounded-full animate-loading"></div>
+                </div>
+                <span className={`${theme === 'dark' ? 'text-white/20' : 'text-gray-400'} text-[10px] font-black uppercase tracking-[0.4em]`}>Initializing System...</span>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -2509,7 +2545,7 @@ export default function MiniAppContent() {
             loading={loading}
             orders={normalizedOrders}
             totalCompletedOrders={totalCompletedOrders}
-            services={recommendedServices}
+            services={services}
             promos={promos}
             announcements={announcements}
             handleTabChange={handleTabChange}
@@ -3305,10 +3341,16 @@ export default function MiniAppContent() {
                             try {
                               // The table has no `read` column — acknowledgement
                               // is `status = 'sent'`, and ownership is enforced
-                              // server-side by /api/miniapp/notifications.
+                              // server-side by /api/miniapp/notifications. The
+                              // auth header is required for pure Telegram
+                              // sessions that carry no bp_session cookie.
+                              const WebApp = await getWebAppCached();
                               const res = await fetch('/api/miniapp/notifications', {
                                 method: 'PATCH',
-                                headers: { 'Content-Type': 'application/json' },
+                                headers: {
+                                  'Content-Type': 'application/json',
+                                  'x-telegram-init-data': WebApp?.initData || '',
+                                },
                                 body: JSON.stringify({ id: notification.id }),
                               });
                               if (!res.ok) throw new Error(`HTTP ${res.status}`);

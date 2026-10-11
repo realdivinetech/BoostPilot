@@ -72,6 +72,8 @@ export type ResolveAccountInput = {
   emailVerified: boolean;
   firstName?: string | null;
   lastName?: string | null;
+  /** users-row id from an unverified email-link flow (metadata pending_link_user_id). */
+  pendingLinkId?: string | null;
 };
 
 /** Escape LIKE metacharacters so .ilike matches the email literally. */
@@ -79,11 +81,28 @@ export function escapeLike(value: string): string {
   return value.replace(/([%_\\])/g, '\\$1');
 }
 
+/** Best-effort: strip pending_link_user_id from the auth user's metadata. */
+async function clearPendingLinkMeta(admin: any, authUserId: string) {
+  try {
+    const { data } = await admin.auth.admin.getUserById(authUserId);
+    const meta = data?.user?.user_metadata || {};
+    if (meta.pending_link_user_id) {
+      const cleaned = { ...meta };
+      delete cleaned.pending_link_user_id;
+      await admin.auth.admin.updateUserById(authUserId, { user_metadata: cleaned });
+    }
+  } catch {
+    // Metadata cleanup is cosmetic; the attach already succeeded.
+  }
+}
+
 /**
  * Maps an auth.users identity onto exactly one public.users row:
- *   1. by auth_user_id (linked already)
- *   2. by email (row created earlier, credential attached now)
- *   3. brand new email-only row
+ *   1. by auth_user_id (linked already; also applies a newly-verified email)
+ *   2. by pendingLinkId (email-link flow stored the target row in metadata)
+ *   3. by email (row created earlier, credential attached now)
+ *   4. by auth metadata pending_link_user_id (link verified in another browser)
+ *   5. brand new email-only row
  * Throws Error('account_conflict') when the email is owned by a
  * different, already-linked account.
  */
@@ -96,7 +115,53 @@ export async function resolveAccountRow(admin: any, input: ResolveAccountInput) 
     .eq('auth_user_id', input.authUserId)
     .maybeSingle();
   if (byAuth.error) throw new Error('lookup_failed');
-  if (byAuth.data) return byAuth.data;
+  if (byAuth.data) {
+    // A mailbox that verified after being linked must flip to verified,
+    // otherwise unlink stays blocked forever.
+    if (input.emailVerified && !byAuth.data.email_verified) {
+      const { data: verifiedRow, error } = await admin
+        .from('users')
+        .update({ email_verified: true, email_linked_at: byAuth.data.email_linked_at || new Date().toISOString() })
+        .eq('id', byAuth.data.id)
+        .select()
+        .single();
+      if (!error && verifiedRow) return verifiedRow;
+    }
+    return byAuth.data;
+  }
+
+  // Email-link flow: attach to the exact row the Telegram user chose,
+  // never to whatever currently holds the address.
+  if (input.pendingLinkId) {
+    const byPending = await admin
+      .from('users')
+      .select('*')
+      .eq('id', input.pendingLinkId)
+      .maybeSingle();
+    if (byPending.error) throw new Error('lookup_failed');
+    if (byPending.data) {
+      if (byPending.data.auth_user_id && byPending.data.auth_user_id !== input.authUserId) {
+        throw new Error('account_conflict');
+      }
+      if (!byPending.data.auth_user_id) {
+        const { data: updated, error } = await admin
+          .from('users')
+          .update({
+            email,
+            auth_user_id: input.authUserId,
+            email_verified: input.emailVerified,
+            email_linked_at: new Date().toISOString(),
+          })
+          .eq('id', byPending.data.id)
+          .is('auth_user_id', null)
+          .select()
+          .single();
+        if (error) throw new Error('update_failed');
+        await clearPendingLinkMeta(admin, input.authUserId);
+        return updated;
+      }
+    }
+  }
 
   const byEmail = await admin
     .from('users')
@@ -123,6 +188,21 @@ export async function resolveAccountRow(admin: any, input: ResolveAccountInput) 
       .single();
     if (error) throw new Error('update_failed');
     return updated;
+  }
+
+  // Last chance before creating a fresh row: the auth user may carry a
+  // pending_link_user_id from the email-link flow (verified in another
+  // browser, so the callback never attached it).
+  if (!input.pendingLinkId) {
+    try {
+      const { data: authMeta } = await admin.auth.admin.getUserById(input.authUserId);
+      const pendingId = (authMeta?.user?.user_metadata as any)?.pending_link_user_id;
+      if (pendingId && typeof pendingId === 'string') {
+        return await resolveAccountRow(admin, { ...input, pendingLinkId: pendingId });
+      }
+    } catch {
+      // Fall through to creating a new row.
+    }
   }
 
   const { data: created, error } = await admin

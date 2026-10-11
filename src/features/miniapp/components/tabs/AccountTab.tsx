@@ -553,7 +553,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                               </p>
                             )}
                             {config && (config.min_deposit || config.max_deposit) && (
-                              <span className={`text-[7px] font-bold uppercase tracking-widest ${isSelected ? 'opacity-100' : 'opacity-60'}`}>
+                              <span className={`text-[10px] font-bold uppercase tracking-widest ${isSelected ? 'opacity-100' : 'opacity-60'}`}>
                                 Limits: {config.min_deposit ? `${config.min_deposit} ${config.limit_currency || 'USD'}` : 'Any'} - {config.max_deposit ? `${config.max_deposit} ${config.limit_currency || 'USD'}` : 'Any'}
                               </span>
                             )}
@@ -771,7 +771,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
             </div>
           )}
 
-          {selectedGateway !== 'ton' && (
+          {!['ton', 'solana'].includes(selectedGateway) && (
             <button 
               onClick={() => {
                 const result = getPrice ? getPrice(paymentAmount, user?.currency || 'USD', false, false, selectedDepositCurrency) : { amount: paymentAmount, currency: selectedDepositCurrency };
@@ -799,7 +799,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               )}
             </button>
           )}
-          {selectedGateway !== 'ton' && (
+          {!['ton', 'solana'].includes(selectedGateway) && (
              <p className={`text-[8px] font-black uppercase tracking-[0.2em] opacity-60 text-center`}>
                You will be redirected to the secure payment portal
              </p>
@@ -865,7 +865,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
                              handleCheckPaymentStatus(tx.id);
                              triggerHaptic('light');
                            }}
-                           className="flex items-center gap-1 px-2 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors"
+                           className="flex items-center gap-1 px-2 py-0.5 rounded-2xl bg-primary/10 text-[10px] font-semibold text-primary hover:bg-primary/20 transition-colors"
                          >
                           <RefreshCcw className="w-2 h-2" />
                           VERIFY
@@ -1090,7 +1090,7 @@ export const AccountTab: React.FC<AccountTabProps> = ({
               <div className={`flex items-center gap-2 p-4 rounded-2xl border transition-all ${
                 theme === 'dark' ? 'bg-black/40 border-white/5 hover:border-white/10' : 'bg-white border-gray-100 shadow-inner'
               }`}>
-                <span className={`text-[10px] font-bold flex-1 ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
+                <span className={`text-[10px] font-bold flex-1 min-w-0 break-all ${theme === 'dark' ? 'text-blue-400' : 'text-blue-600'}`}>
                   {referralLink || 'Generating link...'}
                 </span>
                 <button 

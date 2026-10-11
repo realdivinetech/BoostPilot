@@ -19,6 +19,8 @@ const AUTH_ERROR_COPY: Record<string, string> = {
   account_conflict: 'This email is linked to a different sign-in method. Contact support.',
   account_setup_failed: 'We could not finish setting up your account. This is a temporary problem — try again in a few minutes.',
   auth_error: 'We could not open that reset link. Request a new one.',
+  invalid_body: 'Invalid request. Reload this page from the email link.',
+  email_not_verified: 'Verify your email address before resetting the password.',
 };
 
 function readInitialError(): string | null {
@@ -148,6 +150,14 @@ export default function ResetPasswordPage() {
               }`}
             >
               {error}
+              <a
+                href="/miniapp"
+                className={`mt-3 block w-full h-10 rounded-xl border text-[10px] font-black uppercase tracking-[0.2em] transition-colors flex items-center justify-center ${
+                  dark ? 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                Back to sign in
+              </a>
             </div>
           )}
 

@@ -82,3 +82,28 @@ export function sessionCookieOptions(maxAge = SESSION_TTL_SECONDS) {
     maxAge,
   };
 }
+
+/**
+ * Signed password-recovery marker (bp_recovery). Carries the auth user
+ * id + expiry under the session HMAC so it cannot be forged by a client
+ * that only holds an old login session.
+ * Format: r1|<auth_user_id>|<expires_at>|<hmac>
+ */
+export function createRecoveryMarker(authUserId: string): string {
+  const exp = Math.floor(Date.now() / 1000) + RECOVERY_MARKER_TTL_SECONDS;
+  const payload = `r1|${authUserId}|${exp}`;
+  const sig = CryptoJS.HmacSHA256(payload, getSecret()).toString(CryptoJS.enc.Hex);
+  return `${payload}|${sig}`;
+}
+
+export function verifyRecoveryMarker(token: string | undefined, authUserId: string): boolean {
+  if (!token) return false;
+  const parts = token.split('|');
+  if (parts.length !== 4) return false;
+  const [v, userId, expStr, sig] = parts;
+  if (v !== 'r1' || !userId || userId !== authUserId) return false;
+  const exp = parseInt(expStr, 10);
+  if (!Number.isFinite(exp) || Math.floor(Date.now() / 1000) > exp) return false;
+  const expected = CryptoJS.HmacSHA256(`r1|${userId}|${expStr}`, getSecret()).toString(CryptoJS.enc.Hex);
+  return timingSafeEqual(expected, sig);
+}

@@ -119,7 +119,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <div className="p-1.5 bg-blue-500/10 rounded-xl group-hover:bg-blue-500 group-hover:text-white transition-all duration-300">
               <FileText className="w-3.5 h-3.5" />
             </div>
-            <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[7px] font-black group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
+            <Badge variant="outline" className="border-blue-500/20 text-blue-400 text-[10px] font-semibold group-hover:border-blue-400 group-hover:text-blue-400">LIFETIME</Badge>
           </div>
           <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-blue-400/60 transition-colors`}>Completed Orders</span>
           <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-blue-400 transition-colors`}>{totalCompletedOrders || 0}</span>
@@ -129,7 +129,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <div className="p-1.5 bg-purple-500/10 rounded-xl group-hover:bg-purple-500 group-hover:text-white transition-all duration-300">
               <Wallet className="w-3.5 h-3.5" />
             </div>
-            <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[7px] font-black group-hover:border-purple-400 group-hover:text-purple-400">INVESTED</Badge>
+            <Badge variant="outline" className="border-purple-500/20 text-purple-400 text-[10px] font-semibold group-hover:border-purple-400 group-hover:text-purple-400">INVESTED</Badge>
           </div>
           <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-widest block mb-0.5 group-hover:text-purple-400/60 transition-colors`}>Total Spent</span>
           <span className={`text-xl font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} group-hover:text-purple-400 transition-colors`}>{(() => {
@@ -338,6 +338,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             <button 
               onClick={() => {
                 triggerHaptic('light');
+                handleTabChange('account');
                 if (setShowAnnouncements) {
                   setShowAnnouncements(true);
                 }

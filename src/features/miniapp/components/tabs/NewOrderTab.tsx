@@ -208,7 +208,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>{field.label}</label>
               {selectedService.field_descriptions?.[field.key] && (
-                <span className="text-[7px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions[field.key]}</span>
+                <span className="text-[10px] font-bold text-blue-500/60 uppercase tracking-widest">{selectedService.field_descriptions[field.key]}</span>
               )}
             </div>
             <div className="relative">
@@ -246,7 +246,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>{selectedService.field_labels?.quantity || 'Quantity'}</label>
             </div>
-            <span className={`text-[7px] font-black uppercase tracking-widest ${
+            <span className={`text-[10px] font-semibold uppercase tracking-widest ${
               theme === 'dark' ? 'text-blue-400/60' : 'text-blue-500/60'
             }`}>
               {selectedService.min_qty.toLocaleString()} - {selectedService.max_qty.toLocaleString()}
@@ -283,7 +283,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 theme === 'dark' ? 'text-white/40 group-focus-within:text-blue-400' : 'text-gray-500 group-focus-within:text-blue-600'
               }`}>Comments</label>
             </div>
-            <span className="text-[7px] font-black text-blue-500 uppercase tracking-widest">
+            <span className="text-[10px] font-semibold text-blue-500 uppercase tracking-widest">
               {orderFormData.details?.comments?.split('\n').filter((c: string) => c.trim().length > 0).length || 0} Lines
             </span>
           </div>
@@ -396,7 +396,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                 <span className={`text-[8px] font-black uppercase tracking-widest block ${
                   orderFormData.runs > 0 ? 'text-blue-500' : (theme === 'dark' ? 'text-white/40' : 'text-gray-500')
                 }`}>Drip-Feed</span>
-                <span className={`text-[6px] font-bold uppercase tracking-widest ${
+                <span className={`text-[10px] font-bold uppercase tracking-widest ${
                   theme === 'dark' ? 'text-white/20' : 'text-gray-400'
                 }`}>Automated</span>
               </div>
@@ -520,7 +520,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             <button
               onClick={handleApplyPromo}
               disabled={isValidatingPromo}
-              className={`absolute right-1 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[7px] font-black uppercase tracking-wider transition-all ${
+              className={`absolute right-1 top-1/2 -translate-y-1/2 px-2 py-1 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-all ${
                 isValidatingPromo 
                   ? 'opacity-50 cursor-not-allowed' 
                   : 'hover:scale-105 active:scale-95'
@@ -533,7 +533,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           )}
           {appliedPromo && appliedPromo.code === orderFormData.promo_code && (
             <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 animate-in fade-in zoom-in duration-300">
-              <span className="text-[7px] font-black text-green-500 uppercase tracking-widest">Applied</span>
+              <span className="text-[10px] font-semibold text-green-500 uppercase tracking-widest">Applied</span>
               <div className="w-1 h-1 bg-green-500 rounded-full animate-pulse shadow-[0_0_5px_rgba(34,197,94,0.5)]" />
             </div>
           )}
@@ -570,7 +570,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
     return total;
   })();
 
-  const costInUserCurrency = getPrice(calculatedCost, 'USD', true).amount;
+  const costInUserCurrency = getPrice(calculatedCost, 'USD', false).amount;
   const userBalanceInUserCurrency = getPrice(Number(user?.balance) || 0, 'USD', false).amount;
   const hasEnoughBalance = userBalanceInUserCurrency >= (costInUserCurrency - 0.000001);
 
@@ -752,7 +752,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                                 health.color === 'amber' ? 'bg-amber-500' :
                                 health.color === 'blue' ? 'bg-blue-500' : 'bg-red-500'
                               }`} />
-                              <span className={`text-[6px] font-black uppercase tracking-widest ${
+                              <span className={`text-[10px] font-semibold uppercase tracking-widest ${
                                 health.color === 'green' ? 'text-green-500' :
                                 health.color === 'amber' ? 'text-amber-500' :
                                 health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
@@ -770,8 +770,8 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         </span>
                         {(service.has_refill || service.has_cancel) && (
                           <div className="flex items-center gap-1">
-                            {service.has_refill && <div className="text-[5px] font-black px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5">R</div>}
-                            {service.has_cancel && <div className="text-[5px] font-black px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5">C</div>}
+                            {service.has_refill && <div className="text-[9px] font-semibold px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5">R</div>}
+                            {service.has_cancel && <div className="text-[9px] font-semibold px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5">C</div>}
                           </div>
                         )}
                         <button 
@@ -831,7 +831,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     <Plus className="w-4 h-4" />
                   </div>
                   <div className="flex flex-col items-start gap-0.5">
-                    <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Category</span>
+                    <span className={`text-[10px] font-semibold uppercase tracking-[0.2em] opacity-40`}>Category</span>
                     <span className="text-[10px] font-black uppercase tracking-widest">
                       <SelectValue placeholder="ALL CATEGORIES" />
                     </span>
@@ -905,7 +905,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     />
                   </div>
                   <div className="flex-1 min-w-0 text-left flex flex-col gap-0.5">
-                    <span className={`text-[7px] font-black uppercase tracking-[0.2em] opacity-40`}>Service</span>
+                    <span className={`text-[10px] font-semibold uppercase tracking-[0.2em] opacity-40`}>Service</span>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[10px] font-black uppercase tracking-widest">
                         {selectedService ? selectedService.name : "SELECT SERVICE"}
@@ -923,7 +923,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                               health.color === 'amber' ? 'bg-amber-500' :
                               health.color === 'blue' ? 'bg-blue-500' : 'bg-red-500'
                             }`} />
-                            <span className={`text-[6px] font-black uppercase tracking-widest ${
+                            <span className={`text-[10px] font-semibold uppercase tracking-widest ${
                               health.color === 'green' ? 'text-green-500' :
                               health.color === 'amber' ? 'text-amber-500' :
                               health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
@@ -946,12 +946,12 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                       {selectedService && (selectedService.has_refill || selectedService.has_cancel) && (
                         <div className="flex items-center gap-1">
                           {selectedService.has_refill && (
-                            <div className={`px-1 rounded border text-[5px] font-black uppercase tracking-widest ${
+                            <div className={`px-1 rounded border text-[9px] font-semibold uppercase tracking-widest ${
                               theme === 'dark' ? 'bg-blue-500/10 border-blue-500/20 text-blue-400' : 'bg-blue-50 border-blue-100 text-blue-600'
                             }`}>R</div>
                           )}
                           {selectedService.has_cancel && (
-                            <div className={`px-1 rounded border text-[5px] font-black uppercase tracking-widest ${
+                            <div className={`px-1 rounded border text-[9px] font-semibold uppercase tracking-widest ${
                               theme === 'dark' ? 'bg-purple-500/10 border-purple-500/20 text-purple-400' : 'bg-purple-50 border-purple-100 text-purple-600'
                             }`}>C</div>
                           )}
@@ -1007,7 +1007,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                                     health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.5)]' :
                                     health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.5)]' : 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.5)]'
                                   }`} />
-                                  <span className={`text-[6px] font-black uppercase tracking-widest ${
+                                  <span className={`text-[10px] font-semibold uppercase tracking-widest ${
                                     health.color === 'green' ? 'text-green-500' :
                                     health.color === 'amber' ? 'text-amber-500' :
                                     health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
@@ -1025,7 +1025,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                                   return (
                                     <>
                                       <span>{formatPrice(price.amount, price.currency)}</span>
-                                      <span className="text-[7px] opacity-40">/ 1K</span>
+                                      <span className="text-[10px] opacity-40">/ 1K</span>
                                     </>
                                   );
                                 })()}
@@ -1035,10 +1035,10 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                               {(service.has_refill || service.has_cancel) && (
                                 <div className="flex items-center gap-1">
                               {service.has_refill && (
-                                <div className="text-[6px] font-black px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5" title="Refill Available">R</div>
+                                <div className="text-[10px] font-semibold px-1 rounded border border-blue-500/30 text-blue-500/80 bg-blue-500/5" title="Refill Available">R</div>
                               )}
                               {service.has_cancel && (
-                                <div className="text-[6px] font-black px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5" title="Cancel Available">C</div>
+                                <div className="text-[10px] font-semibold px-1 rounded border border-purple-500/30 text-purple-500/80 bg-purple-500/5" title="Cancel Available">C</div>
                               )}
                             </div>
                           )}
@@ -1059,7 +1059,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                           </button>
                         </div>
                         
-                        <span className="text-[6px] font-black uppercase opacity-20 tracking-widest">
+                        <span className="text-[10px] font-semibold uppercase opacity-20 tracking-widest">
                           #{service.id}
                         </span>
                       </div>
@@ -1090,14 +1090,14 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             />
             <div className="space-y-0.5 flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="px-1 py-0.5 rounded-md text-[6px] font-black bg-blue-500/10 text-blue-500 uppercase tracking-widest">
+                <span className="px-1 py-0.5 rounded-md text-[10px] font-semibold bg-blue-500/10 text-blue-500 uppercase tracking-widest">
                   {(() => {
                     const pId = selectedService.platform_id || selectedService.platforms?.id;
                     const dbPlat = dbPlatforms.find(p => String(p.id) === String(pId));
                     return dbPlat?.name || selectedService.platforms?.name || 'Service';
                   })()}
                 </span>
-                <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>ID: {selectedService.id}</span>
+                <span className={`text-[10px] font-semibold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>ID: {selectedService.id}</span>
                 
                 <button 
                   onClick={(e) => {
@@ -1122,7 +1122,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                         health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
                         health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' : 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
                       }`} />
-                      <span className={`text-[6px] font-black uppercase tracking-widest ${
+                      <span className={`text-[10px] font-semibold uppercase tracking-widest ${
                         health.color === 'green' ? 'text-green-500' :
                         health.color === 'amber' ? 'text-amber-500' :
                         health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
@@ -1140,7 +1140,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
           {/* Quick Stats Grid - Compact */}
           <div className="grid grid-cols-3 gap-1.5">
             <div className={`p-2 rounded-lg border flex flex-col items-center justify-center text-center transition-all ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
-              <span className="text-[6px] font-black text-gray-500 uppercase tracking-widest mb-0.5">Price</span>
+              <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-0.5">Price</span>
               <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                 {(() => {
                   const price = getPrice(selectedService.rate_per_1000_base * (1 + (getEffectiveMarkup(selectedService) / 100)), 'USD');
@@ -1149,13 +1149,13 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
               </span>
             </div>
             <div className={`p-2 rounded-lg border flex flex-col items-center justify-center text-center transition-all ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
-              <span className="text-[6px] font-black text-gray-500 uppercase tracking-widest mb-0.5">Min/Max</span>
+              <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-0.5">Min/Max</span>
               <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>
                 {selectedService.min_qty.toLocaleString()}
               </span>
             </div>
             <div className={`p-2 rounded-lg border flex flex-col items-center justify-center text-center transition-all ${theme === 'dark' ? 'bg-white/5 border-white/5' : 'bg-gray-50 border-gray-100'}`}>
-              <span className="text-[6px] font-black text-gray-500 uppercase tracking-widest mb-0.5">Speed</span>
+              <span className="text-[10px] font-semibold text-gray-500 uppercase tracking-widest mb-0.5">Speed</span>
               <span className={`text-[8px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{selectedService.eta_hint || 'Instant'}</span>
             </div>
           </div>
@@ -1173,7 +1173,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
             >
               <div className="flex items-center gap-1.5">
                 <Info className="w-2.5 h-2.5 text-blue-500" />
-                <span className="text-[7px] font-black text-blue-500 uppercase tracking-widest">Service Description</span>
+                <span className="text-[10px] font-semibold text-blue-500 uppercase tracking-widest">Service Description</span>
               </div>
               <ChevronDown className={`w-2.5 h-2.5 text-blue-500 transition-transform duration-300 ${showDescription ? 'rotate-180' : ''}`} />
             </button>
@@ -1215,7 +1215,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                             health.color === 'amber' ? 'bg-amber-500 shadow-[0_0_4px_rgba(245,158,11,0.4)]' :
                             health.color === 'blue' ? 'bg-blue-500 shadow-[0_0_4px_rgba(59,130,246,0.4)]' : 'bg-red-500 shadow-[0_0_4px_rgba(239,68,68,0.4)]'
                           }`} />
-                          <span className={`text-[6px] font-black uppercase tracking-widest ${
+                          <span className={`text-[10px] font-semibold uppercase tracking-widest ${
                             health.color === 'green' ? 'text-green-500' :
                             health.color === 'amber' ? 'text-amber-500' :
                             health.color === 'blue' ? 'text-blue-500' : 'text-red-500'
@@ -1225,7 +1225,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     })()}
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <span className={`text-[7px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
+                    <span className={`text-[10px] font-bold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-400'}`}>
                       {(() => {
                         const price = getPrice(Number(user?.balance) || 0, 'USD', false);
                         return `Balance: ${formatPrice(price.amount, price.currency, true)}`;
@@ -1244,7 +1244,9 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     {appliedPromo && (
                       <span className="text-[9px] font-black text-green-500 line-through opacity-50">
                         {(() => {
-                          const basePrice = calculatedCost / (appliedPromo.type === 'percent' ? (1 - (appliedPromo.discount_value / 100)) : 1);
+                          const basePrice = appliedPromo.type === 'percent'
+                            ? calculatedCost / (1 - (appliedPromo.discount_value / 100))
+                            : calculatedCost + appliedPromo.discount_value;
                           const price = getPrice(basePrice, 'USD', true);
                           return formatPrice(price.amount, price.currency);
                         })()}
@@ -1252,7 +1254,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                     )}
                   </div>
                   {calculatedCost > 0 && (
-                    <span className="text-[7px] font-bold text-blue-500/60 uppercase tracking-widest">
+                    <span className="text-[10px] font-bold text-blue-500/60 uppercase tracking-widest">
                       {(() => {
                         const unitCostUSD = calculatedCost / (
                           (selectedService.type || '').toLowerCase().includes('comments') 
@@ -1346,7 +1348,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
                   setShowDescription(false);
                   triggerHaptic('light');
                 }}
-                className={`w-full py-1.5 rounded-lg font-black text-[7px] uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] border group ${
+                className={`w-full py-1.5 rounded-lg font-semibold text-[10px] uppercase tracking-widest transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] border group ${
                   theme === 'dark' 
                     ? 'bg-white/5 border-white/5 text-white/30 hover:text-white/50' 
                     : 'bg-gray-50 border-gray-100 text-gray-400 hover:bg-gray-100 shadow-sm'
@@ -1358,7 +1360,7 @@ export const NewOrderTab: React.FC<NewOrderTabProps> = ({
 
               <div className="flex items-center justify-center gap-1 py-0.5">
                 <ShieldCheck className={`w-2 h-2 ${theme === 'dark' ? 'text-white/40' : 'text-gray-300'}`} />
-              <span className={`text-[6px] font-black uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-300'}`}>
+              <span className={`text-[10px] font-semibold uppercase tracking-widest ${theme === 'dark' ? 'text-white/40' : 'text-gray-300'}`}>
                 100% Safe & Organic
               </span>
               </div>

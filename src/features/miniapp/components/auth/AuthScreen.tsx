@@ -20,6 +20,11 @@ const ERROR_COPY: Record<string, string> = {
   account_setup_failed: 'We could not finish setting up your account. This is a temporary problem — try again in a few minutes.',
   signup_failed: 'Could not create the account. Try again.',
   login_failed: 'Sign-in failed. Try again.',
+  login_unavailable: 'Sign-in is temporarily unavailable. Try again in a minute.',
+  rate_limited: 'Too many attempts. Wait a minute and try again.',
+  invalid_body: 'Invalid request. Try again.',
+  code_create_failed: 'Could not create the Telegram sign-in link. Try again.',
+  telegram_unavailable: 'Telegram sign-in is unavailable right now. Use email instead.',
   resend_failed: 'Could not resend the email. Wait a minute and try again.',
   telegram_auth_failed: 'Telegram verification failed. Try again.',
   telegram_login_failed: 'Could not sign in with Telegram. Try again.',
@@ -60,6 +65,7 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(readInitialError);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [resend, setResend] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -191,6 +197,7 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
   const goTo = (next: Mode) => {
     setMode(next);
     setError(null);
+    setErrorCode(null);
     setResend('idle');
     setTgLogin(null);
     setTgLoginNotice(null);
@@ -256,10 +263,13 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
           if (modeRef.current === submitMode) {
             goTo('login');
             setError(mapError('account_exists'));
+            setErrorCode('account_exists');
           }
           return;
         }
-        throw new Error(mapError(data.error));
+        const err: any = new Error(mapError(data.error));
+        err.code = data.error;
+        throw err;
       }
 
       if (submitMode === 'signup' && data.verified === false) {
@@ -269,7 +279,10 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
 
       await onAuthed();
     } catch (e: any) {
-      if (modeRef.current === submitMode) setError(e?.message || mapError());
+      if (modeRef.current === submitMode) {
+        setError(e?.message || mapError());
+        setErrorCode(e?.code || null);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -351,6 +364,24 @@ export function AuthScreen({ theme, onAuthed, onToggleTheme }: AuthScreenProps) 
               }`}
             >
               {error}
+              {mode === 'login' && errorCode === 'email_not_verified' && email && (
+                <button
+                  type="button"
+                  onClick={resendEmail}
+                  disabled={resendCooldown > 0 || resend === 'sending'}
+                  className={`mt-3 w-full h-10 rounded-xl border text-[10px] font-black uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 disabled:opacity-60 ${
+                    dark ? 'bg-white/5 border-white/10 text-white/70 hover:bg-white/10' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                  }`}
+                >
+                  {resend === 'sending'
+                    ? 'Sending…'
+                    : resend === 'sent'
+                      ? 'Email sent — check inbox'
+                      : resendCooldown > 0
+                        ? `Resend in ${resendCooldown}s`
+                        : 'Resend verification email'}
+                </button>
+              )}
             </div>
           )}
 

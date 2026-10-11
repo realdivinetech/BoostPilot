@@ -28,7 +28,16 @@ export async function POST(req: NextRequest) {
       if (msg.includes('email not confirmed')) {
         return NextResponse.json({ error: 'email_not_verified' }, { status: 403 });
       }
-      return NextResponse.json({ error: 'invalid_credentials' }, { status: 401 });
+      if (msg.includes('invalid login credentials') || msg.includes('invalid_credentials')) {
+        return NextResponse.json({ error: 'invalid_credentials' }, { status: 401 });
+      }
+      if (msg.includes('rate limit') || msg.includes('too many')) {
+        return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+      }
+      // Transport/config failures must NOT read as "wrong password" -
+      // that pushes users into pointless password resets during outages.
+      console.error('Login auth error:', error.message);
+      return NextResponse.json({ error: 'login_unavailable' }, { status: 503 });
     }
 
     const authUser = data.user;

@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { appUrl, resolveAccountRow } from '@/lib/auth/account';
 import {
   createSessionToken,
+  createRecoveryMarker,
   RECOVERY_MARKER_COOKIE,
   RECOVERY_MARKER_TTL_SECONDS,
   SESSION_COOKIE,
@@ -58,20 +59,26 @@ export async function GET(req: NextRequest) {
     }
 
     const admin = createAdminClient();
+    const meta = (data.user.user_metadata as any) || {};
     const row = await resolveAccountRow(admin, {
       authUserId: data.user.id,
       email: data.user.email || '',
       emailVerified: !!data.user.email_confirmed_at,
-      firstName: (data.user.user_metadata as any)?.first_name,
-      lastName: (data.user.user_metadata as any)?.last_name,
+      firstName: meta.first_name,
+      lastName: meta.last_name,
+      pendingLinkId: meta.pending_link_user_id || null,
     });
 
     const res = NextResponse.redirect(`${origin}${withParams(next, { verified: '1' })}`);
     res.cookies.set(SESSION_COOKIE, createSessionToken(row.id, row.session_version ?? 1), sessionCookieOptions());
-    // Password-reset landing: arm the recovery marker so the reset page
-    // may change the password without the current one (30 min window).
-    if (next.startsWith('/miniapp/reset')) {
-      res.cookies.set(RECOVERY_MARKER_COOKIE, '1', sessionCookieOptions(RECOVERY_MARKER_TTL_SECONDS));
+    // Password-reset landing: arm the signed recovery marker so the reset
+    // page may change the password without the current one (30 min window).
+    if (next.startsWith('/miniapp/reset') && data.user.email_confirmed_at) {
+      res.cookies.set(
+        RECOVERY_MARKER_COOKIE,
+        createRecoveryMarker(data.user.id),
+        sessionCookieOptions(RECOVERY_MARKER_TTL_SECONDS),
+      );
     }
     return res;
   } catch (e: any) {

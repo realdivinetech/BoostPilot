@@ -12,9 +12,21 @@ export const runtime = 'nodejs';
 /** Revokes every other bp_session; the caller reissues with the new version. */
 async function bumpSessionVersion(admin: ReturnType<typeof createAdminClient>, userId: string, current: number): Promise<number> {
   const next = current + 1;
-  const { error } = await admin.from('users').update({ session_version: next }).eq('id', userId);
+  const { data: updated, error } = await admin
+    .from('users')
+    .update({ session_version: next })
+    .eq('id', userId)
+    .eq('session_version', current)
+    .select('id');
   if (error) {
     console.error('session_version bump failed:', error.message);
+    return current;
+  }
+  if (updated && updated.length > 0) return next;
+  // Concurrent bump - force increment anyway so other sessions still die.
+  const { error: forceError } = await admin.from('users').update({ session_version: next }).eq('id', userId);
+  if (forceError) {
+    console.error('session_version bump failed:', forceError.message);
     return current;
   }
   return next;
@@ -125,17 +137,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'invalid_credentials' }, { status: 401 });
     }
 
-    try {
-      const { error: deleteError } = await admin.auth.admin.deleteUser(row.auth_user_id);
-      if (deleteError) {
-        console.error('Unlink email credential delete failed:', deleteError.message);
-        return NextResponse.json({ error: 'credential_in_use' }, { status: 400 });
-      }
-    } catch (e) {
-      console.error('Unlink email credential delete threw:', e);
-      return NextResponse.json({ error: 'credential_in_use' }, { status: 400 });
-    }
-
+    // Detach the row FIRST so a failed credential delete can never leave
+    // users.auth_user_id pointing at a deleted auth user (which would make
+    // email login fail forever). If the delete then fails, the credential
+    // is simply orphaned - recoverable; the inverse is not.
     const { error: updateError } = await admin
       .from('users')
       .update({ email: null, email_verified: false, auth_user_id: null, email_linked_at: null })
@@ -143,6 +148,16 @@ export async function POST(req: NextRequest) {
     if (updateError) {
       console.error('Unlink email row update failed:', updateError.message);
       return NextResponse.json({ error: 'unlink_failed' }, { status: 500 });
+    }
+
+    try {
+      const { error: deleteError } = await admin.auth.admin.deleteUser(row.auth_user_id);
+      if (deleteError) {
+        // Row already detached; log but don't fail the request.
+        console.error('Unlink email credential delete failed:', deleteError.message);
+      }
+    } catch (e) {
+      console.error('Unlink email credential delete threw:', e);
     }
 
     const { error: notifyError } = await admin.from('notifications').insert({

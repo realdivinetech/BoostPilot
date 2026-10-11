@@ -78,7 +78,7 @@ export const ServicesTab: React.FC<ServicesTabProps> = ({
               placeholder="SEARCH SERVICES..."
               className={`w-full text-base font-black uppercase tracking-widest rounded-xl py-3 pl-10 pr-10 focus:outline-none transition-all border ${
                 theme === 'dark' 
-                  ? 'bg-white/5 border-white/5 text-white placeholder:text-white/10 focus:border-blue-500/50' 
+                  ? 'bg-white/5 border-white/5 text-white placeholder:text-white/30 focus:border-blue-500/50' 
                   : 'bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 focus:border-blue-500/50'
               }`}
               value={searchQuery}

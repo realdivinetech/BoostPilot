@@ -12,12 +12,14 @@ export const runtime = 'nodejs';
  * From the mini app (Telegram session) or website: attach an email
  * login to the current account.
  *
- *  - new mailbox      -> creates the credential, attaches it unverified
- *                        (the verification link finishes the job in
- *                        /api/app/auth/callback)
- *  - existing account -> 409 account_exists; the client then offers the
- *                        merge flow (/link/email/merge), which requires
- *                        that account's password as proof.
+ *  - unverified mailbox -> target row id stored in the auth user's
+ *    metadata (pending_link_user_id); the verification callback does
+ *    the actual attach. users.email is never written before verify,
+ *    so nobody can claim an address they don't control.
+ *  - verified mailbox   -> attached immediately.
+ *  - existing account   -> 409 account_exists; the client then offers
+ *    the merge flow (/link/email/merge), which requires that account's
+ *    password as proof.
  */
 export async function POST(req: NextRequest) {
   const auth = await requireAppAuth(req);
@@ -67,14 +69,49 @@ export async function POST(req: NextRequest) {
 
     const verified = !!authUser.email_confirmed_at;
     const admin = createAdminClient();
+    const callbackUrl = `${appUrl()}/api/app/auth/callback?next=${encodeURIComponent('/miniapp')}`;
 
+    // Unverified mailboxes must NOT be written to users.email: a signed-in
+    // attacker could otherwise claim victim@x.com and lock the true owner
+    // out forever (account_conflict). Instead the target row id rides in
+    // the auth user's metadata and the callback attaches it on verify.
+    if (!verified) {
+      // Supabase silently swallows signups for existing unconfirmed users
+      // (identities empty, no email sent) - always resend so the mailbox
+      // receives a usable link, and make sure the pending metadata is set.
+      const existingMeta = (authUser.user_metadata as any) || {};
+      try {
+        await admin.auth.admin.updateUserById(authUser.id, {
+          user_metadata: { ...existingMeta, pending_link_user_id: auth.user.id },
+        });
+      } catch (e) {
+        console.error('Link email metadata set failed:', e);
+        return NextResponse.json({ error: 'link_failed' }, { status: 500 });
+      }
+
+      if (Array.isArray(authUser.identities) && authUser.identities.length === 0) {
+        const { error: resendError } = await supabase.auth.resend({
+          type: 'signup',
+          email,
+          options: { emailRedirectTo: callbackUrl },
+        });
+        if (resendError) {
+          console.error('Link email resend failed:', resendError.message);
+          return NextResponse.json({ error: 'resend_failed' }, { status: 429 });
+        }
+      }
+
+      return NextResponse.json({ needsVerification: true, email });
+    }
+
+    // Verified at signUp time (auto-confirm project): attach immediately.
     const { data: updated, error: updateError } = await admin
       .from('users')
       .update({
         email,
         auth_user_id: authUser.id,
-        email_verified: verified,
-        email_linked_at: verified ? new Date().toISOString() : null,
+        email_verified: true,
+        email_linked_at: new Date().toISOString(),
       })
       .eq('id', auth.user.id)
       .is('auth_user_id', null)
@@ -87,17 +124,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'account_exists' }, { status: 409 });
     }
 
-    if (verified) {
-      const { error: notifyError } = await admin.from('notifications').insert({
-        user_id: updated.id,
-        type: 'account_linked',
-        payload: { channel: 'email', detail: 'Email login linked to your account.' },
-        status: 'sent',
-      });
-      if (notifyError) console.error('Link notification failed:', notifyError.message);
-    }
+    const { error: notifyError } = await admin.from('notifications').insert({
+      user_id: updated.id,
+      type: 'account_linked',
+      payload: { channel: 'email', detail: 'Email login linked to your account.' },
+      status: 'sent',
+    });
+    if (notifyError) console.error('Link notification failed:', notifyError.message);
 
-    return NextResponse.json({ needsVerification: !verified, email });
+    return NextResponse.json({ needsVerification: false, email });
   } catch (e) {
     console.error('Link email failed:', e);
     return NextResponse.json({ error: 'link_failed' }, { status: 500 });

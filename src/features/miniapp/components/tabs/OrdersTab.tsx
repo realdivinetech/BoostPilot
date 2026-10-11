@@ -50,15 +50,19 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
   const [txFilter, setTxFilter] = useState<'all' | 'add_fund' | 'order_charge' | 'refund' | 'adjustment'>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Reset page when filter or search changes (during render, so the new page
-  // of results is what the user actually sees).
-  const [prevFilters, setPrevFilters] = React.useState<[string, string, string]>([
+  const [prevFilters, setPrevFilters] = React.useState<[string, string, string, string]>([
     orderFilter,
     txFilter,
     searchQuery,
+    historyView,
   ]);
-  if (prevFilters[0] !== orderFilter || prevFilters[1] !== txFilter || prevFilters[2] !== searchQuery) {
-    setPrevFilters([orderFilter, txFilter, searchQuery]);
+  if (
+    prevFilters[0] !== orderFilter ||
+    prevFilters[1] !== txFilter ||
+    prevFilters[2] !== searchQuery ||
+    prevFilters[3] !== historyView
+  ) {
+    setPrevFilters([orderFilter, txFilter, searchQuery, historyView]);
     setCurrentPage(1);
   }
 
@@ -610,7 +614,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                                 handleCheckPaymentStatus(tx.id);
                                 triggerHaptic('light');
                               }}
-                              className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[7px] font-black text-primary hover:bg-primary/20 transition-colors shrink-0"
+                              className="flex items-center gap-1 px-1.5 py-0.5 rounded-2xl bg-primary/10 text-[10px] font-semibold text-primary hover:bg-primary/20 transition-colors shrink-0"
                             >
                               <RefreshCcw className="w-2 h-2" />
                               VERIFY
