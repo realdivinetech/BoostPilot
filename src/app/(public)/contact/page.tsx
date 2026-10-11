@@ -16,9 +16,9 @@ export default function ContactPage() {
         <div className="max-w-4xl mb-24">
           <p className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Get In Touch</p>
           <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase mb-8 leading-[0.9]">
-            We&apos;re Here to <span className="text-white/40">Help</span>
+            We&apos;re Here to <span className="text-white/70">Help</span>
           </h1>
-          <p className="text-xl text-white/40 font-medium leading-relaxed max-w-2xl">
+          <p className="text-xl text-white/70 font-medium leading-relaxed max-w-2xl">
             Have questions about our services or need assistance with an order? Our team is available 24/7.
           </p>
         </div>
@@ -32,7 +32,7 @@ export default function ContactPage() {
                   <Mail className="w-6 h-6 text-blue-500" />
                 </div>
                 <h2 className="text-lg font-black text-white uppercase tracking-tight">Email Us</h2>
-                <p className="text-white/40 text-sm font-medium leading-relaxed">For general inquiries and business proposals.</p>
+                <p className="text-white/70 text-sm font-medium leading-relaxed">For general inquiries and business proposals.</p>
                 <a href={`mailto:${siteConfig.contact.email}`} className="text-white font-black hover:text-blue-500 transition-colors">
                   {siteConfig.contact.email}
                 </a>
@@ -43,7 +43,7 @@ export default function ContactPage() {
                   <Send className="w-6 h-6 text-purple-500" />
                 </div>
                 <h2 className="text-lg font-black text-white uppercase tracking-tight">Telegram Support</h2>
-                <p className="text-white/40 text-sm font-medium leading-relaxed">Direct support via our official Telegram channel.</p>
+                <p className="text-white/70 text-sm font-medium leading-relaxed">Direct support via our official Telegram channel.</p>
                 <Link href={siteConfig.links.telegram} className="text-white font-black hover:text-purple-500 transition-colors">
                   @BoostPilotSupport
                 </Link>
@@ -54,7 +54,7 @@ export default function ContactPage() {
                   <Clock className="w-6 h-6 text-orange-500" />
                 </div>
                 <h2 className="text-lg font-black text-white uppercase tracking-tight">Availability</h2>
-                <p className="text-white/40 text-sm font-medium leading-relaxed">Our support team works around the clock.</p>
+                <p className="text-white/70 text-sm font-medium leading-relaxed">Our support team works around the clock.</p>
                 <p className="text-white font-black">24/7/365</p>
               </div>
 
@@ -63,7 +63,7 @@ export default function ContactPage() {
                   <Globe className="w-6 h-6 text-green-500" />
                 </div>
                 <h2 className="text-lg font-black text-white uppercase tracking-tight">Global Office</h2>
-                <p className="text-white/40 text-sm font-medium leading-relaxed">{siteConfig.contact.address}</p>
+                <p className="text-white/70 text-sm font-medium leading-relaxed">{siteConfig.contact.address}</p>
                 <p className="text-white font-black">{siteConfig.legal.entity}</p>
               </div>
             </div>

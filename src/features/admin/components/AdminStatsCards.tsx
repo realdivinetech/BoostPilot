@@ -61,7 +61,7 @@ export default function AdminStatsCards({ stats }: AdminStatsCardsProps) {
         label="Total Orders" 
         value={stats.totalOrders.toLocaleString()} 
         icon={ShoppingCart} 
-        color="bg-primary"
+        color="bg-blue-600"
       />
       <StatCard 
         label="GMV (Lifetime)" 

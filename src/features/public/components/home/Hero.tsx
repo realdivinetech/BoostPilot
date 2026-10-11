@@ -20,7 +20,7 @@ export function Hero() {
           </div>
 
           {/* Title */}
-          <h1 className="text-5xl sm:text-7xl md:text-9xl font-black text-white tracking-tighter uppercase mb-10 leading-[0.85] animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100">
+          <h1 className="text-5xl sm:text-7xl md:text-9xl font-black text-white tracking-tighter uppercase mb-10 leading-[0.95] pt-2 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-100">
             Scale Your <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">Social</span> <br />
             Presence <span className="text-blue-500 italic drop-shadow-[0_0_15px_rgba(59,130,246,0.3)]">Instantly.</span>
           </h1>
@@ -51,19 +51,19 @@ export function Hero() {
           <div className="mt-32 pt-16 border-t border-white/10 grid grid-cols-2 md:grid-cols-4 gap-12 animate-in fade-in duration-1000 delay-500">
             <div className="flex flex-col items-center gap-3">
               <span className="text-4xl font-black text-white tracking-tighter">{siteConfig.stats.ordersProcessed}</span>
-              <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Orders Processed</span>
+              <span className="text-[10px] font-black text-white/70 uppercase tracking-[0.3em]">Orders Processed</span>
             </div>
             <div className="flex flex-col items-center gap-3">
               <span className="text-4xl font-black text-white tracking-tighter">{siteConfig.stats.uptime}</span>
-              <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">System Uptime</span>
+              <span className="text-[10px] font-black text-white/70 uppercase tracking-[0.3em]">System Uptime</span>
             </div>
             <div className="flex flex-col items-center gap-3">
               <span className="text-4xl font-black text-white tracking-tighter">{siteConfig.stats.activeUsers}</span>
-              <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Active Users</span>
+              <span className="text-[10px] font-black text-white/70 uppercase tracking-[0.3em]">Active Users</span>
             </div>
             <div className="flex flex-col items-center gap-3">
               <span className="text-4xl font-black text-white tracking-tighter">{siteConfig.stats.globalCoverage}</span>
-              <span className="text-[10px] font-black text-white/40 uppercase tracking-[0.3em]">Countries</span>
+              <span className="text-[10px] font-black text-white/70 uppercase tracking-[0.3em]">Countries</span>
             </div>
           </div>
         </div>

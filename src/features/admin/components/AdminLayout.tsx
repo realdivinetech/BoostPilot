@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Users, ShoppingCart, Package, Server, 
   Ticket, Wallet, Percent, LineChart, FileDown, Shield, 
   Menu, X, Bell, Moon, Sun, LogOut, Coins, Zap, Image as ImageIcon,
-  ChevronDown
+  ChevronDown, Inbox
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCurrency } from '../context/CurrencyContext';
@@ -125,6 +125,7 @@ export default function AdminLayout({ role, children, fxRates }: { role: string;
     { href: '/admin/providers', icon: Server, label: 'Providers', permission: 'providers' },
     { href: '/admin/tickets', icon: Ticket, label: 'Tickets', permission: 'tickets' },
     { href: '/admin/announcements', icon: Bell, label: 'Announcements', permission: 'announcements' },
+    { href: '/admin/notifications', icon: Inbox, label: 'Notifications', permission: 'notifications' },
     { href: '/admin/deposits', icon: Wallet, label: 'Deposits', permission: 'deposits' },
     { href: '/admin/promotions', icon: Percent, label: 'Promotions', permission: 'promotions' },
     { href: '/admin/fx', icon: LineChart, label: 'FX', permission: 'fx' },

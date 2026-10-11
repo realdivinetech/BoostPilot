@@ -15,9 +15,9 @@ export default function AboutPage() {
         <div className="max-w-4xl mb-24">
           <p className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Our Mission</p>
           <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase mb-8 leading-[0.9]">
-            Pioneering <span className="text-white/40">Social</span> Automation
+            Pioneering <span className="text-white/70">Social</span> Automation
           </h1>
-          <p className="text-xl text-white/40 font-medium leading-relaxed max-w-2xl">
+          <p className="text-xl text-white/70 font-medium leading-relaxed max-w-2xl">
             BoostPilot was founded on the principle of making high-quality social media growth accessible, reliable, and fully automated.
           </p>
         </div>
@@ -26,7 +26,7 @@ export default function AboutPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-12 mb-32">
           <div className="p-12 rounded-[3rem] bg-white/[0.02] border border-white/5">
             <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-6">Our Vision</h2>
-            <p className="text-white/40 text-lg font-medium leading-relaxed">
+            <p className="text-white/70 text-lg font-medium leading-relaxed">
               To become the world&apos;s most trusted platform for social media automation, empowering creators, brands, and agencies to scale their digital footprint with confidence.
             </p>
           </div>
@@ -42,7 +42,7 @@ export default function AboutPage() {
         <div className="mb-32">
           <div className="text-center mb-24">
             <p className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Why Choose Us</p>
-            <h2 className="text-4xl md:text-5xl font-black text-white tracking-tighter uppercase">Our Core <span className="text-white/40">Values</span></h2>
+            <h2 className="text-4xl md:text-5xl font-black text-white tracking-tighter uppercase">Our Core <span className="text-white/70">Values</span></h2>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
@@ -57,7 +57,7 @@ export default function AboutPage() {
                   <value.icon className="w-10 h-10 text-blue-500" />
                 </div>
                 <h3 className="text-lg font-black text-white uppercase tracking-tight mb-4">{value.title}</h3>
-                <p className="text-white/40 text-sm font-medium leading-relaxed">{value.desc}</p>
+                <p className="text-white/70 text-sm font-medium leading-relaxed">{value.desc}</p>
               </div>
             ))}
           </div>
@@ -69,7 +69,7 @@ export default function AboutPage() {
           
           <div className="relative z-10">
             <h2 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase mb-8">Ready to join the <span className="text-blue-500">Pilot</span>?</h2>
-            <p className="text-white/40 text-xl font-medium max-w-2xl mx-auto mb-12">
+            <p className="text-white/70 text-xl font-medium max-w-2xl mx-auto mb-12">
               Join over 50,000 active users growing their social presence with BoostPilot.
             </p>
             <Link

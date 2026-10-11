@@ -11,9 +11,9 @@ export default function RefundsPage() {
       <div className="container mx-auto px-6">
         <div className="max-w-4xl mx-auto">
           <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase mb-8">
-            Refund <span className="text-white/40">Policy</span>
+            Refund <span className="text-white/70">Policy</span>
           </h1>
-          <p className="text-white/40 text-sm font-medium mb-12 uppercase tracking-widest">Last Updated: {siteConfig.legal.lastUpdated}</p>
+          <p className="text-white/70 text-sm font-medium mb-12 uppercase tracking-widest">Last Updated: {siteConfig.legal.lastUpdated}</p>
 
           <div className="prose prose-invert prose-blue max-w-none space-y-12">
             <section>
@@ -65,7 +65,7 @@ export default function RefundsPage() {
             </section>
 
             <section className="p-8 rounded-3xl bg-white/[0.02] border border-white/5 mt-16">
-              <p className="text-white/40 text-xs font-medium leading-relaxed italic">
+              <p className="text-white/70 text-xs font-medium leading-relaxed italic">
                 By placing an order on {siteConfig.name}, you acknowledge that you have read and agreed to this Refund Policy.
               </p>
             </section>

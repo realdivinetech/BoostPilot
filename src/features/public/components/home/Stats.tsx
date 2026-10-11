@@ -12,7 +12,7 @@ export function Stats() {
             <h2 className="text-4xl md:text-5xl font-black text-white tracking-tighter uppercase leading-[0.9] mb-6">
               Unmatched <br /><span className="text-white/10">Performance</span>
             </h2>
-            <p className="text-white/40 text-lg font-medium leading-relaxed">
+            <p className="text-white/70 text-lg font-medium leading-relaxed">
               We&apos;ve built the most reliable infrastructure in the SMM industry, ensuring speed and stability.
             </p>
           </div>

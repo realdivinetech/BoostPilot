@@ -18,7 +18,7 @@ export function CTA() {
           <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-purple-500/5 -z-10"></div>
           
           <p className="text-blue-400 text-[10px] font-black uppercase tracking-[0.5em] mb-8">Get Started Now</p>
-          <h2 className="text-4xl sm:text-6xl md:text-8xl font-black text-white tracking-tighter uppercase mb-10 leading-[0.85]">
+          <h2 className="text-4xl sm:text-6xl md:text-8xl font-black text-white tracking-tighter uppercase mb-10 leading-[0.95] pt-2">
             Ready to <br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-purple-400 to-pink-400">Take Flight?</span>
           </h2>
           <p className="text-xl md:text-2xl text-white/50 font-medium max-w-2xl mx-auto mb-16 leading-relaxed">

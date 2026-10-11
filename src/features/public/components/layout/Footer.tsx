@@ -42,7 +42,7 @@ export function Footer() {
                 Boost<span className="text-blue-500">Pilot</span>
               </span>
             </Link>
-            <p className="text-white/40 text-base leading-relaxed font-medium max-w-xs">
+            <p className="text-white/70 text-base leading-relaxed font-medium max-w-xs">
               {siteConfig.description}
             </p>
             <div className="flex items-center gap-4">
@@ -56,7 +56,7 @@ export function Footer() {
                   key={social.name} 
                   href={social.href} 
                   aria-label={social.name}
-                  className={`w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center text-white/40 ${social.color} hover:text-white transition-all duration-300 hover:scale-110 shadow-xl`}
+                  className={`w-12 h-12 rounded-2xl bg-white/5 flex items-center justify-center text-white/70 ${social.color} hover:text-white transition-all duration-300 hover:scale-110 shadow-xl`}
                 >
                   <social.icon className="w-5 h-5" aria-hidden="true" />
                 </a>
@@ -70,7 +70,7 @@ export function Footer() {
             <ul className="space-y-6">
               {footerLinks.platform.map((link) => (
                 <li key={link.name}>
-                  <Link href={link.href} className="text-white/40 hover:text-white text-sm font-bold transition-all flex items-center gap-2 group">
+                  <Link href={link.href} className="text-white/70 hover:text-white text-sm font-bold transition-all flex items-center gap-2 group">
                     <span className="w-1.5 h-1.5 rounded-full bg-blue-500 opacity-0 group-hover:opacity-100 transition-opacity"></span>
                     {link.name}
                   </Link>
@@ -84,7 +84,7 @@ export function Footer() {
             <ul className="space-y-6">
               {footerLinks.company.map((link) => (
                 <li key={link.name}>
-                  <Link href={link.href} className="text-white/40 hover:text-white text-sm font-bold transition-all flex items-center gap-2 group">
+                  <Link href={link.href} className="text-white/70 hover:text-white text-sm font-bold transition-all flex items-center gap-2 group">
                     <span className="w-1.5 h-1.5 rounded-full bg-purple-500 opacity-0 group-hover:opacity-100 transition-opacity"></span>
                     {link.name}
                   </Link>

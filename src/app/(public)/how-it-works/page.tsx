@@ -54,9 +54,9 @@ export default function HowItWorksPage() {
         <div className="text-center mb-24">
           <p className="text-blue-500 text-xs font-black uppercase tracking-[0.4em] mb-4">Simple Process</p>
           <h1 className="text-5xl md:text-7xl font-black text-white tracking-tighter uppercase mb-8">
-            How It <span className="text-white/40">Works</span>
+            How It <span className="text-white/70">Works</span>
           </h1>
-          <p className="text-xl text-white/40 font-medium leading-relaxed max-w-2xl mx-auto">
+          <p className="text-xl text-white/70 font-medium leading-relaxed max-w-2xl mx-auto">
             Get started with BoostPilot in minutes. Our platform is designed for speed and ease of use.
           </p>
         </div>
@@ -76,7 +76,7 @@ export default function HowItWorksPage() {
                   <span className="text-4xl font-black text-white/5 tracking-tighter group-hover:text-white/10 transition-colors">0{index + 1}</span>
                 </div>
                 <h2 className="text-2xl font-black text-white uppercase tracking-tight mb-4">{step.title}</h2>
-                <p className="text-white/40 text-sm font-medium leading-relaxed">{step.description}</p>
+                <p className="text-white/70 text-sm font-medium leading-relaxed">{step.description}</p>
               </div>
             </div>
           ))}
@@ -85,7 +85,7 @@ export default function HowItWorksPage() {
         {/* CTA Section */}
         <div className="max-w-4xl mx-auto p-12 md:p-16 rounded-[3rem] bg-white/[0.02] border border-white/5 text-center">
           <h2 className="text-3xl md:text-4xl font-black text-white uppercase tracking-tight mb-6">Ready to grow your presence?</h2>
-          <p className="text-white/40 text-lg font-medium mb-10">Experience the power of automated social media growth today.</p>
+          <p className="text-white/70 text-lg font-medium mb-10">Experience the power of automated social media growth today.</p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-6">
             <Link
               href={siteConfig.links.bot}

@@ -11,9 +11,9 @@ export default function PrivacyPage() {
       <div className="container mx-auto px-6">
         <div className="max-w-4xl mx-auto">
           <h1 className="text-4xl md:text-6xl font-black text-white tracking-tighter uppercase mb-8">
-            Privacy <span className="text-white/40">Policy</span>
+            Privacy <span className="text-white/70">Policy</span>
           </h1>
-          <p className="text-white/40 text-sm font-medium mb-12 uppercase tracking-widest">Compliance: NDPR / GDPR | Last Updated: {siteConfig.legal.lastUpdated}</p>
+          <p className="text-white/70 text-sm font-medium mb-12 uppercase tracking-widest">Compliance: NDPR / GDPR | Last Updated: {siteConfig.legal.lastUpdated}</p>
 
           <div className="prose prose-invert prose-blue max-w-none space-y-12">
             <section>

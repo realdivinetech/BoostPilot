@@ -1,12 +1,12 @@
 export const siteConfig = {
   name: "BoostPilot",
   description: "Your ultimate social growth automation platform. Boost your presence on TikTok, Instagram, YouTube, and more with instant, automated SMM services.",
-  url: "https://divine-favourdamilareojo.name.ng", // Replace with actual domain
-  ogImage: "https://divine-favourdamilareojo.name.ng/og-image.jpg",
+  url: "https://boost-pilot-three.vercel.app",
+  ogImage: "https://boost-pilot-three.vercel.app/og-image.jpg",
   links: {
-    bot: "https://t.me/@boost_pilotbot", // Replace with actual bot link
+    bot: "https://t.me/boost_pilotbot",
     telegram: "https://t.me/boost_pilotbot",
-    twitter: "https://twitter.com",
+    twitter: "https://x.com/boost_pilotbot",
   },
   contact: {
     email: "support@boostpilot.com",
