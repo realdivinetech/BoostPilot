@@ -17,14 +17,54 @@ export const runtime = 'nodejs';
 /**
  * POST /api/app/auth/update-password
  * Two paths:
- *  - { password } right after following a recovery link (the callback
+ *  - { password, nonce? } right after following a recovery link (the callback
  *    set the short-lived bp_recovery marker; an old login session
  *    alone is NOT enough)
  *  - { currentPassword, password } from a logged-in website session
  *    (verifies the current password before switching)
  * Both paths bump session_version (revoking every other bp_session)
  * and issue a fresh cookie for this browser.
+ *
+ * Leaked-password protection (HIBP):
+ *  - A breached password is refused by GoTrue; surfaced here as weak_password.
+ *  - When password updates require reauthentication and the session is stale,
+ *    GoTrue asks for a one-time nonce. We email it via auth.reauthenticate()
+ *    and ask the client to send it back (reauth_required / reauth_invalid).
+ *  - { resendNonce: true } re-sends that code.
  */
+
+type AuthFailure =
+  | 'same_password'
+  | 'weak_password'
+  | 'reauth_needed'
+  | 'reauth_invalid'
+  | 'link_expired'
+  | 'update_failed';
+
+function classifyAuthFailure(error: { code?: string; message?: string } | null | undefined): AuthFailure {
+  const code = (error?.code || '').toLowerCase();
+  const msg = (error?.message || '').toLowerCase();
+  if (code === 'reauthentication_needed' || msg.includes('reauthentication')) return 'reauth_needed';
+  if (code === 'reauthentication_not_valid' || msg.includes('nonce has expired') || msg.includes('nonce is invalid')) {
+    return 'reauth_invalid';
+  }
+  if (code === 'weak_password' || msg.includes('breach') || msg.includes('pwned') || msg.includes('hibp')) {
+    return 'weak_password';
+  }
+  if (code === 'same_password' || msg.includes('different from the old') || msg.includes('same as')) {
+    return 'same_password';
+  }
+  if (
+    msg.includes('refresh token') ||
+    msg.includes('session not found') ||
+    msg.includes('session_not_found') ||
+    msg.includes('invalid jwt') ||
+    msg.includes('user from session')
+  ) {
+    return 'link_expired';
+  }
+  return 'update_failed';
+}
 
 function issueSession(res: NextResponse, userId: string, newVersion: number) {
   res.cookies.set(SESSION_COOKIE, createSessionToken(userId, newVersion), sessionCookieOptions());
@@ -91,20 +131,44 @@ export async function POST(req: NextRequest) {
     // alone is NOT enough.
     const recoveryMarker =
       !!session && verifyRecoveryMarker(req.cookies.get(RECOVERY_MARKER_COOKIE)?.value, session.user.id);
+
+    if (body.resendNonce === true) {
+      if (!session || !recoveryMarker) {
+        return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+      }
+      const { error: reauthError } = await supabase.auth.reauthenticate();
+      if (reauthError) {
+        console.error('Reauthentication email failed:', reauthError.message);
+        return NextResponse.json({ error: 'update_failed' }, { status: 500 });
+      }
+      return NextResponse.json({ ok: true, reauth: true });
+    }
+
     if (session && recoveryMarker) {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      const nonce = typeof body.nonce === 'string' ? body.nonce.trim() : '';
+      const { error } = await supabase.auth.updateUser(
+        nonce ? { password: newPassword, nonce } : { password: newPassword },
+      );
       if (error) {
-        const msg = (error.message || '').toLowerCase();
-        if (msg.includes('different from the old') || msg.includes('same as')) {
+        const failure = classifyAuthFailure(error);
+        if (failure === 'reauth_needed') {
+          const { error: reauthError } = await supabase.auth.reauthenticate();
+          if (reauthError) {
+            console.error('Reauthentication email failed:', reauthError.message);
+            return NextResponse.json({ error: 'update_failed' }, { status: 500 });
+          }
+          return NextResponse.json({ error: 'reauth_required' }, { status: 400 });
+        }
+        if (failure === 'reauth_invalid') {
+          return NextResponse.json({ error: 'reauth_invalid' }, { status: 400 });
+        }
+        if (failure === 'weak_password') {
+          return NextResponse.json({ error: 'weak_password' }, { status: 400 });
+        }
+        if (failure === 'same_password') {
           return NextResponse.json({ error: 'same_password' }, { status: 400 });
         }
-        if (
-          msg.includes('refresh token') ||
-          msg.includes('session not found') ||
-          msg.includes('session_not_found') ||
-          msg.includes('invalid jwt') ||
-          msg.includes('user from session')
-        ) {
+        if (failure === 'link_expired') {
           return NextResponse.json({ error: 'link_expired' }, { status: 401 });
         }
         console.error('Password update failed:', error.message);
@@ -172,6 +236,13 @@ export async function POST(req: NextRequest) {
       password: newPassword,
     });
     if (adminError) {
+      const failure = classifyAuthFailure(adminError);
+      if (failure === 'weak_password') {
+        return NextResponse.json({ error: 'weak_password' }, { status: 400 });
+      }
+      if (failure === 'same_password') {
+        return NextResponse.json({ error: 'same_password' }, { status: 400 });
+      }
       console.error('Password update failed:', adminError.message);
       return NextResponse.json({ error: 'update_failed' }, { status: 400 });
     }

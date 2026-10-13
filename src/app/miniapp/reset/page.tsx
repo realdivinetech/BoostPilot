@@ -42,6 +42,10 @@ export default function ResetPasswordPage() {
   const [theme, setTheme] = useState<'dark' | 'light'>(readInitialTheme);
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [nonce, setNonce] = useState('');
+  const [nonceRequired, setNonceRequired] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(readInitialError);
   const [submitting, setSubmitting] = useState(false);
@@ -69,9 +73,14 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     if (submitting) return;
     setError(null);
+    setNotice(null);
 
     if (password !== confirm) {
       setError('Passwords do not match.');
+      return;
+    }
+    if (nonceRequired && !nonce.trim()) {
+      setError('Enter the verification code we emailed you.');
       return;
     }
 
@@ -80,18 +89,28 @@ export default function ResetPasswordPage() {
       const res = await fetch('/api/app/auth/update-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ password, ...(nonceRequired && nonce.trim() ? { nonce: nonce.trim() } : {}) }),
       });
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        if (res.status === 401 || data.error === 'unauthorized') {
+        if (data.error === 'reauth_required') {
+          setNonceRequired(true);
+          return;
+        }
+        if (data.error === 'weak_password') {
+          throw new Error('This password has appeared in a known data breach. Please choose a different one.');
+        }
+        if (data.error === 'reauth_invalid') {
+          throw new Error('That code is invalid or expired. Request a new code and try again.');
+        }
+        if (res.status === 401 || data.error === 'unauthorized' || data.error === 'link_expired') {
           throw new Error('This reset link is invalid or expired. Request a new one.');
         }
         if (data.error === 'same_password') {
           throw new Error('Choose a password different from your current one.');
         }
-        if (data.error === 'password_required' || data.error === 'unauthorized') {
+        if (data.error === 'password_required') {
           throw new Error('This reset link is invalid or expired. Request a new one.');
         }
         if (data.error === 'update_failed') {
@@ -109,6 +128,29 @@ export default function ResetPasswordPage() {
       setError(e?.message || 'Something went wrong. Try again.');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const resendCode = async () => {
+    if (resending || submitting) return;
+    setError(null);
+    setNotice(null);
+    setResending(true);
+    try {
+      const res = await fetch('/api/app/auth/update-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resendNonce: true }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.error) {
+        throw new Error('Could not send a new code. Try again in a moment.');
+      }
+      setNotice('A new code is on its way to your email.');
+    } catch (e: any) {
+      setError(e?.message || 'Could not send a new code. Try again in a moment.');
+    } finally {
+      setResending(false);
     }
   };
 
@@ -158,6 +200,17 @@ export default function ResetPasswordPage() {
               >
                 Back to sign in
               </a>
+            </div>
+          )}
+
+          {notice && !error && (
+            <div
+              role="status"
+              className={`mb-5 rounded-2xl border px-4 py-3 text-sm font-bold leading-snug ${
+                dark ? 'bg-white/5 border-white/10 text-white/70' : 'bg-gray-50 border-gray-200 text-gray-600'
+              }`}
+            >
+              {notice}
             </div>
           )}
 
@@ -212,6 +265,40 @@ export default function ResetPasswordPage() {
                   className={inputClass}
                 />
               </div>
+
+              {nonceRequired && (
+                <div>
+                  <label htmlFor="reset-nonce" className={labelClass}>Verification code</label>
+                  <div
+                    className={`mb-3 rounded-2xl border px-4 py-3 text-xs font-bold leading-snug ${
+                      dark ? 'bg-amber-500/10 border-amber-500/30 text-amber-400' : 'bg-amber-50 border-amber-200 text-amber-700'
+                    }`}
+                  >
+                    For your security, we emailed a code to confirm this change. Enter it below.
+                  </div>
+                  <input
+                    id="reset-nonce"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="6-digit code"
+                    value={nonce}
+                    onChange={e => setNonce(e.target.value.replace(/\s+/g, ''))}
+                    maxLength={12}
+                    className={`${inputClass} text-center tracking-[0.4em]`}
+                  />
+                  <button
+                    type="button"
+                    onClick={resendCode}
+                    disabled={resending}
+                    className={`mt-2 text-[11px] font-black uppercase tracking-[0.2em] transition-colors disabled:opacity-50 ${
+                      dark ? 'text-blue-400 hover:text-blue-300' : 'text-blue-600 hover:text-blue-500'
+                    }`}
+                  >
+                    {resending ? 'Sending…' : 'Resend code'}
+                  </button>
+                </div>
+              )}
 
               <button
                 type="submit"
