@@ -12,7 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createService, updateService, deleteService, resetServiceHealth } from '@/features/services/actions';
+import { createService, updateService, deleteService, resetServiceHealth, bulkServicesAction } from '@/features/services/actions';
 import { createPlatform, updatePlatform, deletePlatform } from '@/features/platforms/actions';
 import { createCategory, updateCategory, deleteCategory } from '@/features/categories/actions';
 import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box, Search, ChevronDown, RefreshCw, Coins } from 'lucide-react';
@@ -404,6 +404,7 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState<null | 'enable' | 'disable' | 'delete'>(null);
   const serviceModalRef = useModalDismiss<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
   const platformModalRef = useModalDismiss<HTMLDivElement>(isPlatformModalOpen, () => setIsPlatformModalOpen(false));
   const categoryModalRef = useModalDismiss<HTMLDivElement>(isCategoryModalOpen, () => setIsCategoryModalOpen(false));
@@ -566,6 +567,31 @@ export default function ServicesClient({ initialServices, providers, platforms, 
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setSelectedIds(next);
+  };
+
+  const handleBulkAction = async (action: 'enable' | 'disable' | 'delete') => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || bulkBusy) return;
+
+    if (action === 'delete') {
+      const label = ids.length === 1 ? 'service' : 'services';
+      if (!confirm(`Are you sure you want to delete ${ids.length} ${label}?`)) return;
+    }
+
+    setBulkBusy(action);
+    try {
+      const result = await bulkServicesAction(ids, action);
+      const count = result?.count ?? ids.length;
+      const verb = action === 'enable' ? 'Enabled' : action === 'disable' ? 'Disabled' : 'Deleted';
+      const label = count === 1 ? 'service' : 'services';
+      (window as any)?.bpToast?.show?.(`${verb} ${count} ${label}`, 'success');
+      setSelectedIds(new Set());
+      router.refresh();
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e?.message || 'Bulk action failed', 'error');
+    } finally {
+      setBulkBusy(null);
+    }
   };
 
   const handleDelete = async (id: number) => {
@@ -977,37 +1003,32 @@ export default function ServicesClient({ initialServices, providers, platforms, 
                   <Button 
                     variant="outline" 
                     size="sm"
+                    disabled={bulkBusy !== null}
                     aria-label={`Enable ${selectedIds.size} selected services`}
                     className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-emerald-500/10 hover:text-emerald-500 hover:border-emerald-500/20"
-                    onClick={() => {
-                      (window as any)?.bpToast?.show?.(`Enabling ${selectedIds.size} services...`, 'info');
-                    }}
+                    onClick={() => handleBulkAction('enable')}
                   >
-                    Enable
+                    {bulkBusy === 'enable' ? 'Enabling…' : 'Enable'}
                   </Button>
                   <Button 
                     variant="outline" 
                     size="sm"
+                    disabled={bulkBusy !== null}
                     aria-label={`Disable ${selectedIds.size} selected services`}
                     className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/20"
-                    onClick={() => {
-                      (window as any)?.bpToast?.show?.(`Disabling ${selectedIds.size} services...`, 'info');
-                    }}
+                    onClick={() => handleBulkAction('disable')}
                   >
-                    Disable
+                    {bulkBusy === 'disable' ? 'Disabling…' : 'Disable'}
                   </Button>
                   <Button 
                     variant="destructive" 
                     size="sm"
+                    disabled={bulkBusy !== null}
                     aria-label={`Delete ${selectedIds.size} selected services`}
                     className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest shadow-lg shadow-destructive/20"
-                    onClick={() => {
-                      if (confirm(`Are you sure you want to delete ${selectedIds.size} services?`)) {
-                        (window as any)?.bpToast?.show?.(`Deleting ${selectedIds.size} services...`, 'info');
-                      }
-                    }}
+                    onClick={() => handleBulkAction('delete')}
                   >
-                    Delete
+                    {bulkBusy === 'delete' ? 'Deleting…' : 'Delete'}
                   </Button>
                 </div>
                 <button 

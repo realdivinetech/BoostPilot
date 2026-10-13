@@ -9,6 +9,8 @@ vi.mock('@/features/services/actions', () => ({
   createService: vi.fn(),
   updateService: vi.fn(),
   deleteService: vi.fn(),
+  resetServiceHealth: vi.fn(),
+  bulkServicesAction: vi.fn(() => Promise.resolve({ success: true, count: 1 })),
 }));
 
 vi.mock('@/features/platforms/actions', () => ({
@@ -134,6 +136,27 @@ describe('ServicesClient', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Confirm delete Service 1/ }));
     expect(deleteService).toHaveBeenCalledWith(1);
+  });
+
+  it('calls bulkServicesAction when a bulk action is clicked', async () => {
+    const { bulkServicesAction } = await import('@/features/services/actions');
+    vi.mocked(bulkServicesAction).mockClear();
+
+    renderWithProvider(
+      <ServicesClient 
+        initialServices={mockInitialServices} 
+        providers={mockProviders} 
+        platforms={mockPlatforms} 
+        categories={mockCategories} 
+      />
+    );
+
+    fireEvent.click(screen.getByLabelText('Select all services'));
+
+    const enableButton = await screen.findByRole('button', { name: /Enable 1 selected services/ });
+    fireEvent.click(enableButton);
+
+    expect(bulkServicesAction).toHaveBeenCalledWith([1], 'enable');
   });
 
   it('switches between tabs and shows correct content', () => {

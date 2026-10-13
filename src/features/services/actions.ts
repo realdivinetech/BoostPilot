@@ -152,6 +152,43 @@ export async function deleteService(id: number) {
   }
 }
 
+export async function bulkServicesAction(ids: number[], action: 'enable' | 'disable' | 'delete') {
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+
+    if (!Array.isArray(ids)) throw new Error('Invalid selection');
+
+    const uniqueIds = Array.from(new Set(ids)).filter((id) => Number.isInteger(id));
+    if (uniqueIds.length === 0) throw new Error('No services selected');
+
+    const admin = createAdminClient();
+
+    if (action === 'delete') {
+      const { error } = await admin.from('services').delete().in('id', uniqueIds);
+      if (error) {
+        console.error('[AdminAction] Error bulk deleting services:', error);
+        throw new Error(error.message);
+      }
+    } else {
+      const { error } = await admin
+        .from('services')
+        .update({ is_active: action === 'enable' })
+        .in('id', uniqueIds);
+      if (error) {
+        console.error('[AdminAction] Error bulk updating services:', error);
+        throw new Error(error.message);
+      }
+    }
+
+    revalidatePath('/admin/services');
+    return { success: true, count: uniqueIds.length };
+  } catch (error: any) {
+    console.error('[AdminAction] bulkServicesAction failed:', error);
+    throw error;
+  }
+}
+
 export async function resetServiceHealth(id: number) {
   try {
     const { role } = await getAdminContext();
