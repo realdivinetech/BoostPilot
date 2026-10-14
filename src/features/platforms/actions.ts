@@ -56,6 +56,46 @@ export async function updatePlatform(id: number, data: any) {
   }
 }
 
+export async function bulkPlatformsAction(ids: number[], action: 'enable' | 'disable' | 'delete') {
+  try {
+    const { role } = await getAdminContext();
+    if (!canAccess(role, 'services')) throw new Error('Unauthorized');
+
+    if (!Array.isArray(ids)) throw new Error('Invalid selection');
+
+    const uniqueIds = Array.from(new Set(ids)).filter((id) => Number.isInteger(id));
+    if (uniqueIds.length === 0) throw new Error('No platforms selected');
+
+    const admin = createAdminClient();
+
+    if (action === 'delete') {
+      const { error } = await admin.from('platforms').delete().in('id', uniqueIds);
+      if (error) {
+        console.error('[AdminAction] Error bulk deleting platforms:', error);
+        if (error.code === '23503') {
+          throw new Error('Cannot delete platform(s): they are currently being used by services or categories. Please delete those first.');
+        }
+        throw new Error(error.message);
+      }
+    } else {
+      const { error } = await admin
+        .from('platforms')
+        .update({ is_active: action === 'enable' })
+        .in('id', uniqueIds);
+      if (error) {
+        console.error('[AdminAction] Error bulk updating platforms:', error);
+        throw new Error(error.message);
+      }
+    }
+
+    revalidatePath('/admin/services');
+    return { success: true, count: uniqueIds.length };
+  } catch (error: any) {
+    console.error('[AdminAction] bulkPlatformsAction failed:', error);
+    throw error;
+  }
+}
+
 export async function deletePlatform(id: number) {
   try {
     const { role } = await getAdminContext();

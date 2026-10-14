@@ -17,12 +17,14 @@ vi.mock('@/features/platforms/actions', () => ({
   createPlatform: vi.fn(),
   updatePlatform: vi.fn(),
   deletePlatform: vi.fn(),
+  bulkPlatformsAction: vi.fn(() => Promise.resolve({ success: true, count: 1 })),
 }));
 
 vi.mock('@/features/categories/actions', () => ({
   createCategory: vi.fn(),
   updateCategory: vi.fn(),
   deleteCategory: vi.fn(),
+  bulkCategoriesAction: vi.fn(() => Promise.resolve({ success: true, count: 1 })),
 }));
 
 vi.mock('@/lib/supabase/client', () => ({
@@ -157,6 +159,50 @@ describe('ServicesClient', () => {
     fireEvent.click(enableButton);
 
     expect(bulkServicesAction).toHaveBeenCalledWith([1], 'enable');
+  });
+
+  it('calls bulkPlatformsAction when a bulk action is clicked on the Platforms tab', async () => {
+    const { bulkPlatformsAction } = await import('@/features/platforms/actions');
+    vi.mocked(bulkPlatformsAction).mockClear();
+
+    renderWithProvider(
+      <ServicesClient 
+        initialServices={mockInitialServices} 
+        providers={mockProviders} 
+        platforms={mockPlatforms} 
+        categories={mockCategories} 
+      />
+    );
+
+    fireEvent.click(screen.getByText('Platforms'));
+    fireEvent.click(await screen.findByLabelText('Select all platforms'));
+
+    const disableButton = await screen.findByRole('button', { name: /Disable 1 selected platforms/ });
+    fireEvent.click(disableButton);
+
+    expect(bulkPlatformsAction).toHaveBeenCalledWith([1], 'disable');
+  });
+
+  it('calls bulkCategoriesAction when a bulk action is clicked on the Categories tab', async () => {
+    const { bulkCategoriesAction } = await import('@/features/categories/actions');
+    vi.mocked(bulkCategoriesAction).mockClear();
+
+    renderWithProvider(
+      <ServicesClient 
+        initialServices={mockInitialServices} 
+        providers={mockProviders} 
+        platforms={mockPlatforms} 
+        categories={mockCategories} 
+      />
+    );
+
+    fireEvent.click(screen.getByText('Categories'));
+    fireEvent.click(await screen.findByLabelText('Select all categories'));
+
+    const enableButton = await screen.findByRole('button', { name: /Enable 1 selected categories/ });
+    fireEvent.click(enableButton);
+
+    expect(bulkCategoriesAction).toHaveBeenCalledWith([1], 'enable');
   });
 
   it('switches between tabs and shows correct content', () => {

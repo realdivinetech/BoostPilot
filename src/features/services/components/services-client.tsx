@@ -13,8 +13,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { createService, updateService, deleteService, resetServiceHealth, bulkServicesAction } from '@/features/services/actions';
-import { createPlatform, updatePlatform, deletePlatform } from '@/features/platforms/actions';
-import { createCategory, updateCategory, deleteCategory } from '@/features/categories/actions';
+import { createPlatform, updatePlatform, deletePlatform, bulkPlatformsAction } from '@/features/platforms/actions';
+import { createCategory, updateCategory, deleteCategory, bulkCategoriesAction } from '@/features/categories/actions';
 import { Pencil, Trash2, Plus, X, Download, Settings, Layers, Box, Search, ChevronDown, RefreshCw, Coins } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api/client';
 import AdminPageShell from '@/features/admin/components/AdminPageShell';
@@ -304,6 +304,83 @@ const ProfitEstimator = ({ baseRate, markup, currency, fxRates }: { baseRate: nu
 
 ServiceRow.displayName = 'ServiceRow';
 
+type BulkActionType = 'enable' | 'disable' | 'delete';
+
+const BulkActionBar = memo(({
+  count,
+  label,
+  busy,
+  onEnable,
+  onDisable,
+  onDelete,
+  onClear
+}: {
+  count: number;
+  label: string;
+  busy: BulkActionType | null;
+  onEnable: () => void;
+  onDisable: () => void;
+  onDelete: () => void;
+  onClear: () => void;
+}) => {
+  if (count === 0) return null;
+
+  return (
+    <ClientPortal>
+      <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[50] animate-in slide-in-from-bottom-8 duration-500">
+        <div className="bg-background/80 backdrop-blur-xl border border-primary/20 rounded-2xl px-4 sm:px-6 py-4 shadow-2xl flex flex-wrap items-center justify-center gap-x-6 gap-y-3 max-w-[calc(100vw-2rem)]">
+          <div className="flex flex-col">
+            <span className="text-[13px] font-black uppercase tracking-widest text-primary">{count} Selected</span>
+            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Bulk Actions</span>
+          </div>
+          <div className="w-px h-8 bg-border hidden sm:block" />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy !== null}
+              aria-label={`Enable ${count} selected ${label}`}
+              className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-emerald-500/10 hover:text-emerald-500 hover:border-emerald-500/20"
+              onClick={onEnable}
+            >
+              {busy === 'enable' ? 'Enabling…' : 'Enable'}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy !== null}
+              aria-label={`Disable ${count} selected ${label}`}
+              className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/20"
+              onClick={onDisable}
+            >
+              {busy === 'disable' ? 'Disabling…' : 'Disable'}
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={busy !== null}
+              aria-label={`Delete ${count} selected ${label}`}
+              className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest shadow-lg shadow-destructive/20"
+              onClick={onDelete}
+            >
+              {busy === 'delete' ? 'Deleting…' : 'Delete'}
+            </Button>
+          </div>
+          <button
+            onClick={onClear}
+            aria-label="Clear selection"
+            className="p-2 hover:bg-muted rounded-full transition-colors"
+          >
+            <X size={16} className="text-muted-foreground" />
+          </button>
+        </div>
+      </div>
+    </ClientPortal>
+  );
+});
+
+BulkActionBar.displayName = 'BulkActionBar';
+
 export default function ServicesClient({ initialServices, providers, platforms, categories }: ServicesClientProps) {
   const router = useRouter();
   const { currency: adminCurrency } = useCurrency();
@@ -405,6 +482,10 @@ export default function ServicesClient({ initialServices, providers, platforms, 
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState<null | 'enable' | 'disable' | 'delete'>(null);
+  const [selectedPlatformIds, setSelectedPlatformIds] = useState<Set<number>>(new Set());
+  const [bulkPlatformBusy, setBulkPlatformBusy] = useState<BulkActionType | null>(null);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<Set<number>>(new Set());
+  const [bulkCategoryBusy, setBulkCategoryBusy] = useState<BulkActionType | null>(null);
   const serviceModalRef = useModalDismiss<HTMLDivElement>(isModalOpen, () => setIsModalOpen(false));
   const platformModalRef = useModalDismiss<HTMLDivElement>(isPlatformModalOpen, () => setIsPlatformModalOpen(false));
   const categoryModalRef = useModalDismiss<HTMLDivElement>(isCategoryModalOpen, () => setIsCategoryModalOpen(false));
@@ -591,6 +672,86 @@ export default function ServicesClient({ initialServices, providers, platforms, 
       (window as any)?.bpToast?.show?.(e?.message || 'Bulk action failed', 'error');
     } finally {
       setBulkBusy(null);
+    }
+  };
+
+  const toggleSelectAllPlatforms = () => {
+    if (selectedPlatformIds.size === sortedPlatforms.length) {
+      setSelectedPlatformIds(new Set());
+    } else {
+      setSelectedPlatformIds(new Set(sortedPlatforms.map(p => p.id)));
+    }
+  };
+
+  const toggleSelectPlatform = (id: number) => {
+    const next = new Set(selectedPlatformIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedPlatformIds(next);
+  };
+
+  const handleBulkPlatformAction = async (action: BulkActionType) => {
+    const ids = Array.from(selectedPlatformIds);
+    if (ids.length === 0 || bulkPlatformBusy) return;
+
+    if (action === 'delete') {
+      const label = ids.length === 1 ? 'platform' : 'platforms';
+      if (!confirm(`Are you sure you want to delete ${ids.length} ${label}? This will also affect categories and services using it.`)) return;
+    }
+
+    setBulkPlatformBusy(action);
+    try {
+      const result = await bulkPlatformsAction(ids, action);
+      const count = result?.count ?? ids.length;
+      const verb = action === 'enable' ? 'Enabled' : action === 'disable' ? 'Disabled' : 'Deleted';
+      const label = count === 1 ? 'platform' : 'platforms';
+      (window as any)?.bpToast?.show?.(`${verb} ${count} ${label}`, 'success');
+      setSelectedPlatformIds(new Set());
+      router.refresh();
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e?.message || 'Bulk action failed', 'error');
+    } finally {
+      setBulkPlatformBusy(null);
+    }
+  };
+
+  const toggleSelectAllCategories = () => {
+    if (selectedCategoryIds.size === sortedCategories.length) {
+      setSelectedCategoryIds(new Set());
+    } else {
+      setSelectedCategoryIds(new Set(sortedCategories.map(c => c.id)));
+    }
+  };
+
+  const toggleSelectCategory = (id: number) => {
+    const next = new Set(selectedCategoryIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedCategoryIds(next);
+  };
+
+  const handleBulkCategoryAction = async (action: BulkActionType) => {
+    const ids = Array.from(selectedCategoryIds);
+    if (ids.length === 0 || bulkCategoryBusy) return;
+
+    if (action === 'delete') {
+      const label = ids.length === 1 ? 'category' : 'categories';
+      if (!confirm(`Are you sure you want to delete ${ids.length} ${label}? This will also affect services using it.`)) return;
+    }
+
+    setBulkCategoryBusy(action);
+    try {
+      const result = await bulkCategoriesAction(ids, action);
+      const count = result?.count ?? ids.length;
+      const verb = action === 'enable' ? 'Enabled' : action === 'disable' ? 'Disabled' : 'Deleted';
+      const label = count === 1 ? 'category' : 'categories';
+      (window as any)?.bpToast?.show?.(`${verb} ${count} ${label}`, 'success');
+      setSelectedCategoryIds(new Set());
+      router.refresh();
+    } catch (e: any) {
+      (window as any)?.bpToast?.show?.(e?.message || 'Bulk action failed', 'error');
+    } finally {
+      setBulkCategoryBusy(null);
     }
   };
 
@@ -990,57 +1151,15 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             </div>
           </div>
           
-          {/* Floating Bulk Action Bar */}
-          {selectedIds.size > 0 && (
-            <div className="fixed bottom-8 left-1/2 -translate-x-1/2 z-[50] animate-in slide-in-from-bottom-8 duration-500">
-              <div className="bg-background/80 backdrop-blur-xl border border-primary/20 rounded-2xl px-4 sm:px-6 py-4 shadow-2xl flex flex-wrap items-center justify-center gap-x-6 gap-y-3 max-w-[calc(100vw-2rem)]">
-                <div className="flex flex-col">
-                  <span className="text-[13px] font-black uppercase tracking-widest text-primary">{selectedIds.size} Selected</span>
-                  <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Bulk Actions</span>
-                </div>
-                <div className="w-px h-8 bg-border hidden sm:block" />
-                <div className="flex items-center gap-2">
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    disabled={bulkBusy !== null}
-                    aria-label={`Enable ${selectedIds.size} selected services`}
-                    className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-emerald-500/10 hover:text-emerald-500 hover:border-emerald-500/20"
-                    onClick={() => handleBulkAction('enable')}
-                  >
-                    {bulkBusy === 'enable' ? 'Enabling…' : 'Enable'}
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    disabled={bulkBusy !== null}
-                    aria-label={`Disable ${selectedIds.size} selected services`}
-                    className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest border-border hover:bg-amber-500/10 hover:text-amber-500 hover:border-amber-500/20"
-                    onClick={() => handleBulkAction('disable')}
-                  >
-                    {bulkBusy === 'disable' ? 'Disabling…' : 'Disable'}
-                  </Button>
-                  <Button 
-                    variant="destructive" 
-                    size="sm"
-                    disabled={bulkBusy !== null}
-                    aria-label={`Delete ${selectedIds.size} selected services`}
-                    className="h-10 rounded-xl px-4 text-[11px] font-black uppercase tracking-widest shadow-lg shadow-destructive/20"
-                    onClick={() => handleBulkAction('delete')}
-                  >
-                    {bulkBusy === 'delete' ? 'Deleting…' : 'Delete'}
-                  </Button>
-                </div>
-                <button 
-                  onClick={() => setSelectedIds(new Set())}
-                  aria-label="Clear selection"
-                  className="p-2 hover:bg-muted rounded-full transition-colors"
-                >
-                  <X size={16} className="text-muted-foreground" />
-                </button>
-              </div>
-            </div>
-          )}
+          <BulkActionBar
+            count={selectedIds.size}
+            label="services"
+            busy={bulkBusy}
+            onEnable={() => handleBulkAction('enable')}
+            onDisable={() => handleBulkAction('disable')}
+            onDelete={() => handleBulkAction('delete')}
+            onClear={() => setSelectedIds(new Set())}
+          />
         </TabsContent>
 
         <TabsContent value="platforms">
@@ -1049,6 +1168,15 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
+                  <TableHead className="w-10 px-4">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all platforms"
+                      checked={selectedPlatformIds.size === sortedPlatforms.length && sortedPlatforms.length > 0}
+                      onChange={toggleSelectAllPlatforms}
+                      className="w-5 h-5 rounded-lg border-border bg-muted/50 text-primary focus:ring-primary/20 transition-all cursor-pointer"
+                    />
+                  </TableHead>
                   <TableHead className="font-black uppercase text-[13px] tracking-widest w-20 px-4 h-11">Order</TableHead>
                   <TableHead className="font-black uppercase text-[13px] tracking-widest px-4 h-11">Name</TableHead>
                   <TableHead className="font-black uppercase text-[13px] tracking-widest px-4 h-11">Default Markup</TableHead>
@@ -1059,13 +1187,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               <TableBody>
                 {sortedPlatforms.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-16 text-center">
+                    <TableCell colSpan={6} className="py-16 text-center">
                       <p className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">No platforms yet</p>
                       <p className="text-sm text-muted-foreground/60 mt-2">Create a platform to organise your services.</p>
                     </TableCell>
                   </TableRow>
                 ) : sortedPlatforms.map((p) => (
-                  <TableRow key={p.id} className="group hover:bg-muted/30 transition-colors border-border">
+                  <TableRow key={p.id} className={cn("group hover:bg-muted/30 transition-colors border-border", selectedPlatformIds.has(p.id) && "bg-primary/5 hover:bg-primary/10")}>
+                    <TableCell className="w-10 px-4">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select platform ${p.name}`}
+                        checked={selectedPlatformIds.has(p.id)}
+                        onChange={() => toggleSelectPlatform(p.id)}
+                        className="w-5 h-5 rounded-lg border-border bg-muted/50 text-primary focus:ring-primary/20 transition-all cursor-pointer"
+                      />
+                    </TableCell>
                     <TableCell className="font-mono text-[14px] text-primary font-black px-4 py-2.5">#{p.sort_order || 0}</TableCell>
                     <TableCell className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
@@ -1103,6 +1240,16 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             </Table>
             </div>
           </div>
+
+          <BulkActionBar
+            count={selectedPlatformIds.size}
+            label="platforms"
+            busy={bulkPlatformBusy}
+            onEnable={() => handleBulkPlatformAction('enable')}
+            onDisable={() => handleBulkPlatformAction('disable')}
+            onDelete={() => handleBulkPlatformAction('delete')}
+            onClear={() => setSelectedPlatformIds(new Set())}
+          />
         </TabsContent>
 
         <TabsContent value="categories">
@@ -1111,6 +1258,15 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
+                  <TableHead className="w-10 px-4">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all categories"
+                      checked={selectedCategoryIds.size === sortedCategories.length && sortedCategories.length > 0}
+                      onChange={toggleSelectAllCategories}
+                      className="w-5 h-5 rounded-lg border-border bg-muted/50 text-primary focus:ring-primary/20 transition-all cursor-pointer"
+                    />
+                  </TableHead>
                   <TableHead className="font-black uppercase text-[12px] tracking-widest w-20 px-4 h-11">Order</TableHead>
                   <TableHead className="font-black uppercase text-[12px] tracking-widest px-4 h-11">Name</TableHead>
                   <TableHead className="font-black uppercase text-[12px] tracking-widest px-4 h-11">Platform</TableHead>
@@ -1121,13 +1277,22 @@ export default function ServicesClient({ initialServices, providers, platforms, 
               <TableBody>
                 {sortedCategories.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="py-16 text-center">
+                    <TableCell colSpan={6} className="py-16 text-center">
                       <p className="text-[13px] font-black uppercase tracking-widest text-muted-foreground">No categories yet</p>
                       <p className="text-sm text-muted-foreground/60 mt-2">Create a category to group related services.</p>
                     </TableCell>
                   </TableRow>
                 ) : sortedCategories.map((c) => (
-                  <TableRow key={c.id} className="group hover:bg-muted/30 transition-colors border-border">
+                  <TableRow key={c.id} className={cn("group hover:bg-muted/30 transition-colors border-border", selectedCategoryIds.has(c.id) && "bg-primary/5 hover:bg-primary/10")}>
+                    <TableCell className="w-10 px-4">
+                      <input
+                        type="checkbox"
+                        aria-label={`Select category ${c.name}`}
+                        checked={selectedCategoryIds.has(c.id)}
+                        onChange={() => toggleSelectCategory(c.id)}
+                        className="w-5 h-5 rounded-lg border-border bg-muted/50 text-primary focus:ring-primary/20 transition-all cursor-pointer"
+                      />
+                    </TableCell>
                     <TableCell className="font-mono text-[13px] text-primary font-black px-4 py-2.5">#{c.sort_order || 0}</TableCell>
                     <TableCell className="px-4 py-2.5">
                       <div className="flex items-center gap-3">
@@ -1163,6 +1328,16 @@ export default function ServicesClient({ initialServices, providers, platforms, 
             </Table>
             </div>
           </div>
+
+          <BulkActionBar
+            count={selectedCategoryIds.size}
+            label="categories"
+            busy={bulkCategoryBusy}
+            onEnable={() => handleBulkCategoryAction('enable')}
+            onDisable={() => handleBulkCategoryAction('disable')}
+            onDelete={() => handleBulkCategoryAction('delete')}
+            onClear={() => setSelectedCategoryIds(new Set())}
+          />
         </TabsContent>
       </Tabs>
 
