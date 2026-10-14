@@ -6,7 +6,7 @@ import {
 import { cn } from '@/lib/shared/utils';
 import { Badge } from "@/components/ui/badge";
 import _Image from 'next/image';
-import { formatPrice, getDisplayHealth } from '../../utils';
+import { formatPrice, getDisplayHealth, getOrderDisplayName, isOrderReorderable } from '../../utils';
 import { displayName } from '../../utils/display-name';
 import { ServiceIcon } from '../ServiceIcon';
 import { useModalDismiss } from '@/lib/shared/use-modal-dismiss';
@@ -58,6 +58,11 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       .filter(Boolean)
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }, [orders]);
+
+  const reorderableOrders = React.useMemo(
+    () => sortedOrders.filter((order) => isOrderReorderable(order, services)),
+    [sortedOrders, services]
+  );
 
   if (loading) return <HomeSkeleton theme={theme} />;
 
@@ -141,7 +146,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
       </div>
 
       {/* Quick Reorder Shortcut */}
-      {sortedOrders.length > 0 && (
+      {reorderableOrders.length > 0 && (
         <div className="space-y-4">
           <div className="flex justify-between items-center px-1">
             <h2 className={`text-[9px] font-black ${theme === 'dark' ? 'text-white/60' : 'text-gray-400'} uppercase tracking-[0.3em] flex items-center gap-2`}>
@@ -149,7 +154,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
             </h2>
           </div>
           <div className="flex gap-4 overflow-x-auto pb-4 no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0 scroll-smooth">
-            {sortedOrders.slice(0, 5).map((order, idx) => {
+            {reorderableOrders.slice(0, 5).map((order, idx) => {
               const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
               const isDown = svc?.providers?.status === 'down';
               
@@ -196,6 +201,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     )}>
                       <ServiceIcon 
                         service={order.services} 
+                        name={getOrderDisplayName(order)}
                         className="w-6 h-6" 
                       />
                     </div>
@@ -224,7 +230,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                     theme === 'dark' ? 'text-white' : 'text-gray-900',
                     isDown && "opacity-60"
                   )}>
-                    {order.services?.name || 'Unknown Service'}
+                    {getOrderDisplayName(order)}
                     {isDown ? (
                       <span className="text-[8px] text-red-500 font-bold">(Down)</span>
                     ) : (
@@ -405,12 +411,13 @@ export const HomeTab: React.FC<HomeTabProps> = ({
                   }`}>
                     <ServiceIcon 
                       service={order.services} 
+                      name={getOrderDisplayName(order)}
                       className="w-6 h-6" 
                     />
                   </div>
                   <div className="space-y-0.5 overflow-hidden">
                     <div className="flex items-center gap-2 overflow-hidden">
-                      <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase`}>{order.services?.name || 'Unknown Service'}</h4>
+                      <h4 className={`text-[11px] font-black ${theme === 'dark' ? 'text-white' : 'text-gray-900'} uppercase`}>{getOrderDisplayName(order)}</h4>
                       {(() => {
                         const svc = Array.isArray(services) && services.find(s => s && s.id === order.service_id);
                         if (!svc?.health_status) return null;

@@ -99,7 +99,7 @@ export async function GET(req: NextRequest) {
       .order('id', { ascending: true })),
     safeQuery(adminSupabase
       .from('orders')
-      .select('id, service_id, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry')
+      .select('id, service_id, service_name, link, quantity, status, charge, charge_usd, currency, start_count, remaining, created_at, refill_status, refill_expiry')
       .eq('user_id', dbUser.id)
       .order('created_at', { ascending: false })
       .limit(200)),

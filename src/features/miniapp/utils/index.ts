@@ -81,3 +81,23 @@ export const getDisplayHealth = (service: Service | null | undefined) => {
   // Default fallback
   return { label: 'UNKNOWN', color: 'gray' };
 };
+
+export const REMOVED_SERVICE_LABEL = 'Removed Service';
+
+export const getOrderDisplayName = (order: {
+  services?: { name?: string | null } | null;
+  service_name?: string | null;
+} | null | undefined): string => {
+  if (order?.services?.name) return order.services.name;
+  if (order?.service_name) return order.service_name;
+  return REMOVED_SERVICE_LABEL;
+};
+
+export const isOrderReorderable = (
+  order: { service_id?: number | null } | null | undefined,
+  services: { id: number }[] | null | undefined
+): boolean => {
+  if (!order?.service_id) return false;
+  if (!Array.isArray(services)) return false;
+  return services.some((service) => service && service.id === order.service_id);
+};

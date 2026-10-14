@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { FileText, Wallet, Plus, Minus, ArrowDownLeft, ArrowUpRight, RotateCcw, ShieldCheck, Clock, CheckCircle2, XCircle, HelpCircle, RefreshCcw, ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { Badge } from "@/components/ui/badge";
-import { formatPrice, formatDateTimeUTC1 } from '../../utils';
+import { formatPrice, formatDateTimeUTC1, getOrderDisplayName } from '../../utils';
 import { ServiceIcon } from '../ServiceIcon';
 
 interface OrdersTabProps {
@@ -93,7 +93,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
       return (
         String(order.id || '').toLowerCase().includes(query) ||
         String(order.service_id || '').includes(query) ||
-        String(order.services?.name || '').toLowerCase().includes(query) ||
+        String(getOrderDisplayName(order)).toLowerCase().includes(query) ||
         String(order.link || '').toLowerCase().includes(query) ||
         String(order.status || '').toLowerCase().includes(query) ||
         String(order.charge || '').includes(query)
@@ -314,6 +314,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                       }`}>
                         <ServiceIcon 
                           service={order.services} 
+                          name={getOrderDisplayName(order)}
                           className="w-7 h-7" 
                         />
                       </div>
@@ -350,7 +351,7 @@ export const OrdersTab: React.FC<OrdersTabProps> = ({
                         </div>
                         <h3 className={`font-black text-[12px] uppercase leading-tight group-hover:text-blue-400 transition-colors ${
                           theme === 'dark' ? 'text-white' : 'text-gray-900'
-                        }`}>{order.services?.name || 'Unknown Service'}</h3>
+                        }`}>{getOrderDisplayName(order)}</h3>
                         <a 
                           href={order.link}
                           target="_blank"

@@ -23,6 +23,7 @@ interface Order {
   id: string;
   provider_order_id?: string;
   service_id: number;
+  service_name?: string;
   link: string;
   quantity: number;
   status: string;
@@ -290,11 +291,11 @@ export default function OrdersClient({ initialOrders, fxRates, role, truncated =
                   <TableCell className="px-6 py-5">
                     <div className="flex flex-col gap-1.5">
                       {(() => {
-                        const serviceName = order.services?.name || order.service?.name || '';
+                        const serviceName = order.services?.name || order.service?.name || order.service_name || '';
                         return (
                           <span className="text-[14px] font-black text-primary group-hover:text-blue-500 transition-colors" title={serviceName || `Service #${order.service_id}`}>
                             <span className="opacity-40 mr-1.5 font-mono text-[11px]">#{order.service_id}</span>
-                            {serviceName || 'Unknown Service'}
+                            {serviceName || 'Removed Service'}
                           </span>
                         );
                       })()}

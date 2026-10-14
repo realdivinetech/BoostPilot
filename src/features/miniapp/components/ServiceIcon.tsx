@@ -84,9 +84,11 @@ export const ServiceIcon: React.FC<ServiceIconProps> = ({
     );
   }
 
+  const fallbackText = (service?.name || name || '').trim().charAt(0).toUpperCase();
+
   return (
     <div className={containerClasses}>
-      {rawIcon}
+      {rawIcon || fallbackText}
     </div>
   );
 };

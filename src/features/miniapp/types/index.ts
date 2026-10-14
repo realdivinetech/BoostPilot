@@ -90,6 +90,7 @@ export interface Order {
   details?: Record<string, any>;
   start_count?: number;
   remaining?: number;
+  service_name?: string;
   services: Service;
 }
 
