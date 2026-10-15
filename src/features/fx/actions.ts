@@ -113,6 +113,42 @@ export async function getLastFXAutoRefresh() {
   }
 }
 
+const FX_AUTO_SYNC_MIN_GAP_MS = 60_000;
+let fxAutoRefreshInFlight: Promise<{ success: boolean; error?: string }> | null = null;
+let fxAutoRefreshLastStartedAt = 0;
+
+/**
+ * Refreshes exchange rates in the background when the last auto-refresh is
+ * older than maxAgeMinutes. Called fire-and-forget from request handlers, the
+ * same way provider services stay fresh, so rates move without an admin
+ * clicking Refresh.
+ */
+export async function refreshFXRatesIfStale(maxAgeMinutes = 360) {
+  // Concurrent requests must not start parallel refreshes.
+  if (fxAutoRefreshInFlight) return fxAutoRefreshInFlight;
+  if (Date.now() - fxAutoRefreshLastStartedAt < FX_AUTO_SYNC_MIN_GAP_MS) {
+    return { success: true };
+  }
+
+  try {
+    const last = await getLastFXAutoRefresh();
+    if (last) {
+      const age = Date.now() - new Date(last).getTime();
+      if (Number.isFinite(age) && age < maxAgeMinutes * 60_000) {
+        return { success: true };
+      }
+    }
+  } catch {
+    // A failing staleness check should not block the refresh itself.
+  }
+
+  fxAutoRefreshLastStartedAt = Date.now();
+  fxAutoRefreshInFlight = refreshFXRates(true).finally(() => {
+    fxAutoRefreshInFlight = null;
+  });
+  return fxAutoRefreshInFlight;
+}
+
 export async function updateFXRate(targetCurrency: string, rate: number, spreadPct: number) {
   try {
     const { user, role } = await getAdminContext();

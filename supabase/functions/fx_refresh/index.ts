@@ -45,6 +45,17 @@ serve(async (req: Request) => {
       } catch (err) {
         attempts++;
         console.warn(`FX Refresh: Attempt ${attempts} failed:`, err.message);
+        if (attempts >= maxAttempts) {
+          // Fallback provider before giving up entirely
+          try {
+            const fallback = await fetch("https://open.er-api.com/v6/latest/USD");
+            if (!fallback.ok) throw new Error(`Fallback API returned ${fallback.status}`);
+            data = await fallback.json();
+            if (data && data.rates) break;
+          } catch (fallbackErr) {
+            console.error("FX Refresh: fallback provider failed:", fallbackErr.message);
+          }
+        }
         if (attempts >= maxAttempts) throw err;
         await new Promise(r => setTimeout(r, 2000 * attempts)); // Backoff
       }
@@ -58,21 +69,25 @@ serve(async (req: Request) => {
       "EUR", "GBP", "INR", "PKR", "BDT", "RUB", "TRY", "NGN", "EGP", "MYR", "IDR", "GHS", "KES", "ZAR"
     ]
     
-    // Fetch existing rates to preserve manual spread_pct
-    const { data: existingRates } = await supabase.from("fx_rates").select("target_currency, spread_pct")
-    const spreadMap = new Map(existingRates?.map((r: any) => [r.target_currency, r.spread_pct]) || [])
+    // Fetch existing rates to preserve manual spread_pct and skip admin-set rates
+    const { data: existingRates } = await supabase.from("fx_rates").select("target_currency, spread_pct, is_manual")
+    const existingMap = new Map(existingRates?.map((r: any) => [r.target_currency, r]) || [])
 
     const upserts = []
 
     for (const target of targets) {
+      const existing = existingMap.get(target)
+      // Rates the admin set by hand must never be overwritten by automation
+      if (existing?.is_manual) continue
       const rate = data.rates[target]
       if (!rate) continue
       upserts.push({
         base_currency: "USD",
         target_currency: target,
         rate,
-        spread_pct: spreadMap.get(target) ?? (target === "NGN" ? 2.0 : 0.0),
-        source: "exchangerate-api.com",
+        spread_pct: existing?.spread_pct ?? (target === "NGN" ? 2.0 : 0.0),
+        source: data.provider || "exchangerate-api.com",
+        is_manual: false,
         updated_at: new Date().toISOString(),
       })
     }
@@ -80,6 +95,12 @@ serve(async (req: Request) => {
     if (upserts.length > 0) {
       await supabase.from("fx_rates").upsert(upserts, { onConflict: "target_currency" })
     }
+
+    // Record the run so the admin FX screen can show when rates last moved
+    await supabase.from("settings").upsert({
+      key: "last_fx_auto_refresh",
+      value: JSON.stringify(new Date().toISOString()),
+    })
 
     return new Response(JSON.stringify({ success: true, updated: upserts.length }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

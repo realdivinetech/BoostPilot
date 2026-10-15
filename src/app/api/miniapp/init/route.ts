@@ -32,6 +32,14 @@ export async function GET(req: NextRequest) {
     console.error('Failed to trigger auto-sync:', e);
   }
 
+  // Auto-refresh FX rates in the background when they are stale (> 6 hours)
+  try {
+    const { refreshFXRatesIfStale } = await import('@/features/fx/actions');
+    refreshFXRatesIfStale(360).catch(err => console.error('Background FX auto-refresh error:', err));
+  } catch (e) {
+    console.error('Failed to trigger FX auto-refresh:', e);
+  }
+
   // Fetch all initial data in parallel on the server
   const now = new Date().toISOString();
   
