@@ -18,6 +18,8 @@ Thumbs.db
 .supabase/*
 !supabase/functions/**
 !supabase/migrations/**
+# Local-only migrations that embed credentials (applied to the remote, then deleted)
+supabase/migrations/*_local_*.sql
 !supabase/.temp/**
 supabase/.temp/cli-latest
 # TypeScript
