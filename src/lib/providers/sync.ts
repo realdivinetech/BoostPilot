@@ -332,84 +332,44 @@ export async function syncProviderServices(providerId: number, force: boolean = 
 
   const existingMap = new Map(existingServices.map(s => [s.provider_service_id, s]))
   
-  // 2. Identify services to update and services to insert
+  // 2. Update-only: refresh what the admin already imported. Anything the panel
+  //    lists that we don't have is left alone until it is imported explicitly, so
+  //    deleting a service sticks and unselected services never appear on their own.
   const updates: any[] = []
-  const newServices: any[] = []
-  
-  // Cache for platforms and categories to avoid redundant DB calls
-  const _platformCache = new Map<string, number>();
-  const _categoryCache = new Map<string, number>();
 
   for (const s of services) {
     const local = existingMap.get(s.provider_service_id)
-    
-    if (local) {
-      // Update existing service
-      const shouldUpdatePrice = force || !local.is_price_locked;
-      updates.push({
-        id: local.id,
-        provider_id: prov.id,
-        provider_service_id: s.provider_service_id,
-        name: s.name,
-        category: s.category,
-        ...(shouldUpdatePrice ? { rate_per_1000_base: s.rate_per_1000_base } : {}),
-        ...(force ? { is_price_locked: false } : {}),
-        min_qty: s.min_qty,
-        max_qty: s.max_qty,
-        description: s.description || null,
-        eta_hint: s.delivery_time || null,
-        updated_at: new Date().toISOString(),
-      })
-    } else {
-      // Prepare new service for insertion
-      newServices.push(s)
-    }
+    if (!local) continue
+
+    const shouldUpdatePrice = force || !local.is_price_locked;
+    updates.push({
+      id: local.id,
+      provider_id: prov.id,
+      provider_service_id: s.provider_service_id,
+      name: s.name,
+      category: s.category,
+      ...(shouldUpdatePrice ? { rate_per_1000_base: s.rate_per_1000_base } : {}),
+      ...(force ? { is_price_locked: false } : {}),
+      min_qty: s.min_qty,
+      max_qty: s.max_qty,
+      description: s.description || null,
+      eta_hint: s.delivery_time || null,
+      updated_at: new Date().toISOString(),
+    })
   }
 
-  // 3. Process new services if any
-  const insertions: any[] = []
-  if (newServices.length > 0) {
-    // Memoised platform/category resolution: without it every new service costs 2-4 queries.
-    const pcCache: PlatformCategoryCache = { platforms: new Map(), categories: new Map() };
-    for (const s of newServices) {
-      try {
-        const { platformId, categoryId } = await findOrCreatePlatformAndCategory(s.name, s.category, pcCache);
-        insertions.push({
-          provider_id: prov.id,
-          provider_service_id: s.provider_service_id,
-          name: s.name,
-          category: s.category,
-          platform_id: platformId,
-          category_id: categoryId,
-          rate_per_1000_base: s.rate_per_1000_base,
-          min_qty: s.min_qty,
-          max_qty: s.max_qty,
-          description: s.description || null,
-          eta_hint: s.delivery_time || null,
-          is_active: true,
-          is_price_locked: false,
-          markup_pct: 0,
-          updated_at: new Date().toISOString(),
-        })
-      } catch (err) {
-        console.error(`[Sync] Failed to process new service ${s.provider_service_id}:`, err)
-      }
-    }
-  }
+  if (updates.length === 0) return { updated: 0, inserted: 0 }
 
-  const allWork = [...updates, ...insertions]
-  if (allWork.length === 0) return { updated: 0, inserted: 0 }
-
-  // 4. Perform bulk upsert
+  // 3. Perform bulk update
   const { error: upErr } = await admin
     .from('services')
-    .upsert(allWork, { 
+    .upsert(updates, { 
       onConflict: 'provider_id,provider_service_id',
       ignoreDuplicates: false 
     })
 
   if (upErr) {
-    console.error(`Failed to bulk update/insert services for provider ${prov.name}:`, upErr)
+    console.error(`Failed to bulk update services for provider ${prov.name}:`, upErr)
     throw upErr
   }
 
@@ -421,7 +381,7 @@ export async function syncProviderServices(providerId: number, force: boolean = 
 
   return {
     updated: updates.length,
-    inserted: insertions.length
+    inserted: 0
   }
 }
 
