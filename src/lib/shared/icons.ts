@@ -2,57 +2,67 @@ export interface IconSource {
   icon?: string;
   name?: string;
   category?: string;
-  categories?: { 
-    icon?: string; 
+  categories?: {
+    icon?: string;
     name?: string;
     platforms?: { icon?: string; name?: string };
   };
   platforms?: { icon?: string; name?: string };
 }
 
+interface PlatformMatcher {
+  icon: string;
+  pattern: RegExp;
+}
+
+// Ordered: specific names first, ambiguous ones ("x") last so they only win
+// when nothing more precise matched.
+const PLATFORM_MATCHERS: PlatformMatcher[] = [
+  { icon: '📸', pattern: /instagram|\big\b/i },
+  { icon: '🎵', pattern: /tiktok/i },
+  { icon: '🎥', pattern: /youtube|\byt\b/i },
+  { icon: '✈️', pattern: /telegram|\btg\b|\btgts\b/i },
+  { icon: '📘', pattern: /facebook|\bfb\b/i },
+  { icon: '👻', pattern: /snapchat|\bsnap\b/i },
+  { icon: '💼', pattern: /linkedin|\bli\b/i },
+  { icon: '🎮', pattern: /discord/i },
+  { icon: '🎼', pattern: /spotify/i },
+  { icon: '🎮', pattern: /twitch/i },
+  { icon: '📌', pattern: /pinterest/i },
+  { icon: '🧵', pattern: /threads/i },
+  { icon: '🐦', pattern: /twitter|\bx\b/i },
+];
+
+export const matchPlatformIcon = (name?: string | null): string | null => {
+  if (!name || typeof name !== 'string') return null;
+  for (const matcher of PLATFORM_MATCHERS) {
+    if (matcher.pattern.test(name)) return matcher.icon;
+  }
+  return null;
+};
+
 export const getServiceIcon = (service: IconSource) => {
   if (!service) return '✨';
-  
-  // 1. Direct service icon
+
   if (service.icon) return service.icon;
-  
-  // 2. Category icon
   if (service.categories?.icon) return service.categories.icon;
-  
-  // 3. Platform icon (direct or via category)
   if (service.platforms?.icon) return service.platforms.icon;
   if (service.categories?.platforms?.icon) return service.categories.platforms.icon;
-  
-  // 4. Fallback based on name (platform name, then category, then service)
-  const platformName = service.platforms?.name || service.categories?.platforms?.name || '';
-  const categoryName = service.categories?.name || service.category || '';
-  const serviceName = service.name || '';
-  
-  const name = (platformName || categoryName || serviceName || '').toLowerCase();
-  if (name.includes('instagram')) return '📸';
-  if (name.includes('tiktok')) return '🎵';
-  if (name.includes('youtube')) return '🎥';
-  if (name.includes('telegram')) return '✈️';
-  if (name.includes('twitter') || name.includes(' x') || name === 'x') return '🐦';
-  if (name.includes('facebook')) return '📘';
-  if (name.includes('snapchat')) return '👻';
-  if (name.includes('linkedin')) return '💼';
-  if (name.includes('discord')) return '🎮';
-  if (name.includes('spotify')) return '🎼';
-  
+
+  const candidates = [
+    service.platforms?.name,
+    service.categories?.platforms?.name,
+    service.categories?.name,
+    service.category,
+    service.name,
+  ];
+
+  for (const candidate of candidates) {
+    const matched = matchPlatformIcon(candidate);
+    if (matched) return matched;
+  }
+
   return '✨';
 };
 
-export const getPlatformIcon = (name: string) => {
-  const n = name.toLowerCase();
-  if (n.includes('instagram')) return '📸';
-  if (n.includes('telegram')) return '✈️';
-  if (n.includes('twitter') || n.includes(' x') || n === 'x') return '🐦';
-  if (n.includes('youtube')) return '📺';
-  if (n.includes('tiktok')) return '🎵';
-  if (n.includes('facebook')) return '👥';
-  if (n.includes('spotify')) return '🎧';
-  if (n.includes('discord')) return '🎮';
-  if (n.includes('linkedin')) return '💼';
-  return '🌟';
-};
+export const getPlatformIcon = (name: string) => matchPlatformIcon(name) || '🌟';
